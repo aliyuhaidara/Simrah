@@ -1,0 +1,126 @@
+/* v2.45 — layout fixes */
+
+/* Research bar: four places (Home, Chat, Projects, Tools) */
+.bw.rw nav.bw-nav.four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 420px; }
+.bw.rw .rw-start { margin-top: 4px; }
+
+/* Floating buttons no longer cover the page on phones: they tuck into slim tabs at the screen edge. */
+@media (max-width: 999px) {
+  .admin-fab, .admin-fab.in-chat { right: 0; width: 30px; height: 46px; border-radius: 14px 0 0 14px; opacity: .55; bottom: calc(150px + env(safe-area-inset-bottom)); box-shadow: -4px 6px 16px -8px #0b1f4d99; }
+  .admin-fab svg { width: 17px; height: 17px; }
+  .admin-fab:hover, .admin-fab:focus-visible, .admin-fab:active { opacity: 1; transform: none; width: 44px; }
+  .study-calc-float { left: 0 !important; }
+  .study-calc-float .study-calc-fab { width: 30px; height: 46px; border-radius: 0 14px 14px 0; border-left: 0; opacity: .6; box-shadow: 4px 6px 16px -8px #0b1f4d99; }
+  .study-calc-float .study-calc-fab svg { width: 17px; height: 17px; }
+  .study-calc-float .study-calc-fab:hover, .study-calc-float .study-calc-fab:focus-visible { opacity: 1; width: 44px; }
+}
+
+/* v2.45.1 Find my courses: two tabs, code and course of study on one page */
+.uf-modes.two { grid-template-columns: 1fr 1fr; }
+.uf-modes.two .uf-mode { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 10px; }
+.uf-sh { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 1rem; }
+.uf-sh svg { width: 18px; height: 18px; color: var(--primary); }
+.uf-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; margin: 6px 0; }
+.uf-or::before, .uf-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* v2.45.1 My courses: one "start" bar opens a drawer; filters live in a compact dropdown */
+.el-startbar{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin:10px 0 4px;border:1px solid var(--line,#e5e7eb);border-radius:16px;background:var(--card,#fff);text-align:left;cursor:pointer;color:inherit}
+.el-startbar>span:first-child{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--brand,#1f6fb2);color:#fff;flex:none}
+.el-startbar .grow{display:flex;flex-direction:column;min-width:0}
+.el-startbar small{color:var(--muted,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.el-drawer{display:flex;flex-direction:column;gap:4px}
+.el-dg{display:block;margin:10px 4px 2px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.7rem;color:var(--muted,#6b7280)}
+.el-drow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border:0;border-radius:12px;background:none;color:inherit;text-align:left;cursor:pointer}
+.el-drow:hover,.el-drow:focus-visible{background:var(--soft,rgba(0,0,0,.04))}
+.el-drow .grow{display:flex;flex-direction:column;min-width:0}
+.el-drow small{color:var(--muted,#6b7280)}
+@media (max-width:640px){.modal.el-sheet{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;max-height:86vh;border-radius:22px 22px 0 0;width:100%;max-width:none;animation:elUp .22s ease-out}}
+@keyframes elUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.el-tools{display:flex;gap:8px;align-items:center}
+.el-tools>input,.el-tools>.input{flex:1;min-width:0}
+.el-filter{position:relative}
+.el-filter>summary{list-style:none;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line,#e5e7eb);border-radius:12px;cursor:pointer;background:var(--card,#fff)}
+.el-filter>summary::-webkit-details-marker{display:none}
+.el-filter[open]>summary{background:var(--brand,#1f6fb2);color:#fff;border-color:transparent}
+.el-filter-box{position:absolute;right:0;top:48px;z-index:20;display:flex;flex-direction:column;gap:10px;min-width:220px;padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;background:var(--card,#fff);box-shadow:0 12px 30px rgba(0,0,0,.14)}
+.el-filter-box label{display:flex;flex-direction:column;gap:4px}
+.el-filter-box .el-sort{width:100%}
+.el-stats.compact{gap:6px}
+.el-stats.compact>*{padding:8px 6px}
+
+/* v2.45.1 Course practice tools: an icon tray */
+.ptools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;padding:14px 10px;border:1px solid var(--line,#e5e7eb);border-radius:20px;background:var(--card,#fff)}
+@media (min-width:720px){.ptools{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ptool{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 2px;border:0;background:none;color:inherit;cursor:pointer;min-width:0}
+.ptool-ic{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:color-mix(in srgb,var(--brand,#1f6fb2) 12%,transparent);color:var(--brand,#1f6fb2);transition:transform .15s}
+.ptool-ic svg{width:24px;height:24px}
+.ptool:hover .ptool-ic,.ptool:focus-visible .ptool-ic{transform:translateY(-2px);background:var(--brand,#1f6fb2);color:#fff}
+.ptool:nth-child(6n+2) .ptool-ic{--brand:#7c3aed}.ptool:nth-child(6n+3) .ptool-ic{--brand:#0f766e}.ptool:nth-child(6n+4) .ptool-ic{--brand:#c2410c}.ptool:nth-child(6n+5) .ptool-ic{--brand:#be123c}.ptool:nth-child(6n) .ptool-ic{--brand:#b45309}
+.ptool-l{font-size:.74rem;font-weight:600;line-height:1.15;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptool-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e11d48;color:#fff;font:700 .66rem/18px system-ui;font-style:normal}
+
+/* v2.45.1 Grow (working professionals' home) */
+.gw{max-width:860px}
+.gw-hero{padding:20px 18px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#0b2a45,#1f6fb2 60%,#0e7490);box-shadow:0 14px 34px rgba(11,42,69,.25)}
+.gw-hero-top{display:flex;align-items:center;gap:12px}
+.gw-hero h1{margin:0;font-size:1.45rem;color:#fff}
+.gw-hero small{opacity:.85}
+.gw-hero p{margin:10px 0 14px;opacity:.92;line-height:1.45}
+.gw-face{border:2px solid rgba(255,255,255,.85);border-radius:50%}
+.gw-ask{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;backdrop-filter:blur(6px)}
+.gw-ask span{flex:1;font-size:.9rem}
+.gw-next:empty{display:none}
+.gw-cont{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:16px;background:var(--card,#fff);color:inherit;text-decoration:none}
+.gw-cont .gw-ic{--tone:#15803d}
+.gw-cont .gw-t{flex:1;min-width:0}.gw-cont b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gw-pct{font-weight:700;color:#15803d}
+.gw-ic{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--tone,#1f6fb2) 14%,transparent);color:var(--tone,#1f6fb2)}
+.gw-spot{display:grid;gap:10px;margin-top:14px}
+.gw-spot{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gw-spot .gw-tile{flex-direction:column;align-items:flex-start;gap:10px}
+@media (min-width:720px){.gw-spot{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gw-tile{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--tone) 25%,transparent);background:color-mix(in srgb,var(--tone) 6%,var(--card,#fff));color:inherit;text-decoration:none}
+.gw-tile .gw-t{display:flex;flex-direction:column;min-width:0}
+.gw-tile small{color:var(--muted,#6b7280)}
+.gw-group h3{margin:22px 4px 10px;font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted,#6b7280)}
+.gw-apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+.gw-app{display:flex;flex-direction:column;align-items:center;gap:6px;color:inherit;text-decoration:none;min-width:0}
+.gw-app .gw-ic{width:56px;height:56px;border-radius:18px}
+.gw-app:hover .gw-ic{background:var(--tone);color:#fff}
+.gw-l{font-size:.76rem;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gw-all{display:flex;align-items:center;justify-content:center;gap:6px;margin:24px 0 8px;padding:12px;border-radius:14px;background:var(--soft,rgba(0,0,0,.04));color:inherit;text-decoration:none;font-weight:600}
+
+/* v2.45.1 Research phone tray: Chat · Projects · Docs · Apps · Tools, a floating glass pill with an icon bubble */
+.bw.rw nav.bw-nav.rw-tray{grid-template-columns:repeat(5,minmax(0,1fr));max-width:460px;padding:6px;gap:2px;border-radius:26px;background:color-mix(in srgb,#0b1730 88%,transparent);border:1px solid rgba(255,255,255,.08);box-shadow:0 14px 40px rgba(8,20,45,.35);backdrop-filter:blur(18px)}
+.bw.rw nav.rw-tray>a,.bw.rw nav.rw-tray>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 2px;border:0;border-radius:20px;background:none;color:#aab6d6;font-size:10.5px;font-weight:700;letter-spacing:.01em;cursor:pointer}
+.bw.rw nav.rw-tray .rw-ti{display:grid;place-items:center;width:40px;height:30px;border-radius:15px;transition:background .18s,transform .18s}
+.bw.rw nav.rw-tray .rw-ti svg{width:21px;height:21px}
+.bw.rw nav.rw-tray>a.active{background:none;color:#fff}
+.bw.rw nav.rw-tray>a.active .rw-ti{background:linear-gradient(135deg,#1f6fb2,#38a3d1);color:#fff;transform:translateY(-1px)}
+.bw.rw nav.rw-tray>a:not(.active):hover .rw-ti,.bw.rw nav.rw-tray>button:hover .rw-ti{background:rgba(255,255,255,.08);color:#fff}
+@media (max-width:999px){.bw.rw nav.rw-tray .rw-deskonly{display:none}.bw.rw .bw-header-actions .bw-apps{display:none}}
+@media (min-width:1000px){
+  .bw.rw nav.bw-nav.rw-tray{display:flex;flex-direction:column;max-width:none;border-radius:0;box-shadow:none;border:0}
+  .bw.rw nav.rw-tray>a,.bw.rw nav.rw-tray>button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:6px 12px;font-size:14px;border-radius:14px;width:100%;text-align:left}
+  .bw.rw nav.rw-tray>a.active{background:rgba(255,255,255,.08)}
+}
+
+/* v2.45.1 videos on any lesson */
+.lesson-videos-any .vh-shelf{display:grid;gap:12px}
+.lv-item{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff)}
+.lv-item iframe,.lv-item video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+.lv-item figcaption{padding:8px 12px;font-size:.88rem}
+
+/* v2.45.1 Simrah's portrait as the app mark: always a circle, the name beside it */
+.brand-mark,.auth .brand-mark,.l-foot .brand-mark{border-radius:50%!important;object-fit:cover;background:transparent;box-shadow:0 4px 14px rgba(6,42,74,.22)}
+.brand{align-items:center}
+.splash-id{display:flex;align-items:center;gap:14px;animation:splashIn .6s cubic-bezier(.2,.8,.2,1) both}
+.boot.splash .splash-mark{width:96px;height:96px;border-radius:50%;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:none}
+.splash-id .splash-name{text-align:left}
+.sb-orb img{border-radius:50%}
+
+/* v2.45.3 shown for the second before a forced update reloads the app */
+.app-updating{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:color-mix(in srgb,#062a4a 92%,transparent);color:#fff;backdrop-filter:blur(6px)}
+.app-updating>div{display:grid;justify-items:center;gap:8px;text-align:center}
+.app-updating b{font-size:18px}.app-updating small{opacity:.8}
+.app-updating .boot-mark{width:30px;height:30px;border-width:3px;border-color:rgba(255,255,255,.25);border-top-color:#7fe3de}

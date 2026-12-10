@@ -1,0 +1,1 @@
+eng.traineddata (4.0.0_best_int) from @tesseract.js-data/eng 1.0.0 (MIT), originally tesseract-ocr/tessdata (Apache-2.0).

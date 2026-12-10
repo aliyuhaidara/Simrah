@@ -1,0 +1,10 @@
+export const IJMB_ONLY = [];
+export const ijmbGrade = (...a) => (typeof a[0]==='string'?a[0].toLowerCase().replace(/[^a-z0-9]+/g,'-'):null);
+export const ijmbPoints = (...a) => (typeof a[0]==='string'?a[0].toLowerCase().replace(/[^a-z0-9]+/g,'-'):null);
+export const IJMB = [];
+export const IJMB_COMBINATIONS = [];
+export const IJMB_GRADES = [];
+export const IJMB_POINTS = [];
+export const IJMB_POINTS_NOTE = [];
+export const IJMB_STEPS = [];
+export const IJMB_SYLLABUS = [];

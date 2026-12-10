@@ -1,0 +1,5 @@
+Fonts used in the Simrah PDF (subsets made for Learn with Simrah v1.14):
+- simrah-inter-*.ttf: Inter by Rasmus Andersson, SIL Open Font License 1.1 (https://github.com/rsms/inter).
+- simrah-symbols.ttf, simrah-mono.ttf: DejaVu Sans and DejaVu Sans Mono, Bitstream Vera / DejaVu free licence (https://dejavu-fonts.github.io/License.html).
+
+Caveat (simrah-hand-caveat.woff2) - Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat), SIL Open Font License 1.1 (https://openfontlicense.org). Used for handwritten names on documents.

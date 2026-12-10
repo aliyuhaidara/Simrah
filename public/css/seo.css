@@ -1,0 +1,68 @@
+/* v2.48 the public pages for search engines (/features, /courses). Plain, fast, readable on any phone. */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#18242e;background:#f6f8fb}
+a{color:#0b5cad}
+.sx-wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+.sx-top{background:#062a4a;color:#fff;position:sticky;top:0;z-index:5}
+.sx-top .sx-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;flex-wrap:wrap}
+.sx-brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.sx-brand img{border-radius:50%;flex:none}
+.sx-brand span{display:flex;flex-direction:column;line-height:1.15}
+.sx-brand small{opacity:.75;font-size:12px}
+.sx-top nav{display:flex;gap:4px;flex-wrap:wrap}
+.sx-top nav a{color:#fff;text-decoration:none;padding:8px 10px;border-radius:10px;font-weight:600;font-size:15px}
+.sx-top nav a:hover{background:rgba(255,255,255,.12)}
+.sx-top .sx-cta{background:#f2b632;color:#062a4a}
+.sx-top .sx-cta:hover{background:#ffc94d}
+main.sx-wrap{padding-top:22px;padding-bottom:40px}
+.sx-crumbs{font-size:14px;color:#5b6b78;margin-bottom:12px}
+.sx-hero{display:grid;grid-template-columns:96px minmax(0,1fr);gap:20px;align-items:start;background:linear-gradient(135deg,#062a4a,#0b5cad);color:#fff;border-radius:22px;padding:26px}
+.sx-hero img{border-radius:50%;box-shadow:0 0 0 4px rgba(255,255,255,.25)}
+.sx-hero h1{margin:0 0 8px;font-size:clamp(24px,4.2vw,38px);line-height:1.2}
+.sx-hero p{margin:0 0 12px;opacity:.95}
+.sx-hero a{color:#fff}
+.sx-facts{display:flex;flex-wrap:wrap;gap:8px}
+.sx-facts span{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 12px;font-size:14px}
+.sx-ctas{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}
+.sx-btn{display:inline-block;background:#f2b632;color:#062a4a!important;font-weight:700;text-decoration:none;padding:11px 20px;border-radius:12px}
+.sx-btn.ghost{background:transparent;color:inherit!important;box-shadow:inset 0 0 0 2px currentColor}
+main > .sx-ctas .sx-btn.ghost{color:#0b5cad!important}
+.sx-search{display:flex;gap:8px;max-width:560px;margin-top:6px}
+.sx-search input{flex:1;min-width:0;font:inherit;padding:11px 14px;border-radius:12px;border:0}
+.sx-search button{font:inherit;font-weight:700;padding:0 18px;border-radius:12px;border:0;background:#f2b632;color:#062a4a;cursor:pointer}
+.sx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:22px}
+.sx-grid.small{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:10px}
+.sx-card{display:flex;flex-direction:column;background:#fff;border-radius:16px;padding:18px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(6,42,74,.08),0 6px 20px rgba(6,42,74,.06);transition:transform .15s}
+.sx-card:hover{transform:translateY(-2px)}
+.sx-card h2,.sx-card h3{margin:0 0 6px;font-size:18px;color:#062a4a}
+.sx-card p{margin:0 0 10px;color:#44525e;font-size:15px;flex:1}
+.sx-card span{color:#0b5cad;font-weight:700;font-size:14px}
+.sx-block{background:#fff;border-radius:18px;padding:20px 22px;margin-top:18px;box-shadow:0 1px 2px rgba(6,42,74,.06)}
+.sx-block h2{margin:0 0 10px;font-size:21px;color:#062a4a}
+.sx-points{margin:0;padding-left:22px}
+.sx-points li{margin:4px 0}
+.sx-outline{margin:0;padding-left:24px}
+.sx-outline li{margin:8px 0}
+.sx-outline p{margin:2px 0 0;color:#5b6b78;font-size:15px}
+details{border-top:1px solid #e5eaf0;padding:10px 0}
+details summary{font-weight:700;cursor:pointer}
+details p{margin:6px 0 0}
+.sx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin-top:20px}
+.sx-row{display:flex;flex-direction:column;background:#fff;border-radius:12px;padding:12px 14px;text-decoration:none;color:#062a4a;box-shadow:0 1px 2px rgba(6,42,74,.06)}
+.sx-row small{color:#5b6b78}
+.sx-foot{background:#062a4a;color:#cfdbe6;padding:30px 0;margin-top:20px}
+.sx-foot .sx-wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:24px}
+.sx-foot p{font-size:14px}
+.sx-foot nav{display:flex;flex-direction:column;gap:4px}
+.sx-foot a{color:#cfdbe6;text-decoration:none;font-size:14px}
+.sx-foot a:hover{color:#fff}
+.sx-foot .sx-brand{color:#fff}
+@media (max-width:640px){
+  .sx-hero{grid-template-columns:minmax(0,1fr);padding:20px}
+  .sx-hero img{width:64px;height:64px}
+  .sx-top nav a{padding:6px 8px;font-size:14px}
+  .sx-foot .sx-wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .sx-foot .sx-wrap > div:first-child{grid-column:1/-1}
+  .sx-list{grid-template-columns:minmax(0,1fr)}
+}

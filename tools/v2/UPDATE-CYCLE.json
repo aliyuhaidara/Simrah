@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "Existing updater accepted the archive and previewed v2.1.3",
+    "Apply preserved the original handler byte-for-byte and left the stored worker unchanged",
+    "Restart booted v2 in the original server process; legacy console URL redirects into Administration",
+    "Self-employed onboarding requires business details, logo and phone without learner, faith or My Path criteria",
+    "Premium/business controls are mounted in App settings and developer diagnostics are mounted in Developer",
+    "Runtime HTML keeps only scoped integration styles; worker preserves original push logic and stored source",
+    "Existing auth, admin step-up and connected quote/invoice/cashbook work in-process",
+    "Planner reads the real existing My Deen calculation settings",
+    "Self-employed account starts an isolated seven-day trial and can use its customer, stock and business workspace APIs",
+    "Administrator can assign a business subscription and server-enforced per-user feature overrides",
+    "Exam Sprint uses existing owned-course questions without new provider setup",
+    "Existing signature verification, repeated webhook delivery and v2 grant reconciliation work; private payload fields are redacted",
+    "Existing rollback restores the previous v2 files and retains the separate v2 database"
+  ]
+}

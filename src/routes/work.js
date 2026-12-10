@@ -1,0 +1,158 @@
+// v2.59 Simrah Work in the chat, and its administration.
+//   POST /api/chat/work/stream      one message → tasks run side by side (tools and plugins first, the AI for the rest)
+//   GET  /api/work/status           what this person can do here (the phone shows the Work switch from it)
+//   /api/admin/work…                the switches, the policy, who has access, plugins installed from GitHub
+// Work and Unrestricted chat are off for everyone until an administrator switches them on (for everyone, or for chosen
+// people: the same three-state Access switches as every other feature). Administrators always have both.
+import { db } from "../db.js";
+import { HttpError, readJson } from "../http.js";
+import { aiEnabled, config } from "../config.js";
+import { FEATURES, featureOn, getFeatures, saveFeatures } from "../control.js";
+import { readAccess, unlimited } from "../access.js";
+import { completeFull, completeJsonFull } from "../engine/ai.js";
+import { freeAnswer } from "../chatFree.js";
+import { builtinCatalogue } from "../work/builtins.js";
+import { runWork } from "../work/engine.js";
+import { PluginError, searchGithub } from "../work/plugins.js";
+import { noteWorkRun, pluginManager, saveWorkPolicy, workAiToday, workPolicy, workSummary } from "../work/policy.js";
+import { chatPolicy } from "./chat.js";
+import { pageImage } from "./docs.js";
+
+const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
+const asHttp = (e) => (e instanceof PluginError ? new HttpError(e.status || 400, e.message) : e);
+
+export function registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }) {
+  const gate = (ctx) => {
+    const user = requireUser(ctx);
+    if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah Chat is switched off by an administrator.");
+    if (!featureOn("work", user)) throw new HttpError(403, "Work isn't switched on for your account. Ask your administrator.");
+    return user;
+  };
+
+  router.get("/api/work/status", (ctx) => {
+    const user = requireUser(ctx), pol = workPolicy();
+    const plugins = pol.plugins ? pluginManager().tools().map((t) => ({ key: t.key, label: t.label, plugin: t.pluginName })) : [];
+    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), tools: builtinCatalogue(), plugins, maxTasks: pol.maxTasks, maxParallel: pol.maxParallel, ai: aiEnabled() };
+  });
+
+  router.post("/api/chat/work/stream", async (ctx) => {
+    const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
+    const pol = workPolicy();
+    const unr = b.unrestricted === true && featureOn("unrestrictedChat", user);
+    const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 8000) })).filter((m) => m.content.trim());
+    const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Tell me what to do.");
+    const files = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && a.text).slice(0, unr ? 10 : 4).map((a) => ({ name: clip(a.name, 120), text: String(a.text).slice(0, unr ? 300_000 : 60_000) }));
+    // v2.61 photos and scanned pages: the AI looks at the picture itself
+    for (const a of (Array.isArray(b.attachments) ? b.attachments : []).filter((x) => x && !x.text && x.image).slice(0, unr ? 8 : 4)) { const image = pageImage(a.image); if (image) files.push({ name: clip(a.name, 120), image }); }
+
+    const res = ctx.res;
+    res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff" });
+    const line = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + "\n"); };
+    const beat = setInterval(() => line({ t: "k" }), 15_000); res.once("close", () => clearInterval(beat)); res.once("finish", () => clearInterval(beat));
+    const stop = new AbortController(); res.once("close", () => { if (!res.writableFinished) stop.abort(); });
+    line({ t: "s", v: "Planning the work…" });
+
+    // The AI step, only when a task needs it. The person's own daily Work allowance and the app's monthly budget both apply.
+    const cap = unlimited(user) || user.role === "admin" || unr ? 0 : pol.dailyAiCalls;
+    const usedBefore = workAiToday(user.id); let spentNow = 0;
+    const ai = aiEnabled() ? {
+      text: async (o) => {
+        assertBudget();
+        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal" });
+        return { text: String(r.text || ""), sources: r.sources || [] };
+      },
+      json: async (o) => {
+        assertBudget();
+        const r = await completeJsonFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal", timeoutMs: o.maxTokens > 4000 ? 150_000 : 90_000 }, 1);
+        return r.data;
+      },
+    } : null;
+    const deps = {
+      ai, plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
+      free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
+      aiLeft: () => (cap ? cap - usedBefore - spentNow : Infinity), spend: (n) => { spentNow += n; },
+    };
+    try {
+      const out = await runWork({ message: last.content, files, history: msgs.slice(0, -1), deps, policy: pol, emit: (e) => line(e), signal: stop.signal });
+      noteWorkRun(user.id, out.stats, { unrestricted: unr });
+      for (let i = 0; i < out.reply.length; i += 500) line({ t: "d", v: out.reply.slice(i, i + 500) });
+      line({ t: "end", reply: out.reply, work: { tasks: out.tasks, stats: out.stats, unrestricted: unr, files: out.files || [] }, sources: out.sources, title: out.tasks.length === 1 ? clip(out.tasks[0].label, 48) : `${out.tasks.length} tasks`, followups: [] });
+    } catch (e) {
+      if (e?.stats || e?.tasks) { try { noteWorkRun(user.id, { tasks: e.tasks?.length || 0, aiCalls: spentNow }, { unrestricted: unr }); } catch { /* counts are optional */ } }
+      line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError || e?.status ? clip(e.message, 300) : "Simrah couldn't finish that just now. Try again in a moment." });
+    }
+    res.end();
+  });
+
+  /* ---------- administrators ---------- */
+  const people = (ids = null) => {
+    const rows = ids ? db.all(`SELECT id, name, email, role, access FROM users WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids) : db.all("SELECT id, name, email, role, access FROM users WHERE access LIKE '%\"work\"%' OR access LIKE '%\"unrestrictedChat\"%' LIMIT 300");
+    return rows.map((u) => { const a = readAccess(u); return { id: u.id, name: u.name, email: u.email, role: u.role, work: a.features.work ?? null, unrestrictedChat: a.features.unrestrictedChat ?? null }; })
+      .filter((u) => ids || u.work !== null || u.unrestrictedChat !== null);
+  };
+  router.get("/api/admin/work", (ctx) => {
+    requireAdmin(ctx);
+    const f = getFeatures(), m = pluginManager();
+    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
+      grants: people(), plugins: m.list(), sandbox: m.sandboxAvailable(), node: process.version, tools: builtinCatalogue(), usage: workSummary(30), ai: aiEnabled() };
+  });
+  router.put("/api/admin/work", async (ctx) => {
+    const admin = requireAdmin(ctx), b = await readJson(ctx.req, 20_000);
+    if (b.policy && typeof b.policy === "object") saveWorkPolicy(b.policy);
+    if (b.everyone && typeof b.everyone === "object") {
+      const patch = {}; for (const k of ["work", "unrestrictedChat", "pocketAi"]) if (typeof b.everyone[k] === "boolean") patch[k] = b.everyone[k];
+      if (Object.keys(patch).length) { saveFeatures(patch); adminLog(admin, "work-switch", "", Object.entries(patch).map(([k, v]) => `${k}:${v ? "on" : "off"} for everyone`).join(", ")); }
+    }
+    const f = getFeatures();
+    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi } };
+  });
+  /** Find people to give (or take away) Work or Unrestricted chat. The switch itself is PUT /api/admin/users/:id/access. */
+  router.get("/api/admin/work/people", (ctx) => {
+    requireAdmin(ctx);
+    const q = clip(ctx.url.searchParams.get("q"), 80).trim().toLowerCase();
+    if (q.length < 2) return { people: people() };
+    const rows = db.all("SELECT id FROM users WHERE role!='admin' AND (lower(name) LIKE ? OR lower(email) LIKE ?) ORDER BY name LIMIT 20", `%${q}%`, `%${q}%`);
+    return { people: rows.length ? people(rows.map((r) => r.id)) : [] };
+  });
+
+  router.post("/api/admin/work/plugins/install", async (ctx) => {
+    const admin = requireAdmin(ctx), b = await readJson(ctx.req, 4_000);
+    if (!workPolicy().githubInstall) throw new HttpError(403, "Installing from GitHub is switched off in the Work settings.");
+    try {
+      const p = await pluginManager().installGithub(clip(b.source, 300), { by: admin.email || admin.id });
+      adminLog(admin, "work-plugin-install", p.id, `${p.source?.repo || ""}@${p.source?.ref || ""} ${p.updated ? "(update)" : ""}`.trim());
+      return { plugin: p };
+    } catch (e) { throw asHttp(e); }
+  });
+  router.post("/api/admin/work/plugins/:id/enable", async (ctx) => {
+    const admin = requireAdmin(ctx), b = await readJson(ctx.req, 1_000);
+    try { const p = pluginManager().setEnabled(ctx.params.id, b.enabled === true); adminLog(admin, "work-plugin-toggle", p.id, p.enabled ? "enabled" : "disabled"); return { plugin: p }; } catch (e) { throw asHttp(e); }
+  });
+  /* v2.63 plugins in Simrah Chat as well as Work: where each one is used, and finding plugins on GitHub */
+  router.post("/api/admin/work/plugins/:id/scope", async (ctx) => {
+    const admin = requireAdmin(ctx), b = await readJson(ctx.req, 1_000);
+    try { const p = pluginManager().setScope(ctx.params.id, { chat: typeof b.chat === "boolean" ? b.chat : undefined, work: typeof b.work === "boolean" ? b.work : undefined }); adminLog(admin, "work-plugin-scope", p.id, `chat ${p.scope.chat ? "on" : "off"}, work ${p.scope.work ? "on" : "off"}`); return { plugin: p }; } catch (e) { throw asHttp(e); }
+  });
+  router.get("/api/admin/work/plugins/search", async (ctx) => {
+    requireAdmin(ctx);
+    try { return { results: await searchGithub(ctx.url.searchParams.get("q") || "") }; } catch (e) { throw asHttp(e); }
+  });
+  /** What this person's plugins offer in Chat (shown in the chat's plugin list). */
+  router.get("/api/chat/plugins", (ctx) => {
+    requireUser(ctx);
+    if (!workPolicy().plugins) return { plugins: [] };
+    const m = pluginManager();
+    return { plugins: m.list().filter((p) => p.enabled && p.scope.chat).map((p) => ({ id: p.id, name: p.name, description: p.description, tools: p.tools.map((t) => t.label), playbooks: p.playbooks.map((b) => b.name) })) };
+  });
+  router.delete("/api/admin/work/plugins/:id", (ctx) => {
+    const admin = requireAdmin(ctx);
+    try { pluginManager().remove(ctx.params.id); adminLog(admin, "work-plugin-remove", ctx.params.id, "removed"); return { ok: true }; } catch (e) { throw asHttp(e); }
+  });
+  router.post("/api/admin/work/plugins/:id/test", async (ctx) => {
+    requireAdmin(ctx); const b = await readJson(ctx.req, 20_000);
+    const key = `${String(ctx.params.id).slice(0, 40)}.${clip(b.tool, 40)}`;
+    const started = Date.now();
+    try { const r = await pluginManager().runTool(key, { task: clip(b.task, 2000) || "test", files: [] }); return { ok: true, ms: Date.now() - started, ...r }; }
+    catch (e) { return { ok: false, ms: Date.now() - started, error: clip(e.message, 300) }; }
+  });
+}

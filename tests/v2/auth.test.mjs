@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {mkdtempSync,rmSync,readFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createHash,scryptSync} from "node:crypto";
+import {legacyAdapter} from "../../src/v2/server/legacy-adapter.mjs";
+import {openStore,now} from "../../src/v2/server/store.mjs";
+import {grantPass,eligibleGrant,releaseJob,runPremium} from "../../src/v2/server/products.mjs";
+test("read-only legacy adapter honours sessions/suspension/impersonation and preserves database bytes",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"simrah-auth-")),path=join(dir,"legacy.sqlite"),db=new DatabaseSync(path),salt="11".repeat(16),password="correct-password",hash=scryptSync(password,salt,64).toString("hex");
+  db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT,name TEXT,role TEXT,password_hash TEXT,suspended INTEGER,plan TEXT,plan_until TEXT);CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,expires_at TEXT,admin_id TEXT);");
+  db.prepare("INSERT INTO users VALUES(?,?,?,?,?,?,?,?)").run("u1","user@example.test","User","admin",`${salt}:${hash}`,0,"pro",new Date(now()+86400000).toISOString());
+  const token="aa".repeat(32),key=createHash("sha256").update(token).digest("hex");
+  db.prepare("INSERT INTO sessions VALUES(?,?,?,NULL)").run(key,"u1",new Date(now()+86400000).toISOString());db.close();
+  const before=readFileSync(path),auth=legacyAdapter({databasePath:path,developerIds:["u1"],legacyPlanFeatures:{pro:["cv_review"]}});t.after(()=>{auth.close();rmSync(dir,{recursive:true,force:true});});
+  const user=auth.authenticate({headers:{cookie:`sl_session=${token}`}});assert.equal(user.id,"u1");assert.equal(user.isDeveloper,true);assert.equal(user.subscription.features[0],"cv_review");assert.equal(auth.verifyStepUp(user,password),true);assert.equal(auth.verifyStepUp(user,"incorrect-password"),false);
+  assert.equal(auth.authenticate({headers:{cookie:`sl_session=${"bb".repeat(32)}`,"x-is-admin":"true"}}),null);
+  assert.deepEqual(readFileSync(path),before);
+  const mutator=new DatabaseSync(path);mutator.prepare("UPDATE sessions SET admin_id='impersonator'").run();assert.equal(auth.authenticate({headers:{cookie:`sl_session=${token}`}}),null);mutator.prepare("UPDATE sessions SET admin_id=NULL").run();mutator.prepare("UPDATE users SET suspended=1").run();assert.equal(auth.authenticate({headers:{cookie:`sl_session=${token}`}}),null);mutator.close();
+});
+test("expired memberships and passes cannot grant access; abandoned reservations are released once",async t=>{
+  const store=openStore(":memory:");t.after(()=>store.close());
+  assert.throws(()=>eligibleGrant(store,{id:"u",subscription:{expiresAt:now()-1,features:["cv_review"]}},"cv_review"),e=>e.status===402);
+  const grant=grantPass(store,{id:"admin"},{userId:"u",feature:"cv_review",reason:"Test"},"operation-id-0000001");
+  store.run("UPDATE v2_grants SET expires_at=? WHERE id=?",now()-1,grant.id);assert.throws(()=>eligibleGrant(store,{id:"u"},"cv_review"),e=>e.status===402);
+  store.run("UPDATE v2_grants SET expires_at=? WHERE id=?",now()+86400000,grant.id);
+  let finish;const pending=runPremium(store,{id:"u"},"cv_review",{},"operation-id-0000002",()=>new Promise(r=>finish=r));
+  const job=store.get("SELECT id FROM v2_jobs");releaseJob(store,job.id,"Recovery");releaseJob(store,job.id,"Recovery again");
+  assert.equal(store.get("SELECT remaining FROM v2_grants WHERE id=?",grant.id).remaining,1);
+  finish({ok:true});await assert.rejects(pending,e=>e.status===409);assert.equal(store.get("SELECT remaining FROM v2_grants WHERE id=?",grant.id).remaining,1);
+});

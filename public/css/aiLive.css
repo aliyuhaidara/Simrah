@@ -1,0 +1,41 @@
+/* v2.60 Administration → Live AI usage */
+.al { display: grid; gap: 14px; }
+.al .card { padding: 14px; }
+.al-sec { display: grid; gap: 10px; }
+.al-sec h3 { margin: 0; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.al-count { margin-left: auto; margin-right: 4px; font-size: 0.74rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ink, #111) 9%, transparent); }
+.al-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.al-live { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 700; color: #b45309; }
+.al-live i { width: 9px; height: 9px; border-radius: 50%; background: #d97706; }
+.al-live.live { color: #15803d; } .al-live.live i { background: #16a34a; animation: al-beat 1.6s ease-out infinite; }
+@keyframes al-beat { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); } 100% { box-shadow: 0 0 0 9px rgba(22, 163, 74, 0); } }
+@media (prefers-reduced-motion: reduce) { .al-live.live i, .al-pulse { animation: none !important; } }
+.al-wins { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ink, #111) 7%, transparent); }
+.al-wins button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.78rem; font-weight: 600; padding: 6px 11px; border-radius: 999px; cursor: pointer; min-height: 32px; }
+.al-wins button[aria-pressed="true"] { background: var(--card, #fff); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); color: var(--brand, #0e7490); }
+.al-warn { border-left: 4px solid #d97706; padding: 8px 12px; background: color-mix(in srgb, #d97706 10%, transparent); border-radius: 8px; font-size: 0.84rem; }
+.al-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; }
+.al-stat { display: grid; gap: 2px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--ink, #111) 5%, transparent); }
+.al-stat b { font-size: 1.2rem; } .al-stat small { opacity: 0.7; font-size: 0.72rem; }
+.al-stat.bad b { color: #b91c1c; }
+.al-budget { display: grid; gap: 4px; } .al-bar { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink, #111) 10%, transparent); overflow: hidden; }
+.al-bar i { display: block; height: 100%; background: var(--brand, #0e7490); } .al-bar.over i { background: #dc2626; }
+.al-spark { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
+.al-spark i { flex: 1; background: color-mix(in srgb, var(--brand, #0e7490) 70%, transparent); border-radius: 2px 2px 0 0; min-height: 3px; }
+.al-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.al-run, .al-call, .al-task, .al-prow { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--ink, #111) 9%, transparent); }
+.al-list > li:first-child { border-top: 0; }
+.al-main { flex: 1; min-width: 0; display: grid; gap: 1px; } .al-main b { font-size: 0.9rem; overflow-wrap: anywhere; } .al-main small, .al-meta small { font-size: 0.74rem; opacity: 0.72; overflow-wrap: anywhere; }
+.al-meta { flex: none; display: grid; gap: 1px; text-align: right; max-width: 52%; } .al-meta b { font-size: 0.9rem; }
+.al-cost { flex: none; font-size: 0.9rem; }
+.al-pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #7c3aed; animation: al-beat2 1.2s ease-out infinite; }
+@keyframes al-beat2 { 0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.5); } 100% { box-shadow: 0 0 0 9px rgba(124, 58, 237, 0); } }
+.al-since { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.85rem; color: #6d28d9; }
+.al-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; } .al-call.bad .al-dot { background: #dc2626; } .al-call.bad .al-meta b { color: #b91c1c; }
+.al-call { animation: al-in 0.35s ease-out; } @keyframes al-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.al-person { border-top: 1px solid color-mix(in srgb, var(--ink, #111) 9%, transparent); } .al-person:first-child { border-top: 0; }
+.al-prow { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-top: 0; }
+.al-tasks { display: grid; gap: 0; padding: 0 0 10px 12px; margin-left: 4px; border-left: 3px solid color-mix(in srgb, var(--brand, #0e7490) 40%, transparent); }
+.al-tasks .al-task { border-top: 0; padding: 6px 0; }
+.al-empty { margin: 0; font-size: 0.84rem; opacity: 0.7; }
+.al-filter { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.84rem; }

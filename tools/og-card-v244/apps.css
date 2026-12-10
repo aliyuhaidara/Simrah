@@ -1,0 +1,27 @@
+/* v2.44 the apps card: compact tiles, each icon in its app's own colour */
+.apps .f { border-radius: 10px; }
+.apps .f .ic { box-shadow: inset 0 0 0 1px #ffffff33; }
+.apps .f b { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide.apps .side { top: 34px; } .wide.apps .arch { width: 196px; height: 268px; } .wide.apps .badge { width: 120px; margin-top: 14px; }
+.wide.apps .main { top: 24px; left: 270px; right: 24px; gap: 8px; }
+.wide.apps h1 { font-size: 46px; } .wide.apps .sub { font-size: 16.5px; }
+.wide.apps .grid { grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.wide.apps .f { height: 37px; gap: 6px; padding: 4px 6px; } .wide.apps .f .ic { width: 25px; height: 25px; border-radius: 7px; } .wide.apps .f .ic svg { width: 14px; height: 14px; }
+.wide.apps .f b { font-size: 11.6px; }
+.wide.apps .claim { font-size: 15px; padding: 7px 14px; }
+.square.apps .grid { grid-template-columns: repeat(5, 1fr); gap: 9px; margin-top: 70px; }
+.square.apps .f { height: 62px; } .square.apps .f b { font-size: 16px; }
+.square.apps h1 { font-size: 74px; }
+.apps .grid > * { min-width: 0; }
+.wide.apps .main { grid-template-columns: minmax(0, 1fr); }
+.wide.apps .grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.wide.apps .f { height: 44px; } .wide.apps .f b { font-size: 12.4px; }
+.wide.apps .main { gap: 11px; top: 30px; }
+.square.apps .main { grid-template-columns: minmax(0, 1fr); }
+.square.apps .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 118px; }
+.square.apps .f { height: 58px; }
+.wide.apps .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 7px; }
+.wide.apps .f { height: 40px; } .wide.apps .f b { font-size: 13px; }
+.wide.apps .main { gap: 10px; top: 26px; }
+.wide.apps .f { gap: 5px; padding: 4px 5px; } .wide.apps .f b { font-size: 12.4px; letter-spacing: -.012em; }
+.wide.apps .f b { white-space: normal; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

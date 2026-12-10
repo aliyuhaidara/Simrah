@@ -1,0 +1,31 @@
+✔ read-only legacy adapter honours sessions/suspension/impersonation and preserves database bytes (310.532153ms)
+✔ expired memberships and passes cannot grant access; abandoned reservations are released once (20.382004ms)
+✔ invitations are single-use and approval signing enforces identity and order (15.011687ms)
+✔ business image provider uses its own model and meters output without storing the image (26.165149ms)
+✔ existing Meta mode returns through core billing without double counting business spend (7.939746ms)
+✔ precise prices, tax rounding, parsing and invalid values (47.068523ms)
+✔ issue, retry, payment and stock are atomic and owner scoped (35.815896ms)
+✔ brand version checks and inventory import rollback protect concurrent edits (11.328254ms)
+✔ money parses decimals with integer arithmetic and rejects ambiguous/unsafe values (32.200704ms)
+✔ invoice grammar is narrow, rejects ambiguous amounts and requires confirmation (0.645051ms)
+✔ planner produces collision-free windows and reports fixed conflicts and no-space jobs (10.943508ms)
+✔ planner respects every routine window across a dense deterministic workload (4.319463ms)
+✔ quote→invoice→ledger is atomic, owned, append-only and replay-safe (17.077123ms)
+✔ pass use is atomic; successful duplicate requests return their saved result (12.72603ms)
+✔ concurrent consumption never spends one Outcome Pass twice; failures release it (8.080955ms)
+✔ bypass is scoped, expiring, one-use and revocable; production creation fails (27.480952ms)
+✔ price versioning and payment snapshots survive price changes and duplicate delivery (1733.187324ms)
+✔ asset diagnostic measures declared public JS/CSS without following external symlinks (33.769253ms)
+✔ HTTP auth, CSRF, roles, step-up, owner partition and 402 metadata fail closed (154.956654ms)
+✔ offline replay is exactly-once and progress conflicts are visible (47.752787ms)
+✔ webhook observer forwards exact bytes/signature and persists only redacted accepted fields (381.513658ms)
+✔ worker guard leaves private v2 APIs network-only while preserving existing route dispatch (20.430778ms)
+✔ compressed HTML overlay preserves headers and injects only external resources (172.883477ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5914.51445

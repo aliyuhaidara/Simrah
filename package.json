@@ -1,0 +1,15 @@
+{
+  "name": "studyloop",
+  "version": "2.63.5",
+  "private": true,
+  "type": "module",
+  "description": "Learn with Simrah \u2014 existing learning app with a branded business workspace, a Business and an Academic Research environment, Studio, a Practical Hub with real diagrams, the revamped Qur'an and a full hadith library; works offline.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "user": "node tools/studyloop-user.mjs"
+  }
+}

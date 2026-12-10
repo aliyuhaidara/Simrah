@@ -1,0 +1,61 @@
+{
+  "version": "2.1.3",
+  "compatibleBaseline": "2.0.7",
+  "originalHandlerPreservedAs": "src/app.v1.99.14.js",
+  "storedRootWorkerModified": false,
+  "existingPaymentAuthDatabaseModulesReplaced": false,
+  "syntaxChecks": [
+    "public/js/views/welcome.js",
+    "public/js/views/adminSettings.js",
+    "public/js/views/adminDev.js",
+    "public/js/views/business.js",
+    "public/js/views/adminLearner.js",
+    "public/js/main.js",
+    "public/js/profileRules.js",
+    "src/auth.js",
+    "src/engine/profile.js",
+    "src/v2/in-app.mjs",
+    "src/v2/response-layer.mjs",
+    "src/v2/server/http.mjs",
+    "src/v2/server/business.mjs",
+    "src/v2/server/products.mjs"
+  ],
+  "schemaParse": "Passed against SQLite in-memory database",
+  "updateCycleValidation": {
+    "passed": true,
+    "checks": 13,
+    "baseline": "2.1.1",
+    "archive": "2.1.3",
+    "provider": "mocked Paystack provider",
+    "rollback": "passed"
+  },
+  "onboarding": [
+    "business name, industry, model, customers, sales channels and logo required",
+    "phone required",
+    "academic goal, gender, religion, learner strengths, study style and My Path profile version not required"
+  ],
+  "consoleIntegration": [
+    "old v2 admin route redirects to existing Administration",
+    "prices, subscriptions, grants and manual ledger tools embedded in App settings",
+    "developer telemetry and redacted webhook logs embedded in Developer",
+    "legacy cached bootstrap script removes prior console and tab overlay"
+  ],
+  "businessCoverage": [
+    "isolated seven-day trial and existing payment pipeline",
+    "company branded business profile, Today dashboard, persistent bilingual assistant",
+    "multi-member invitations, personal encrypted signatures and approval-order enforcement",
+    "optional separate image AI model with own metering and admin configuration",
+    "administration feature requests, subscription assignment and feature overrides",
+    "fal.ai image generation/editing with server-held key and separate estimated spend",
+    "queued five-second AI video with budget reservation, automatic result polling and owner-only result access"
+  ],
+  "browserVerification": "26 module tests and 13-step cumulative in-app update/rollback fixture passed. Live visual verification and real provider billing check remain pending after installation.",
+  "liveDeploymentPerformed": false,
+  "businessUiRepair": [
+    "Business Profile routes to businessProfile rather than profile data",
+    "business-only notifications, support and sign-out controls",
+    "Brand Studio asset launchers, local logo design and uploaded stationery",
+    "editable and branded Business Plan preview",
+    "Marketing Studio layout and type controls"
+  ]
+}

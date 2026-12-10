@@ -1,0 +1,5 @@
+MediaPipe Tasks Vision 1.2.3 (@mediapipe/tasks-vision), Apache License 2.0, Copyright Google LLC.
+https://github.com/google-ai-edge/mediapipe
+Models (Apache License 2.0, Google): face_detector/blaze_face_short_range (float16, v1) and
+image_segmenter/selfie_segmenter (float16), from https://ai.google.dev/edge/mediapipe/solutions/vision
+Served from this site so they work offline. Unmodified.

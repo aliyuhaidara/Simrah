@@ -1,0 +1,53 @@
+/* v2.50 paper cleaner, send to mail, export formats, student Grow, Skill Hub */
+.rx-tidy { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--primary-soft, #e3f1f9); border: 1px solid var(--primary, #0879b9); }
+.rx-tidy > span svg { width: 20px; height: 20px; color: var(--primary, #0879b9); }
+.rx-tidy b { display: block; }
+.rx-tidy small { display: block; color: var(--muted, #63717d); margin: 2px 0 8px; font-size: 13px; line-height: 1.45; }
+.rx-tidy.ok { background: var(--good-soft, #def5ec); border-color: transparent; }
+.rx-tidy.ok > span svg { color: var(--good, #0f9d6b); }
+.rx-flag { color: #a3112f; font-size: .85em; }
+.lv-aiplan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; padding: 10px 0; border-top: 1px solid var(--border, #dce6ed); }
+.lv-aiplan b { grid-column: 1 / -1; }
+.lv-aiplan label { display: grid; gap: 2px; min-width: 0; }
+.lv-aiplan .btn { grid-column: 1 / -1; justify-content: center; }
+.lv-bonus { display: grid; gap: 6px; }
+.lv-bonus .input { flex: 1 1 90px; min-width: 0; }
+.rs-expbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rs-expbar .btn { flex: 0 1 auto; }
+/* Skill Hub */
+.skh-hero { background: linear-gradient(135deg, #7c2d12, #c2410c 55%, #f59e0b); color: #fff; border-radius: 22px; padding: 18px; display: grid; gap: 8px; margin-bottom: 12px; }
+.skh-hero h1 { margin: 0; font-size: clamp(24px, 6vw, 32px); color: #fff; }
+.skh-hero p { margin: 0; opacity: .92; }
+.skh-hero .input { width: 100%; }
+.skh-chips, .skh-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px 0; }
+.skh-chips::-webkit-scrollbar, .skh-filters::-webkit-scrollbar { display: none; }
+.skh-chips button, .skh-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border, #dce6ed); background: var(--surface, #fff); color: var(--text, #18242e); border-radius: 999px; padding: 7px 13px; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.skh-chips button svg { width: 15px; height: 15px; }
+.skh-chips button.on, .skh-pill.on { background: #062a4a; color: #fff; border-color: #062a4a; }
+.skh-pill.ng.on { background: #0f9d6b; border-color: #0f9d6b; }
+.skh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; }
+.skh-card { background: var(--surface, #fff); border: 1px solid var(--border, #dce6ed); border-radius: 18px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.skh-card-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.skh-card b { overflow-wrap: anywhere; }
+.skh-prov { color: var(--muted, #63717d); }
+.skh-card p { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.skh-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+.skh-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: var(--bg, #f1f5f8); color: var(--muted, #475569); }
+.skh-tag svg { width: 12px; height: 12px; }
+.skh-tag.free { background: var(--good-soft, #def5ec); color: #0b6b49; }
+.skh-tag.audit { background: var(--accent-soft, #fdf0e2); color: #8a4b12; }
+.skh-tag.ng { background: #0f9d6b; color: #fff; }
+.skh-acts { display: flex; gap: 8px; margin-top: 4px; }
+.skh-sec h4 { margin: 14px 0 0; display: flex; flex-direction: column; }
+.skh-sec h4 small { color: var(--muted, #63717d); font-weight: 600; }
+.skh-live { margin-bottom: 90px; }
+
+/* the page never grows wider than the screen: the scrolling chip rows had pushed the grid out */
+.skh { min-width: 0; max-width: 100%; overflow-x: clip; }
+.skh > *, .skh-body, .skh-live, .skh-sec, .skh-card, .skh-grid { min-width: 0; max-width: 100%; }
+.skh-chips, .skh-filters { max-width: 100%; }
+.skh-card p, .skh-card b, .skh-prov { overflow-wrap: anywhere; }
+.skh-acts .btn { flex: 0 1 auto; }
+/* typed text in the Skill Hub search was white on white (it inherited the hero's colour) */
+.skh-hero .input, .skh-hero input[type="search"] { color: #14212c; -webkit-text-fill-color: #14212c; background: #fff; caret-color: #0879b9; }
+.skh-hero .input::placeholder { color: #64748b; -webkit-text-fill-color: #64748b; opacity: 1; }
