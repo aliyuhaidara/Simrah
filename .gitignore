@@ -1,6 +1,7 @@
 node_modules/
 data/
-src/data/
+src/data/curriculum.js
+src/data/institutions.js
 graphify-out/
 *.sqlite
 *.sqlite-*
