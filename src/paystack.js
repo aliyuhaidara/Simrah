@@ -53,6 +53,9 @@ async function call(method, path, body) {
   return data.data;
 }
 
+/** v2.64 for Simrah Next (bills, transfers, passes), which keeps its own records (src/simrahNext.js). */
+export const paystackCall = (method, path, body) => call(method, path, body);
+
 const INTERVALS = { month: { paystack: "monthly", days: 30, word: "monthly" }, year: { paystack: "annually", days: 365, word: "yearly" } };
 const priceFor = (plan, interval) => (interval === "year" ? plan.yearly : plan.price);
 
@@ -400,6 +403,7 @@ export async function handleEvent(event) {
   const d = event?.data || {};
   switch (event?.event) {
     case "charge.success": {
+      if (/^snx_/.test(String(d.reference || ""))) { const { settle } = await import("./simrahNext.js"); return settle(d.reference).catch((e) => ({ ignored: e.message })); } // v2.64 Simrah Next
       const meta = typeof d.metadata === "object" && d.metadata ? d.metadata : {};
       const recorded = db.get("SELECT * FROM payments WHERE reference=?", d.reference);
       const paidAmount = Math.round((d.amount || 0) / 100);

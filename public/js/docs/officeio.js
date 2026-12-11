@@ -194,7 +194,7 @@ export function bookToXlsx(sheets, valueOf) {
     const rows = [...byRow.keys()].sort((a, b) => a - b).map((r) => `<row r="${r}">${byRow.get(r).sort((a, b) => a[0] - b[0]).map(([, ref, raw]) => {
       const st = s.fmt?.[ref]?.b ? ' s="1"' : "";
       if (typeof raw === "string" && raw.startsWith("=")) { const v = valueOf(si, ref); const isNum = typeof v === "number" && Number.isFinite(v); return `<c r="${ref}"${st}${isNum ? "" : ' t="str"'}><f>${xe(raw.slice(1))}</f><v>${xe(isNum ? v : v?.code ?? v ?? "")}</v></c>`; }
-      const t = String(raw).trim(); if (/^-?\d+(\.\d+)?$/.test(t) && !/^0\d/.test(t)) return `<c r="${ref}"${st}><v>${t}</v></c>`;
+      const t = String(raw).trim(); if (/^-?\d+(\.\d+)?$/.test(t) && !/^0\d/.test(t) && !s.fmt?.[ref]?.text) return `<c r="${ref}"${st}><v>${t}</v></c>`;
       return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xe(raw)}</t></is></c>`;
     }).join("")}</row>`).join("");
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${rows}</sheetData></worksheet>`;

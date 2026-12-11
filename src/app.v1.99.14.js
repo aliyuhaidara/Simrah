@@ -1,3 +1,4 @@
+import { nextShortcuts } from "./simrahNext.js";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
@@ -268,6 +269,7 @@ export async function handle(req, res) {
       const manifest = JSON.parse(readFileSync(resolve(publicDir, "manifest.webmanifest"), "utf8"));
       manifest.name = config.appName;
       manifest.short_name = config.shortName;
+      try { nextShortcuts(manifest); } catch { /* v2.64 Simrah Next shortcuts are optional */ }
       return send(res, 200, JSON.stringify(manifest), { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache", ...securityHeaders(req) });
     }
     // v2.48 search engines: robots.txt, sitemap.xml and the public feature and course pages, readable without the app.

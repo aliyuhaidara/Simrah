@@ -36,6 +36,16 @@ function append(el, children) {
 }
 
 const ICONS = {
+  // v2.64
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  flask: "M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7 15h10",
+  wallet: "M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2M16 14h2",
+  receipt: "M5 3v18l2-1.5L9 21l2-1.5L13 21l2-1.5L17 21l2-1.5V3l-2 1.5L15 3l-2 1.5L11 3 9 4.5 7 3zM9 8h6M9 12h6M9 16h4",
+  smile: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+  brain: "M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 1 5 3 3 0 0 0 4 3 3 3 0 0 0 3-2V5a2 2 0 0 0-3-2M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-1 5 3 3 0 0 1-4 3 3 3 0 0 1-3-2",
+  sim: "M7 2h8l4 4v16H7zM10 12h6v6h-6z",
   // v2.51 player icons
   tv: "M3 7h18v12H3zM8 3l4 4 4-4",
   radio: "M4 9h16v11H4zM6 9l12-5M9 14.5a1.5 1.5 0 1 0 0 .01M14 13h4M14 16h4",
@@ -185,6 +195,10 @@ ICONS.pen ??= ICONS.pencil;
 ICONS.calculator ??= ICONS.calc;
 ICONS.grid ??= "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
 ICONS.building = ICONS.building || "M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2";
+// v2.64 Simrah Next
+ICONS.cloud ??= "M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.3 12.5 3.5 3.5 0 0 0 6.5 19z";
+ICONS.info ??= "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20m0-6v-5m0-3h.01";
+ICONS.ticket ??= "M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM13 6v2m0 3v2m0 3v2";
 ICONS.flask ??= "M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 15h9";
 ICONS.edit ??= "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4";
 ICONS.quote ??= "M6 17h3l2-4V7H5v6h3M15 17h3l2-4V7h-6v6h3";

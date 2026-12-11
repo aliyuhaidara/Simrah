@@ -79,6 +79,7 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch-body { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
 .ch-body > .ch-list { min-height: 0; }
 .ch-row, .ch-urow { animation: ch-in .22s ease-out both; }
+.ch-row.ch-still, .ch-urow.ch-still { animation: none; } /* v2.64 a row redrawn while streaming must not fade in again (it flickered) */
 @keyframes ch-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ch-row, .ch-urow, .ch-spark svg, .ch-av.on { animation: none !important; } }
 .ch-urow { align-self: flex-end; display: grid; justify-items: end; gap: 2px; max-width: 85%; }

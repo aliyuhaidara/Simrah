@@ -72,6 +72,20 @@ const TOOLS = {
 };
 const GROUPS = [["Start", ["topics", "question", "objectives", "plan", "proposal", "timeline", "budget"]], ["Read", ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "framework"]], ["Method", ["strategy", "method", "sampling", "instrument", "ethics", "dmp"]], ["Analyse", ["analysis", "results", "discussion"]], ["Write", ["draft", "review", "abstract", "conclusion", "limitations", "rewrite", "humanize", "paraphrase", "critique", "proofread", "refcheck"]], ["Publish and present", ["outline", "keywords", "journal", "cover", "response", "slides", "poster", "grant"]], ["Do it with me", ["defence", "autopilot"]]];
 
+/* v2.64 each tool also sits at the stage of the research where it is needed (Simrah → Tools still lists them all).
+   A link is a page of its own: [label, icon, path, description]. */
+const STAGE_TOOLS = {
+  idea: ["topics", "question", "objectives", "plan", "autopilot"],
+  proposal: ["proposal", "framework", "strategy", "sampling", "ethics", "timeline", "budget"],
+  literature: ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "review", { link: ["Gap Finder", "target", "/research/gaps", "Review papers and find the gap your study fills."] }],
+  data: ["instrument", "sampling", "ethics", "dmp", "method"],
+  analysis: ["analysis", "results", "discussion", { link: ["Research lab", "flask", "/research/lab", "Statistics, sample size and citation tools."] }],
+  writing: ["draft", "abstract", "conclusion", "limitations", "humanize", { link: ["Critique", "eye", "/research/critique", "Examiner-style scores and what to fix first."] }],
+  revision: ["proofread", "rewrite", "paraphrase", "refcheck", "response", { link: ["Plagiarism check", "shield", "/research/plagiarism", "Check your text against papers and your library."] }],
+  done: ["journal", "keywords", "cover", "slides", "poster", "defence", "grant"],
+};
+const STAGE_BLURB = { idea: "Find and sharpen your question.", proposal: "Turn the idea into a plan your supervisor can approve.", literature: "Read, compare and find the gap.", data: "Design your instrument and collect data properly.", analysis: "Analyse your data and report it.", writing: "Write the chapters with Simrah.", revision: "Polish, check and answer feedback.", done: "Publish, present and defend." };
+
 let carry = null; // an item to open in the editor after the screen changes tab
 export async function researchProject({ main, setTitle, params, onCleanup }) {
   main.className = "main rs-main";
@@ -90,7 +104,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const docs = () => allDocs().filter(inPaper);
   const resources = () => allDocs().filter((i) => !inPaper(i));
   const paperItems = () => items.filter((i) => !(i.kind === "section" || i.kind === "draft") || inPaper(i));
-  let tab = ["plan", "library", "write", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = "chat", chat = []; carry = null;
+  let tab = ["plan", "library", "write", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = new URLSearchParams(location.search).get("tools") ? "tools" : "chat", chat = []; carry = null;
   const toTab = (t, ed = null) => { carry = ed; go(t === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${t}`); };
   try { chat = JSON.parse(localStorage.getItem(`rs-chat-${proj.id}`) || "[]"); } catch { chat = []; }
   const saveChat = () => { try { localStorage.setItem(`rs-chat-${proj.id}`, JSON.stringify(chat.filter((m) => !m.err).slice(-40))); } catch { /* private mode */ } };
@@ -117,7 +131,9 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     return h("header", { class: "rs-proj-top" },
       crumbs,
       h("div", { class: "rs-proj-id" }, h("h1", { class: "rs-proj-title" }, proj.title),
-        h("button", { class: "rs-stage-chip", type: "button", onclick: stageSheet }, `${STAGES[si]?.[1] || proj.stage} · step ${si + 1} of ${STAGES.length}`, icon("next"))),
+        h("button", { class: "rs-stepper", type: "button", onclick: stageSheet, "aria-label": `Stage ${si + 1} of ${STAGES.length}: ${STAGES[si]?.[1] || proj.stage}. Change stage` },
+          h("span", { class: "rs-stepper-bar", "aria-hidden": "true" }, ...STAGES.map((_, i) => h("i", { class: i < si ? "done" : i === si ? "on" : "" }))),
+          h("span", { class: "rs-stepper-t" }, h("b", null, STAGES[si]?.[1] || proj.stage), ` · step ${si + 1} of ${STAGES.length}`, icon("next")))),
       h("div", { class: "rs-proj-btns" },
         h("button", { class: "rs-pill-btn", type: "button", onclick: exportSheet }, icon("download"), "Export"),
         h("button", { class: "rs-icon-btn", type: "button", "aria-label": "Project settings", onclick: settingsSheet }, icon("edit"))));
@@ -220,7 +236,23 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const HUE = { humanize: 3, proofread: 3, outline: 1, keywords: 4, cover: 4, response: 4, question: 1, plan: 1, strategy: 1, evidence: 1, deepsearch: 2, matrix: 2, claimcheck: 2, draft: 3, review: 3, method: 3, abstract: 3, rewrite: 3, critique: 3, instrument: 4, analysis: 4, journal: 4, defence: 4, autopilot: 4,
     topics: 1, objectives: 1, proposal: 1, timeline: 1, budget: 1, summarise: 2, framework: 2, sampling: 3, ethics: 3, dmp: 3, results: 4, discussion: 4, conclusion: 3, limitations: 3, paraphrase: 3, refcheck: 3, slides: 4, poster: 4, grant: 4 };
   const toolTile = (task, preset) => { const t = TOOLS[task]; return h("button", { type: "button", class: `rx-tile hue${HUE[task] || 1}`, onclick: () => compose(task, preset) }, h("span", { class: "rx-tile-ic" }, icon(t.ic)), h("b", null, t.label), h("small", null, t.desc)); };
-  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.map((k) => toolTile(k)));
+  const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
+  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
+  /** v2.64 the tools for one stage, with the other stages one tap away (the project's stage is not changed). */
+  function stageTools() {
+    let at = STAGE_TOOLS[proj.stage] ? proj.stage : "idea";
+    const box = h("section", { class: "rs-stagetools" });
+    const paint = () => {
+      const label = STAGES.find(([k]) => k === at)?.[1] || at;
+      box.replaceChildren(
+        h("div", { class: "rs-st-head" }, h("h4", null, at === proj.stage ? `Tools for your ${label.toLowerCase()} stage` : `Tools for the ${label.toLowerCase()} stage`), h("small", null, STAGE_BLURB[at] || "")),
+        h("div", { class: "rs-st-chips", role: "tablist", "aria-label": "Stages" }, ...STAGES.map(([k, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === at), class: (k === at ? "on" : "") + (k === proj.stage ? " cur" : ""), onclick: () => { at = k; paint(); } }, l))),
+        toolGrid(STAGE_TOOLS[at] || []),
+        h("a", { class: "rs-st-all", href: `/research/p/${proj.id}/simrah?tools=1`, "data-link": "" }, icon("grid"), "All research tools"));
+    };
+    paint();
+    return box;
+  }
   const toolRow = (task, preset) => { const t = TOOLS[task]; return h("button", { type: "button", class: "rs-act-row2", onclick: () => compose(task, preset) }, h("span", { class: "rs-act-ic" }, icon(t.ic)), h("span", { class: "rs-act-t" }, h("b", null, t.label), h("small", null, t.desc)), h("span", { class: "rs-go" }, icon("next"))); };
 
   /* ---------- Plan ---------- */
@@ -242,14 +274,17 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       : !docs().length ? ["Start writing", "Open the editor or let Simrah draft the first section.", () => toTab("write"), "pen"]
       : ["Ask Simrah to critique your work", "Get an examiner-style read of what you have so far.", () => toTab("simrah"), "eye"];
     const me = log.filter((l) => l.actor !== "simrah").length, sm = log.filter((l) => l.actor === "simrah").length, tot = Math.max(1, me + sm);
-    content.replaceChildren(h("div", { class: "rs-stack" }, q,
-      h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
-      h("div", { class: "rs-stats" }, [["Sources", sources().length], ["Sections", docs().length], ["Words", words(docs().map((d) => d.body).join(" "))]].map(([l, v]) => h("div", { class: "rs-stat" }, h("b", null, v.toLocaleString("en-NG")), h("span", null, l)))),
-      h("h4", null, "Let Simrah do the heavy lifting"), toolGrid(["plan", "strategy", "autopilot"]),
-      h("h4", null, "Who did what"),
-      h("div", { class: "rs-contrib" }, h("div", { class: "rs-bar" }, h("i", { style: { width: `${Math.round((me / tot) * 100)}%` } })), h("div", { class: "rs-bar-l" }, h("span", null, `You · ${me}`), h("span", null, `Simrah · ${sm}`)),
-        h("p", { class: "small muted" }, "Every step is logged so your AI-use declaration is honest. It is added when you export.")),
-      notesBlock()));
+    // v2.64 on a computer the plan is two columns: the work on the left, the numbers and notes on the right
+    content.replaceChildren(h("div", { class: "rs-plan-grid" },
+      h("div", { class: "rs-stack rs-plan-main" }, q,
+        h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
+        stageTools()),
+      h("aside", { class: "rs-stack rs-plan-side" },
+        h("div", { class: "rs-stats" }, [["Sources", sources().length, "library"], ["Sections", docs().length, "write"], ["Words", words(docs().map((d) => d.body).join(" ")), "write"]].map(([l, v, t]) => h("button", { type: "button", class: "rs-stat", onclick: () => toTab(t) }, h("b", null, v.toLocaleString("en-NG")), h("span", null, l)))),
+        notesBlock(),
+        h("details", { class: "rs-contrib-box" }, h("summary", null, icon("users"), `Who did what · You ${me} · Simrah ${sm}`),
+          h("div", { class: "rs-contrib" }, h("div", { class: "rs-bar" }, h("i", { style: { width: `${Math.round((me / tot) * 100)}%` } })), h("div", { class: "rs-bar-l" }, h("span", null, `You · ${me}`), h("span", null, `Simrah · ${sm}`)),
+            h("p", { class: "small muted" }, "Every step is logged so your AI-use declaration is honest. It is added when you export."))))));
   }
   /* v2.60 notes, section by section: one card for each place (a section of the paper, a tool, or general notes), in paper
      order. Simrah's notes from before are folded into one per place by "Tidy my notes", never losing what is written. */
@@ -262,10 +297,15 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const order = (it) => { const slot = dat(it).slot; const pi = PAPER_SLOTS.findIndex(([id]) => id === slot); return pi >= 0 ? pi : slot === "general" || !slot ? 99 : 50; };
     const sorted = notes.slice().sort((a, b) => order(a) - order(b) || String(a.created_at).localeCompare(String(b.created_at)));
     const keys = notes.filter((n) => n.author !== "learner").map(placeOf);
-    const messy = keys.some((k) => !k) || new Set(keys).size < keys.length;
+    // v2.64 also offered when a note still carries chat ("Sure! Here's…", "Let me know…")
+    const chatty = notes.some((n) => n.author !== "learner" && (/^\s*(sure|certainly|of course|absolutely|here(?:'s| is| are))\b/i.test(n.body || "") || /(let me know|i hope this helps|would you like me to)[^\n]*\s*$/i.test(n.body || "")));
+    const messy = chatty || keys.some((k) => !k) || new Set(keys).size < keys.length;
+    const group = (it) => { const k = placeOf(it), slot = dat(it).slot; return it.author === "learner" && !k ? "mine" : PAPER_SLOTS.some(([id]) => id === slot) ? "paper" : k.startsWith("t:") ? "tools" : "general"; };
+    const GROUP = [["paper", "Your paper, section by section"], ["tools", "From Simrah's tools"], ["general", "General notes"], ["mine", "Your own notes"]];
     const tidy = messy ? h("button", { type: "button", class: "rs-next rs-tidy", onclick: async (e) => { const b = e.currentTarget; if (!(await confirmDialog("Tidy my notes?", "Simrah’s notes are brought to one note for each section, with repeated text left out. Everything written in them is kept. Your own notes are not touched."))) return; b.disabled = true; try { const r = await api.post(`/api/research/projects/${proj.id}/notes/tidy`, {}); items = r.items; toast(r.removed ? `Tidied: ${r.removed} overlapping note${r.removed === 1 ? "" : "s"} folded in.` : "Notes are now one for each section."); draw(); } catch (er) { toast(er.message); b.disabled = false; } } },
       h("span", { class: "rs-act-ic on" }, icon("check")), h("span", { class: "rs-act-t" }, h("b", null, "Tidy my notes"), h("small", null, "Some notes overlap. Bring them to one note for each section."))) : null;
-    return h("div", { class: "rs-stack" }, h("h4", null, "Notes, section by section"), tidy, ...sorted.map(noteCard));
+    return h("section", { class: "rs-stack rs-notes" }, h("h4", null, `Notes · ${notes.length}`), tidy,
+      ...GROUP.flatMap(([g, label]) => { const list = sorted.filter((n) => group(n) === g); return list.length ? [h("h5", { class: "rs-notes-g" }, label), ...list.map(noteCard)] : []; }));
   }
   function noteCard(it) {
     const open = () => sheet(it.title || "Note", (close) => {
@@ -275,7 +315,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       del.addEventListener("click", async () => { try { await api.delete(`/api/research/items/${it.id}`); items = items.filter((x) => x.id !== it.id); close(); draw(); } catch (e) { toast(e.message); } });
       return h("div", { class: "stack" }, mdEl(it.body || ""), h("div", { class: "rs-acts-row" }, move, del));
     });
-    return h("button", { type: "button", class: "rs-note", onclick: open }, h("b", null, it.title || "Note"), h("small", null, `${placeLabel(it)} · ${WHO[it.author] || "You"} · ${ago(it.updated_at || it.created_at)}`), h("p", null, clip(String(it.body || "").replace(/^\*\*.*\*\*\s*/, "").replace(/[#*_>-]/g, ""), 110)));
+    return h("button", { type: "button", class: "rs-note", onclick: open }, h("b", null, it.title || "Note"), h("small", null, `${placeLabel(it)} · ${WHO[it.author] || "You"} · ${ago(it.updated_at || it.created_at)}`), h("p", null, clip(plainPreview(it.body), 120)));
   }
 
   /* ---------- v2.30 Ask your library: questions answered from the papers themselves ---------- */

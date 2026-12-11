@@ -116,6 +116,8 @@ export function startReminderTimer() {
   const tick = () => {
     runReminders().catch((e) => console.error("[reminders]", e));
     runBroadcasts().catch((e) => console.error("[broadcasts]", e));
+    // v2.64 Simrah Next routines, on this same tick (one indexed query when nothing is due; no timer of their own).
+    import("./simrahNext.js").then((m) => m.runRoutines()).catch((e) => console.error("[routines]", e));
     // v1.24.1: the gold and silver prices for Zakat, refreshed every six hours (and at most every half hour after a failure).
     import("./deenPrices.js").then((m) => m.refreshPrices()).catch((e) => console.error("[prices]", e));
     // v1.30: the dollar rate for AI spending, every six hours.

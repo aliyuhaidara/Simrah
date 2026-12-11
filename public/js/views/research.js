@@ -20,14 +20,29 @@ export function ago(at) {
 const ring = (pct, cls = "") => h("span", { class: "rx-ring " + cls, style: { "--p": String(pct) }, role: "img", "aria-label": `${pct}% through the research journey` }, h("b", null, `${pct}%`));
 const num = (n) => Number(n || 0).toLocaleString("en-NG");
 
-/** The new-project sheet, shared by Home, Projects and Discover. */
-export function newProjectSheet(after) {
+/** The new-project sheet, shared by Home, Projects and Discover.
+ *  v2.64 one question, not two: the topic from the research profile is filled in (when no project uses it yet), the
+ *  working title is suggested from it and only needs a change if the researcher wants one, and the field comes from the
+ *  profile (with "change" for another). The approved proposal is under "More options". */
+export function newProjectSheet(after, { proposal: openProposal = false } = {}) {
   const p = state.user?.profile || {};
   return sheet("New research project", (close) => {
-    const title = h("input", { class: "input", placeholder: "Project title", maxlength: 200, "aria-label": "Project title" });
-    const question = h("textarea", { class: "input", rows: 4, placeholder: "Research question or idea (you can write it later). Write it in your own words, as long as you need: Simrah will refine it.", maxlength: 3000, "aria-label": "Research question" });
+    const topic = h("textarea", { class: "input rx3-topic", rows: 4, maxlength: 3000, placeholder: "What is your research about? Your topic, question or idea, in your own words. Simrah will sharpen it.", "aria-label": "What is your research about?" });
+    const from = h("small", { class: "rx3-from", hidden: true }, icon("check"), " From your research profile. Change it if this project is about something else.");
+    const title = h("input", { class: "input", placeholder: "Working title (suggested from your topic)", maxlength: 200, "aria-label": "Working title" });
+    let titleTouched = false;
+    title.addEventListener("input", () => { titleTouched = !!title.value.trim(); });
+    let titleFrom = null;
+    const suggest = async () => { if (titleTouched) return; titleFrom ||= (await import("../research/titles.js")).titleFromTopic; title.value = titleFrom(topic.value); };
+    topic.addEventListener("input", suggest);
+    // the profile's topic, unless a project already has it
+    if (p.researchTopic) api.get("/api/research/projects").then((r) => {
+      const list = r.projects || r || [], used = (Array.isArray(list) ? list : []).some((x) => String(x.question || "").trim() === String(p.researchTopic).trim());
+      if (!used && !topic.value) { topic.value = p.researchTopic; from.hidden = false; suggest(); }
+    }).catch(() => {});
     const fieldPick = groupedPicker(h, FIELD_GROUPS, p.researchField || "", { label: "Field of research", otherLabel: "Other (type my field)", placeholder: "Your field" });
-    const field = { get value() { return fieldPick.value(); } };
+    const fieldWrap = h("div", { hidden: !!p.researchField }, fieldPick.el);
+    const fieldLine = p.researchField ? h("p", { class: "rx3-field" }, icon("microscope"), ` Field: ${p.researchField} `, h("button", { type: "button", class: "btn ghost small", onclick: (e) => { fieldWrap.hidden = false; e.currentTarget.parentElement.remove(); } }, "Change")) : null;
     let kind = "research";
     const venue = h("input", { class: "input", placeholder: "Target journal or outlet (optional)", maxlength: 160, "aria-label": "Target journal or outlet" });
     const kinds = h("div", { class: "rx-kinds", role: "group", "aria-label": "What are you writing?" });
@@ -37,16 +52,22 @@ export function newProjectSheet(after) {
     const prop = proposalPicker(); // v2.43 optional: the approved proposal becomes the foundation
     const create = h("button", { class: "btn big", type: "button" }, icon("plus"), "Create project");
     create.addEventListener("click", async () => {
+      if (!titleTouched && !title.value.trim()) await suggest();
       if (!title.value.trim() && prop.file()) title.value = prop.file().name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ");
-      if (!title.value.trim()) return toast("Add a project title.");
+      if (!title.value.trim() && !topic.value.trim()) return toast("Write what your research is about (a few words are enough).");
       create.disabled = true;
       try {
-        const proj = await api.post("/api/research/projects", { title: title.value.trim(), question: question.value.trim(), field: field.value.trim(), level: p.researchLevel || "", mode: p.researchMode || "coauthor", stage: "idea", meta: { kind, ...(venue.value.trim() ? { venue: venue.value.trim() } : {}) } });
+        const proj = await api.post("/api/research/projects", { title: title.value.trim() || "Untitled project", question: topic.value.trim(), field: fieldPick.value().trim() || p.researchField || "", level: p.researchLevel || "", mode: p.researchMode || "coauthor", stage: "idea", meta: { kind, ...(venue.value.trim() ? { venue: venue.value.trim() } : {}) } });
         if (prop.file()) { try { await sendProposal(proj.id, prop.file(), { analyse: prop.analyse() }); } catch (e) { toast(`Project created. The proposal couldn't be read: ${e.message}`); } }
         close(); if (after) after(proj); else go(`/research/p/${proj.id}`);
       } catch (e) { toast(e.message); create.disabled = false; }
     });
-    return h("div", { class: "stack" }, h("p", { class: "rx-hint" }, "What are you writing?"), kinds, title, question, fieldPick.el, venue, prop.el, create);
+    return h("div", { class: "stack" }, h("p", { class: "rx-hint" }, "What are you writing?"), kinds,
+      h("label", { class: "field" }, h("span", null, "What is your research about?"), topic, from),
+      h("label", { class: "field" }, h("span", null, "Working title"), title),
+      fieldLine, fieldWrap, venue,
+      h("details", { class: "rx3-moreopts", open: openProposal }, h("summary", null, "Have an approved proposal? Add it here"), prop.el),
+      create);
   });
 }
 
@@ -122,28 +143,57 @@ export async function researchHome({ main, setTitle }) {
       h("a", { href: "/research/setup?edit=1", "data-link": "" }, icon("edit"), "Research profile"))));
 }
 
+/* v2.64 Projects, rebuilt: your projects come first (they were at the bottom, under five "ways in"), each card shows
+   where it is on the journey and opens where you left off; one New project button, with the other ways to start
+   (upload a draft, an approved proposal) in its menu; Discover and the Lab are a slim row at the end. Cards sit in a
+   grid on a computer. */
 export async function researchProjects({ main, setTitle }) {
   setTitle("Projects");
   main.className = "main rs-main";
   let data;
   try { data = await api.get("/api/research/home"); }
   catch (e) { main.replaceChildren(h("div", { class: "rs-empty" }, icon("flask"), h("b", null, "Projects are unavailable"), h("span", null, e.message))); return; }
-  const all = data.projects || []; let filter = "all", q = "";
-  const search = h("input", { class: "rx-search", type: "search", placeholder: "Search projects", "aria-label": "Search projects" });
+  const all = data.projects || []; let filter = "all", q = "", sort = "recent";
+  const search = h("input", { class: "rx-search", type: "search", placeholder: "Search your projects", "aria-label": "Search projects" });
   const chips = h("div", { class: "rx-chips", role: "group", "aria-label": "Filter" });
-  const list = h("div", { class: "rx-cards" });
+  const list = h("div", { class: "rx3-grid" });
+  const steps = (p) => { const i = Math.max(0, STAGE_ORDER.indexOf(p.stage)); return h("span", { class: "rx3-steps", "aria-hidden": "true" }, ...STAGE_ORDER.map((_, k) => h("i", { class: k < i || p.stage === "done" ? "done" : k === i ? "on" : "" }))); };
+  const card = (x) => {
+    const base = `/research/p/${x.id}`;
+    const resume = !x.question ? base : !x.sources ? `${base}/library` : `${base}/write`;
+    return h("article", { class: "rx3-card" },
+      h("a", { class: "rx3-main", href: base, "data-link": "" },
+        h("div", { class: "rx3-top" }, h("span", { class: "rx-stage-tag lt" }, STAGE_LABELS[x.stage] || x.stage), h("small", null, ago(x.updated_at))),
+        h("b", { class: "rx3-title" }, x.title),
+        x.question ? h("p", { class: "rx3-q" }, x.question) : h("p", { class: "rx3-q muted" }, "No research question yet."),
+        steps(x),
+        h("div", { class: "rx3-meta" }, h("span", null, icon("book"), `${num(x.sources)} source${x.sources === 1 ? "" : "s"}`), h("span", null, icon("pencil"), `${num(x.words)} words`), x.field ? h("span", null, x.field) : null)),
+      h("div", { class: "rx3-acts" },
+        h("a", { class: "rx3-go", href: resume, "data-link": "" }, x.stage === "done" ? "Open" : "Continue", icon("next")),
+        h("a", { class: "rx3-ask", href: `${base}/simrah`, "data-link": "", "aria-label": `Ask Simrah about ${x.title}` }, icon("sparkle"), "Ask Simrah")));
+  };
   const draw = () => {
-    chips.replaceChildren(...[["all", "All"], ["active", "In progress"], ["done", "Completed"]].map(([k, l]) => h("button", { type: "button", class: filter === k ? "on" : "", "aria-pressed": String(filter === k), onclick: () => { filter = k; draw(); } }, l)));
-    const rows = all.filter((x) => (filter === "all" || (filter === "done") === (x.stage === "done")) && (!q || (x.title + " " + x.question + " " + x.field).toLowerCase().includes(q)));
-    list.replaceChildren(...(rows.length ? rows.map((x) => h("a", { class: "rx-card", href: `/research/p/${x.id}`, "data-link": "" },
-      h("div", { class: "rx-card-top" }, ring(progressOf(x), "sm"), h("span", { class: "rx-card-t" }, h("b", null, x.title), h("small", null, x.field || "No field set"))),
-      x.question ? h("p", null, clip(x.question, 130)) : null,
-      h("div", { class: "rx-card-foot" }, h("span", { class: "rx-stage-tag lt" }, STAGE_LABELS[x.stage] || x.stage), h("span", null, `${num(x.sources)} source${x.sources === 1 ? "" : "s"} · ${num(x.words)} words`), h("span", null, ago(x.updated_at))))) :
-      [h("div", { class: "rx-none" }, icon("book"), h("b", null, all.length ? "Nothing matches" : "No projects yet"), h("span", null, all.length ? "Try a different search or filter." : "Start one and Simrah will work on it with you."))]));
+    const n = { all: all.length, active: all.filter((x) => x.stage !== "done").length, done: all.filter((x) => x.stage === "done").length };
+    chips.replaceChildren(...[["all", "All"], ["active", "In progress"], ["done", "Completed"]].map(([k, l]) => h("button", { type: "button", class: filter === k ? "on" : "", "aria-pressed": String(filter === k), onclick: () => { filter = k; draw(); } }, l, h("i", null, String(n[k])))),
+      h("select", { class: "rx3-sort", "aria-label": "Sort", onchange: (e) => { sort = e.target.value; draw(); } }, [["recent", "Recently updated"], ["progress", "Furthest along"], ["title", "A to Z"]].map(([v, l]) => h("option", { value: v, selected: sort === v }, l))));
+    const rows = all.filter((x) => (filter === "all" || (filter === "done") === (x.stage === "done")) && (!q || `${x.title} ${x.question} ${x.field}`.toLowerCase().includes(q)))
+      .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title) : sort === "progress" ? STAGE_ORDER.indexOf(b.stage) - STAGE_ORDER.indexOf(a.stage) : String(b.updated_at).localeCompare(String(a.updated_at)));
+    list.replaceChildren(...(rows.length ? rows.map(card) : [h("div", { class: "rx-none" }, icon("book"), h("b", null, all.length ? "Nothing matches" : "No projects yet"), h("span", null, all.length ? "Try a different search or filter." : "Start one: Simrah uses the topic from your research profile, so there is nothing to type twice."), all.length ? null : newBtn("rx-btn gold"))]));
   };
   search.addEventListener("input", () => { q = search.value.trim().toLowerCase(); draw(); });
-  const add = h("button", { class: "rx-add", type: "button" }, icon("plus"), "New");
-  add.addEventListener("click", () => newProjectSheet());
+  function newBtn(cls = "rx3-new") { const b = h("button", { class: cls, type: "button" }, icon("plus"), "New project"); b.addEventListener("click", () => newProjectSheet()); return b; }
+  const more = h("button", { class: "rx3-more", type: "button", "aria-label": "Other ways to start a project", "aria-haspopup": "true" }, icon("more"));
+  more.addEventListener("click", () => sheet("Start a project", (close) => h("div", { class: "stack" },
+    ...[["plus", "New project", "From your topic or a new idea", () => newProjectSheet()], ["upload", "Upload a draft", "Continue a thesis or paper you already started (Word or PDF)", async () => { const { importDraftSheet } = await import("../research/importDraft.js"); importDraftSheet(); }], ["file", "Approved proposal", "Simrah builds the foundation from your proposal", () => newProjectSheet(null, { proposal: true })]]
+      .map(([ic, t, sub, fn]) => h("button", { type: "button", class: "rs-exp", onclick: () => { close(); fn(); } }, h("span", { class: "rs-act-ic" }, icon(ic)), h("span", { class: "rs-act-t" }, h("b", null, t), h("small", null, sub)))))));
   draw();
-  main.replaceChildren(h("div", { class: "rx-page" }, h("header", { class: "rx-ph" }, h("div", null, h("h1", null, "Projects"), h("p", null, `${all.length} project${all.length === 1 ? "" : "s"}`)), add), search, chips, list));
+  main.replaceChildren(h("div", { class: "rx-page rx3" },
+    h("header", { class: "rx3-head" }, h("div", null, h("h1", null, "Projects"), h("p", null, all.length ? `${all.length} project${all.length === 1 ? "" : "s"} · ${all.filter((x) => x.stage !== "done").length} in progress` : "Theses, journal articles and publications")), h("div", { class: "rx3-head-acts" }, newBtn(), more)),
+    all.length > 2 ? h("div", { class: "rx3-tools" }, search, chips) : null,
+    list,
+    h("nav", { class: "rx3-also", "aria-label": "More research places" },
+      h("a", { href: "/research/discover", "data-link": "" }, icon("search"), "Discover papers"),
+      h("a", { href: "/research/gaps", "data-link": "" }, icon("target"), "Gap Finder"),
+      h("a", { href: "/research/lab", "data-link": "" }, icon("flask"), "Research lab"),
+      h("a", { href: "/research/more", "data-link": "" }, icon("grid"), "All tools"))));
 }

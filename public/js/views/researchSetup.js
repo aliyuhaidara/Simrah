@@ -144,6 +144,17 @@ export async function researchSetup({ main, setTitle, query }) {
         const still = state.user?.profileMissing?.length ? state.user.profileMissing : missingProfile(state.user?.profile || profile);
         if (still.length) { nextBtn.disabled = false; return toast(`Still needed: ${still.map((m) => m.label || m.key || m).join(", ")}.`); }
         toast(editing ? "Research profile saved." : "Welcome to your research environment!");
+        // v2.64 the topic written here becomes the first project, so it is never asked for again under Projects
+        if (!editing && String(vals.researchTopic || "").trim()) {
+          try {
+            const list = await api.get("/api/research/projects"), have = list.projects || list || [];
+            if (Array.isArray(have) && !have.length) {
+              const { titleFromTopic } = await import("../research/titles.js");
+              const proj = await api.post("/api/research/projects", { title: titleFromTopic(vals.researchTopic) || "My research", question: String(vals.researchTopic).trim(), field: vals.researchField || "", level: vals.researchLevel || "", mode: vals.researchMode || "coauthor", stage: "idea", meta: { kind: "research", fromProfile: true } });
+              return go(`/research/p/${proj.id}`, { replace: true });
+            }
+          } catch { /* the home page still offers a new project */ }
+        }
         go(editing ? "/research" : "/research", { replace: true });
       } catch (e) { nextBtn.disabled = false; toast(e.message); }
     });

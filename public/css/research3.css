@@ -1,0 +1,105 @@
+/* v2.64 Research makeover: Projects first, a stage stepper, the tools of each stage, a two-column Plan on desktop. */
+
+/* ---------- Projects page ---------- */
+.rx3 { max-width: 1180px; margin: 0 auto; padding: 18px 16px 96px; display: flex; flex-direction: column; gap: 16px; }
+.rx3-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rx3-head h1 { margin: 0; font-family: var(--serif, inherit); font-size: clamp(1.5rem, 3.2vw, 2.1rem); letter-spacing: -.01em; color: var(--ink, var(--fg)); }
+.rx3-head p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.rx3-head-acts { display: flex; gap: 8px; align-items: center; }
+.rx3-new { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; cursor: pointer; font-weight: 700; background: var(--ink, #10302c); color: #fff; box-shadow: 0 6px 18px rgba(16, 48, 44, .18); }
+.rx3-new:hover { filter: brightness(1.08); }
+.rx3-more { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; display: grid; place-items: center; }
+.rx3-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rx3-tools .rx-search { flex: 1 1 260px; min-height: 44px; }
+.rx3-tools .rx-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rx3-tools .rx-chips button i { font-style: normal; margin-left: 6px; font-size: .75em; opacity: .7; }
+.rx3-sort { min-height: 38px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); padding: 0 12px; }
+
+.rx3-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.rx3-card { display: flex; flex-direction: column; border-radius: 18px; background: var(--card); border: 1px solid var(--border); overflow: hidden; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.rx3-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0, 0, 0, .08); border-color: color-mix(in srgb, var(--teal, #0f766e) 40%, var(--border)); }
+.rx3-main { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 12px; color: inherit; text-decoration: none; flex: 1; }
+.rx3-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rx3-top small { color: var(--muted); font-size: .75rem; }
+.rx3-title { font-size: 1.05rem; line-height: 1.3; color: var(--ink, var(--fg)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rx3-q { margin: 0; color: var(--fg); opacity: .8; font-size: .88rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rx3-q.muted { color: var(--muted); font-style: italic; }
+.rx3-steps, .rs-stepper-bar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 4px; }
+.rx3-steps i, .rs-stepper-bar i { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.rx3-steps i.done, .rs-stepper-bar i.done { background: var(--teal, #0f766e); }
+.rx3-steps i.on, .rs-stepper-bar i.on { background: var(--gold, #d4a017); }
+.rx3-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: .78rem; }
+.rx3-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.rx3-meta svg { width: 14px; height: 14px; }
+.rx3-acts { display: flex; border-top: 1px solid var(--border); }
+.rx3-acts a { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 46px; font-weight: 600; font-size: .88rem; text-decoration: none; color: var(--fg); }
+.rx3-acts a + a { border-left: 1px solid var(--border); }
+.rx3-go { color: var(--teal, #0f766e) !important; }
+.rx3-acts a:hover { background: color-mix(in srgb, var(--teal, #0f766e) 7%, transparent); }
+.rx3-acts svg { width: 16px; height: 16px; }
+.rx3 .rx-none { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 40px 16px; border: 1.5px dashed var(--border); border-radius: 18px; color: var(--muted); }
+.rx3 .rx-none b { color: var(--fg); font-size: 1.05rem; }
+.rx3-also { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.rx3-also a { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface, var(--card)); border: 1px solid var(--border); color: var(--fg); text-decoration: none; font-weight: 600; font-size: .88rem; }
+.rx3-also a:hover { border-color: var(--teal, #0f766e); }
+.rx3-also svg { width: 18px; height: 18px; color: var(--teal, #0f766e); }
+
+/* New-project sheet */
+.rx3-topic { min-height: 96px; resize: vertical; }
+.rx3-from { display: flex; align-items: center; gap: 4px; color: var(--teal, #0f766e); font-size: .78rem; margin-top: 4px; }
+.rx3-from svg { width: 14px; height: 14px; }
+.rx3-field { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; color: var(--muted); font-size: .88rem; }
+.rx3-field svg { width: 16px; height: 16px; }
+.rx3-moreopts { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
+.rx3-moreopts summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.rx3-moreopts[open] summary { margin-bottom: 10px; }
+
+/* ---------- Project workspace ---------- */
+.rs-stepper { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 420px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; text-align: left; }
+.rs-stepper:hover { border-color: var(--teal, #0f766e); }
+.rs-stepper-bar { margin: 0; }
+.rs-stepper-t { display: flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--muted); }
+.rs-stepper-t b { color: var(--fg); }
+.rs-stepper-t svg { width: 14px; height: 14px; margin-left: auto; }
+
+.rs-stagetools { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); }
+.rs-st-head h4 { margin: 0; font-size: 1rem; }
+.rs-st-head small { color: var(--muted); font-size: .82rem; }
+.rs-st-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.rs-st-chips::-webkit-scrollbar { display: none; }
+.rs-st-chips button { flex: none; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.rs-st-chips button.cur { border-color: var(--gold, #d4a017); }
+.rs-st-chips button.on { background: var(--ink, #10302c); color: #fff; border-color: transparent; }
+.rs-st-all { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-weight: 600; font-size: .85rem; color: var(--teal, #0f766e); text-decoration: none; }
+.rs-st-all svg { width: 16px; height: 16px; }
+
+.rs-plan-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+.rs-plan-main, .rs-plan-side { min-width: 0; }
+@media (min-width: 1000px) {
+  .rs-plan-grid { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 22px; }
+  .rs-plan-side { position: sticky; top: 12px; }
+}
+button.rs-stat { cursor: pointer; font: inherit; color: inherit; transition: border-color .15s; }
+button.rs-stat:hover { border-color: var(--teal, #0f766e); }
+.rs-notes-g { margin: 10px 0 4px; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rs-notes-g:first-child { margin-top: 0; }
+.rs-contrib-box { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; background: var(--card); }
+.rs-contrib-box summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.rs-contrib-box[open] summary { margin-bottom: 8px; }
+
+@media (max-width: 600px) {
+  .rx3 { padding: 12px 12px 96px; gap: 12px; }
+  .rx3-head { align-items: center; }
+  .rx3-grid { grid-template-columns: 1fr; gap: 10px; }
+  .rx3-main { padding: 14px 14px 10px; }
+  .rx3-also { grid-template-columns: 1fr 1fr; }
+  .rs-stepper { max-width: none; }
+  .rs-stagetools { padding: 14px; border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .rx3-card, .rx3-card:hover { transition: none; transform: none; } }
+
+/* v2.64 the desktop sidebar: the "Simrah Research" title sat on top of the first link (Home); now it sits above the links. */
+@media (min-width: 1000px) {
+  .bw.rw nav.bw-nav.rw-tray::before { position: static; display: block; padding: 20px 12px 16px; flex: none; }
+}
+.rx3-tools .rx-chips .rx3-sort { flex: none; width: auto; min-width: 0; margin-left: auto; }

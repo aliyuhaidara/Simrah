@@ -1,0 +1,109 @@
+/* v2.64 Simrah Next: rich cards, suggestion chips, the big mic, sheets and Administration → Simrah Next. */
+
+/* Rich reply cards */
+.nx-card { margin: 4px 0 6px; border: 1px solid var(--border, #e3e8ef); border-radius: 16px; background: var(--card, #fff); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; max-width: 460px; }
+.nx-card-h { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+.nx-card-h .btn { margin-left: auto; }
+.nx-card-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--teal, #0f766e) 12%, transparent); color: var(--teal, #0f766e); }
+.nx-card-ic svg { width: 18px; height: 18px; }
+.nx-card.weather .nx-card-ic { color: #0369a1; background: #e0f2fe; }
+.nx-card.fuel .nx-card-ic, .nx-card.pay .nx-card-ic { color: #b45309; background: #fef3c7; }
+.nx-card.ledger .nx-card-ic { color: #15803d; background: #dcfce7; }
+.nx-card-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .9rem; }
+.nx-card-rows dt { color: var(--muted, #64748b); }
+.nx-card-rows dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.nx-card-note { margin: 0; font-size: .82rem; color: var(--muted, #64748b); line-height: 1.45; }
+.nx-card-src { font-size: .72rem; color: var(--muted, #64748b); }
+.nx-card-acts, .nx-debtors { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Suggestion chips */
+.nx-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 0 2px; -webkit-overflow-scrolling: touch; }
+.nx-chips::-webkit-scrollbar { display: none; }
+.nx-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border, #e3e8ef); background: var(--card, #fff); color: var(--fg, #0f172a); font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.nx-chip svg { width: 14px; height: 14px; }
+.nx-chip:hover { border-color: var(--teal, #0f766e); }
+
+/* The big mic: hold to talk, swipe up to lock */
+.nx-micslot { display: contents; }
+.nx-micwrap { position: relative; display: inline-grid; place-items: center; flex: none; }
+.nx-mic { width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--teal, #0f766e); color: #fff; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .12s ease; }
+.nx-mic svg { width: 22px; height: 22px; }
+.nx-micwrap.on .nx-mic { transform: scale(1.25); background: #dc2626; box-shadow: 0 0 0 8px rgba(220, 38, 38, .18); animation: nx-pulse 1.2s ease-in-out infinite; }
+.nx-micwrap.locked .nx-mic { transform: scale(1); animation: none; }
+.nx-miclock { position: absolute; bottom: 64px; width: 34px; height: 54px; border-radius: 18px; display: none; place-items: start center; padding-top: 8px; background: var(--card, #fff); border: 1px solid var(--border, #e3e8ef); color: var(--muted, #64748b); }
+.nx-miclock svg { width: 16px; height: 16px; }
+.nx-micwrap.on .nx-miclock { display: grid; }
+.nx-micwrap.locked .nx-miclock { color: #dc2626; border-color: #dc2626; }
+@keyframes nx-pulse { 50% { box-shadow: 0 0 0 14px rgba(220, 38, 38, .08); } }
+
+/* Talk to Simrah */
+.nx-talk { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 8px 0 12px; text-align: center; }
+.nx-orb { width: 132px; height: 132px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 35% 30%, #34d399, var(--teal, #0f766e) 70%); box-shadow: 0 16px 40px rgba(15, 118, 110, .35); }
+.nx-orb svg { width: 44px; height: 44px; }
+.nx-orb.on { background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c 70%); animation: nx-pulse 1.2s ease-in-out infinite; }
+.nx-orb.busy { opacity: .7; animation: nx-spin 1.6s linear infinite; }
+@keyframes nx-spin { to { filter: hue-rotate(360deg); } }
+.nx-talk-s { margin: 0; min-height: 2.6em; color: var(--muted, #64748b); max-width: 32ch; }
+
+/* Daily check-in */
+.nx-top:empty { display: none; }
+.nx-checkin { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-bottom: 6px; border-radius: 16px; background: var(--card, #fff); border: 1px solid var(--border, #e3e8ef); }
+.nx-moods { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.nx-moods button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--border, #e3e8ef); background: transparent; color: var(--fg, #0f172a); font-size: .72rem; cursor: pointer; }
+.nx-moods span { font-size: 1.4rem; }
+.nx-skip { align-self: flex-end; border: 0; background: none; color: var(--muted, #64748b); font-size: .78rem; cursor: pointer; }
+
+/* Sheets */
+.nx-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.nx-pick.row { display: flex; flex-wrap: wrap; }
+.nx-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border, #e3e8ef); background: var(--card, #fff); color: var(--fg, #0f172a); cursor: pointer; text-align: left; }
+.nx-pick button small { color: var(--muted, #64748b); font-size: .75rem; }
+.nx-pick button.on { border-color: var(--teal, #0f766e); background: color-mix(in srgb, var(--teal, #0f766e) 10%, transparent); }
+.nx-style h4 { margin: 6px 0 0; }
+.nx-mem-add { display: flex; gap: 6px; } .nx-mem-add .input { flex: 1; min-width: 0; }
+.nx-mem-list, .nx-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nx-mem-list li { display: flex; gap: 4px; align-items: center; } .nx-mem-list .input { flex: 1; min-width: 0; }
+.nx-ledger li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border, #e3e8ef); }
+.nx-ledger li > span { flex: 1; display: flex; flex-direction: column; min-width: 0; } .nx-ledger small { color: var(--muted, #64748b); }
+.nx-ledger li.sale > b { color: #15803d; } .nx-ledger li.expense > b { color: #b91c1c; }
+.nx-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.nx-code { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--teal, #0f766e) 8%, transparent); }
+.nx-code b { font-size: 1.3rem; letter-spacing: .15em; }
+.nx-payform .rx-kinds button { min-height: 38px; }
+
+
+/* Administration → Simrah Next */
+.nx-admin { display: flex; flex-direction: column; gap: 14px; max-width: 980px; margin: 0 auto; }
+.nx-live { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #1e293b, #334155); color: #fff; }
+.nx-live.on { background: linear-gradient(135deg, #065f46, #0f766e); }
+.nx-live h2 { margin: 0; font-size: 1.3rem; color: #fff; } .nx-live p { margin: 4px 0 0; opacity: .85; max-width: 60ch; }
+.nx-live-t { display: flex; gap: 14px; align-items: flex-start; }
+.nx-live-dot { width: 14px; height: 14px; border-radius: 50%; background: #94a3b8; margin-top: 6px; flex: none; }
+.nx-live.on .nx-live-dot { background: #4ade80; box-shadow: 0 0 0 6px rgba(74, 222, 128, .25); }
+.nx-live .btn.big { background: #fff; color: #0f172a; }
+.nx-group h3, .nx-admin .card h3 { margin: 0 0 6px; }
+.nx-need { margin-left: 8px; font-size: .7rem; }
+.nx-h { margin: 8px 0 0; }
+.nx-local summary { cursor: pointer; } .nx-local summary small { color: var(--muted, #64748b); }
+.nx-rows { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.nx-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) auto; gap: 6px; align-items: start; padding: 8px; border-radius: 12px; border: 1px dashed var(--border, #e3e8ef); }
+.nx-acts { gap: 8px; margin-top: 6px; }
+.nx-pass { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr) auto; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--border, #e3e8ef); }
+.nx-pass label, .nx-fees label, .nx-keys label, .nx-admin .card > label:not(.switch-row) { display: flex; flex-direction: column; gap: 3px; }
+.nx-group .switch-row .switch { flex: none; }
+.nx-chk { flex-direction: row !important; align-items: center; gap: 6px !important; }
+.nx-fees { gap: 10px; margin-top: 10px; } .nx-fees label { flex: 1 1 160px; }
+.nx-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+.nx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.nx-stat { padding: 12px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--border, #e3e8ef); display: flex; flex-direction: column; }
+.nx-stat b { font-size: 1.25rem; } .nx-stat small { color: var(--muted, #64748b); }
+.nx-pays { display: flex; flex-direction: column; gap: 6px; }
+.nx-pay { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border, #e3e8ef); }
+.nx-pay > span:first-child { display: flex; flex-direction: column; min-width: 0; } .nx-pay small { color: var(--muted, #64748b); overflow-wrap: anywhere; }
+.nx-pay.refund { border-color: #dc2626; }
+@media (max-width: 640px) { .nx-pass { grid-template-columns: 1fr 1fr; } .nx-row { grid-template-columns: 1fr auto; } }
+@media (prefers-reduced-motion: reduce) { .nx-micwrap.on .nx-mic, .nx-orb.on, .nx-orb.busy { animation: none; } }
+
+.nx-pay .nx-raw { font-family: ui-monospace, monospace; font-size: 11px; }
+.nx-pay > span:first-child { flex: 1; }
+@media (max-width: 560px) { .nx-pay { flex-wrap: wrap; } }

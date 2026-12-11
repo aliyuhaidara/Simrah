@@ -87,7 +87,6 @@ const TOOLS = {
 // v2.45 Tools lists apps only. Starting a project, a draft or a proposal is on the Projects page; your profile, plan
 // and help are in the header.
 const MORE_GROUPS = [["Find and read", ["discover", "gaps", "resources", "journey"]], ["Analyse", ["lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
-const PROJECT_START = ["newProject", "importDraft", "proposal", "discover", "lab"];
 
 function loadStyles() {
   for (const [id, href] of [["business-style", "/css/business.css?v=2.3.0"], ["business-plus", "/css/business-plus.css?v=2.3.0"], ["business-v3", "/css/business-v3.css?v=2.15.0"]])
@@ -95,6 +94,7 @@ function loadStyles() {
 }
 async function run(act) {
   if (act === "new") { const { newProjectSheet } = await import("./research.js"); newProjectSheet(); }
+  else if (act === "proposalNew") { const { newProjectSheet } = await import("./research.js"); newProjectSheet(null, { proposal: true }); }
   else if (act === "import") { const { importDraftSheet } = await import("../research/importDraft.js"); importDraftSheet(); }
   else if (act === "proposal") {
     const list = await api.get("/api/research/projects").then((r) => r.projects || r || []).catch(() => []);
@@ -231,9 +231,8 @@ export function inResearch(key) {
     if (key === "more") { placeCompanion(true, true); researchMore({ content, setTitle }); content.append(productOf(state.config.company, { cls: "ws-by", size: 128 })); return; }
     placeCompanion(COMPANION_ON.has(key), true);
     const view = await VIEWS[key]();
-    if (HEADS[key]) { const [n, b, ic] = HEADS[key]; content.append(pagehead(n, b, ic)); content.classList.add("rw-hashead"); }
-    // v2.45 the Projects page starts with the ways in: new, draft, proposal, Discover papers and the Lab
-    if (key === "projects") content.append(h("section", { class: "bw3-group rw-start" }, h("div", { class: "bw3-tiles" }, ...PROJECT_START.map(tile))));
+    // v2.64 the Projects page has its own compact head, with the projects first (the five "ways in" are now its New menu)
+    if (HEADS[key] && key !== "projects") { const [n, b, ic] = HEADS[key]; content.append(pagehead(n, b, ic)); content.classList.add("rw-hashead"); }
     const inner = h("div", { class: "rw-page" }); content.append(inner);
     return view({ ...ctx, main: inner, setTitle });
   };

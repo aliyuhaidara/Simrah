@@ -530,7 +530,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
           if (t && given && !GENERIC_NOTE.test(given) && given.toLowerCase() !== tgt.title.toLowerCase() && !/^notes? on /i.test(given)) t = `**${given.replace(/\*+/g, "")}**\n\n${t}`;
           body = mergeText(body, t, { sep: "\n\n---\n\n" }).body;
         }
-        const same = list.length === 1 && keeper.title === tgt.title && parse(keeper.data, {}).key === key;
+        const same = list.length === 1 && keeper.title === tgt.title && parse(keeper.data, {}).key === key && (body || keeper.body) === keeper.body; // v2.64 tidying also cleans the text
         if (same) continue;
         db.run("UPDATE research_items SET title=?, body=?, data=?, updated_at=? WHERE id=?", tgt.title, clip(body || keeper.body, BODY_MAX), JSON.stringify({ ...parse(keeper.data, {}), key, slot: tgt.slot, ...(task ? { task } : {}) }), now(), keeper.id);
         for (const n of list.slice(1)) { db.run("DELETE FROM research_items WHERE id=?", n.id); removed++; }

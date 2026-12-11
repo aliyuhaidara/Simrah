@@ -296,7 +296,21 @@ async function handleMessage(m) {
       if (/^mark\b/i.test(cap)) return await markFromWhatsApp(user, from, file, cap);
       return await solveFromWhatsApp(user, from, { file, question: cap });
     }
-    if (m.type !== "text" && m.type !== "button" && m.type !== "interactive") return sendText(from, "I can read photos, PDFs and text messages. Send a photo of your question, or type it.");
+    // v2.64 Simrah Next: a full assistant on WhatsApp (voice notes, the trader's book, routines, local answers, any question).
+    const { nextOn } = await import("./simrahNext.js");
+    const full = nextOn("whatsappChat", user);
+    let said = body;
+    if (full && (m.type === "audio" || m.type === "voice")) {
+      const clip = await media((m.audio || m.voice).id);
+      const { hear } = await import("./hear.js");
+      const lang = (await import("./simrahNext.js")).prefsOf(user.id).lang || "en";
+      said = (await hear(user, { audio: clip.data, mime: clip.mime.replace("audio/ogg; codecs=opus", "audio/ogg"), lang })).text;
+      if (!said) return sendText(from, "I couldn't hear that clearly. Please say it again, or type it.");
+    } else if (m.type !== "text" && m.type !== "button" && m.type !== "interactive") return sendText(from, "I can read photos, PDFs, voice notes and text messages. Send a photo of your question, or type it.");
+    if (full && said.trim().length >= 2 && !/^(QUIZ|READY|YES|START QUIZ|STOP|START|UNLINK|HI|HELLO|HEY|HELP|MENU)\W*$/i.test(said.trim())) {
+      if (await answerQuiz(user, from, said)) return;
+      return await chatFromWhatsApp(user, from, said.trim().slice(0, 4000));
+    }
     if (await answerQuiz(user, from, body)) return;
     if (/^(HI|HELLO|HEY|HELP|MENU|START OVER|SALAM|ASSALAMU ALAIKUM|GOOD (MORNING|AFTERNOON|EVENING))\W*$/.test(words)) return sendText(from, HELP(user));
     if (/^(QUIZ|READY|YES|START QUIZ)\W*$/.test(words)) return startQuiz(user, from);
@@ -310,6 +324,27 @@ async function handleMessage(m) {
     if (!(e instanceof HttpError)) console.error("[whatsapp]", e);
     return sendText(from, msg);
   }
+}
+
+/** v2.64 Simrah Next on WhatsApp: her own tools first (no AI), then a short AI answer in the person's language and manner. */
+async function chatFromWhatsApp(user, to, text) {
+  const { answerNext } = await import("./routes/next.js");
+  const tz = zoneOf(user) || "Africa/Lagos";
+  const a = await answerNext(user, text, { tz });
+  if (a?.card || a?.md) return sendText(to, waText(a.card?.md || a.md).slice(0, 3500));
+  if (a?.pay) return sendText(to, `💳 To pay safely, open ${config.appName} and say the same thing in Simrah Chat: you'll see the details and confirm before any money moves.${appLink("/chat") ? `\n\n${appLink("/chat")}` : ""}`);
+  const { aiEnabled } = await import("./config.js");
+  const { overBudget } = await import("./cost.js");
+  if (!aiEnabled() || overBudget()) return sendText(to, "I can't answer general questions right now. Try again later, or send a photo of a school question.");
+  const { chatLines } = await import("./simrahNext.js");
+  const { completeFull } = await import("./engine/ai.js");
+  const day = new Date().toISOString().slice(0, 10);
+  const n = db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE user_id=? AND purpose='whatsapp-chat' AND created_at>=?", user.id, day)?.n || 0;
+  if (user.role !== "admin" && n >= 40) return sendText(to, "That's 40 messages today on WhatsApp. I'll be ready again tomorrow, or continue in the app.");
+  const first = String(user.name || "").split(" ")[0];
+  const system = [`You are ${config.assistantName}, a friendly, accurate assistant for people in Nigeria, chatting on WhatsApp. Today is ${day}. Keep answers short for a phone screen (under 180 words unless asked), use WhatsApp formatting (*bold*, _italic_, simple lists), no tables, no markdown headings. If you are not sure of a fact, say so.`, first ? `You are talking to ${first}.` : "", ...chatLines(user, {})].filter(Boolean).join("\n\n");
+  const r = await completeFull({ purpose: "whatsapp-chat", task: "whatsapp", userId: user.id, maxTokens: 900, fast: true, system, messages: [{ role: "user", content: text }], reasoningEffort: "minimal" });
+  await sendText(to, waText(r.text || "Sorry, I lost my words there. Please ask again.").slice(0, 3800));
 }
 
 async function solveFromWhatsApp(user, to, { question = "", file = null }) {

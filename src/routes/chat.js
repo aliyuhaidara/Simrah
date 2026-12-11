@@ -23,6 +23,9 @@ import { getUsdNgn, liveUsdNgn } from "../settings.js";
 import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
+import { chatLines } from "../simrahNext.js";
+/** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
+const nextLines = (user, b) => { try { return chatLines(user, b); } catch { return []; } };
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -165,7 +168,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style,
+      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",

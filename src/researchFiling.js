@@ -74,8 +74,27 @@ export function mergeText(existing, incoming, { sep = "\n\n" } = {}) {
 }
 
 /** A note's text without a repeated title line or a "Note:" lead-in. */
+/**
+ * v2.64 A note's text without the chat around it: "Sure! Here's…" openings, "I hope this helps / Let me know…" endings,
+ * "As an AI…" lines, tool call lines (ACTION {…}), hidden notes (<<<META…), a code fence wrapped round the whole text,
+ * empty headings, repeated rules and stray bold marks. The content itself is never changed.
+ */
+export function sanitizeNote(body) {
+  let t = String(body || "").replace(/\r\n/g, "\n").replace(/\u00a0/g, " ");
+  t = t.replace(/<<<META[\s\S]*$/i, "").replace(/^ACTION\s*\{.*\}\s*$/gim, "").replace(/^\s*FINAL QUESTION:\s*/gim, "**Recommended research question:** ");
+  const fence = /^\s*```(?:markdown|md|text)?\s*\n([\s\S]*?)\n```\s*$/i.exec(t); if (fence) t = fence[1];
+  const lines = t.split("\n");
+  const chatty = /^(sure|certainly|of course|absolutely|great question|okay|ok|alright|here(?:'s| is| are)|below (?:is|are)|i(?:'ve| have) (?:prepared|written|put together|created|drafted)|as requested)\b[^\n]{0,160}[:!.]\s*$/i;
+  while (lines.length && (!lines[0].trim() || chatty.test(lines[0].trim()))) lines.shift();
+  const outro = /^(i hope (?:this|that) helps|hope (?:this|that) helps|let me know|feel free to|would you like (?:me )?to|do you want me to|if you(?:'d| would) like|shall i|is there anything else|happy to help|good luck)\b/i;
+  while (lines.length && (!lines[lines.length - 1].trim() || outro.test(lines[lines.length - 1].replace(/^[*_\s]+/, "").trim()) || /^-{3,}\s*$/.test(lines[lines.length - 1].trim()))) lines.pop();
+  t = lines.filter((l) => !/^\s*as an ai\b/i.test(l)).join("\n");
+  t = t.replace(/^(#{1,6})\s*$/gm, "").replace(/(^-{3,}\s*$\n?){2,}/gm, "---\n").replace(/\*{4,}/g, "").replace(/^\s*\*\*\s*$/gm, "");
+  return t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function cleanNoteBody(title, body) {
-  let t = String(body || "").replace(/\r\n/g, "\n").trim();
+  let t = sanitizeNote(body);
   const first = t.split("\n")[0] || "";
   const h = /^#{1,4}\s+(.+?)\s*#*$/.exec(first);
   if (h) {

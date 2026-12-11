@@ -19,7 +19,9 @@ export function openPocketSheet({ onChange = () => {} } = {}) {
           const { onWifi } = await import("../datameter.js").catch(() => ({ onWifi: () => true }));
           if (!onWifi() && !(await confirmDialog("Download on mobile data?", `It is about ${z.mb} MB. Wi-Fi is better.`, "Download anyway"))) return;
           buttons.forEach((b) => { b.disabled = true; }); bar.hidden = false; msg.textContent = "Downloading… keep this open.";
-          await pocketDownload((f, loaded, total) => { bar.value = f; msg.textContent = total ? `${Math.round(loaded / 1048576)} of ${Math.round(total / 1048576)} MB` : "Downloading…"; }, id);
+          // v2.64 the engine reports the size of the piece it is fetching, not of the whole file ("13 of 0 MB"): use the model's own size
+          const whole = Math.max(Number(st.models?.[id]?.bytes) || 0, z.mb * 1048576);
+          await pocketDownload((f, loaded, total) => { const all = total > whole * 0.9 ? total : whole; const got = Math.min(loaded, all); bar.value = got / all; msg.textContent = `${Math.round(got / 1048576)} of ${Math.round(all / 1048576)} MB · ${Math.round((got / all) * 100)}%`; }, id);
           toast("Pocket Simrah is ready. It works with no connection."); onChange(); draw();
         } catch (e) { buttons.forEach((b) => { b.disabled = false; }); bar.hidden = true; msg.textContent = ""; toast(e.message || "The download didn't finish. Try again."); }
       };

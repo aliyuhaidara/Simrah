@@ -1,4 +1,5 @@
 import { recordLive } from "./aiLive.js";
+import { NG_LANGS, NG_LANG_BY } from "./nigerianLanguages.js";
 import { unlimited } from "./access.js";
 import { aiEnabled, config } from "./config.js";
 import { overBudget } from "./cost.js";
@@ -19,7 +20,7 @@ import { activeVoice, cleanKey, voiceKey } from "./voice.js";
 const env = process.env;
 const trim = (v) => String(v || "").trim().replace(/^["']+|["']+$/g, "");
 export const HEAR_PROVIDERS = { gemini: "Google Gemini", openai: "OpenAI (Whisper)", elevenlabs: "ElevenLabs (Scribe)" };
-const NAMES = { ha: "Hausa", en: "English" };
+const NAMES = { ...Object.fromEntries(NG_LANGS.map((l) => [l.code, l.name])), pcm: "Nigerian Pidgin" };
 export const HEAR_DAILY = Math.max(10, Number.parseInt(env.HEAR_DAILY || "", 10) || 150);
 const MAX_BYTES = 4 * 1048576; // about four minutes of phone speech; a turn is usually under a minute
 const guess = (key) => (/^AIza/.test(key) ? "gemini" : /^sk-/.test(key) ? "openai" : "elevenlabs");
@@ -67,7 +68,7 @@ async function viaOpenAi(s, buf, mime, lang) {
   const form = new FormData();
   form.append("file", new Blob([buf], { type: mime }), `speech.${/mp4|m4a|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : /wav/.test(mime) ? "wav" : "webm"}`);
   form.append("model", trim(env.HEAR_MODEL) || "whisper-1");
-  form.append("language", lang === "en" ? "en" : "ha");
+  const w = lang === "pcm" ? "en" : NG_LANG_BY[lang]?.whisper; if (w) form.append("language", w); // v2.64.7 the other Nigerian languages: Whisper works the language out
   form.append("response_format", "text");
   const res = await fetch(`${base("https://api.openai.com")}/v1/audio/transcriptions`, { method: "POST", headers: { authorization: `Bearer ${s.key}` }, body: form, signal: AbortSignal.timeout(60000) });
   const text = await res.text();
@@ -78,7 +79,7 @@ async function viaElevenLabs(s, buf, mime, lang) {
   const form = new FormData();
   form.append("file", new Blob([buf], { type: mime }), "speech");
   form.append("model_id", trim(env.HEAR_MODEL) || "scribe_v1");
-  form.append("language_code", lang === "en" ? "eng" : "hau");
+  const sc = lang === "pcm" ? "eng" : lang === "en" ? "eng" : NG_LANG_BY[lang]?.scribe; if (sc) form.append("language_code", sc);
   form.append("tag_audio_events", "false");
   const res = await fetch(`${base("https://api.elevenlabs.io")}/v1/speech-to-text`, { method: "POST", headers: { "xi-api-key": s.key }, body: form, signal: AbortSignal.timeout(60000) });
   const j = await res.json().catch(() => ({}));
@@ -101,7 +102,7 @@ export async function hear(user, { audio, mime, lang }) {
     const n = db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE user_id=? AND purpose='hear' AND created_at>=?", user.id, day)?.n || 0;
     if (n >= HEAR_DAILY) throw fail(429, "That's a lot of talking today! Hausa listening rests until tomorrow; you can still type.");
   }
-  const l = lang === "en" ? "en" : "ha";
+  const l = NG_LANG_BY[lang] ? lang : "ha"; // v2.64.7 voice chat hears every language in nigerianLanguages.js
   let text;
   try {
     text = s.provider === "gemini" ? await viaGemini(s, buf, type, l, user.id) : s.provider === "openai" ? await viaOpenAi(s, buf, type, l) : await viaElevenLabs(s, buf, type, l);

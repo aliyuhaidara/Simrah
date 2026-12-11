@@ -1,0 +1,9 @@
+node_modules/
+data/
+src/data/
+graphify-out/
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+*.tar.gz

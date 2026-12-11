@@ -234,7 +234,7 @@ export async function admin({ main, setTitle, query }) {
   const GROUPS = [
     ["monitor", "Monitor", "Live numbers, health and what people use", ["/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/work", "/admin/ai-live"]],
     ["people", "People & support", "Accounts, plans, help and messages", ["/admin/learners", "/admin/business", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/learner-paths", "/admin/uploads", "/admin/recovery"]],
-    ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/simrah", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
+    ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/next", "/admin/simrah", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
     ["content", "Content & learning", "Library, courses, Deen and certificates", ["/admin/library", "/admin/library/school-papers", "/admin/training-programs", "/admin/certificates", "/admin/deen", "/admin/games", "/admin/modules"]],
     ["app", "App & sign-in", "Settings, look, sign-in options, apps and links", ["/admin/settings", "/admin/signin", "/admin/home", "/admin/customize", "/admin/apps", "/admin/integrations"]],
     ["dev", "Developer", "Updates, logs, SQL, code and files (super admin)", ["/admin/dev", "/admin/code"]],
@@ -288,6 +288,7 @@ export async function admin({ main, setTitle, query }) {
       linkCard("/admin/settings", "sliders", "App settings", `${d.billing ? "Learners pay for plans" : "Free pilot"} · plans and prices, Paystack, features, sign-up, announcement, nudges, company.`),
       linkCard("/admin/chat", "chat", "Simrah Chat & portrait", "Chat usage, rules (tone, instructions, blocked topics, web, memory, daily limit) and Simrah's header portrait."),
       linkCard("/admin/ai-live", "activity", "Live AI usage", "Watch the AI being used right now: who is using it, for which task, what each person and each task has cost, failures, and a live feed."),
+      linkCard("/admin/next", "sparkle", "Simrah Next", "Voice chat in Nigerian languages, WhatsApp, local knowledge, the trader's book, routines, bills, family accounts, passes and the new chat screen. Built in, not live: one switch makes them live."),
       linkCard("/admin/work", "layers", "Simrah Work & unrestricted chat", "Switch Work and Unrestricted chat on for everyone or for chosen people (off by default), set limits, install plugins from GitHub, and see how much AI it saved."),
       linkCard("/admin/features", "grid", "Simrah features & services", "Super admin controls for every app module, feature and service."),
       linkCard("/admin/allowances", "target", "Allowances", d.quota.limited ? `Everyone gets ${d.quota.defaults.courses} course uploads and ${d.quota.defaults.solves} Quick Solves a week. Answer requests for more.` : "Weekly allowances are not used while paid plans are on.", d.quota.pending ? `${d.quota.pending} waiting` : null),

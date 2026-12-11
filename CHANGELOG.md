@@ -1,3 +1,72 @@
+## 2.64.7 — More Nigerian languages, and "pending" sandbox tests count
+
+- **Simrah Next now covers 13 languages:** English, Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw and Nupe. All of them work for voice chat (heard on the server), "Answer in", the Talk sheet, WhatsApp voice notes and the suggestion chips.
+- Hausa, Yoruba, Igbo, Pidgin and Fulfulde are also read aloud. The others are answered in writing (no natural voice for them yet). Accuracy is best for Hausa, Yoruba and Igbo; the speech service works out the other languages itself.
+- Sandbox tests: a "pending" reply (099) now counts as recorded, because VTpass lists those purchases as completed. Only products the VTpass sandbox itself accepts will succeed.
+
+## 2.64.6 — Check keys no longer reports good keys as failed
+
+- VTpass answers a good secret key with "015 invalid request id" (for the made-up ID the check sends) and a good public key with "000". Both are now shown as OK.
+
+## 2.64.5 — Don't trust a "system error" reply (VTpass 083)
+
+- VTpass's dashboard showed the sandbox purchases as completed (with our request IDs) even though the reply to Simrah said code 083. A purchase can succeed on VTpass's side and still answer 083.
+- Simrah now asks VTpass again by request ID after a 083 or 099 reply and goes by that answer. For real payments this also stops a served customer being flagged for refund.
+
+## 2.64.4 — Sandbox tests: shorter request IDs, real error details, key check
+
+- VTpass answered every sandbox purchase with code 083 ("system error"). Request IDs are now VTpass's own shape (12 date digits + 8 lowercase letters/digits instead of 24 characters), for sandbox tests and real payments alike.
+- A failed test now shows exactly what VTpass replied and what was sent, and the cards fit on a phone.
+- New **Check keys** button (Administration → Simrah Next → Sandbox tests): tests the public key and secret key separately and flags a key pasted in the wrong box. Keys are never shown.
+
+## 2.64.3 — JAMB and WAEC PINs, and TV subscriptions
+
+- **JAMB PIN** (UTME and Direct Entry): the learner types their JAMB profile code, Simrah checks it with VTpass and shows the name on the profile, then the PIN is delivered after payment.
+- **WAEC result checker PIN**: the serial number and PIN are shown right after payment and kept under Payments.
+- **TV subscriptions** for DStv, GOtv and Startimes: Simrah checks the smartcard or IUC number and shows the name and current bouquet, then the person chooses a bouquet or (DStv, GOtv) renews the current one.
+- Say it in the chat ("renew my dstv 1212121212", "buy jamb pin", "get a waec result checker pin") or use Pay bills in the + menu. Prices come from VTpass, so they are always current.
+- Same safety as airtime: nothing is delivered until Paystack confirms the full amount, and a failed delivery is flagged for refund.
+- Administration → Simrah Next → Sandbox tests now also buy JAMB, WAEC, DStv, GOtv and Startimes (25 services), so you can fill those boxes on VTpass's API access form too.
+
+## 2.64.2 — VTpass sandbox tests for the API access form
+
+- Administration → Simrah Next → Airtime, data and electricity → **Sandbox tests for VTpass's API access form**: one button buys each service once from the VTpass sandbox (4 airtime, 4 data, 12 electricity) and lists each request ID with Copy and Copy all, ready for VTpass's "Request API access" form.
+- No real money and no Paystack: it runs only in Sandbox mode, with VTpass's test phone (08011111111) and test meter (1111111111111), one service at a time so the server is not loaded.
+
+## 2.64.1 — Lighter on shared hosting (cPanel)
+
+- Simrah Next no longer starts a timer of its own: routines run on the app's existing one-minute reminder tick (and on the cron route), and cost one small indexed query a minute when nothing is due.
+- Each routine is claimed with one database update before it is sent, so two app processes (or the app and cron) can't send it twice.
+- The phone recognises Simrah Next jobs itself (the trader's book, routines, payments, local questions) and only then asks the server, so ordinary chat messages make no extra request.
+- No new processes: everything in 2.64 runs inside the existing app process; spreadsheets, `.xls` files and checked facts are handled on the phone.
+
+## 2.64.0 — Fixes, a Research makeover, and Simrah Next (built in, not live)
+
+### Fixes
+- **Pocket Simrah no longer makes up facts.** Questions about people, dates, places and numbers ("first president of Nigeria", "how far is Jupiter") are answered from Simrah's checked facts on the phone (Nigeria's heads of state, the 36 states and capitals, the planets…) or wait for the AI. The small model is never asked them, and is told not to state names, dates or numbers.
+- **No more flicker while Pocket Simrah answers.** The fade-in no longer restarts on every word, and the screen redraws at most once a frame.
+- **The download shows the real size** ("13 of 386 MB · 3%") instead of "13 of 0 MB".
+- **Work fills your templates.** Attach a template (old Excel `.xls` too) with the staff list and bank details and say "populate the template". Simrah reads every sheet on the phone, matches people by account number, phone or name (in any order), fills the template's own columns (bank codes, account numbers and phone numbers keep their leading zeros), adds a total, and tells you what was missing. The result is saved in Simrah Docs as `.xlsx`.
+
+### Research
+- **The title is asked once.** The topic from the research profile becomes the first project automatically, and a new project starts from "What is your research about?" (filled in from the profile) with the working title suggested from it.
+- **A new Projects page.** Projects come first, as cards with each one's stage, progress, sources and words, Continue and Ask Simrah; search, filters and sorting when you have several; the other ways to start (draft, approved proposal) under one menu.
+- **Each tool at its stage.** The Plan tab shows the tools for the project's stage (Idea, Proposal, Literature, Data, Analysis, Writing, Revision, Done), and you can look at another stage's tools; every tool is still in All research tools.
+- **A stage stepper**, a two-column Plan on computers, and the sidebar title no longer covers "Home".
+- **Tidier notes.** Simrah's notes are grouped (your paper section by section, from her tools, general, your own), and chat talk ("Sure! Here's…", "I hope this helps") is removed when they are filed or tidied.
+
+### Simrah Next (off: Administration → Simrah Next → Make it live)
+Built in and tested, but nobody except administrators sees any of it until the switch is flipped. Each part has its own switch too.
+- Voice chat in English, Hausa, Yoruba, Igbo and Pidgin, a big hold-to-talk mic (swipe up to lock), and answers in Nigerian languages.
+- Personalities (Friend, Teacher, Coach, Business adviser, Straight talk, Pidgin buddy), a data saver, and a daily wellbeing check-in.
+- Simrah on WhatsApp as a full assistant (any question, voice notes, the trader's book, routines), once WhatsApp is set up.
+- Memory people can see, edit and delete.
+- Local knowledge as cards, without AI: the dollar rate, the weather, plus fuel prices, exam and NYSC dates, official notices and traffic notes kept by administrators.
+- A trader's book in plain words ("sold 3 bags of rice for 45k", "Musa owes me 5k", "my profit this week"), with WhatsApp debt reminders and a CSV download.
+- Routines in plain speech ("remind me every weekday at 6:30am to pray"), sent by notification and WhatsApp at the right local time.
+- Airtime, data and electricity in the chat (Paystack, then VTpass; needs VTpass keys), and bank transfers (Paystack Transfers). Nothing is delivered until Paystack confirms the full amount, and a failed delivery is flagged for refund.
+- Family accounts, day and week passes (and family passes), suggestion chips, rich reply cards, Snap anything, Personal admin starters, one + menu with everything, Ask Simrah links and share cards, and home-screen shortcuts (Ask, Talk, Snap).
+
 ## 2.63.5 — Pocket Simrah: choose the lighter or the smarter model
 
 - Two sizes: **Smarter** (SmolLM2 360M, 386 MB, unchanged) and **Lighter and faster** (SmolLM2 135M, 145 MB, Apache-2.0). Administration → Simrah Work → Pocket Simrah downloads either or both to the server (the lighter one comes from the same Hugging Face source family; the address can be overridden with `POCKET_SMALL_MODEL_URL`).

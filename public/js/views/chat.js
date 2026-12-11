@@ -21,7 +21,9 @@ import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
 import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/offline.js";
 import { workStrip } from "../work/cards.js";
-import { pocketAsk, pocketFirst, pocketFits, pocketInstalled, pocketPossible } from "../pocket/engine.js"; // v2.62 a small model on the phone
+import { pocketAsk, pocketFirst, pocketFits, pocketInstalled, pocketPossible } from "../pocket/engine.js";
+import { localFact, needsFacts } from "../chat/facts.js";
+import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
 let thinkAt = 0;
@@ -305,6 +307,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
+      ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
       opt("file", "Files", "PDF, Word, Excel, any", async () => { const { ANY_ACCEPT } = await import("../docs/reader.js"); addFiles(await pick(ANY_ACCEPT)); }),
       opt("scan", "Scan pages", "Straight into this chat", async () => { const { scanPages } = await import("./docs.js"); const pages = await scanPages("document"); if (pages.length) addFiles(pages); }),
@@ -371,10 +374,10 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112")) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
         m.work ? workStrip(m, { h, icon }) : null,
-        m.status === "pending" ? h("div", { class: "ch-pendbox" }, h("div", { class: "ch-pend" }, icon("wifioff"), h("span", null, "Saved. I'll answer this as soon as you're back online.")), h("p", { class: "ch-pendh" }, "Meanwhile, these work offline:"), h("div", { class: "ch-follow" }, ...OFFLINE_SKILLS.slice(0, 4).map((q) => h("button", { class: "ch-chip", type: "button", onclick: () => { input.value = q; fit(); input.focus(); } }, q))), isLast ? h("button", { class: "btn small ghost", type: "button", onclick: async () => { const k = convo.messages.indexOf(m); if (k > 0) convo.messages.splice(k - 1, 2); await saveSoon(); draw(); } }, icon("x"), " Don't send") : null) : m.content ? rich(m.content + (m.live ? " ▍" : "")) : null,
+        m.card ? null : m.status === "pending" ? h("div", { class: "ch-pendbox" }, h("div", { class: "ch-pend" }, icon("wifioff"), h("span", null, "Saved. I'll answer this as soon as you're back online.")), h("p", { class: "ch-pendh" }, "Meanwhile, these work offline:"), h("div", { class: "ch-follow" }, ...OFFLINE_SKILLS.slice(0, 4).map((q) => h("button", { class: "ch-chip", type: "button", onclick: () => { input.value = q; fit(); input.focus(); } }, q))), isLast ? h("button", { class: "btn small ghost", type: "button", onclick: async () => { const k = convo.messages.indexOf(m); if (k > 0) convo.messages.splice(k - 1, 2); await saveSoon(); draw(); } }, icon("x"), " Don't send") : null) : m.content ? rich(m.content + (m.live ? " ▍" : "")) : null,
         status && (m.content || m.status !== "thinking") ? status : m.say && m.status === "thinking" ? status : null,
         m.plugins?.length ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Used plugin: ${m.plugins.map((x) => `${x.plugin} · ${x.name}`).join(", ")}`) : null,
-        m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
+        m.next ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Simrah's own tools · no AI used") : m.facts ? h("small", { class: "ch-toolmark" }, icon("check"), " From Simrah's checked facts · no AI used") : m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
@@ -388,14 +391,16 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         m.sources?.length ? h("div", { class: "ch-src" }, h("small", null, "Sources"), m.sources.map((s, n) => h("a", { href: s.url, target: "_blank", rel: "noopener" }, `${n + 1}. ${s.title || s.url}`))) : null,
         m.remembered?.length ? h("small", { class: "ch-mem" }, icon("bookmark"), ` Remembered: ${m.remembered.join("; ")}`) : null,
         m.status === "error" ? h("div", { class: "ch-acts" }, h("button", { class: "btn small ghost", type: "button", onclick: () => retry(m) }, icon("refresh"), "Try again"), m.upgrade ? h("a", { class: "btn small soft", href: "/plans", "data-link": "" }, "See plans") : null) : null,
+        m.card || m.pay ? N.cardEl(m, { send, draw }) : null,
         m.status === "done" && m.content && !m.live ? tools : null,
+        m.status === "done" && isLast && !m.live ? N.chipsEl(m, { send, saveAnswer, question: convo.messages[idx - 1]?.content || "" }) : null,
         m.status === "done" && isLast && !m.live && m.followups?.length ? h("div", { class: "ch-follow" }, m.followups.map((f) => h("button", { type: "button", onclick: () => { haptic(); send(f); } }, f))) : null));
   };
   /** v2.41 a free answer wasn't what they wanted: Simrah's AI answers the same message, in place. */
   const askAiInstead = async (m) => {
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
     const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
-    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
+    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
     await askAi(convo, m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw();
   };
   // v2.45 a new chat is a clean page: earlier chats are in the menu, not repeated here.
@@ -420,7 +425,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.();
   };
   redraw = draw;
-  redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
+  redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); nu.classList?.add("ch-still"); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
   const openConvo = (c) => { convo = c; current = c; setOpen(envOverride, c.id); history.replaceState(history.state, "", c.messages.length ? urlFor(c.id) : base); draw(); };
   const editMsg = async (m) => {
     if (streaming()) return toast("Wait for Simrah to finish, or tap stop.");
@@ -644,14 +649,27 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     // v2.42.1 offline: answer from the phone's saved pack (memory, dollar rate, saved answers, study notes) before waiting
     const fromPack = () => { if (opts.ai || files.length) return false; const o = offlineAnswer(text, loadPack(uid())); if (!o) return false; delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: o.kind, askAi: true, content: o.md, followups: o.followups || [], live: false, say: "" }); return true; };
     // v2.62 Pocket Simrah: the small model on this phone answers when offline, when the AI is off, or (if chosen) for short questions first
+    // v2.64 a common fact question is answered from the checked facts on the phone (no AI, never a guess)
+    const fromFacts = () => {
+      if (opts.ai || files.length || asked || workOn() || unrOn()) return false;
+      const f = localFact(text); if (!f) return false;
+      delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, facts: true, askAi: server.ai !== false, content: f.md, followups: [], live: false, say: "" }); return true;
+    };
+    if (fromFacts()) return done();
+    // v2.64 Simrah Next: the trader's book, routines, payments and local information, before any AI
+    if (!opts.ai && !files.length && !asked && !workOn() && N.any()) {
+      const a = await N.ask(text);
+      if (a) { delete userMsg.aiAttach; N.apply(bot, a); return done(); }
+    }
     const fromPocket = async () => {
       if (opts.ai || files.length || asked || workOn() || unrOn() || !pocketInstalled()) return false;
+      if (needsFacts(text)) return false; // names, dates and numbers wait for the AI (or a connection); the small model invents them
       const offline = navigator.onLine === false, aiOff = server.ai === false, first = pocketFirst() && pocketFits(text, { web: wantsWeb(text) });
       if (!offline && !aiOff && !first) return false;
       try {
         bot.say = "Thinking on your phone…"; paint(bot);
         const hist = convo.messages.filter((m) => m !== bot && m !== userMsg && m.status === "done" && m.content).slice(-4).map((m) => ({ role: m.role, content: m.content }));
-        const out = await pocketAsk(text, { history: hist, onToken: (t) => { bot.content = t; paint(bot); } });
+        let fr = 0; const out = await pocketAsk(text, { history: hist, onToken: (t) => { bot.content = t; if (!fr) fr = requestAnimationFrame(() => { fr = 0; paint(bot); }); } }); cancelAnimationFrame(fr);
         delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: offline ? "pocket" : "", pocket: true, askAi: !aiOff, content: out, followups: [], live: false, say: "" }); return true;
       } catch (e) { bot.say = ""; bot.content = ""; toast(`Pocket Simrah couldn\u2019t answer (${String(e?.message || e || "unknown").slice(0, 90)}). Open the Pocket Simrah sheet and press Try it now.`); return false; }
     };
@@ -861,7 +879,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const retry = async (m) => { const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
     if (m.redo != null) { convo.messages.splice(i - 1, 2); return send(m.redo); } /* a tool that failed runs again */
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
-    Object.assign(m, { status: "thinking", content: "", actions: [], sources: [], followups: [], do: null, office: null, offices: null, note: "", remembered: [], stopped: false, work: null }); draw(); u.aiAttach = []; await askAi(convo, m); if (m.route === "work") await buildWorkFiles(m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); };
+    Object.assign(m, { status: "thinking", content: "", actions: [], sources: [], followups: [], do: null, office: null, offices: null, note: "", remembered: [], stopped: false, work: null, card: null, pay: null, next: false }); draw(); u.aiAttach = []; await askAi(convo, m); if (m.route === "work") await buildWorkFiles(m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); };
 
   /* v2.42 header: the drawer (your chats and the app's places), Simrah, a new chat, and settings */
   const histBtn = h("button", { class: "icon-btn ch-hb", type: "button", "aria-label": "Your chats and menu" }, icon("panel"));
@@ -952,11 +970,28 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   // v2.44 every environment on phones: Chat | Interactive at the top of the chat.
   // v2.45 tucked into one small icon in the header instead of a full-width bar.
   const wsSwitch = state.config?.features?.chat !== false ? await import("../wsMode.js").then((W) => W.chatToApp(envOverride || "main", { go, cls: "ch-hb" })).catch(() => null) : null;
+  // v2.64 Simrah Next: the daily check-in above the box, the big hold-to-talk mic, and links into the chat
+  const nextTop = h("div", { class: "nx-top" }), micSlot = h("span", { class: "nx-micslot" }, mic);
+  function startTalk() { return N.talk({ send: sendWait, lastAnswer: () => { const b = convo.messages[convo.messages.length - 1]; return b?.role === "assistant" ? b.content : ""; } }); }
+  async function sendWait(text) {
+    if (working) { send(text); return ""; }
+    working = true; try { await sendOne(text, {}, []); } finally { working = false; fit(); }
+    const b = convo.messages[convo.messages.length - 1]; return b?.role === "assistant" && b.status === "done" ? b.content : "";
+  }
+  N.loadNext().then(() => {
+    if (!document.body.contains(main)) return;
+    if (N.on("bigMic")) micSlot.replaceChildren(N.bigMic({ onText: (t) => send(t), onTalk: N.on("voiceChat") ? startTalk : null }));
+    if (N.prefs().lite) document.documentElement.classList.add("nx-lite");
+    const ci = N.checkinEl((reply) => { convo.messages.push({ role: "assistant", content: reply, status: "done", tool: true, ts: Date.now() }); saveSoon(); draw(); });
+    if (ci) nextTop.replaceChildren(ci);
+    N.handleUrl({ send, input, fit, startTalk, snap: async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); input.value ||= "What is this? Explain it simply and tell me anything I should do."; fit(); } },
+      addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
+  });
   const root = h("div", { class: "ch" },
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, queueBox, chips, h("div", { class: "ch-box" }, plus, input, mic, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "ch-compose" }, nextTop, queueBox, chips, h("div", { class: "ch-box" }, plus, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
   main.replaceChildren(root);
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).
@@ -1016,6 +1051,30 @@ async function runFileTool(r, files, bot) {
     Object.assign(bot, { status: "done", tool: true, files: outFiles, docedit: { instruction: r.args.instruction, ops: out.ops, target: target.name, assets: assets.map((a) => a.name) },
       content: `${out.say || "Done."}\n\n_Check it before you send it. If anything is off, just say so, for example "move the signature a little to the right" or "make the name smaller", and I'll redo it from your original._`,
       followups: ["Move it a little higher", "Make the writing smaller", "Use black ink instead"] });
+    return;
+  }
+  // v2.64 fill a spreadsheet template from the other sheets, on the phone, no AI (Work said it "couldn't write into .xls")
+  if (r.op === "fillsheet") {
+    const F = await import("../docs/fillsheet.js"), IO = await import("../docs/officeio.js"), { workbook } = await import("../docs/sheetcalc.js");
+    const toRows = (sh) => { const wb = workbook([sh]), grid = []; for (const ref of Object.keys(sh.cells || {})) { const m = /^([A-Z]+)(\d+)$/.exec(ref); if (!m) continue; let v = sh.cells[ref]; if (String(v).startsWith("=")) { try { v = wb.value(0, ref); } catch { v = ""; } } const ci = [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1; (grid[Number(m[2]) - 1] ||= [])[ci] = typeof v === "object" && v ? "" : v; } return { name: sh.name, rows: Array.from({ length: grid.length }, (_, i) => Array.from(grid[i] || [], (x) => x ?? "")) }; };
+    const books = [];
+    for (const f of files) {
+      const buf = await f.file.arrayBuffer(), ext = (/\.([a-z]+)$/i.exec(f.name)?.[1] || "").toLowerCase(), head = new Uint8Array(buf.slice(0, 4));
+      let sheets;
+      if (head[0] === 0xd0 && head[1] === 0xcf) sheets = (await import("../docs/xls.js")).readXls(buf);
+      else if (head[0] === 0x50 && head[1] === 0x4b) sheets = (await IO.xlsxToBook(buf)).map(toRows);
+      else { const { parseCsv } = await import("../docs/reader.js"); const raw = new TextDecoder().decode(buf); sheets = [{ name: f.name.replace(/\.[^.]+$/, ""), rows: parseCsv(raw, ext === "tsv" || raw.split("\t").length > raw.split(",").length ? "\t" : ",") }]; }
+      books.push({ name: f.name, sheets });
+    }
+    const res = F.fillTemplate(books, { instruction: r.args.instruction });
+    const base = res.template.replace(/\.[^.]+$/, "").replace(/\s*\(\d+\)/g, "").trim() || "Filled template";
+    const title = `${base} (filled)`, wb = workbook(res.sheets);
+    const blob = IO.bookToXlsx(res.sheets, wb.value), outName = `${title.replace(/[\\/:*?"<>|]+/g, " ")}.xlsx`;
+    outFiles.push({ name: outName, blob });
+    let office = null; try { const O = await import("../docs/office.js"); const f = await O.createOfficeFile("sheet", { title, sheets: res.sheets }); office = { id: f.id, kind: f.kind, title: f.title }; } catch { /* the download still works */ }
+    const wasXls = /\.xls$/i.test(res.template);
+    Object.assign(bot, { status: "done", tool: true, files: outFiles, office, content: F.fillSummary(res, outName) + (wasXls ? "\n\n_Your template was an old .xls file, so the filled copy is .xlsx with the same columns and layout. Every bank portal that takes .xls also takes .xlsx; if yours doesn't, open it in Excel or WPS and Save As .xls._" : ""),
+      followups: res.report.missing.length ? ["Leave the missing ones out", "Show only the missing details"] : ["Make it a PDF", "Sort by amount"] });
     return;
   }
   // v2.42 picture jobs in the chat: passport, background, rotate, filters, crop, resize, watermark, collage, strip

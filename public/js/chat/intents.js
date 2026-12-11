@@ -130,6 +130,9 @@ export function route(text, ctx = {}) {
   // file tools on attachments
   if (att.length) {
     const imgs = att.filter((a) => a.kind === "image"), kb = /(\d{1,5})\s*(kb|k\b)/.exec(t), mb = /(\d+(\.\d+)?)\s*mb/.exec(t);
+    // v2.64 fill a spreadsheet template from the other attached sheets ("populate the attached salary template")
+    const sheetsAtt = att.filter((a) => /\.(xlsx?|xlsm|csv|tsv)$/i.test(a.name || ""));
+    if (sheetsAtt.length >= 2 && sheetsAtt.length === att.length && /\b(populat|fill|complete|prepare|merge|match|combine|put|enter|transfer|map|update|use)\w*\b/.test(t) && /\b(template|format|form|schedule|sheet|excel|layout|payroll|salary)\b/.test(t) || sheetsAtt.length >= 2 && /\bfor (everyone|everybody|all)\b/.test(t)) return { kind: "file", op: "fillsheet", args: { instruction: String(text).trim() }, say: "Reading your sheets and filling the template…" };
     // v2.61 write on the document itself: names, signatures, dates, ticks ("add my name and signature as no. 4")
     const de = docEditAsk(text, att);
     if (de) return { kind: "file", op: "docedit", args: { ...de, instruction: String(text).trim() }, say: de.sign ? "Looking at the page and signing it for you…" : "Looking at the page and writing it in…" };

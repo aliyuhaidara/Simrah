@@ -1203,7 +1203,8 @@ router.get("/api/cron/reminders", async (ctx) => {
   try { dailyBriefs = (await (await import("./future.js")).runDailyBriefNotifications()).sent; } catch (e) { console.error("[daily briefs]", e); }
   let deen = 0;
   try { deen = (await (await import("./deen.js")).runDeenReminders()).sent || 0; } catch (e) { console.error("[deen]", e); }
-  return { ...(await runReminders()), upgrades, nudges, dailyBriefs, deen };
+  let routines = 0; try { routines = await (await import("./simrahNext.js")).runRoutines(); } catch { /* v2.64 optional */ }
+  return { ...(await runReminders()), upgrades, nudges, dailyBriefs, deen, routines };
 });
 
 /* ---------- plans ---------- */
@@ -2385,6 +2386,7 @@ import { registerCvStudio } from "./routes/cvStudio.js";
 import { registerRecall } from "./routes/recall.js";
 import { registerDocs } from "./routes/docs.js";
 import { registerChat, portraitSetting } from "./routes/chat.js";
+import { registerNext } from "./routes/next.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
@@ -2422,6 +2424,7 @@ registerRecall(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota
 registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.34 Simrah Docs
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah Chat
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
+registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
 registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // coding tutor and metered Muse Image studio
