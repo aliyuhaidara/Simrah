@@ -1,3 +1,24 @@
+## 2.72.0 — New link preview cards; Simrah Next becomes a daily habit
+
+- **New Research and Business link preview cards:** a cleaner design under the app's current name, **Simrah**. Each card shows:
+  - four of its best features, each with its own icon;
+  - a sample result: *Chapter 4 · Results* for Research, *Today's sales* for Business;
+  - a *Start free* button.
+  - WhatsApp keeps old previews for a while. Add something to the end of a link (for example `?s=2`) to see the new card straight away.
+- **Simrah Next: a Today card** at the top of a new chat:
+  - how many days in a row you've used Simrah;
+  - the word of the day;
+  - today's sales;
+  - your next reminder.
+  Tap any of them to open it in the chat.
+- **A word a day in Hausa, Yoruba, Igbo or Pidgin:** it follows your answer language, otherwise Hausa. Tap one of three meanings to answer, and Simrah counts the words you've learned.
+- **The + menu now answers in the chat:**
+  - *My book* shows today, this week and what you're owed in one card, with buttons.
+  - *Routines* lists your reminders, each with a **Stop** button.
+  - *A word a day* opens the quiz.
+- **Reminders such as "remind me every day at 7am to read"** now become Simrah routines, sent on time by notification and WhatsApp, when Routines is on. Before, they became a calendar file.
+- **Admin → Simrah Next** has two new switches: *Today card and streak* and *A word a day*.
+
 ## 2.71.0 — Administration merges, and the chat style chip fix
 
 - **Fix: the chat's style chip ("Natural") showed as a plain grey button on computers.** The phone kept an old copy of the chat's styles, and the offline copy of a styles file was never checked after an update. Both are fixed; this update brings the new look in.

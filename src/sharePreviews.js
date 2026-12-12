@@ -90,7 +90,7 @@ export const isEnvAuth = (path) => /^\/(research|business)\/(join|login)\/?$/.te
 export function envAuthPreview(html, path, origin) {
   const m = /^\/(research|business)\/(join|login)\/?$/.exec(path); if (!m) return html;
   const c = ENV_CARDS[m[1]];
-  return card(html, { title: m[2] === "join" ? `${c.join} · ${c.title.split(": ")[1]}` : c.title, description: c.description, url: `${origin}/${m[1]}/${m[2]}`, image: `${origin}/brand/og-${m[1]}-1200x630.jpg?v=2690`, imageW: 1200, imageH: 630, imageAlt: c.alt, type: "website" });
+  return card(html, { title: m[2] === "join" ? `${c.join} · ${c.title.split(": ")[1]}` : c.title, description: c.description, url: `${origin}/${m[1]}/${m[2]}`, image: `${origin}/brand/og-${m[1]}-1200x630.jpg?v=2720`, imageW: 1200, imageH: 630, imageAlt: c.alt, type: "website" });
 }
 
 export async function deenPreview(html, path, url, origin) {

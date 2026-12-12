@@ -442,6 +442,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     return h("div", { class: "ch-empty" },
       h("div", { class: "ch-hero" }, portrait({ size: 96, env: env.env })),
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
+      env.env ? null : N.todayEl({ send: (t) => { input.value = t; fit(); send(); } }), // v2.72 the Today card (Simrah Next)
       h("div", { class: "ch-sugg" }, (SUGGEST[env.env] || SUGGEST[""]).map(([ic, t]) => h("button", { type: "button", onclick: () => { input.value = t; fit(); send(); } }, icon(ic), h("span", null, t)))),
       productOf(state.config.company, { cls: "ch-by", size: 128 })); // v2.43 the Haidar IT Solutions badge
   };
@@ -547,7 +548,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       if (mm) return done0({ content: mm, id: "sums" });
       // v2.42.6 equations, derivatives, units, matrices, statistics: Simrah's maths engine (math.js) on the phone
       // v2.42.6 reminders and date questions (chrono-node): a calendar file with its own alarm, or the date worked out
-      try { const W = await import("../chat/when.js"); if (W.mayBeWhen(text)) { const w = await W.whenAnswer(text); if (w) return done0({ content: w.md, id: w.kind === "remind" ? "reminder" : "dates", files: w.ics ? [{ name: w.file, blob: new Blob([w.ics], { type: "text/calendar" }) }] : [] }); } } catch { /* the AI answers */ }
+      try { const W = await import("../chat/when.js"); if (W.mayBeWhen(text) && !(await N.claimsRoutine(text))) { const w = await W.whenAnswer(text); if (w) return done0({ content: w.md, id: w.kind === "remind" ? "reminder" : "dates", files: w.ics ? [{ name: w.file, blob: new Blob([w.ics], { type: "text/calendar" }) }] : [] }); } } catch { /* the AI answers */ }
       try { const MS = await import("../chat/mathsolve.js"); if (MS.looksMath(text)) { const ms = await MS.solveMath(text); if (ms) return done0({ content: ms.md, id: "maths", followups: ms.kind === "equation" ? ["Explain each step", "Give me a similar one to practise"] : [] }); } } catch { /* the AI answers */ }
       // Research writing, slides and paper work go to the research agent (it has the research tools and the project).
       const research = env.env === "research";
@@ -1014,6 +1015,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     if (!document.body.contains(main)) return;
     if (N.on("bigMic")) micSlot.replaceChildren(N.bigMic({ onText: (t) => send(t), onTalk: N.on("voiceChat") ? startTalk : null }));
     if (N.prefs().lite) document.documentElement.classList.add("nx-lite");
+    if (!convo.messages.length && N.on("today") && !env.env) draw(); // v2.72 the Today card needs Simrah Next's answer
     // v2.69 the "How are you feeling today?" check-in no longer sits in the chat (it crowded the message box)
     N.handleUrl({ send, input, fit, startTalk, snap: async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); input.value ||= "What is this? Explain it simply and tell me anything I should do."; fit(); } },
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
