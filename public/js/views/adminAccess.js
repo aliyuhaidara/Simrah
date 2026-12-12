@@ -7,7 +7,7 @@ const LEVELS = [["super", "Super admin", "Everything, including Developer, keys 
 
 export async function adminAccess({ main, setTitle }) {
   setTitle("Admin access", "/admin");
-  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.65.0" }));
+  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.66.0" }));
   main.className = "main admin-page";
   let d;
   try { d = await api.get("/api/admin/access"); }

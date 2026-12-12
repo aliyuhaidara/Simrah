@@ -16,7 +16,12 @@ approval first.
 - On phones, the admin search stays at the top while scrolling, link cards have larger touch targets, and wide tables
   scroll sideways instead of overflowing.
 
-## Overlaps and proposed merges
+## Done in v2.66
+
+- **Monitor, People, Simrah, App and Developer** each open as one screen with tabs. The old addresses still work and open the right tab (for example `/admin/live` is Monitor → Now), so bookmarks and the floating button are unaffected. The tabs show only what each administrator can open.
+- The old top-level Library pages (`/admin/school`, `/admin/university`, `/admin/law`, `/admin/catalogue`, `/admin/build-ahead`, `/admin/books`) now go to the matching Library page.
+
+## Overlaps and proposed merges (original audit)
 
 | Overlap | Screens today | Proposal |
 |---|---|---|

@@ -25,7 +25,7 @@ function presets() {
 
 export async function adminReports({ main, setTitle }) {
   setTitle("Usage & cost reports", "/admin");
-  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.65.0" }));
+  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.66.0" }));
   main.className = "main wide admin-page";
   const P = presets();
   let preset = "30", from = P[2][2], to = P[2][3], kind = "", q = "", everyone = false, data = null, gen = 0, timer = 0;

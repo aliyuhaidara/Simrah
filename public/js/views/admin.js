@@ -12,7 +12,7 @@ export async function admin({ main, setTitle, query }) {
   // while sending account management to its dedicated page.
   const learnerId = query?.get("learner");
   if (learnerId) { go(`/admin/learners?learner=${encodeURIComponent(learnerId)}`, { replace: true }); return; }
-  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.65.0" }));
+  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.66.0" }));
   // v2.65 an administrator limited to chosen areas gets just their areas (the money overview isn't theirs to see).
   if (adminLevel() === "areas") return areaHub({ main });
   const [d, settings] = await Promise.all([api.get("/api/admin/overview"), api.get("/api/admin/settings")]);

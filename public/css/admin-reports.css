@@ -69,3 +69,17 @@
 .rp-person .rp-who > * { display: block; max-width: 100%; }
 .rp-person .rp-who b { display: flex; }
 .ac-levels { flex-wrap: wrap; overflow: visible; }
+/* v2.66 Related admin screens as one screen with tabs. */
+.adm-tabbed { padding-top: 0; }
+.adm-tabs { position: sticky; top: var(--top-h, 56px); z-index: 6; display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.adm-tabs-home { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.adm-tabs-home svg { width: 18px; height: 18px; }
+.adm-tabs-title { flex: none; display: none; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; padding-right: 6px; border-right: 1px solid var(--border); margin-right: 2px; }
+.adm-tabs-title svg { width: 18px; height: 18px; color: var(--primary); }
+.adm-tabs-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; flex: 1; min-width: 0; }
+.adm-tabs-row::-webkit-scrollbar { display: none; }
+.adm-tab { flex: none; scroll-snap-align: center; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--muted); text-decoration: none; white-space: nowrap; min-height: 38px; display: inline-flex; align-items: center; }
+.adm-tab:hover { color: var(--text); background: var(--surface-2); }
+.adm-tab.on { background: var(--primary); color: #fff; }
+.adm-tab-body > .page-title:first-child { margin-top: 4px; }
+@media (min-width: 760px) { .adm-tabs-title { display: inline-flex; } .adm-tabs { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 16px; top: calc(var(--top-h, 56px) + 6px); } }

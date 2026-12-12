@@ -242,7 +242,7 @@ const routes = [
   ["/pack/:id/exam", () => import("./views/book.js").then((m) => m.certExam), { tab: "library", focus: true }],
   ["/cert/:id", () => import("./views/book.js").then((m) => m.certPage), { public: true, any: true, tab: "me", noCompanion: true }],
   ["/admin/certificates", () => import("./views/adminCertificates.js").then((m) => m.adminCertificates), { tab: "me", noCompanion: true }],
-  ["/admin/books", () => import("./views/adminBooks.js").then((m) => m.adminBooks), { tab: "me", noCompanion: true }],
+  ["/admin/books", async () => async () => go("/admin/library/islamic-books", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/pack/:id/summary", () => import("./views/summary.js").then((m) => m.summary), { tab: "library" }],
   ["/pack/:id/viva", () => import("./views/viva.js").then((m) => m.viva), { tab: "library", focus: true }],
   ["/pack/:id/map", () => import("./views/brainmap.js").then((m) => m.brainMap), { tab: "library" }],
@@ -284,7 +284,7 @@ const routes = [
   ["/chef/ask", () => import("./views/chef.js").then((m) => m.chefAsk), { tab: "chef", noCompanion: true }],
   ["/chef/mine", () => import("./views/chef.js").then((m) => m.chefMine), { tab: "chef", noCompanion: true }],
   ["/law/read/:id", () => import("./views/law.js").then((m) => m.lawRead), { tab: "law", noCompanion: true }],
-  ["/admin/law", () => import("./views/adminLaw.js").then((m) => m.adminLaw), { tab: "me", noCompanion: true }],
+  ["/admin/law", async () => async () => go("/admin/library/law", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/builds", () => import("./views/adminBuilds.js").then((m) => m.adminBuilds), { tab: "me", noCompanion: true }],
   ["/admin/research", () => import("./views/adminResearch.js?v=2.20.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
   ["/admin/simrah", () => import("./views/adminSimrah.js").then((m) => m.adminSimrah), { tab: "me", noCompanion: true }],
@@ -307,9 +307,9 @@ const routes = [
   ["/admin/modules/:id", () => import("./views/adminModules.js").then((m) => m.moduleEditor), { tab: "me", noCompanion: true }],
   ["/admin/customize", () => import("./views/adminCustomize.js").then((m) => m.adminCustomize), { tab: "me", noCompanion: true }],
   ["/admin/home", () => import("./views/adminHome.js").then((m) => m.adminHome), { tab: "me", noCompanion: true }], // v1.43
-  ["/admin/university", () => import("./views/adminUni.js").then((m) => m.adminUni), { tab: "me", noCompanion: true }], // v1.44
+  ["/admin/university", async () => async () => go("/admin/library/university-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/games", () => import("./views/adminGames.js").then((m) => m.adminGames), { tab: "me", noCompanion: true }], // v1.64
-  ["/admin/build-ahead", () => import("./views/adminBuildAhead.js").then((m) => m.adminBuildAhead), { tab: "me", noCompanion: true }], // v1.45
+  ["/admin/build-ahead", async () => async () => go("/admin/library/build-ahead", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/apps", () => import("./views/adminApps.js").then((m) => m.adminApps), { tab: "me", noCompanion: true }],
   ["/admin/services", () => import("./views/adminServices.js").then((m) => m.adminServices), { tab: "me", noCompanion: true }], // v1.41
   ["/admin/env", () => import("./views/adminServerEnv.js").then((m) => m.adminServerEnv), { tab: "me", noCompanion: true }], // v1.42
@@ -323,8 +323,8 @@ const routes = [
   ["/admin/control", () => import("./views/adminControl.js").then((m) => m.adminControl), { tab: "me", noCompanion: true }],
   ["/admin/occasions", () => import("./views/adminOccasions.js").then((m) => m.adminOccasions), { tab: "me", noCompanion: true }],
   ["/admin/companion", () => import("./views/adminCompanion.js").then((m) => m.adminCompanion), { tab: "me", noCompanion: true }],
-  ["/admin/school", () => import("./views/adminSchool.js?v=1.78.0").then((m) => m.adminSchool), { tab: "me", noCompanion: true }],
-  ["/admin/catalogue", () => import("./views/adminCatalogue.js").then((m) => m.adminCatalogue), { tab: "me", noCompanion: true }],
+  ["/admin/school", async () => async () => go("/admin/library/school-subjects", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
+  ["/admin/catalogue", async () => async () => go("/admin/library/shared-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/allowances", () => import("./views/adminQuota.js").then((m) => m.adminQuota), { tab: "me", noCompanion: true }],
   ["/admin/uploads", () => import("./views/adminUploads.js").then((m) => m.adminUploads), { tab: "me", noCompanion: true }],
   ["/admin/activity", () => import("./views/adminActivity.js").then((m) => m.adminActivity), { tab: "me", noCompanion: true }],
@@ -334,6 +334,10 @@ const routes = [
   ["/admin/features", () => import("./views/adminFeatures.js").then((m) => m.adminFeatures), { tab: "me", noCompanion: true }],
   ["/admin", () => import("./views/admin.js").then((m) => m.admin), { tab: "me", noCompanion: true }],
 ];
+// v2.66 related admin screens open as one screen with tabs (Monitor, People, Simrah, App, Developer); addresses are unchanged.
+import { inAdminTabs, isTabbedAdmin } from "./adminTabs.js";
+for (const r of routes) if (isTabbedAdmin(r[0])) { const load = r[1], path = r[0]; r[1] = () => load().then((view) => inAdminTabs(path, view)); }
+
 
 /** v2.22 Coding and Image Studio open with the Studio strip above them. */
 const withStudioNav = (view, s, active) => async (ctx) => { await view(ctx); if (ctx.token()) ctx.main.prepend(s.studioNav(active)); };

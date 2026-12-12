@@ -1,3 +1,9 @@
+## 2.66.0 — Administration: related screens become one screen with tabs
+
+- **Monitor** (Now, Health, AI live, Usage & cost, Who uses what, AI building, Activity log), **People** (Users, Support, Messages, Allowances, Pathways, Uploads, Community, Reset & Rise, Business), **Simrah** (Voice & rules, Chat, Knowledge, Simrah Next, Work, Features), **App** (Settings & plans, Sign-in, Home screen, Customise, Phone apps) and **Developer** (Developer, Code & files, Server settings, Keys & services, Integrations, Admin access) each open as one screen with a tab bar that stays at the top and scrolls sideways on a phone.
+- Nothing moved address: old links and bookmarks open the right tab. The tabs show only what each administrator can open.
+- The old separate Library pages (school subjects, university courses, laws, shared courses, build ahead, Islamic books) now go to their place in the Library.
+
 ## 2.65.0 — Usage & cost per person, and admin access levels
 
 - **Administration → Usage & cost reports (new):** what each person did with the AI and what it cost, for any dates (today, 7 or 30 days, this or last month, 90 days or your own). Totals, the tasks that cost most, and one card per person: tap it for cost per day, each task, the models used and the 50 most recent calls (failed ones with their error). Filter by name or by kind of account. **Spreadsheet (CSV)** gives one row per person and task. Business AI calls are included. Calls to a model with no known price are counted as ₦0 and flagged.
