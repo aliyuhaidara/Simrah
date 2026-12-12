@@ -4,6 +4,7 @@ import { confirmDialog, h, icon, modal, sheet, toast } from "../ui.js";
 import { editLearner } from "./adminQuota.js";
 import { learnerPanel } from "./adminLearner.js";
 import { TASK, taskName, areaOf } from "../aiTasks.js";
+import { adminLevel, canSeeAdmin } from "../adminAccess.js";
 
 export async function admin({ main, setTitle, query }) {
   setTitle("Administration", "/me");
@@ -11,6 +12,9 @@ export async function admin({ main, setTitle, query }) {
   // while sending account management to its dedicated page.
   const learnerId = query?.get("learner");
   if (learnerId) { go(`/admin/learners?learner=${encodeURIComponent(learnerId)}`, { replace: true }); return; }
+  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.65.0" }));
+  // v2.65 an administrator limited to chosen areas gets just their areas (the money overview isn't theirs to see).
+  if (adminLevel() === "areas") return areaHub({ main });
   const [d, settings] = await Promise.all([api.get("/api/admin/overview"), api.get("/api/admin/settings")]);
   const reload = () => admin({ main, setTitle });
   const invite = h("button", { class: "btn" }, "Create invitation");
@@ -232,15 +236,15 @@ export async function admin({ main, setTitle, query }) {
 
   // v2.37 the admin areas, grouped and searchable (the long single list was hard to scan on a phone).
   const GROUPS = [
-    ["monitor", "Monitor", "Live numbers, health and what people use", ["/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/work", "/admin/ai-live"]],
+    ["monitor", "Monitor & reports", "Live numbers, health, usage and cost per person", ["/admin/reports", "/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/work", "/admin/ai-live"]],
     ["people", "People & support", "Accounts, plans, help and messages", ["/admin/learners", "/admin/business", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/learner-paths", "/admin/uploads", "/admin/recovery"]],
     ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/next", "/admin/simrah", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
     ["content", "Content & learning", "Library, courses, Deen and certificates", ["/admin/library", "/admin/library/school-papers", "/admin/training-programs", "/admin/certificates", "/admin/deen", "/admin/games", "/admin/modules"]],
     ["app", "App & sign-in", "Settings, look, sign-in options, apps and links", ["/admin/settings", "/admin/signin", "/admin/home", "/admin/customize", "/admin/apps", "/admin/integrations"]],
-    ["dev", "Developer", "Updates, logs, SQL, code and files (super admin)", ["/admin/dev", "/admin/code"]],
+    ["dev", "Developer & access", "Updates, logs, SQL, code, keys and who can do what (super admin)", ["/admin/access", "/admin/dev", "/admin/code", "/admin/services", "/admin/integrations"]],
   ];
   const adminHub = (...cards) => {
-    const byHref = new Map(cards.filter(Boolean).map((c) => [c.getAttribute("href"), c]));
+    const byHref = new Map(cards.filter((c) => c && canSeeAdmin(c.getAttribute("href"))).map((c) => [c.getAttribute("href"), c]));
     const q = h("input", { class: "input adm-search", type: "search", placeholder: "Find an admin tool: users, AI keys, library, updates…", "aria-label": "Find an admin tool" });
     const attention = cards.filter((c) => c?.querySelector(".pill") && !/accounts?$/.test(c.querySelector(".pill").textContent)).map((c) => h("a", { class: "adm-att", href: c.getAttribute("href"), "data-link": "" }, h("b", null, c.querySelector(".pill").textContent), h("small", null, c.querySelector("b").firstChild.textContent)));
     const sections = GROUPS.map(([id, title, sub, hrefs]) => { const list = hrefs.map((x) => byHref.get(x)).filter(Boolean); hrefs.forEach((x) => byHref.delete(x)); return list.length ? h("section", { class: "adm-group", "data-g": id }, h("div", { class: "adm-gh" }, h("h3", null, title), h("small", null, sub)), h("div", { class: "adm-grid" }, ...list)) : null; });
@@ -297,6 +301,8 @@ export async function admin({ main, setTitle, query }) {
       linkCard("/admin/uploads", "file", "Learners' uploads", "See the text of any upload, download originals, delete files or courses."),
       linkCard("/admin/companion", "chat", `${state.config.assistantName}'s knowledge`, "Contact details she gives out, and your own questions and answers."),
       linkCard("/admin/community", "group", "Community", "Study Circle reports, bans, and institutions learners asked to add to the list.", d.community ? `${d.community} to check` : null),
+      linkCard("/admin/reports", "chart", "Usage & cost reports", "What each person did with the AI and what it cost: any dates, by task, day by day, with a spreadsheet download."),
+      linkCard("/admin/access", "lock", "Admin access", "Who is super admin, full admin, or limited to chosen areas (People, Content, Research…). Super admin only."),
       linkCard("/admin/support", "lifebuoy", "Support requests", "Problems and ideas learners send from Help and support. Reply and it reaches them in the app.", d.support ? `${d.support} open` : null)),
     fold("trend", "AI spending", sp.priced || sp.ngn ? `${money(sp.ngn)} ${periodLabel}${sp.budget ? ` of ₦${sp.budget.toLocaleString("en-NG")}` : ""}${sp.over ? " · cap reached" : ""}` : "No price known yet", spendCard),
     savingsCard ? fold("trend", "Ways to spend less", svg.fastFor.length || svg.webDepth === "light" ? [svg.fastFor.length ? `${svg.fastFor.length} task${svg.fastFor.length === 1 ? "" : "s"} on the fast model` : null, svg.webDepth === "light" ? "light web searches" : null].filter(Boolean).join(" · ") : "Nothing switched on", savingsCard) : null,
@@ -496,4 +502,49 @@ function ledgerByArea(tasks, priced, money) {
       h("b", null, priced ? money(v.ngn) : "—"))))));
   q.addEventListener("input", () => { const t = q.value.trim().toLowerCase(); box.querySelectorAll(".ledger-row").forEach((r) => { r.hidden = !!t && !r.dataset.k.includes(t); }); box.querySelectorAll(".ledger-area").forEach((d) => { d.hidden = ![...d.querySelectorAll(".ledger-row")].some((r) => !r.hidden); }); });
   return h("div", { class: "stack", style: { marginTop: "12px" } }, h("b", null, "Where the AI spend went"), q, box);
+}
+
+/* v2.65 The Administration home for an administrator limited to chosen areas: their areas' screens only. */
+const AREA_LINKS = [
+  ["/admin/reports", "chart", "Usage & cost reports", "What each person did with the AI and what it cost."],
+  ["/admin/live", "activity", "Live control", "Who is online, AI health and one-tap switches."],
+  ["/admin/control", "chart", "Command centre", "Live numbers, system health and what needs attention."],
+  ["/admin/who", "group", "Who uses what", "Every part of the app and who uses it."],
+  ["/admin/ai-live", "activity", "Live AI usage", "The AI being used right now."],
+  ["/admin/activity", "history", "Activity log", "Administrator actions and support work."],
+  ["/admin/learners", "group", "Users", "Every account, plan, access and sign-in."],
+  ["/admin/support", "lifebuoy", "Support requests", "Problems and ideas learners send."],
+  ["/admin/occasions", "mail", "Messages & announcements", "Email or notify learners, now or scheduled."],
+  ["/admin/community", "group", "Community", "Study Circle reports and bans."],
+  ["/admin/allowances", "target", "Allowances", "Weekly allowances and requests for more."],
+  ["/admin/learner-paths", "compass", "Learner pathways", "Each learner's study choices."],
+  ["/admin/uploads", "file", "Learners' uploads", "Uploaded files and courses."],
+  ["/admin/recovery", "heart", "Reset & Rise", "Access and call requests."],
+  ["/admin/library", "library", "The Library", "Books, courses, subjects, laws and shared courses."],
+  ["/admin/library/school-papers", "paper", "Build past papers ahead", "Question sets for exams."],
+  ["/admin/training-programs", "cap", "Training programmes", "University and employer programmes."],
+  ["/admin/certificates", "award", "Certificates", "Templates, issued certificates."],
+  ["/admin/games", "puzzle", "Brain training games", "Games on or off, and play counts."],
+  ["/admin/modules", "puzzle", "Modules", "Build new parts of the app without code."],
+  ["/admin/deen", "crescent", "My Deen", "Recordings, Hijri date, Zakat prices, hadith notes."],
+  ["/admin/simrah", "sparkle", "Simrah", "Her voice, house rules and features."],
+  ["/admin/chat", "chat", "Simrah Chat", "Chat rules, limits and portrait."],
+  ["/admin/next", "sparkle", "Simrah Next", "Voice, WhatsApp, local knowledge and more."],
+  ["/admin/work", "layers", "Simrah Work", "Work and unrestricted chat."],
+  ["/admin/companion", "chat", "Simrah's knowledge", "Contact details and your own Q&A."],
+  ["/admin/research", "flask", "Research", "The research environment, model, limits and projects."],
+  ["/admin/business", "chart", "Business accounts", "Feature requests, tools and subscriptions."],
+  ["/admin/settings", "sliders", "App settings", "Plans, prices, features and sign-up."],
+  ["/admin/home", "home", "Home screen", "What learners see on Home."],
+  ["/admin/customize", "palette", "Customise", "Styles, renaming and roll-outs."],
+  ["/admin/apps", "phone", "Phone apps", "Store links and plans in the apps."],
+  ["/admin/signin", "lock", "Sign-in & security", "Google and Microsoft sign-in, who can sign up."],
+];
+function areaHub({ main }) {
+  main.className = "main wide admin-page";
+  const a = state.user.adminAccess;
+  const cards = AREA_LINKS.filter(([href]) => canSeeAdmin(href)).map(([href, ic, title, sub]) => h("a", { class: "card flat row-link", href, "data-link": "" }, h("span", { class: "tt-ico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, sub)), icon("next")));
+  main.replaceChildren(h("h2", { class: "page-title" }, "Administration"),
+    h("p", { class: "muted small" }, `Your access: ${a.areas.map((x) => a.names?.[x] || x).join(", ") || "no areas yet"}. A super admin can change it in Admin access.`),
+    h("nav", { class: "admin-links", "aria-label": "Admin areas" }, h("div", { class: "adm-grid" }, ...cards)));
 }

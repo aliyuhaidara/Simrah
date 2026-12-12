@@ -22,6 +22,7 @@ import { companyName, planLockHit } from "./control.js";
 import { getPlan } from "./plans.js";
 import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequest, refreshAt, touchSeen } from "./ops.js";
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
+import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
 import { passportData, passportHtml } from "./careerkit.js";
@@ -292,6 +293,8 @@ export async function handle(req, res) {
       reqUser = ctx.user;
       if (ctx.user && !organizationApiAllowed(ctx.user, path, req.method))
         throw new HttpError(403, "This account is set up for its organization programme. Add Simrah AI credit or ask an administrator for an allowance to unlock other features.");
+      // v2.65 each administrator only reaches the admin areas their access includes (src/adminAccess.js).
+      if (path.startsWith("/api/admin/")) assertAdminPath(ctx.user, path);
       if (!ctx.user?.acting_admin) touchSeen(ctx.user);
       // v1.24: an administrator signed in as a learner can look and try things, but not touch their account or money.
       if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))

@@ -1,3 +1,11 @@
+## 2.65.0 — Usage & cost per person, and admin access levels
+
+- **Administration → Usage & cost reports (new):** what each person did with the AI and what it cost, for any dates (today, 7 or 30 days, this or last month, 90 days or your own). Totals, the tasks that cost most, and one card per person: tap it for cost per day, each task, the models used and the 50 most recent calls (failed ones with their error). Filter by name or by kind of account. **Spreadsheet (CSV)** gives one row per person and task. Business AI calls are included. Calls to a model with no known price are counted as ₦0 and flagged.
+- **Administration → Admin access (new, super admin only):** make each administrator a **super admin**, a **full admin** (everything except Developer & keys) or limit them to **chosen areas** (Monitor & reports, People & support, Content & learning, My Deen, Simrah & chat, Research, Business, App settings & money). The server checks it on every admin request, so a hidden page can't be reached by its address either. **Installing this changes nothing:** every administrator stays a super admin until a super admin first saves a change on Admin access; from then on the limits apply. `SUPER_ADMIN_EMAILS` can fix super admins from the hosting panel. There is always at least one super admin.
+- Once access is set, **full admins no longer open Developer, Code & files, Server settings, Keys & services or Integrations.** Only super admins do.
+- The Administration home and the floating Administration button show only what each administrator can open. Administrators with chosen areas get a simple home with just their areas. On phones the admin search stays at the top while scrolling, and wide tables scroll sideways.
+- `ADMIN_AUDIT.md` lists the admin screens that overlap and the proposed merges.
+
 ## 2.64.8 — Warns when old copies of the app are left running
 
 - **Administration → Command centre → System health** has a new **Copies of the app** line. Some hosts (LiteSpeed's `lsnode`) leave the old copy running after a restart, and every copy uses the account's process slots (ten old copies used 90 of 125). If another copy of Simrah is running under the same account, the line turns amber, lists the process numbers and gives the one command that stops them; the next visit starts a single fresh copy.

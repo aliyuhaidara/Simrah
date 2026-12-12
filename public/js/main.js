@@ -328,6 +328,8 @@ const routes = [
   ["/admin/allowances", () => import("./views/adminQuota.js").then((m) => m.adminQuota), { tab: "me", noCompanion: true }],
   ["/admin/uploads", () => import("./views/adminUploads.js").then((m) => m.adminUploads), { tab: "me", noCompanion: true }],
   ["/admin/activity", () => import("./views/adminActivity.js").then((m) => m.adminActivity), { tab: "me", noCompanion: true }],
+  ["/admin/reports", () => import("./views/adminReports.js").then((m) => m.adminReports), { tab: "me", noCompanion: true }], // v2.65
+  ["/admin/access", () => import("./views/adminAccess.js").then((m) => m.adminAccess), { tab: "me", noCompanion: true }], // v2.65
   ["/admin/settings", () => import("./views/adminSettings.js").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
   ["/admin/features", () => import("./views/adminFeatures.js").then((m) => m.adminFeatures), { tab: "me", noCompanion: true }],
   ["/admin", () => import("./views/admin.js").then((m) => m.admin), { tab: "me", noCompanion: true }],

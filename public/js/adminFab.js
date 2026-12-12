@@ -2,6 +2,7 @@
 // shortcut" feature switch (App settings → Features); each administrator can hide it on their own phone too.
 import { h, icon, sheet, toast } from "./ui.js";
 import { go, state } from "./main.js";
+import { canSeeAdmin } from "./adminAccess.js";
 
 const HIDE = "simrah.adminFab.hidden";
 let el = null;
@@ -9,7 +10,7 @@ const LINKS = [
   ["activity", "Live control", "Now, switches, plans, people, search", "/admin/live"], // v2.49
   ["grid", "Administration", "Everything, grouped", "/admin"],
   ["code", "Developer", "Live health, AI monitor, SQL, updates", "/admin/dev"],
-  ["chart", "AI spending", "What each task costs", "/admin"],
+  ["chart", "Usage & cost", "Each person, each task", "/admin/reports"],
   ["chat", "Simrah Chat rules", "Costs, memory, limits", "/admin/chat"],
   ["user", "People", "Accounts and plans", "/admin/learners"],
   ["sliders", "App settings", "Features and look", "/admin/settings"],
@@ -24,7 +25,7 @@ export function placeAdminFab() {
   if (!el) {
     el = h("button", { class: "admin-fab", type: "button", "aria-label": "Administration shortcuts", title: "Administration" }, icon("shield"));
     el.addEventListener("click", () => sheet("Administration", (close) => h("div", { class: "stack" },
-      h("div", { class: "afab-grid" }, LINKS.map(([ic, t, d, href]) => h("button", { type: "button", class: "afab-tile", onclick: () => { close(); go(href); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d)))),
+      h("div", { class: "afab-grid" }, LINKS.filter((l) => canSeeAdmin(l[3])).map(([ic, t, d, href]) => h("button", { type: "button", class: "afab-tile", onclick: () => { close(); go(href); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d)))),
       h("button", { class: "btn ghost small", type: "button", onclick: () => { try { localStorage.setItem(HIDE, "1"); } catch { /* private */ } close(); placeAdminFab(); toast("Hidden on this phone. Bring it back from the top of the Administration page."); } }, icon("eyeoff"), "Hide this button on this phone")), { cls: "afab-sheet" }));
     document.body.append(el);
   }

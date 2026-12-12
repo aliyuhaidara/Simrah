@@ -2329,6 +2329,8 @@ import { registerMarking } from "./routes/marking.js";
 registerMarking(router, { requireUser, assertBudget });
 import { registerConnect } from "./routes/connect.js";
 registerConnect(router, { requireUser, requireAdmin, adminLog });
+import { registerReports } from "./routes/reports.js";
+registerReports(router, { requireAdmin, adminLog }); // v2.65 usage and cost reports, admin access
 import { configureWhatsApp } from "./whatsapp.js";
 configureWhatsApp({ assertBudget });
 import { registerCommunity } from "./routes/community.js";

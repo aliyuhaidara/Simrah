@@ -205,6 +205,19 @@ Learners build a timetable (Me → Timetable, or ask Simrah) and can switch on r
    (Passenger puts idle apps to sleep; the cron call wakes it, sends what's due, and lets the AI carry on with any lessons it still has to write. Nobody is reminded twice.)
 
 
+## Admin access and reports (v2.65)
+
+Administration → **Admin access** (super admin only) sets each administrator to **Super admin** (everything,
+including Developer, keys and this page), **Full admin** (everything except Developer & keys) or **Chosen areas**
+(for example People & support and Content only). The server enforces it on every admin request. Until a super admin
+first saves a change there, every administrator is a super admin (so installing changes nothing). To fix super admins from the hosting panel instead, set
+`SUPER_ADMIN_EMAILS` (comma-separated) in Setup Node.js App.
+
+Administration → **Usage & cost reports** shows what each person did with the AI and what it cost, for any dates:
+totals, the tasks that cost most, one card per person with day-by-day detail and recent calls, and a CSV download
+(one row per person and task). It includes the separate Business AI provider. Costs are estimates from token counts.
+Calls to a model with no known price count as ₦0 and are flagged.
+
 ## Running everything from the app (v1.42)
 Administration → Developer has everything that used to need cPanel: **Install an update** (and roll back), **Restart**, **Code & files** (edit code with history and undo, the AI can write changes, packages, the data folder, database restore), **Server settings** (every environment variable) and **Keys & services**. **Safe start** (src/safeStart.js, called from server.js) undoes changes made from the app if the app then fails to start.
 
