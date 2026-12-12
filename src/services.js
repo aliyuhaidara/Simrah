@@ -16,7 +16,7 @@ import { ownUrlProblem } from "./ownImage.js";
  * back to the page: it sees only that one is set and its last four characters.
  */
 
-const PROVIDERS = [["", "Off (the free built-in engine)"], ["gemini", "Google Gemini"], ["anthropic", "Anthropic (Claude)"], ["openai", "OpenAI or a compatible service (OpenRouter, Groq, DeepSeek…)"], ["meta", "Meta (Muse Spark)"], ["byteplus", "BytePlus ModelArk"], ["morph", "Morph"]];
+const PROVIDERS = [["", "Off (the free built-in engine)"], ["gemini", "Google Gemini"], ["anthropic", "Anthropic (Claude)"], ["openai", "OpenAI or a compatible service (OpenRouter, Groq, DeepSeek…)"], ["meta", "Meta (Muse Spark)"], ["byteplus", "BytePlus ModelArk"], ["alibaba", "Alibaba Cloud Model Studio (Qwen)"], ["morph", "Morph"]];
 const url = (v) => v.replace(/\/+$/, "");
 // v2.18 both the research model and its fast model are priced at the administrator's figures (learner AI credit needs a price).
 function syncResearchPrice() { const r = config.researchAi; for (const m of [r.model, r.fastModel]) if (m) setCustomPrice(m, r.inputUsd, r.outputUsd); }

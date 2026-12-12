@@ -8,10 +8,10 @@ import { overBudget } from "../cost.js";
 import { reserveUsage } from "../usageWallet.js";
 import { characterNote } from "../character.js";
 import { beginLive } from "../aiLive.js";
-import { AiError, aiPaused, completeFull, ledgerTask, logAiUsage } from "./ai.js";
+import { AiError, ALIBABA_URL, aiPaused, completeFull, ledgerTask, logAiUsage, qwenExtra } from "./ai.js";
 import { researchRouted } from "./researchAi.js";
 
-const STREAMABLE = new Set(["anthropic", "morph", "openai", "github", "meta", "byteplus", "gemini", "google"]);
+const STREAMABLE = new Set(["anthropic", "morph", "openai", "github", "meta", "byteplus", "alibaba", "gemini", "google"]);
 
 /** Reads a Server-Sent Events body and calls onData(json) for every `data:` line. */
 async function readSse(res, onData) {
@@ -52,7 +52,7 @@ async function streamFullInner(opts) {
   const provider = config.ai.provider;
   const images = messages.some((m) => !textOnly(m));
   // Not streamable here: hand over to the ordinary call and deliver the answer in one piece.
-  if (web || (purpose === "research" && researchRouted()) || !STREAMABLE.has(provider) || (images && !["anthropic", "openai", "meta", "gemini", "google", "byteplus"].includes(provider))) {
+  if (web || (purpose === "research" && researchRouted()) || !STREAMABLE.has(provider) || (images && !["anthropic", "openai", "meta", "gemini", "google", "byteplus", "alibaba"].includes(provider))) {
     const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, web, reasoningEffort, maxSources: 6 });
     onDelta(r.text);
     return { text: r.text, sources: r.sources || [], streamed: false };
@@ -103,12 +103,14 @@ async function streamFullInner(opts) {
       const url = provider === "github" ? `${config.ai.baseUrl || "https://models.github.ai/inference"}/chat/completions`
         : provider === "meta" ? `${config.ai.baseUrl || "https://api.meta.ai"}/v1/chat/completions`
         : provider === "byteplus" ? `${config.ai.baseUrl || "https://ark.ap-southeast.bytepluses.com/api/v3"}/chat/completions`
+        : provider === "alibaba" ? `${config.ai.baseUrl || ALIBABA_URL}/chat/completions`
         : `${config.ai.baseUrl || "https://api.openai.com"}/v1/chat/completions`;
       const body = { model, stream: true, stream_options: { include_usage: true }, messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: openaiContent(m.parts) }))] };
       if (provider === "meta") {
         const effort = reasoningEffort || config.ai.reasoningEffort || "low";
         Object.assign(body, { max_completion_tokens: Math.min(65536, maxTokens + ({ minimal: 1024, low: 4096, medium: 12000 }[effort] ?? 24000)), reasoning_effort: effort });
-      } else if (provider === "byteplus") Object.assign(body, { max_tokens: maxTokens, ...(config.ai.reasoningEffort ? {} : { thinking: { type: "disabled" } }) });
+      } else if (provider === "alibaba") Object.assign(body, { max_tokens: maxTokens, ...qwenExtra(model) });
+      else if (provider === "byteplus") Object.assign(body, { max_tokens: maxTokens, ...(config.ai.reasoningEffort ? {} : { thinking: { type: "disabled" } }) });
       else if (provider === "openai" && !config.ai.baseUrl) body.max_completion_tokens = maxTokens;
       else body.max_tokens = maxTokens;
       // OpenRouter: real token counts at the end of the stream, and brief thinking for everyday messages on models that
@@ -119,7 +121,7 @@ async function streamFullInner(opts) {
       try { res = await go(url, body, headers); }
       catch (e) { // some servers refuse stream_options or reasoning_effort: one plain retry
         if (!/API error 400/.test(e.message)) throw e;
-        delete body.stream_options; delete body.reasoning_effort; delete body.reasoning; res = await go(url, body, headers);
+        delete body.stream_options; delete body.reasoning_effort; delete body.reasoning; delete body.enable_thinking; delete body.thinking_budget; res = await go(url, body, headers);
       }
       await readSse(res, (j) => {
         if (j.error) throw new AiError(`${provider} API error: ${j.error.message || "stream failed"}`);

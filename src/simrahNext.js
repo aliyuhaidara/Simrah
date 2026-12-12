@@ -22,6 +22,7 @@ import { HttpError } from "./http.js";
 import { getSetting, getUsdNgn, putSetting } from "./settings.js";
 import { seal, unseal } from "./secretBox.js";
 import { describeDays } from "../public/js/next/parse.js";
+import { canUseEnv } from "./envAccess.js";
 
 /* ------------------------------------------------------------------ the switches */
 
@@ -94,6 +95,7 @@ const paystackOk = () => !!config.paystack?.secretKey;
 export function nextOn(k, user) {
   if (!NEXT_FEATURES[k] || !ready(k)) return false;
   if (user?.role === "admin") return true;
+  if (k === "business" && user && !canUseEnv(user, "business")) return false; // v2.74 the trader's book is a Business tool
   return nextLive() && featureSwitch(k);
 }
 /** What the phone is told: { live, preview, on: {feature: true…} }. */

@@ -25,7 +25,8 @@ import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, 
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
-import { personaLine } from "../../public/js/chat/personas.js";
+import { personaLine, personaById, PERSONA_ENV } from "../../public/js/chat/personas.js";
+import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 /** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
 // v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
 const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
@@ -119,7 +120,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.get("/api/chat/prefs", (ctx) => {
     const user = requireUser(ctx); const p = prefsOf(user.id), pol = chatPolicy(), plan = planOf(user), a = plan.allow || {}, unl = !!(plan.unlimited || plan.organizationWallet);
     const used = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id),
+    return { envs: envAccessOf(user), work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id),
       plan: { name: plan.name, tools: unl ? 3 : a.chatTools ?? 1, files: unl || !!a.chatFiles, day: unl ? null : a.chatDay ?? 15, used: used.asks, webLeft: unl ? null : Math.max(0, (a.chatWebDay ?? 0) - used.web), billing: billingOn() } };
   });
   router.put("/api/chat/prefs", async (ctx) => {
@@ -146,7 +147,14 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.post("/api/chat/tool", async (ctx) => { const user = requireUser(ctx); const b = await readJson(ctx.req).catch(() => ({})); bump(user.id, "tools"); if (chatPolicy().memory && prefsOf(user.id).memory) { try { noteUse(user.id, { tool: clip(b.id, 30) }); } catch { /* optional */ } } return { ok: true }; });
 
   /* ---------- v2.41 the AI step: one preparation shared by the streamed and the plain answer ---------- */
+  /** v2.74 tools stay in their workspace: a Research or Business tool outside the person's own needs that paid plan. */
+  const envGate = (user, b) => {
+    const tool = personaById(clip(b.persona, 30)), need = tool ? PERSONA_ENV[tool.group] : "";
+    if (need && !canUseEnv(user, need)) throw new HttpError(403, lockedMessage(need), { code: "ENV_LOCKED", env: need, upgrade: true });
+    if ((b.env === "research" || b.env === "business") && !canUseEnv(user, b.env)) { b.env = ""; b.quick = false; } // answered as general chat
+  };
   const prepare = (user, b) => {
+    envGate(user, b);
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
@@ -297,6 +305,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.post("/api/chat/research/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet.");
+    envGate(user, b);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, 6000) })).filter((m) => m.content.trim());
     const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Type a message.");
     const files = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && a.text).map((a) => ({ name: clip(a.name, 120), text: String(a.text).slice(0, 400000) }));
@@ -339,7 +348,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
         system: ROUTER_SYSTEM, messages: [{ role: "user", content: `Workspace: ${clip(b.env, 20) || "general"}. Files attached or in this chat: ${b.files ? "yes" : "no"}.${b.last ? `\nSimrah's previous answer starts: """${clip(b.last, 500)}"""` : ""}\nMessage: """${text}"""` }] }, 1);
       d = r.data || {};
     } catch { return { tool: "ai", args: {}, why: "router-failed" }; }
-    const tool = ROUTER_TOOLS.includes(d.tool) ? d.tool : "ai";
+    let tool = ROUTER_TOOLS.includes(d.tool) ? d.tool : "ai";
+    if ((tool === "papers" && !canUseEnv(user, "research")) || ((tool === "invoice" || tool === "sales_sheet") && !canUseEnv(user, "business"))) tool = "ai"; // v2.74 another workspace's tool
     const args = d.args && typeof d.args === "object" ? Object.fromEntries(Object.entries(d.args).slice(0, 8).map(([key, v]) => [clip(key, 30), typeof v === "number" ? v : Array.isArray(v) ? v.slice(0, 30) : clip(v, 600)])) : {};
     return { tool, args, web: !!d.web, confidence: Math.max(0, Math.min(1, Number(d.confidence) || 0)) };
   });

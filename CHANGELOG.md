@@ -1,3 +1,21 @@
+## 2.74.0 — Tools stay in their workspace; Alibaba Cloud (Qwen) AI provider
+
+- **Tools now stay in their own workspace.** Everyone keeps the tools of the workspace their account is set up for:
+  - school and university learners: Learning;
+  - researchers: Research;
+  - the self-employed: Business.
+
+  The everyday, career and Deen tools stay open to all. Research and Business tools outside your own workspace need a **paid** plan for them; a free trial counts only in its own workspace. Administrators and unlimited accounts can use everything. This applies to:
+  - *Use a tool* in chat: locked groups show a lock and a "Research plan" or "Business plan" tag. Tapping one explains what's needed, and the server refuses it too.
+  - The chat's own tool picking: paper search, invoices and sales sheets.
+  - A Research or Business chat workspace sent from another kind of account: it is answered as general chat.
+  - The trader's book in Simrah Next (sales, expenses, who owes).
+- **New AI provider: Alibaba Cloud Model Studio (Qwen).** Choose it in Keys & services, under *Provider → Alibaba Cloud Model Studio (Qwen)*, with a Model Studio API key and a model such as `qwen-plus`, `qwen-flash` or `qwen-max`.
+  - Streaming chat, JSON answers and pictures (with vision models) work.
+  - It uses the international address by default. The address box switches to the China or US region.
+  - Qwen3's thinking is off for everyday answers to save cost, and on for Quick Solve or when *Reasoning effort* is set.
+  - List prices for the main Qwen models are built in.
+
 ## 2.73.0 — The Simrah template with her portrait; reports with photos; "Use a tool" in chat
 
 - **The S symbol is retired.** Simrah's mark is now just the word **Simrah** and her portrait in a gold ring:

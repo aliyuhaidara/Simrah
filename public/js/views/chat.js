@@ -210,6 +210,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
   let drawModes = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0 };
+  const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
   api.get("/api/chat/prefs").then((p) => { server = p; prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); drawNet(); drawModes?.(); }).catch(() => {});
   const fresh = () => ({ id: newId(), title: "New chat", created: Date.now(), updated: Date.now(), messages: [], ...(envOverride ? { env: envOverride } : {}) });
   const mine = (c) => (c.env || "") === envOverride; // each environment keeps its own chats
@@ -448,8 +449,10 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       h("button", { type: "button", class: "ch-persona-on", onclick: () => pickTool(), "aria-label": `Simrah is acting as ${tool.name}. Change tool` }, h("span", { class: "ch-persona-ic" }, icon(tool.icon)), h("span", null, h("small", null, "Simrah is acting as"), h("b", null, tool.name))),
       h("button", { type: "button", class: "ch-persona-x", "aria-label": `Turn ${tool.name} off`, onclick: () => setTool("") }, icon("x")));
   };
+  const lockedTool = (need) => toast(need === "research" ? "Research tools need a Simrah Research plan on an account set up for another workspace. See Plans → Research." : "Business tools need a Simrah Business plan on an account set up for another workspace. See Plans → Business.");
   const setTool = (id) => {
     const tool = id && P.personaById(id); haptic();
+    if (tool && P.PERSONA_ENV[tool.group] && !envOk(P.PERSONA_ENV[tool.group])) { lockedTool(P.PERSONA_ENV[tool.group]); return; }
     if (tool) { convo.persona = id; toast(`${tool.name} is on. Simrah will answer as it.`); }
     else { delete convo.persona; toast("Back to Simrah. She'll pick the right tool for each message."); }
     saveSoon(); draw(); input.focus();
@@ -470,8 +473,9 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       const t = q.value.trim().toLowerCase();
       box.replaceChildren(...groups.map((g) => {
         const list = P.PERSONAS.filter((x) => x.group === g && (!t || `${x.name} ${x.blurb} ${x.group}`.toLowerCase().includes(t)));
-        return list.length ? h("section", null, h("h4", null, g), h("div", { class: "ch-pk-grid" }, list.map((x) => h("button", { type: "button", class: "ch-pk-tool" + (convo.persona === x.id ? " on" : ""), onclick: () => { close(); setTool(x.id); } },
-          h("span", { class: "ch-pk-ic" }, icon(x.icon)), h("b", null, x.name), h("small", null, x.blurb))))) : null;
+        const need = P.PERSONA_ENV[g], locked = !!need && !envOk(need);
+        return list.length ? h("section", null, h("h4", null, g, locked ? h("span", { class: "ch-pk-lock" }, icon("lock"), need === "research" ? " Research plan" : " Business plan") : null), h("div", { class: "ch-pk-grid" }, list.map((x) => h("button", { type: "button", class: "ch-pk-tool" + (convo.persona === x.id ? " on" : "") + (locked ? " locked" : ""), "aria-disabled": locked ? "true" : null, onclick: () => { if (locked) { lockedTool(need); return; } close(); setTool(x.id); } },
+          h("span", { class: "ch-pk-ic" }, icon(locked ? "lock" : x.icon)), h("b", null, x.name), h("small", null, x.blurb))))) : null;
       }).filter(Boolean));
       if (!box.children.length) box.append(h("p", { class: "muted center" }, "No tool matches that."));
     };
@@ -670,6 +674,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       if (fileOp || (!r && refersBack(text) && !prevKind)) { files = prevF; r = fileOp ? rr : null; reused = true; }
     }
     if (r && r.kind === "open" && r.id === "letter") r = null; // letters are written by Simrah in the chat (then saved as Word)
+    // v2.74 tools stay in their workspace: paper search (Research) and invoices (Business) need that workspace or its plan
+    if (r && ((r.kind === "papers" && !envOk("research")) || (r.kind === "make" && !envOk("business")))) r = null;
     if (r && env.env === "research" && (r.kind === "papers" || (r.kind === "open" && !BG.has(r.id) && r.id !== "scan"))) r = null; // the research agent searches, adds and opens things itself
     // 3. the interpreter, only for jobs the phone didn't recognise
     if (!r && !asked && !opts.ai && env.env !== "research" && !files.length && navigator.onLine !== false && server.ai !== false && looksLikeTask(text)) {
@@ -833,11 +839,11 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     switch (d?.tool) {
       case "build_previous": { const p = prevAnswer(); if (!p) return false; bot.route = "tool"; return fromAnswer(["deck", "doc", "sheet"].includes(a.kind) ? a.kind : "doc", p, bot, { detail: a.kind === "deck" && wantsDetail(text) ? text : false }); }
       case "budget": bot.route = "tool"; await runBackground({ id: "sheet" }, "monthly budget", bot); return true;
-      case "sales_sheet": bot.route = "tool"; await runBackground({ id: "sheet" }, "sales record", bot); return true;
+      case "sales_sheet": if (!envOk("business")) return false; bot.route = "tool"; await runBackground({ id: "sheet" }, "sales record", bot); return true;
       case "scan": bot.route = "tool"; await runBackground({ id: "scan" }, text, bot); return true;
-      case "invoice": { const items = (Array.isArray(a.items) ? a.items : []).map((i) => ({ name: String(i?.name || "").slice(0, 80), qty: Number(i?.qty) || 1, price: Number(String(i?.price ?? "").replace(/[^\d.]/g, "")) })).filter((i) => i.name && Number.isFinite(i.price)); bot.route = "tool"; await makeInvoice({ kind: /receipt/i.test(text) ? "Receipt" : /quot/i.test(text) ? "Quotation" : "Invoice", customer: String(a.customer || "Customer").slice(0, 80), items }, bot); return true; }
+      case "invoice": { if (!envOk("business")) return false; const items = (Array.isArray(a.items) ? a.items : []).map((i) => ({ name: String(i?.name || "").slice(0, 80), qty: Number(i?.qty) || 1, price: Number(String(i?.price ?? "").replace(/[^\d.]/g, "")) })).filter((i) => i.name && Number.isFinite(i.price)); bot.route = "tool"; await makeInvoice({ kind: /receipt/i.test(text) ? "Receipt" : /quot/i.test(text) ? "Quotation" : "Invoice", customer: String(a.customer || "Customer").slice(0, 80), items }, bot); return true; }
       case "open": { const path = String(a.path || ""); if (!/^\/[a-z0-9/-]*$/i.test(path)) return false; Object.assign(bot, { status: "done", tool: true, content: "Opening it for you.", actions: [{ label: "Open", path }] }); setTimeout(() => go(path), 450); return true; }
-      case "papers": if (!a.q) return false; bot.route = "tool"; await findPapers(String(a.q), bot); return true;
+      case "papers": if (!a.q || !envOk("research")) return false; bot.route = "tool"; await findPapers(String(a.q), bot); return true;
       case "remember": { const fact = String(a.fact || "").trim(); if (fact.length < 3) return false; await api.post("/api/chat/memory", { text: fact }); Object.assign(bot, { status: "done", tool: true, content: "Got it, I'll remember that.", remembered: [fact] }); return true; }
       case "image": Object.assign(bot, { status: "done", tool: true, content: "Image Studio will create it. Each picture shows its price before it's made.", actions: [{ label: "Open Image Studio", path: `/image-studio?prompt=${encodeURIComponent(String(a.prompt || text).slice(0, 300))}` }] }); return true;
       case "compress": case "pdf": case "word": case "convert": {

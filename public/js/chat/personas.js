@@ -71,6 +71,9 @@ const P = [
 
 export const PERSONAS = P.map(([id, group, icon, name, blurb, starters, prompt]) => ({ id, group, icon, name, blurb, starters, prompt }));
 export const PERSONA_GROUPS = ["Learning", "Research", "Business", "Career", "Everyday", "Deen"];
+// v2.74 the workspace a group's tools belong to. Research and Business tools outside the person's own workspace need
+// that paid plan (src/envAccess.js); the other groups are open to everyone.
+export const PERSONA_ENV = { Research: "research", Business: "business" };
 export const personaById = (id) => PERSONAS.find((p) => p.id === id) || null;
 
 /** The lines added to Simrah's instructions while a tool is picked. */

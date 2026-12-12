@@ -36,6 +36,14 @@ const PRICES = {
   "muse-spark-1.2-contributor": [0.1, 0.2],
   // Muse Image has a flat price per successful output image; its prompt and output are not token-billed here.
   "muse-image-1.0": [0, 0],
+  // v2.74 Alibaba Cloud Model Studio, international (Singapore) list prices for the lowest input tier. Check the
+  // console for your region and tier, and set AI_PRICE_INPUT / AI_PRICE_OUTPUT if they differ.
+  "qwen-max": [1.6, 6.4],
+  "qwen3-max": [1.2, 6],
+  "qwen-plus": [0.4, 1.2],
+  "qwen-flash": [0.05, 0.4],
+  "qwen-turbo": [0.05, 0.2],
+  "qwen3-235b-a22b-instruct-2507": [0.7, 2.8],
   // Through OpenRouter (its own price, checked October 2026).
   "qwen3.8-flash": [0.15, 0.47],
   "nemotron-3.5-super-vl": [0.1, 0.4],

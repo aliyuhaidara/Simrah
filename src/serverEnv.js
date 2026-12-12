@@ -35,7 +35,7 @@ export const CATALOGUE = [
     t("AI_AUTO_UPGRADE", "Upgrade lessons written without AI", { type: "select", options: [["", "Yes"], ["0", "No"]] }),
     t("AI_WEB_SEARCH", "Let the AI search the web", { type: "select", options: [["", "Yes"], ["0", "No"]] }),
     t("AI_THINKING_BUDGET", "Gemini thinking budget (empty = automatic, 0 = off)", { type: "number" }),
-    t("AI_REASONING_EFFORT", "Reasoning effort (Meta, BytePlus)", { type: "select", options: [["", "Automatic"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]] }),
+    t("AI_REASONING_EFFORT", "Reasoning effort (Meta, BytePlus, Alibaba Qwen)", { type: "select", options: [["", "Automatic"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]] }),
     t("AI_PRICE_INPUT", "Price per million input tokens, US$ (for AI spending)", { type: "number" }), t("AI_PRICE_OUTPUT", "Price per million output tokens, US$", { type: "number" }),
     t("AI_USD_NGN", "Naira per dollar for AI spending (empty = automatic)", { type: "number" }),
   ] },

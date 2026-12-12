@@ -120,7 +120,7 @@ export async function adminSimrah({ main, setTitle }) {
     });
     return section("engine", "bolt", "The AI engine", `Provider: ${def.provider || "none (built-in engine only)"}. Leave a box empty to keep the server's setting (shown greyed). The API key stays in the server's settings.`,
       !d.ai ? h("p", { class: "notice info small" }, "The AI isn't switched on: set AI_PROVIDER, AI_MODEL and AI_API_KEY in Setup Node.js App first.") : null,
-      mF, fF, sF, rF, h("div", { class: "grid2" }, field("How hard she thinks", effort, "Meta Muse Spark and BytePlus only."), field("Lessons written at once", conc, "1 to 6.")),
+      mF, fF, sF, rF, h("div", { class: "grid2" }, field("How hard she thinks", effort, "Meta Muse Spark, BytePlus and Alibaba Qwen only."), field("Lessons written at once", conc, "1 to 6.")),
       field("Searching the web", web, "For past questions, Simrah Law and recent facts."), save);
   }
 

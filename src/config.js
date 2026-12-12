@@ -80,7 +80,7 @@ export const config = {
     baseUrl: (env.PAYSTACK_BASE_URL || "https://api.paystack.co").replace(/\/+$/, ""),
   },
   ai: {
-    provider: (env.AI_PROVIDER || "").toLowerCase(), // anthropic | openai | gemini | meta | byteplus | morph | github (retired) | "" (built-in engine only)
+    provider: (env.AI_PROVIDER || "").toLowerCase(), // anthropic | openai | gemini | meta | byteplus | alibaba | morph | github (retired) | "" (built-in engine only)
     model: (env.AI_MODEL || "").trim().replace(/^["']+|["']+$/g, ""),
     apiKey: (env.AI_API_KEY || "").trim().replace(/^["']+|["']+$/g, ""),
     // Optional separate models for cheap/fast tasks and for transcription.
@@ -148,7 +148,7 @@ export const config = {
 export function aiEnabled() {
   if (config.aiPaused) return false; // an administrator paused it (command centre)
   const { provider, model, apiKey } = config.ai;
-  return ["anthropic", "openai", "gemini", "github", "morph", "meta", "byteplus"].includes(provider) && !!model && !!apiKey;
+  return ["anthropic", "openai", "gemini", "github", "morph", "meta", "byteplus", "alibaba"].includes(provider) && !!model && !!apiKey;
 }
 
 // Convenience for help text.
@@ -158,6 +158,6 @@ export function webSearchEnabled() {
 }
 
 config.aiOn = () => aiEnabled();
-config.aiAudio = () => aiEnabled() && !["anthropic", "github", "morph", "meta", "byteplus"].includes(config.ai.provider);
+config.aiAudio = () => aiEnabled() && !["anthropic", "github", "morph", "meta", "byteplus", "alibaba"].includes(config.ai.provider);
 // Meta's cheaper "Contributor" models (…-contributor) give Meta permission to train on what is sent. Learners are told.
 config.aiTrainsOnData = () => aiEnabled() && config.ai.provider === "meta" && [config.ai.model, config.ai.fastModel, config.ai.solveModel].some((m) => /-contributor$/i.test(m || ""));
