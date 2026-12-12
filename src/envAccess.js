@@ -49,3 +49,14 @@ export function lockedMessage(env) {
     ? "Research tools are part of a Simrah Research plan. Your account is set up for another workspace, so they unlock when you add a Research plan (Plans → Research)."
     : "Business tools are part of a Simrah Business plan. Your account is set up for another workspace, so they unlock when you add a Business plan (Plans → Business).";
 }
+
+/** v2.76 Simrah Work uses the same workspace rule: the business-flavoured tools need Business access. Everything else in Work stays open. */
+export const WORK_BUSINESS = {
+  tools: ["breakeven", "roi"],
+  templates: ["invoice", "payroll", "cashflow", "breakeven", "inventory", "sales", "expenses"],
+};
+/** What Work must not do for this person (null: nothing is held back). */
+export function workDeny(user) {
+  if (canUseEnv(user, "business")) return null;
+  return { env: "business", tools: new Set(WORK_BUSINESS.tools), templates: new Set(WORK_BUSINESS.templates) };
+}

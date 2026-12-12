@@ -16,6 +16,7 @@ import { runWork } from "../work/engine.js";
 import { PluginError, searchGithub } from "../work/plugins.js";
 import { noteWorkRun, pluginManager, saveWorkPolicy, workAiToday, workPolicy, workSummary } from "../work/policy.js";
 import { chatPolicy } from "./chat.js";
+import { workDeny } from "../envAccess.js";
 import { pageImage } from "./docs.js";
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
@@ -32,7 +33,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   router.get("/api/work/status", (ctx) => {
     const user = requireUser(ctx), pol = workPolicy();
     const plugins = pol.plugins ? pluginManager().tools().map((t) => ({ key: t.key, label: t.label, plugin: t.pluginName })) : [];
-    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), tools: builtinCatalogue(), plugins, maxTasks: pol.maxTasks, maxParallel: pol.maxParallel, ai: aiEnabled() };
+    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), tools: builtinCatalogue(workDeny(user)), plugins, maxTasks: pol.maxTasks, maxParallel: pol.maxParallel, ai: aiEnabled() };
   });
 
   router.post("/api/chat/work/stream", async (ctx) => {
@@ -68,7 +69,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
       },
     } : null;
     const deps = {
-      ai, plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
+      ai, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
       free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
       aiLeft: () => (cap ? cap - usedBefore - spentNow : Infinity), spend: (n) => { spentNow += n; },
     };

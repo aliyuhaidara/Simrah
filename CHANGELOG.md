@@ -1,3 +1,12 @@
+## 2.76.0 — Simrah Work follows the workspace rule
+
+- **Work now keeps the Business tools for people with Business access.** Accounts set up for another workspace, without a paid Business plan, no longer get these from Work:
+  - the invoice, payroll, cash-flow, stock, sales and expense workbooks;
+  - the break-even and ROI calculators.
+
+  Those tasks go to the ordinary AI step instead, as in Simrah Chat. The same applies to the tools the AI may call on its own while working, and the Work status list marks them as locked. Everything else in Work stays open to everyone: calculators, units, dates, GPA, loans and savings, Word and Excel conversion, text tools, and the school and everyday workbooks (budget, gradebook, attendance, timetable, task tracker). Administrators and unlimited accounts are not held back.
+- Plugins are not tied to a workspace, so they are not affected.
+
 ## 2.75.1 — Reply buttons look right again
 
 - The buttons under each reply (copy, read aloud, share, try again, Download, Edit) had lost their styling in 2.73 and showed as plain boxes. They are back to the soft round look.

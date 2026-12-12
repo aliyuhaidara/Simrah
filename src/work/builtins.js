@@ -301,13 +301,15 @@ const BASE = [
 /** The file tools come first (they look for "make … in Excel"), then the everyday tools, then the small ones. */
 export const BUILTINS = [...MORE.slice(0, 3), ...BASE, ...MORE.slice(3)];
 export const BUILTIN_BY_ID = Object.fromEntries(BUILTINS.map((t) => [t.id, t]));
-export const builtinCatalogue = () => BUILTINS.map(({ id, label, desc }) => ({ id, label, desc }));
+export const builtinCatalogue = (deny = null) => BUILTINS.map(({ id, label, desc }) => ({ id, label, desc, ...(deny?.tools?.has(id) ? { locked: deny.env } : {}) }));
 
 /** The first built-in that clearly fits this task, with its arguments; null when none does. */
 export function matchBuiltin(text, ctx = {}) {
   const t = clip(text, 20_000).trim(); if (!t) return null;
   for (const tool of BUILTINS) {
+    if (ctx.deny?.tools?.has(tool.id)) continue; // v2.76 another workspace's tool
     let args = null; try { args = tool.match(t, ctx); } catch { args = null; }
+    if (args && tool.id === "workbook" && ctx.deny?.templates?.has(args.id)) continue; // an invoice, payroll… workbook is a Business tool
     if (args) return { tool: tool.id, args };
   }
   return null;
