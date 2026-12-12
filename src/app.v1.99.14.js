@@ -56,7 +56,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/brand/haidar-badge-256.png", "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */

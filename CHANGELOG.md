@@ -1,3 +1,14 @@
+## 2.75.0 — The Haidar IT Solutions badge on every template and preview card
+
+- **Every Simrah template now carries the "A product of Haidar IT Solutions" badge:**
+  - **PDF:** on the cover under *Prepared for …*, like a seal, and small in the middle of every later page's foot.
+  - **Word:** on the cover under *Prepared for …*, and the footer reads *Simrah · Page n · A product of Haidar IT Solutions*.
+  - **PowerPoint:** in the corner of the title and section slides, and small at the end of every other slide's foot.
+  - **Usage, cost & activity reports:** at the top right of every PDF page, and on the Word report's cover.
+  - *No template* still gives plain files.
+- **Every link preview card has the badge:** main, best tools, Research, Business and the Skill passport. The Skill passport card is also redrawn without the old S symbol. The cards have new image addresses (`v2750`) so WhatsApp and others fetch the new pictures.
+- The badge and the document portrait are saved for offline use, so templates keep them without a connection.
+
 ## 2.74.0 — Tools stay in their workspace; Alibaba Cloud (Qwen) AI provider
 
 - **Tools now stay in their own workspace.** Everyone keeps the tools of the workspace their account is set up for:

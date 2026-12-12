@@ -49,7 +49,7 @@ function videoCard(html, id, origin) {
   if (!v || (v.status && v.status !== "listed")) return html;
   const title = `${v.title || "An Islamic video"}${v.speaker ? ` · ${v.speaker}` : ""}`;
   const description = clip(v.summary || `Watch “${v.title}”${v.channel ? ` from ${v.channel}` : ""} in My Deen on ${config.appName}: Islamic videos, the Qur'an, hadith and Deen Academy in one app.`, 200);
-  const image = v.provider === "youtube" && v.vid ? `https://i.ytimg.com/vi/${encodeURIComponent(v.vid)}/hqdefault.jpg` : /^https:\/\//.test(v.thumb || "") ? v.thumb : `${origin}/brand/og-simrah-1200x630.jpg?v=2730`;
+  const image = v.provider === "youtube" && v.vid ? `https://i.ytimg.com/vi/${encodeURIComponent(v.vid)}/hqdefault.jpg` : /^https:\/\//.test(v.thumb || "") ? v.thumb : `${origin}/brand/og-simrah-1200x630.jpg?v=2750`;
   const video = v.provider === "youtube" && v.vid ? { url: `https://www.youtube.com/embed/${encodeURIComponent(v.vid)}`, type: "text/html", player: `https://www.youtube.com/embed/${encodeURIComponent(v.vid)}` }
     : v.provider === "vimeo" && v.vid ? { url: `https://player.vimeo.com/video/${encodeURIComponent(v.vid)}`, type: "text/html", player: `https://player.vimeo.com/video/${encodeURIComponent(v.vid)}` }
       : /^https:\/\/.+\.(mp4|webm)(\?|$)/i.test(v.url || "") ? { url: v.url, type: /webm/i.test(v.url) ? "video/webm" : "video/mp4" } : null;
@@ -68,7 +68,7 @@ function ayahCard(html, n, ayah, origin) {
   const ref = a ? `Qur'an ${s.n}:${a}` : `Surah ${s.name}`;
   const title = a ? `${ref} · ${s.name} (${s.en})` : `Surah ${s.name} (${s.en}) · ${s.ayahs} ayahs`;
   const description = clip(en ? `“${en}” (${ref}). Read and listen with 30+ reciters on ${config.appName}.` : `Read ${s.name}, ${s.ayahs} ayahs, in Uthmani or IndoPak script with English and Hausa meanings, and listen to 30+ world-renowned reciters on ${config.appName}.`, 220);
-  return card(html, { title, description, url: `${origin}/deen/quran/${s.n}${a ? `?a=${a}` : ""}`, image: `${origin}/brand/og-simrah-1200x630.jpg?v=2730`, imageW: 1200, imageH: 630, imageAlt: title });
+  return card(html, { title, description, url: `${origin}/deen/quran/${s.n}${a ? `?a=${a}` : ""}`, image: `${origin}/brand/og-simrah-1200x630.jpg?v=2750`, imageW: 1200, imageH: 630, imageAlt: title });
 }
 
 async function hadithCard(html, col, ref, origin) {
@@ -76,7 +76,7 @@ async function hadithCard(html, col, ref, origin) {
     const { hadithByRef } = await import("./hadithBooks.js");
     const x = hadithByRef(col, ref);
     if (!x) return html;
-    return card(html, { title: `${x.cite}${x.chapterTitle ? ` · ${x.chapterTitle}` : ""}`, description: clip(x.en, 230), url: `${origin}${x.link}`, image: `${origin}/brand/og-simrah-1200x630.jpg?v=2730`, imageW: 1200, imageH: 630, imageAlt: x.cite });
+    return card(html, { title: `${x.cite}${x.chapterTitle ? ` · ${x.chapterTitle}` : ""}`, description: clip(x.en, 230), url: `${origin}${x.link}`, image: `${origin}/brand/og-simrah-1200x630.jpg?v=2750`, imageW: 1200, imageH: 630, imageAlt: x.cite });
   } catch { return html; }
 }
 
@@ -90,7 +90,7 @@ export const isEnvAuth = (path) => /^\/(research|business)\/(join|login)\/?$/.te
 export function envAuthPreview(html, path, origin) {
   const m = /^\/(research|business)\/(join|login)\/?$/.exec(path); if (!m) return html;
   const c = ENV_CARDS[m[1]];
-  return card(html, { title: m[2] === "join" ? `${c.join} · ${c.title.split(": ")[1]}` : c.title, description: c.description, url: `${origin}/${m[1]}/${m[2]}`, image: `${origin}/brand/og-${m[1]}-1200x630.jpg?v=2730`, imageW: 1200, imageH: 630, imageAlt: c.alt, type: "website" });
+  return card(html, { title: m[2] === "join" ? `${c.join} · ${c.title.split(": ")[1]}` : c.title, description: c.description, url: `${origin}/${m[1]}/${m[2]}`, image: `${origin}/brand/og-${m[1]}-1200x630.jpg?v=2750`, imageW: 1200, imageH: 630, imageAlt: c.alt, type: "website" });
 }
 
 export async function deenPreview(html, path, url, origin) {

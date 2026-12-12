@@ -1,0 +1,56 @@
+// v2.75: the "A product of Haidar IT Solutions" badge on every Simrah template (Word, PDF, PowerPoint, reports)
+// and on every link preview card.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+
+const { coverXml, footerXml, BADGE_TEXT, BADGE_URL } = await import("../public/js/docs/brand.js");
+const { buildDocx } = await import("../public/js/research/docx.js");
+const IO = await import("../public/js/docs/officeio.js");
+const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+const text = async (blob) => Buffer.from(await (blob instanceof Blob ? blob : new Blob([blob])).arrayBuffer()).toString("latin1");
+const THEME = { name: "Simrah", bg: "#ffffff", title: "#0b2a45", text: "#111111", muted: "#666666", accent: "#0891b2", font: "Calibri" };
+
+test("the Word cover and footer carry the Haidar IT Solutions badge", async () => {
+  assert.equal(BADGE_TEXT, "A product of Haidar IT Solutions");
+  assert.ok(existsSync(new URL(`../public${BADGE_URL}`, import.meta.url)));
+  const cover = coverXml("Report", { portraitRid: "rId9", badgeRid: "rId10" });
+  assert.match(cover, /r:embed="rId10"/); assert.match(cover, /prst="rect"/); assert.match(cover, /A product of Haidar IT Solutions/);
+  assert.doesNotMatch(coverXml("Report", { portraitRid: "rId9" }), /rId10/); // offline: no badge picture, the cover still works
+  assert.match(footerXml, /A product of Haidar IT Solutions/);
+  const doc = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], brand: true, portrait: png, badge: png }));
+  assert.ok(doc.includes("word/media/haidar.png")); assert.ok(doc.includes('Id="rId10"')); assert.ok(doc.includes("A product of Haidar IT Solutions"));
+  const plain = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], badge: png }));
+  assert.ok(!plain.includes("haidar.png")); // "No template" stays plain
+});
+
+test("PowerPoint: the badge on the title slide and in every foot", async () => {
+  const deck = { slides: [{ layout: "title", title: "X", body: "" }, { layout: "bullets", title: "Y", body: "- a" }, { layout: "section", title: "Z", body: "" }] };
+  const p = await text(IO.deckToPptx(deck, THEME, { portrait: png, badge: png }));
+  assert.ok(p.includes("ppt/media/haidar.png"));
+  assert.equal((p.match(/r:embed="rId8"/g) || []).length, 3);
+  assert.ok(!(await text(IO.deckToPptx(deck, THEME, { badge: png }))).includes("haidar.png")); // no portrait = no Simrah template
+});
+
+test("PDF pages, reports and every export path pass the badge", () => {
+  const img = readFileSync("public/js/docs/imaging.js", "utf8"), rep = readFileSync("public/js/reportPdf.js", "utf8"), out = readFileSync("public/js/chat/docOut.js", "utf8"), office = readFileSync("public/js/docs/office.js", "utf8"), io = readFileSync("public/js/docs/officeio.js", "utf8");
+  assert.match(img, /drawBadge\(x, badge/); assert.match(img, /drawBadge\(px, badge/);
+  assert.match(rep, /b\.finish\(portrait, badge\)/); assert.match(rep, /badgeBytes\(\)/);
+  assert.match(out, /badgeImage\(\)/); assert.match(out, /badgeBytes\(\)/); assert.match(out, /\{ portrait, badge \}/);
+  assert.equal((office.match(/badge: T\(\) === THEMES\.simrah \? await badgeBytes\(\)/g) || []).length, 2);
+  assert.match(io, /badgeRid: seal \? "rId6"/);
+});
+
+test("every link preview card is new (v2750) and on disk", () => {
+  const settings = readFileSync("src/settings.js", "utf8"), share = readFileSync("src/sharePreviews.js", "utf8"), ck = readFileSync("src/careerkit.js", "utf8"), env = readFileSync("public/js/envLinks.js", "utf8");
+  for (const f of ["og-simrah-1200x630-v2750", "og-simrah-1200x1200-v2750", "og-simrah-best-1200x630-v2750", "og-simrah-best-1200x1200-v2750"]) {
+    assert.match(settings, new RegExp(f)); assert.ok(existsSync(new URL(`../public/brand/${f}.jpg`, import.meta.url)), f);
+  }
+  assert.doesNotMatch(share, /v=2730/); assert.match(share, /v=2750/);
+  assert.match(ck, /og-passport-1200x630\.jpg\?v=2750/); assert.match(env, /\?v=2750/);
+  assert.match(readFileSync("src/seo.js", "utf8"), /v2750\.jpg/);
+});
+
+test("version 2.75.0", () => {
+  assert.ok(JSON.parse(readFileSync("package.json", "utf8")).version >= "2.75.0");
+});

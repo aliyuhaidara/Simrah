@@ -54,7 +54,7 @@ test("Word, PDF and PowerPoint exports are wired to the portrait template", () =
   assert.match(docx, /media\/simrah\.png/); assert.match(docx, /footerXml/);
   assert.match(io, /portraitBytes/); assert.match(io, /ppt\/media\/simrah\.png/); assert.match(io, /footer1\.xml/);
   assert.match(img, /drawPortrait\(x, portrait/); assert.doesNotMatch(img, /"SIMRAH"/);
-  assert.match(out, /portraitImage\(\)/); assert.match(out, /deckToPptx\(flatDeck\(f\.data\), theme, \{ portrait \}\)/);
+  assert.match(out, /portraitImage\(\)/); assert.match(out, /deckToPptx\(flatDeck\(f\.data\), theme, \{ portrait(, badge)? \}\)/);
 });
 
 test("every tool Simrah can become has a name, starters and a role; unknown tools add nothing", () => {

@@ -2,7 +2,7 @@
 // profile picture, cost and activity tiles, cost per day, the hours they work, every task by area, and recent activity.
 // Pages are drawn on A4 canvases (150 dpi) and bound into a PDF with an invisible text layer, like every Simrah PDF.
 import { taskName, areaOf } from "./aiTasks.js";
-import { drawPortrait, portraitImage, portraitBytes } from "./docs/brand.js";
+import { drawPortrait, portraitImage, portraitBytes, drawBadge, badgeImage, badgeBytes } from "./docs/brand.js";
 
 const W = 1240, H = 1754, M = 96;
 const SANS = '"Segoe UI", Roboto, "Noto Sans", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
@@ -37,11 +37,12 @@ function book(title) {
   const need = (h) => { if (y + h > H - 130) page(); };
   const round = (rx, ry, rw, rh, r, fill, stroke) => { x.beginPath(); x.roundRect(rx, ry, rw, rh, r); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 1.5; x.stroke(); } };
   const heading = (s, sub = "") => { need(110); y += 26; text(s, M, y, { size: 32, weight: 700, colour: C.navy }); x.fillStyle = C.gold; x.fillRect(M, y + 44, 56, 3); if (sub) text(sub, W - M, y + 10, { size: 19, colour: C.muted, align: "right" }); y += 66; };
-  const finish = (portrait) => pages.forEach((p, i) => {
+  const finish = (portrait, badge = null) => pages.forEach((p, i) => {
     const px = p.canvas.getContext("2d"); px.textBaseline = "top";
     px.fillStyle = C.navy; px.fillRect(0, 0, W, 10); px.fillStyle = C.gold; px.fillRect(0, 10, W, 3);
     drawPortrait(px, portrait, M + 26, 64, 26); px.font = `400 30px ${SERIF}`; px.fillStyle = C.teal; px.textAlign = "left"; px.fillText("Simrah", M + 64, 46);
-    px.font = `19px ${SANS}`; px.fillStyle = C.muted; px.textAlign = "right"; let t = title; while (t.length > 1 && px.measureText(t).width > W - 2 * M - 260) t = t.slice(0, -1); px.fillText(t === title ? t : `${t}…`, W - M, 52);
+    px.font = `19px ${SANS}`; px.fillStyle = C.muted; px.textAlign = "right"; const bw = badge ? 76 : 0; let t = title; while (t.length > 1 && px.measureText(t).width > W - 2 * M - 260 - bw) t = t.slice(0, -1); px.fillText(t === title ? t : `${t}…`, W - M - (bw ? bw + 16 : 0), 52);
+    if (badge) drawBadge(px, badge, W - M - bw, 16, bw); // v2.75 the Haidar IT Solutions badge at the top right of every page
     px.fillStyle = C.gold; px.fillRect(M, 100, W - 2 * M, 1.5);
     px.fillRect(M, H - 92, W - 2 * M, 1.5); px.textAlign = "left"; px.font = `400 21px ${SERIF}`; px.fillStyle = C.teal; px.fillText("Simrah", M, H - 76);
     px.font = `18px ${SANS}`; px.fillStyle = C.muted; px.fillText(`Generated ${when(new Date().toISOString())} · estimates from token counts; your provider's bill is the final word`, M + 84, H - 74);
@@ -87,7 +88,7 @@ function table(b, cols, rows, { rowH = 44 } = {}) {
 
 /** One person's report. d is /api/admin/reports/usage/user/:id. */
 export async function personReport(d) {
-  const [portrait, photo] = await Promise.all([portraitImage(), d.user?.avatar ? loadImage(`/api/admin/reports/avatar/${encodeURIComponent(d.user.id)}`) : null]);
+  const [portrait, badge, photo] = await Promise.all([portraitImage(), badgeImage(), d.user?.avatar ? loadImage(`/api/admin/reports/avatar/${encodeURIComponent(d.user.id)}`) : null]);
   const u = d.user || {}, t = d.totals || {}, a = d.activity || {}, b = book(`Usage, cost & activity · ${u.name || "Account"}`);
   // The hero: their photo, name, account, and the dates
   b.y = 130; b.round(M, b.y, W - 2 * M, 250, 26, C.soft); const g = b.x.createLinearGradient(M, 0, W - M, 0); g.addColorStop(0, "rgba(11,122,143,0.10)"); g.addColorStop(1, "rgba(201,162,74,0.10)"); b.round(M, b.y, W - 2 * M, 250, 26, g);
@@ -128,14 +129,14 @@ export async function personReport(d) {
   if ((d.tasks || []).length) { b.heading("Every task", `${d.tasks.length} kinds`); table(b, [["Task", 5], ["Area", 3], ["Tasks", 1.5, "right"], ["Tokens", 1.6, "right"], ["Cost", 1.8, "right"]], d.tasks.map((k) => [task(k.task), areaOf(k.task) || "", num(k.calls), tok((k.input || 0) + (k.output || 0)), naira(k.ngn)])); }
   if ((d.models || []).length) { b.need(70); const ls = b.wrap(`Models used: ${d.models.join(", ")}`, 18, W - 2 * M); ls.slice(0, 3).forEach((l) => { b.text(l, M, b.y, { size: 18, colour: C.muted }); b.y += 26; }); }
   if ((d.recent || []).length) { b.heading("Most recent activity", `last ${d.recent.length}`); table(b, [["When", 3], ["Task", 5], ["Tokens", 1.6, "right"], ["Cost", 1.8, "right"]], d.recent.map((c) => Object.assign([when(c.at), task(c.task), tok((c.input || 0) + (c.output || 0)), c.ok ? naira(c.ngn) : "failed"], { bad: !c.ok }))); }
-  b.finish(portrait);
+  b.finish(portrait, badge);
   return b.pages;
 }
 
 /** Everyone's report. data is /api/admin/reports/usage. */
 export async function overallReport(data, { filters = "" } = {}) {
   const want = data.users.filter((u) => u.avatar && u.id).slice(0, 80);
-  const [portrait, ...pics] = await Promise.all([portraitImage(), ...want.map((u) => loadImage(`/api/admin/reports/avatar/${encodeURIComponent(u.id)}`))]);
+  const [portrait, badge, ...pics] = await Promise.all([portraitImage(), badgeImage(), ...want.map((u) => loadImage(`/api/admin/reports/avatar/${encodeURIComponent(u.id)}`))]);
   const photos = new Map(want.map((u, i) => [u.id, pics[i]]));
   const t = data.totals, b = book("Usage, cost & activity · everyone");
   b.y = 130; b.round(M, b.y, W - 2 * M, 200, 26, C.soft);
@@ -154,7 +155,7 @@ export async function overallReport(data, { filters = "" } = {}) {
   const face = (u) => (cx, cy, cw, ch) => { avatar(b.x, photos.get(u.id) || null, u.name, cx + 34, cy + ch / 2, 22); b.text(u.name, cx + 70, cy + 10, { size: 20, weight: 600, colour: C.navy, max: cw - 80 }); b.text(u.email || "", cx + 70, cy + 36, { size: 15, colour: C.muted, max: cw - 80 }); };
   table(b, [["Person", 5.2], ["Account", 2.4], ["Tasks", 1.3, "right"], ["Tokens", 1.5, "right"], ["Cost", 1.7, "right"]],
     data.users.map((u) => [face(u), [KIND[u.kind] || u.kind, u.plan].filter(Boolean).join(" · ") || (u.role === "admin" ? "Admin" : "—"), num(u.calls), tok(u.input + u.output), naira(u.ngn)]), { rowH: 66 });
-  b.finish(portrait);
+  b.finish(portrait, badge);
   return b.pages;
 }
 
@@ -184,7 +185,7 @@ export async function reportDocx(kind, d, { filters = "" } = {}) {
       d.byTask.length ? "## What the money went on\n\n" + rows(["Task", "Tasks", "People", "Cost"], d.byTask.slice(0, 20).map((v) => [task(v.task), num(v.calls), num(v.people), naira(v.ngn)])) : "",
       "## People\n\n" + rows(["Person", "Email", "Account", "Tasks", "Cost"], d.users.map((u) => [u.name, u.email, [KIND[u.kind] || u.kind, u.plan].filter(Boolean).join(" · "), num(u.calls), naira(u.ngn)]))].filter(Boolean).join("\n\n");
   }
-  const portrait = await portraitBytes();
-  const doc = buildDocx({ title, sections: [{ title: null, md }], brand: true, portrait });
+  const [portrait, badge] = await Promise.all([portraitBytes(), badgeBytes()]);
+  const doc = buildDocx({ title, sections: [{ title: null, md }], brand: true, portrait, badge });
   return { blob: new Blob([await doc.arrayBuffer()], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), title };
 }

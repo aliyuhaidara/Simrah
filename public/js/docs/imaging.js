@@ -4,7 +4,7 @@
 // redactions. Nothing here needs the network.
 
 import { detectPage } from "./detect.js";
-import { drawPortrait } from "./brand.js";
+import { drawPortrait, drawBadge } from "./brand.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
 
@@ -291,7 +291,7 @@ export function drawMarks(canvas, marks = []) {
 
 /** Text → A4 page pictures (150 dpi), wrapping words, with headings, lists, tables and right-to-left scripts.
  *  Returns [{ canvas, words: [{ s, x, y, h }] }] where words are whole lines (for the PDF's invisible text layer). */
-export function typeset(md, { title = "", brand = false, portrait = null, forWhom = "" } = {}) {
+export function typeset(md, { title = "", brand = false, portrait = null, badge = null, forWhom = "" } = {}) {
   const W = 1240, H = 1754, M = 110, pages = []; let c, x, y, words;
   const FONT = '"Segoe UI", Roboto, "Noto Sans", "Noto Naskh Arabic", Arial, sans-serif';
   const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = M; words = []; pages.push({ canvas: c, words }); };
@@ -328,7 +328,9 @@ export function typeset(md, { title = "", brand = false, portrait = null, forWho
     y = 386;
     if (title) { for (const l of wrap(title, 50, 700, W - 2 * M - 80)) { x.font = `700 50px ${SERIF}`; x.fillStyle = "#0b2a45"; x.textAlign = "center"; x.fillText(l, W / 2, y); words.push({ s: l, x: M, y, h: 50 }); y += 66; } }
     const who = [forWhom ? `Prepared for ${forWhom}` : "", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join("   ·   ");
-    x.font = `22px ${FONT}`; x.fillStyle = "#5b6b80"; x.textAlign = "center"; x.fillText(who, W / 2, y + 8); y += 60;
+    x.font = `22px ${FONT}`; x.fillStyle = "#5b6b80"; x.textAlign = "center"; x.fillText(who, W / 2, y + 8); y += 50;
+    if (badge) { y += drawBadge(x, badge, W / 2 - 70, y, 140) + 24; } // v2.75 the Haidar IT Solutions badge, like a seal
+    else y += 10;
     x.fillStyle = "#d7e6ea"; x.fillRect(M, y, W - 2 * M, 2); y += 40; x.textAlign = "left";
   } else if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: "#111" });
   const lines = String(md || "").replace(/\r/g, "").split("\n");
@@ -368,6 +370,7 @@ export function typeset(md, { title = "", brand = false, portrait = null, forWho
       px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `400 21px ${SERIF}`; px.fillText("Simrah", M, H - 80);
       px.fillStyle = "#5b6b80"; px.font = `19px ${FONT}`; px.fillText("Prepared with care", M + 82, H - 78);
       px.textAlign = "right"; px.fillText(`${i + 1} / ${pages.length}`, W - M, H - 78);
+      if (badge && i) drawBadge(px, badge, W / 2 - 34, H - 90, 68); // v2.75 a small badge in the middle of every foot
     } else if (pages.length > 1) { px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "center"; px.fillText(`${i + 1} / ${pages.length}`, W / 2, H - 70); }
   });
   return pages;

@@ -84,6 +84,6 @@ test("the chat sends reminders to Simrah routines and the + menu posts results i
 
 test("the Research and Business preview cards are new, use the name Simrah, and are cache-busted", () => {
   for (const k of ["research", "business"]) assert.ok(statSync(new URL(`../public/brand/og-${k}-1200x630.jpg`, import.meta.url)).size > 40_000);
-  assert.match(readFileSync(new URL("../src/sharePreviews.js", import.meta.url), "utf8"), /1200x630\.jpg\?v=2730/);
-  assert.match(readFileSync(new URL("../public/js/envLinks.js", import.meta.url), "utf8"), /\?v=2730/);
+  assert.match(readFileSync(new URL("../src/sharePreviews.js", import.meta.url), "utf8"), /1200x630\.jpg\?v=2750/);
+  assert.match(readFileSync(new URL("../public/js/envLinks.js", import.meta.url), "utf8"), /\?v=2750/);
 });

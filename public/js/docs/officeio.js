@@ -3,7 +3,7 @@
 // formulas), PowerPoint (.pptx) ⇄ Slides (titles, bullets, pictures, backgrounds), Markdown and HTML.
 import { readZip } from "./reader.js";
 import { zipFiles } from "./pdfkit.js";
-import { coverXml, brandStyles, footerXml, portraitBytes } from "./brand.js";
+import { coverXml, brandStyles, footerXml, portraitBytes, badgeBytes, BADGE_RATIO, BADGE_TEXT } from "./brand.js";
 import { colIndex, colName } from "./sheetcalc.js";
 
 const xe = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
@@ -70,6 +70,7 @@ export async function docxToHtml(buf) {
 const EMU = 9525;
 export async function htmlToDocx(root, { title = "Document", brand = false, forWhom = "" } = {}) {
   const pic = brand ? await portraitBytes() : null; // v2.73 her portrait on the Simrah cover
+  const seal = brand ? await badgeBytes() : null; // v2.75 and the Haidar IT Solutions badge
   const media = []; let rid = 10, drawId = 1;
   const hexOf = (c) => { if (!c) return ""; const m = /rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c); if (m) return [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, "0")).join("").toUpperCase(); const h = /^#([0-9a-f]{6})$/i.exec(c); return h ? h[1].toUpperCase() : ""; };
   const runs = (node, f = {}) => {
@@ -120,16 +121,16 @@ export async function htmlToDocx(root, { title = "Document", brand = false, forW
   };
   [...root.childNodes].forEach(block);
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${brand ? coverXml(title, { forWhom, portraitRid: pic ? "rId8" : "" }) : ""}${body.join("")}<w:sectPr>${brand ? '<w:footerReference w:type="default" r:id="rId7"/>' : ""}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${brand ? coverXml(title, { forWhom, portraitRid: pic ? "rId8" : "", badgeRid: seal ? "rId6" : "" }) : ""}${body.join("")}<w:sectPr>${brand ? '<w:footerReference w:type="default" r:id="rId7"/>' : ""}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const font = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/>';
   const hs = (id, name, sz, color) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="${Number(id.slice(-1)) - 1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${sz}"/><w:color w:val="${color}"/></w:rPr></w:style>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${hs("Heading1", "heading 1", 36, "0B2A45")}${hs("Heading2", "heading 2", 30, "0B2A45")}${hs("Heading3", "heading 3", 26, "1F4E79")}<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="475569"/></w:rPr></w:style></w:styles>`;
   const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${brand ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
-  const drels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${brand ? '<Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ""}${pic ? '<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/simrah.png"/>' : ""}${media.map((m) => `<Relationship Id="${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join("")}</Relationships>`;
+  const drels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${brand ? '<Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ""}${pic ? '<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/simrah.png"/>' : ""}${seal ? '<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/haidar.png"/>' : ""}${media.map((m) => `<Relationship Id="${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join("")}</Relationships>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(title)}</dc:title><dc:creator>Simrah Docs</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
-  return new Blob([zipFiles([["[Content_Types].xml", ct], ["_rels/.rels", rels], ["word/document.xml", doc], ["word/styles.xml", brand ? brandStyles(styles) : styles], ["word/_rels/document.xml.rels", drels], ["docProps/core.xml", core], ...(brand ? [["word/footer1.xml", footerXml]] : []), ...(pic ? [["word/media/simrah.png", pic]] : []), ...media.map((m) => [`word/media/${m.name}`, m.bytes])])], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  return new Blob([zipFiles([["[Content_Types].xml", ct], ["_rels/.rels", rels], ["word/document.xml", doc], ["word/styles.xml", brand ? brandStyles(styles) : styles], ["word/_rels/document.xml.rels", drels], ["docProps/core.xml", core], ...(brand ? [["word/footer1.xml", footerXml]] : []), ...(pic ? [["word/media/simrah.png", pic]] : []), ...(seal ? [["word/media/haidar.png", seal]] : []), ...media.map((m) => [`word/media/${m.name}`, m.bytes])])], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
 
 /* ================= Markdown ⇄ HTML ================= */
@@ -234,12 +235,16 @@ export async function pptxToDeck(buf) {
   }
   return slides.length ? slides : [{ id: "s1", layout: "title", title: "", body: "", image: "", notes: "" }];
 }
-export function deckToPptx(deck, theme, { portrait = null } = {}) {
+export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) {
   const T = theme, hex = (c) => String(c).replace("#", "").toUpperCase();
   const media = [];
   // v2.73 the Simrah template: her portrait and the word "Simrah" on the title slide, a quiet "Simrah" foot on the rest
   const brand = !!(portrait && portrait.length);
   if (brand) media.push(["ppt/media/simrah.png", portrait]);
+  // v2.75 the "A product of Haidar IT Solutions" badge: large on the title slide, small in every foot
+  const seal = brand && badge && badge.length ? badge : null;
+  if (seal) media.push(["ppt/media/haidar.png", seal]);
+  const sealPic = (id, x, y, w) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Haidar IT Solutions" descr="${BADGE_TEXT}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId8"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(w)}" cy="${Math.round(w * BADGE_RATIO)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   const rect = (id, x, y, w, h, c) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Rule ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(w)}" cy="${Math.round(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
   const face = (id, x, y, d) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Simrah"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId9"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(d)}" cy="${Math.round(d)}"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   const serifRun = (t, sz, color) => `<a:r><a:rPr lang="en-US" sz="${sz}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Georgia"/></a:rPr><a:t>${xe(t)}</a:t></a:r>`;
@@ -251,6 +256,7 @@ export function deckToPptx(deck, theme, { portrait = null } = {}) {
     const m = 600000, lines = String(s.body || "").split("\n").filter((l) => l.trim());
     const bodyParas = lines.map((l) => para(run(l.replace(/^[-•*]\s*/, ""), 2200, T.text, false), { bullet: s.layout !== "quote" })).join("") || para("", {});
     if (brand) rels += `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/simrah.png"/>`;
+    if (seal) rels += `<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/haidar.png"/>`;
     if (brand && s.layout === "title") {
       const d = SH * 0.24;
       shapes += rect(20, 0, 0, SW, SH * 0.018, "0B2A45") + rect(21, 0, SH * 0.018, SW, SH * 0.006, "C9A24A");
@@ -259,10 +265,12 @@ export function deckToPptx(deck, theme, { portrait = null } = {}) {
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.42, SW * 0.08, SH * 0.005, "C9A24A");
       shapes += box(2, "Title", m, SH * 0.45, SW - 2 * m, SH * 0.2, para(serifRun(s.title || " ", 4000, hex(T.title)), { algn: "ctr" }), "t");
       shapes += box(3, "Subtitle", m, SH * 0.67, SW - 2 * m, SH * 0.14, (lines.length ? lines : [new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })]).map((l) => para(run(l, 1800, T.muted, false), { algn: "ctr" })).join(""));
+      if (seal) { const w = SH * 0.17; shapes += sealPic(25, SW - w - SH * 0.04, SH - w * BADGE_RATIO - SH * 0.04, w); }
     } else if (brand && s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(serifRun(s.title || " ", 4000, "FFFFFF"), { algn: "ctr" }), "b");
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.58, SW * 0.08, SH * 0.006, "C9A24A");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.62, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2000, "D7E6EA", false), { algn: "ctr" })).join(""));
+      if (seal) { const w = SH * 0.12; shapes += sealPic(25, SW - w - SH * 0.035, SH - w * BADGE_RATIO - SH * 0.035, w); }
     } else if (s.layout === "title" || s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(run(s.title || " ", s.layout === "section" ? 4000 : 4800, T.title, true), { algn: "ctr" }), "b");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.58, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2200, T.muted, false), { algn: "ctr" })).join(""));
@@ -288,7 +296,9 @@ export function deckToPptx(deck, theme, { portrait = null } = {}) {
       const fy = SH - SH * 0.075, d = SH * 0.05;
       shapes += rect(30, m, fy - SH * 0.012, SW - 2 * m, 9000, "C9A24A") + face(31, m, fy, d);
       shapes += box(32, "Foot", m + d + 90000, fy, SW * 0.4, d, para(serifRun("Simrah", 1200, "0B7A8F")), "ctr");
-      shapes += box(33, "Number", SW - m - SW * 0.2, fy, SW * 0.2, d, para(run(String(i + 1), 1100, T.muted, false), { algn: "r" }), "ctr");
+      const bw = seal ? d * 1.5 : 0, by = fy + d / 2 - (bw * BADGE_RATIO) / 2;
+      if (seal) shapes += sealPic(34, SW - m - bw, by, bw);
+      shapes += box(33, "Number", SW - m - SW * 0.2 - (bw ? bw + 60000 : 0), fy, SW * 0.2, d, para(run(String(i + 1), 1100, T.muted, false), { algn: "r" }), "ctr");
     }
     const bg = `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${brand && s.layout === "section" ? "0B2A45" : hex(s.layout === "section" ? T.accent : T.bg)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`;
     const sp = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
