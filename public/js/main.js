@@ -286,7 +286,7 @@ const routes = [
   ["/law/read/:id", () => import("./views/law.js").then((m) => m.lawRead), { tab: "law", noCompanion: true }],
   ["/admin/law", async () => async () => go("/admin/library/law", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/builds", () => import("./views/adminBuilds.js").then((m) => m.adminBuilds), { tab: "me", noCompanion: true }],
-  ["/admin/research", () => import("./views/adminResearch.js?v=2.20.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
+  ["/admin/research", () => import("./views/adminResearch.js?v=2.67.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
   ["/admin/simrah", () => import("./views/adminSimrah.js").then((m) => m.adminSimrah), { tab: "me", noCompanion: true }],
   ["/know-me", () => import("./views/knowme.js").then((m) => m.knowMe), { tab: "helpers", noCompanion: true }],
   ["/history", () => import("./views/history.js").then((m) => m.history), { tab: "helpers" }],

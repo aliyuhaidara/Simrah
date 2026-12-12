@@ -8,6 +8,7 @@ import { researchRouted } from "../engine/researchAi.js";
 import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrialDays, setResearchTrial } from "../researchPlans.js";
 import { allTrialDays, saveTrialDays } from "../trials.js";
 import { sendEnvPlanMail } from "../notify/envPlanMail.js";
+import { BENCH, benchRuns, benchRunning, startBench } from "../researchBench.js";
 
 const DEFAULTS = { on: true, dailyCalls: 60, autopilot: true, web: true, openAlex: true, subscriptions: true, chatUnlimited: true }; // v2.41.2 chatUnlimited: the research chat ignores the daily allowances
 export const researchSettings = () => ({ ...DEFAULTS, ...(getSetting("researchAdmin", {}) || {}) });
@@ -72,6 +73,18 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
       adminLog(admin, "research-test", "", String(e.message).slice(0, 120));
       return { ok: false, ms: Date.now() - t0, message: e instanceof AiError || e instanceof HttpError ? e.message : String(e.message || e).slice(0, 240) };
     }
+  });
+
+  /* v2.67 Quality test: fixed research tasks, scored automatically (src/researchBench.js). Runs in the background. */
+  router.get("/api/admin/research/bench", (ctx) => { requireAdmin(ctx); return { running: benchRunning(), tasks: BENCH.map((b) => ({ id: b.id, area: b.area, title: b.title })), runs: benchRuns(10) }; });
+  router.post("/api/admin/research/bench", async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const b = (await readJson(ctx.req).catch(() => ({}))) || {};
+    if (benchRunning()) throw new HttpError(409, "A quality test is already running. Wait for it to finish.");
+    const model = clip(b.model, 160);
+    const run = startBench({ by: admin.id, model, complete: completeFull });
+    adminLog(admin, "research-bench", run.id, model || "current research model");
+    return { id: run.id, total: run.total };
   });
 
   /* v2.30 research plans: edit them, and give or take away a researcher's plan. */

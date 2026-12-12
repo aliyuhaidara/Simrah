@@ -167,10 +167,53 @@ export async function adminResearch({ main, setTitle }) {
     return h("section", { class: "ar-card" }, h("h2", null, "Free trials"), box);
   };
 
+  // v2.67 Quality test: fixed research tasks scored automatically, so the model is judged on evidence, not impressions.
+  const benchCard = () => {
+    const box = h("div", { class: "rb-box" });
+    const model = h("input", { class: "input", placeholder: "Model to test (empty: the current research model)", "aria-label": "Model to test", maxlength: 160 });
+    const go = h("button", { class: "btn", type: "button" }, icon("bolt"), "Run quality test");
+    let timer = null;
+    const tone = (v) => (v == null ? "" : v >= 85 ? "ok" : v >= 70 ? "mid" : "bad");
+    const pct = (v) => (v == null ? "–" : `${v}`);
+    const showRun = (r) => sheet(`Quality test · ${r.model}`, () => h("div", { class: "rb-detail" },
+      h("p", { class: "small muted" }, `${day(r.startedAt)} · ${r.done} of ${r.total} tasks · ${r.verdict}`),
+      ...r.results.map((x) => h("details", { class: "rb-task" },
+        h("summary", null, h("span", { class: `rb-dot ${tone(x.score == null ? null : Math.round(x.score * 100))}` }), h("b", null, x.title), h("small", null, `${x.area} · ${x.score == null ? "not scored" : Math.round(x.score * 100)} · ${(x.ms / 1000).toFixed(1)} s`)),
+        h("ul", { class: "small" }, ...x.notes.map((t) => h("li", null, t))),
+        x.answer ? h("pre", { class: "rb-answer", dir: "auto" }, x.answer) : null))));
+    const draw = (b) => {
+      const runs = b.runs;
+      const last = runs[0];
+      box.replaceChildren(
+        last ? h("div", { class: "rb-latest" },
+          h("div", { class: `rb-score ${tone(last.score)}` }, h("b", null, pct(last.score)), h("small", null, "of 100")),
+          h("div", null, h("b", null, last.status === "running" ? `Running… ${last.done} of ${last.total}` : last.verdict), h("small", { class: "muted" }, `${last.model} · ${day(last.startedAt)}`),
+            h("div", { class: "rb-areas" }, ...last.byArea.map((a) => h("span", { class: `rb-chip ${tone(a.score)}` }, `${a.area} ${a.score}`))),
+            h("button", { class: "btn soft small", type: "button", onclick: () => showRun(last) }, "See every answer"))) : h("p", { class: "small muted" }, `No test yet. ${b.tasks.length} tasks: sample size and statistics with exact answers, methods and thesis structure, spotting flaws, real references checked on Crossref, refusing to invent a paper, and academic Arabic.`),
+        runs.length > 1 ? h("div", { class: "ar-list" }, h("h3", null, "Earlier tests"), ...runs.slice(1).map((r) => h("button", { class: "ar-li rb-row", type: "button", onclick: () => showRun(r) },
+          h("span", null, `${r.model} · ${day(r.startedAt)}`), h("b", { class: tone(r.score) }, r.status === "done" ? pct(r.score) : r.status)))) : null);
+      go.disabled = b.running;
+      clearTimeout(timer);
+      if (b.running) timer = setTimeout(load, 5000);
+    };
+    const load = async () => { if (timer && !box.isConnected) return; // stop polling once the page is left
+      try { draw(await api.get("/api/admin/research/bench")); } catch (e) { box.replaceChildren(h("p", { class: "small bad" }, e.message)); } };
+    go.addEventListener("click", async () => {
+      if (!(await confirmDialog("Run the quality test?", "Simrah asks the research model every test task, one by one. It takes a few minutes and uses AI credit like a short research session.", "Run test"))) return;
+      go.disabled = true;
+      try { await api.post("/api/admin/research/bench", { model: model.value.trim() }); toast("Quality test started"); load(); }
+      catch (e) { toast(e.message); go.disabled = false; }
+    });
+    load();
+    return h("section", { class: "ar-card" }, h("h2", null, "Quality test"),
+      h("p", { class: "small muted" }, "Does the research model meet research standard? Fixed tasks with known answers, scored automatically. Run it again after changing the model to compare."),
+      box, h("div", { class: "rb-run" }, model, go));
+  };
+
   function draw() {
     root.replaceChildren(
       h("header", { class: "ar-top" }, h("h1", null, "Research"), h("p", { class: "small muted" }, "Provider, access and every project in the Academic research environment.")),
-      providerCard(), accessCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
+      providerCard(), benchCard(), accessCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
   }
   draw();
 }

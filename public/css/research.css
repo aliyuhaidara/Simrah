@@ -432,3 +432,25 @@
 @media (max-width: 899px) { .companion.open .mm-panel { z-index: 2001; } }
 /* v2.60 notes, section by section */
 .rs-tidy { border-style: dashed; }
+
+/* v2.67 Administration → Research → Quality test */
+.rb-latest { display: flex; gap: 14px; align-items: flex-start; }
+.rb-latest > div:last-child { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rb-score { flex: 0 0 auto; width: 76px; height: 76px; border-radius: 50%; display: grid; place-content: center; text-align: center; border: 4px solid var(--border); }
+.rb-score b { font-size: 1.6rem; line-height: 1; } .rb-score small { font-size: .7rem; color: var(--muted); }
+.rb-score.ok { border-color: #1f9d55; } .rb-score.mid { border-color: #d69e2e; } .rb-score.bad { border-color: #e53e3e; }
+.rb-areas { display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-chip { font-size: .72rem; padding: 3px 8px; border-radius: 999px; background: var(--soft, rgba(127,127,127,.12)); }
+.rb-chip.ok { background: rgba(31,157,85,.14); color: #1f9d55; } .rb-chip.mid { background: rgba(214,158,46,.16); color: #b7791f; } .rb-chip.bad { background: rgba(229,62,62,.14); color: #e53e3e; }
+.rb-row b.ok { color: #1f9d55; } .rb-row b.mid { color: #b7791f; } .rb-row b.bad { color: #e53e3e; }
+.rb-row { width: 100%; text-align: start; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; }
+.rb-run { display: flex; gap: 8px; flex-wrap: wrap; } .rb-run .input { flex: 1 1 220px; min-width: 0; }
+.rb-detail { display: flex; flex-direction: column; gap: 8px; }
+.rb-task { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.rb-task summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; cursor: pointer; }
+.rb-task summary small { color: var(--muted); width: 100%; padding-inline-start: 18px; }
+.rb-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); flex: 0 0 auto; }
+.rb-dot.ok { background: #1f9d55; } .rb-dot.mid { background: #d69e2e; } .rb-dot.bad { background: #e53e3e; }
+.rb-task ul { margin: 8px 0; padding-inline-start: 18px; }
+.rb-answer { white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; font-size: .78rem; background: var(--soft, rgba(127,127,127,.08)); padding: 8px; border-radius: 8px; margin: 0; }
+.rb-latest small, .rb-row span { overflow-wrap: anywhere; }
