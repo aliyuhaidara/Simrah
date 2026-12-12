@@ -1,3 +1,7 @@
+## 2.64.8 — Warns when old copies of the app are left running
+
+- **Administration → Command centre → System health** has a new **Copies of the app** line. Some hosts (LiteSpeed's `lsnode`) leave the old copy running after a restart, and every copy uses the account's process slots (ten old copies used 90 of 125). If another copy of Simrah is running under the same account, the line turns amber, lists the process numbers and gives the one command that stops them; the next visit starts a single fresh copy.
+
 ## 2.64.7 — More Nigerian languages, and "pending" sandbox tests count
 
 - **Simrah Next now covers 13 languages:** English, Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw and Nupe. All of them work for voice chat (heard on the server), "Answer in", the Talk sheet, WhatsApp voice notes and the suggestion chips.
