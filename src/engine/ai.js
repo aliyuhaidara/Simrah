@@ -25,11 +25,11 @@ export function ledgerTask(purpose = "general", task = "") {
   return t.startsWith(`${p}-`) ? t : `${p}-${t}`;
 }
 
-function logUsage({ userId, model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, walletHoldId = null, ms = null }) {
+function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, walletHoldId = null, ms = null }) {
   try {
     db.run(
       "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      userId || null, config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms),
+      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms),
     );
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, cachedInput, output, searchRequests, imageCount, ok, error, ms });
@@ -40,8 +40,8 @@ function logUsage({ userId, model, purpose, input = 0, cachedInput = 0, output =
 export const logAiUsage = (row) => logUsage(row);
 
 /** Logs a separate image endpoint in the same cost ledger as chat model usage. */
-export function logImageUsage({ userId, model = "muse-image-1.0", ok, images = 0, error = "", walletHoldId = null }) {
-  logUsage({ userId, model, purpose: "image-studio", imageCount: images, ok, error, walletHoldId });
+export function logImageUsage({ userId, model = "muse-image-1.0", provider = "", ok, images = 0, error = "", walletHoldId = null }) {
+  logUsage({ userId, provider, model, purpose: "image-studio", imageCount: images, ok, error, walletHoldId });
 }
 
 async function post(url, body, headers, timeoutMs = config.ai.timeoutMs, retryLimit = 2) {

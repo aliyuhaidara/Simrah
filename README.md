@@ -281,3 +281,8 @@ Version 2.30 turned the Health Desk into the **Medical Desk**. Before building i
 Simrah is an AI, not the user's doctor. In public modes she never diagnoses or prescribes. She gives no numeric doses for children, pregnancy, or liver, kidney or heart disease. She never advises stopping a prescribed medicine. Emergencies always come first.
 
 Clinician mode is decision support for trained staff. Doses always carry "verify against your local formulary". Calculators carry "double-check; follow local protocol".
+
+
+## Self-hosted AI (v2.68)
+
+Simrah can use AI you host yourself: pictures (LocalAI with FLUX.1 schnell, or Stable Diffusion WebUI Forge), short videos (Wan 2.2 via LocalAI `/video` or a ComfyUI bridge) and text or Research models on any OpenAI-compatible server (Ollama, llama.cpp, vLLM). Set it up under **Administration → Keys & services → Own AI server**, **AI** and **Research AI**. The full guide is `SELF_HOSTED_AI.md`. The code is in `src/ownImage.js`, used by `src/routes/aiStudio.js` and `src/aiVideo.js`.

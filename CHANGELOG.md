@@ -1,3 +1,15 @@
+## 2.68.0 — Your own AI server: pictures, short videos and Research, without paid AI services
+
+- **Administration → Keys & services → Own AI server (new):** point Simrah at an AI you host yourself on a rented GPU (or your own PC).
+  - **Pictures:** Image Studio draws with your server first. It understands LocalAI and other OpenAI-compatible servers (FLUX.1 schnell, Stable Diffusion) and Stable Diffusion WebUI Forge / AUTOMATIC1111. Settings are the address, key, model, size, steps and time limit.
+  - **Fallback:** if your server is off and Google or Meta pictures are set up, they answer instead.
+  - **Test:** shows a real test picture from your server.
+  - **No paid AI needed:** Image Studio now works with no paid AI at all.
+- **Short videos from your own server:** for example Wan 2.2 on a 24 GB GPU, through LocalAI's `/video` or a ComfyUI bridge. They stay limited by the existing AI video allowances (per person and per day), and only one clip is made at a time on your server.
+- **Research on your own reasoning model:** Research AI accepts your own OpenAI-compatible server (for example gpt-oss-120b on vLLM). Compare it with the Research quality test.
+- **Costs:** pictures from your server appear in Usage & cost as provider **own**, at the per-picture estimate you enter (your GPU rent ÷ pictures; 0 counts as free).
+- **Guide:** `SELF_HOSTED_AI.md` covers which open projects to use, what GPU to rent and what it costs, and step-by-step setup on RunPod.
+
 ## 2.67.0 — Research quality test: does the research model meet research standard?
 
 - **Administration → Research → Quality test (new):** one button asks the research model 19 fixed research tasks, the same way Simrah Research asks it, and scores every answer automatically out of 100. **Sampling & statistics** (Cochran, Yamane, finite population correction, degrees of freedom, effect size, variance explained, hypothesis decisions, a borderline p-value, Cronbach's alpha, odds ratios) have one correct answer each. **Methods & structure** (a full study design, Chapter One, a Chapter Four evaluation) and **critical appraisal** (an abstract with six planted flaws) are scored against what a supervisor expects. **References & honesty**: every reference the model gives is looked up on Crossref, and a made-up DOI, or a real DOI for a different paper, scores zero; the model must also refuse to summarise an invented paper and know a famous retraction. **Arabic**: the answer must be in academic Arabic.

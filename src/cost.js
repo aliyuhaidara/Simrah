@@ -1,3 +1,4 @@
+import { ownImageSettings } from "./ownImage.js";
 import { config } from "./config.js";
 import { db } from "./db.js";
 import { cacheSettings, cacheStats, savingsSettings } from "./aiCache.js";
@@ -103,8 +104,10 @@ function usageCost(row) {
   const searchRequests = Math.max(0, Number(row.searchRequests ?? row.search_requests) || 0);
   const imageCount = Math.max(0, Number(row.imageCount ?? row.image_count) || 0);
   const groundingUsd = searchRequests * getAiGroundingRate() / 1000;
-  const imageUsd = imageCount * 0.01;
-  return { tokenUsd: token.usd, groundingUsd, imageUsd, imageCount, usd: token.usd + groundingUsd + imageUsd, searchRequests, priced: token.priced };
+  // v2.68 a picture from the own image server costs the GPU rent: the administrator's estimate per picture (0 = free).
+  const own = String(row.model || "").startsWith("own:");
+  const imageUsd = imageCount * (own ? ownImageSettings().usd : 0.01);
+  return { tokenUsd: token.usd, groundingUsd, imageUsd, imageCount, usd: token.usd + groundingUsd + imageUsd, searchRequests, priced: own || token.priced };
 }
 
 // Organization Simrah credits use a retail rate of three times estimated provider spend. The difference covers
