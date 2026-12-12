@@ -76,7 +76,7 @@ export const uiMode = () => { const fallback = "chat"; /* v2.46 chat first for e
 export function setUiMode(m, { sync = true } = {}) { try { localStorage.setItem(`simrah.ui.${uid()}`, m); } catch { /* private */ } if (sync) api.put("/api/chat/prefs", { ui: m }).catch(() => {}); }
 
 const css = () => {
-  if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${V}` }));
+  if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${encodeURIComponent(state.config?.version || V)}` }));
   if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=2.59.1" })); // v2.59 Work mode
 };
 const ctxEnv = () => { const e = envOf(state.user?.profile); if (e) return { env: e }; const t = learnerType(); return ["secondary", "university", "tertiary", "both"].includes(t) ? { env: "student", level: t === "secondary" ? "secondary school student" : "university or college student" } : { env: "" }; };

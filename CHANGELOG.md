@@ -1,3 +1,22 @@
+## 2.71.0 — Administration merges, and the chat style chip fix
+
+- **Fix: the chat's style chip ("Natural") showed as a plain grey button on computers.** The phone kept an old copy of the chat's styles, and the offline copy of a styles file was never checked after an update. Both are fixed; this update brings the new look in.
+- **IJMB in the first-time setup:** choosing *Secondary school* now asks JSS, SS or **IJMB** (A-Level after SS 3). IJMB opens the IJMB section straight away.
+- **Plans & prices (new admin group):** every price in one place, in three tabs:
+  - *Learner plans*: charging, Paystack, and each plan's price and allowances. A button opens which apps and daily AI calls each plan includes.
+  - *Business*: business prices, subscriptions, Outcome Passes and ledger corrections.
+  - *Research*: free trials and Research plans.
+  - App → *Settings & plans* is now just *Settings*.
+- **People:** open a person in Users to see their **Allowance**, **Pathway** and **Uploads** as tabs. You can change their allowance there.
+- **People → Requests (new):** one list of everything people are waiting on, oldest first:
+  - requests for more allowance (give or decline here);
+  - Reset & Rise access requests and call-backs;
+  - open support messages.
+- **Retired from the Admin home:**
+  - The Invitations panel. *Create an invitation* now appears under App settings → Features when sign-up is set to *With an invitation*.
+  - *Clear earlier provider records*.
+  - The link-card chooser. The card you chose stays in use.
+
 ## 2.70.0 — Research and Business sign-up links with their own preview cards; one chat for Research
 
 - **New links:** `/research/join`, `/research/login`, `/business/join` and `/business/login`.

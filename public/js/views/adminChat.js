@@ -7,7 +7,7 @@ import { portraitDesigner } from "../portrait.js";
 
 export async function adminChat({ main, setTitle }) {
   setTitle("Simrah Chat", "/admin");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.36.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.71.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/chat"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
   const p = d.policy, totals = d.days.reduce((s, x) => ({ asks: s.asks + x.asks, tools: s.tools + x.tools, web: s.web + x.web, blocked: s.blocked + x.blocked }), { asks: 0, tools: 0, web: 0, blocked: 0 });

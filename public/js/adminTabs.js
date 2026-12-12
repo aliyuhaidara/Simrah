@@ -6,9 +6,11 @@ import { canSeeAdmin } from "./adminAccess.js";
 
 export const ADMIN_TAB_GROUPS = [
   { id: "monitor", title: "Monitor", icon: "activity", tabs: [["/admin/live", "Now"], ["/admin/control", "Health"], ["/admin/ai-live", "AI live"], ["/admin/reports", "Usage & cost"], ["/admin/who", "Who uses what"], ["/admin/builds", "AI building"], ["/admin/activity", "Activity log"]] },
-  { id: "people", title: "People", icon: "group", tabs: [["/admin/learners", "Users"], ["/admin/support", "Support"], ["/admin/occasions", "Messages"], ["/admin/allowances", "Allowances"], ["/admin/learner-paths", "Pathways"], ["/admin/uploads", "Uploads"], ["/admin/community", "Community"], ["/admin/recovery", "Reset & Rise"], ["/admin/business", "Business"]] },
+  { id: "people", title: "People", icon: "group", tabs: [["/admin/learners", "Users"], ["/admin/requests", "Requests"], ["/admin/support", "Support"], ["/admin/occasions", "Messages"], ["/admin/community", "Community"], ["/admin/recovery", "Reset & Rise"], ["/admin/business", "Business"]] },
   { id: "simrah", title: "Simrah", icon: "sparkle", tabs: [["/admin/simrah", "Voice & rules"], ["/admin/chat", "Chat"], ["/admin/companion", "Knowledge"], ["/admin/next", "Simrah Next"], ["/admin/work", "Work"], ["/admin/features", "Features"]] },
-  { id: "app", title: "App", icon: "sliders", tabs: [["/admin/settings", "Settings & plans"], ["/admin/signin", "Sign-in"], ["/admin/home", "Home screen"], ["/admin/customize", "Customise"], ["/admin/apps", "Phone apps"]] },
+  { id: "app", title: "App", icon: "sliders", tabs: [["/admin/settings", "Settings"], ["/admin/signin", "Sign-in"], ["/admin/home", "Home screen"], ["/admin/customize", "Customise"], ["/admin/apps", "Phone apps"]] },
+  // v2.71 one place for every price: learner plans, Business subscriptions and Research plans (ADMIN_AUDIT.md)
+  { id: "plans", title: "Plans & prices", icon: "star", tabs: [["/admin/plans", "Learner plans"], ["/admin/plans/business", "Business"], ["/admin/plans/research", "Research"]] },
   { id: "developer", title: "Developer", icon: "code", tabs: [["/admin/dev", "Developer"], ["/admin/code", "Code & files"], ["/admin/env", "Server settings"], ["/admin/services", "Keys & services"], ["/admin/integrations", "Integrations"], ["/admin/access", "Admin access"]] },
 ];
 const ALIAS = { "/admin/users": "/admin/learners" };

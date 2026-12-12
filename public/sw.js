@@ -130,9 +130,10 @@ async function appFile(request, key, clientId) {
   const cache = await caches.open(SHELL);
   const saved = await cache.match(key);
   try { knownHashes ||= await cache.match("/__asset-hashes").then((r) => (r ? r.json() : {})); } catch { knownHashes = {}; }
-  const hash = knownHashes?.[key], savedHash = saved?.headers.get("x-asset-hash");
-  // v2.42.4 a saved copy is used only when it is this release's file (its fingerprint matches, where one is known)
-  if (saved && savedHash && (!hash || savedHash === hash)) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
+  // v2.71 a file asked for with ?v=… has the fingerprint of its path; a file with no fingerprint at all is never answered
+  // from an old saved copy while online (it was: chat.css stayed old after updates)
+  const hash = knownHashes?.[key] || knownHashes?.[key.split("?")[0]], savedHash = saved?.headers.get("x-asset-hash");
+  if (saved && savedHash && hash && savedHash === hash) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
   // v2.42.3 a file of this release that wasn't saved at install (v2.42.4: or was saved from an old copy, like the
   // administration screens): fetch it by its fingerprint, past every cache, so it can't come back old
   try {

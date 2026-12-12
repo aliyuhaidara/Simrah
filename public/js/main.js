@@ -209,6 +209,7 @@ const routes = [
   ["/admin/deen/subjects", () => import("./views/adminVideos.js").then((m) => m.adminDeenSubjects), { tab: "me", noCompanion: true }],
   ["/videos/:id", () => import("./views/videos.js").then((m) => m.videoPage), { tab: "home" }],
   ["/admin/dev", () => import("./views/adminDev.js").then((m) => m.adminDev), { tab: "me", noCompanion: true }],
+  ["/admin/requests", () => import("./views/adminRequests.js").then((m) => m.adminRequests), { tab: "me", noCompanion: true }],
   ["/admin/business", () => import("./views/adminBusiness.js").then((m) => m.adminBusiness), { tab: "me", noCompanion: true }],
   ["/deen/settings", () => import("./views/deen.js").then((m) => m.deenSettings), { tab: "deen" }],
   ["/deen/calendar", () => import("./views/deen.js").then((m) => m.deenCalendar), { tab: "deen" }],
@@ -291,7 +292,10 @@ const routes = [
   ["/law/read/:id", () => import("./views/law.js").then((m) => m.lawRead), { tab: "law", noCompanion: true }],
   ["/admin/law", async () => async () => go("/admin/library/law", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/builds", () => import("./views/adminBuilds.js").then((m) => m.adminBuilds), { tab: "me", noCompanion: true }],
-  ["/admin/research", () => import("./views/adminResearch.js?v=2.67.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
+  ["/admin/plans/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => (ctx) => m.adminResearch({ ...ctx, only: "plans" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans/business", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "business" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "learner" })), { tab: "me", noCompanion: true }],
+  ["/admin/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
   ["/admin/simrah", () => import("./views/adminSimrah.js").then((m) => m.adminSimrah), { tab: "me", noCompanion: true }],
   ["/know-me", () => import("./views/knowme.js").then((m) => m.knowMe), { tab: "helpers", noCompanion: true }],
   ["/history", () => import("./views/history.js").then((m) => m.history), { tab: "helpers" }],
@@ -335,7 +339,7 @@ const routes = [
   ["/admin/activity", () => import("./views/adminActivity.js").then((m) => m.adminActivity), { tab: "me", noCompanion: true }],
   ["/admin/reports", () => import("./views/adminReports.js").then((m) => m.adminReports), { tab: "me", noCompanion: true }], // v2.65
   ["/admin/access", () => import("./views/adminAccess.js").then((m) => m.adminAccess), { tab: "me", noCompanion: true }], // v2.65
-  ["/admin/settings", () => import("./views/adminSettings.js").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
+  ["/admin/settings", () => import("./views/adminSettings.js?v=2.71.0").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
   ["/admin/features", () => import("./views/adminFeatures.js").then((m) => m.adminFeatures), { tab: "me", noCompanion: true }],
   ["/admin", () => import("./views/admin.js").then((m) => m.admin), { tab: "me", noCompanion: true }],
 ];

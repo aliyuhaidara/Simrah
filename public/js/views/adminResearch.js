@@ -6,7 +6,7 @@ import { h, icon, toast, sheet, confirmDialog, mdEl } from "../ui.js";
 const n = (v) => Number(v || 0).toLocaleString("en-NG");
 const day = (at) => { const d = new Date(at); return isNaN(d) ? "" : d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }); };
 
-export async function adminResearch({ main, setTitle }) {
+export async function adminResearch({ main, setTitle, only = "" }) {
   setTitle("Research", "/admin");
   main.className = "main ar-main";
   let d, svc;
@@ -235,8 +235,8 @@ export async function adminResearch({ main, setTitle }) {
 
   function draw() {
     root.replaceChildren(
-      h("header", { class: "ar-top" }, h("h1", null, "Research"), h("p", { class: "small muted" }, "Provider, access and every project in the Academic research environment.")),
-      providerCard(), benchCard(), accessCard(), toolsCard(), envLinksCard("research"), trialsCard(), plansCard(), statsCard(), projectsCard());
+      h("header", { class: "ar-top" }, h("h1", null, only === "plans" ? "Research plans" : "Research"), h("p", { class: "small muted" }, only === "plans" ? "Free trials and what each Research plan costs and gives." : "Provider, access and every project in the Academic research environment.")),
+      ...(only === "plans" ? [trialsCard(), plansCard()] : [providerCard(), benchCard(), accessCard(), toolsCard(), envLinksCard("research"), h("a", { class: "btn soft", href: "/admin/plans/research", "data-link": "" }, icon("crown"), "Research trial and plans (Plans & prices)"), statsCard(), projectsCard()]));
   }
   draw();
 }
