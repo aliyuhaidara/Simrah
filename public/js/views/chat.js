@@ -23,6 +23,7 @@ import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/of
 import { workStrip } from "../work/cards.js";
 import { pocketAsk, pocketFirst, pocketFits, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
+import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
@@ -134,7 +135,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}) };
+  const body = { messages, summary, recent, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -339,6 +340,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   plus.addEventListener("click", () => sheet("Add to your message", (close) => {
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
+      opt("grid", "Use a tool", "Simrah becomes the tool you pick", async () => pickTool()),
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
@@ -395,7 +397,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         h("button", { type: "button", "aria-label": "Copy message", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy")),
         h("button", { type: "button", "aria-label": "Edit and send again", title: "Edit", onclick: () => editMsg(m) }, icon("pencil"))) : null);
     const isLast = idx === lastIndex();
-    const tools = h("div", { class: "ch-tools" },
+    const tools = h("div", { class: "ch-pk" },
       m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(m.content.replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Share", title: "Share or send to my email", onclick: () => shareSheet(m) }, icon("share")) : null,
@@ -437,8 +439,52 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
     await askAi(convo, m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw();
   };
+  // v2.73 "Use a tool": the bar above the message box while a tool is on, the picker, and the tool's welcome card
+  const personaBar = h("div", { class: "ch-persona", hidden: true });
+  const drawPersona = () => {
+    const tool = convo.persona && P.personaById(convo.persona);
+    personaBar.hidden = !tool; if (!tool) return personaBar.replaceChildren();
+    personaBar.replaceChildren(
+      h("button", { type: "button", class: "ch-persona-on", onclick: () => pickTool(), "aria-label": `Simrah is acting as ${tool.name}. Change tool` }, h("span", { class: "ch-persona-ic" }, icon(tool.icon)), h("span", null, h("small", null, "Simrah is acting as"), h("b", null, tool.name))),
+      h("button", { type: "button", class: "ch-persona-x", "aria-label": `Turn ${tool.name} off`, onclick: () => setTool("") }, icon("x")));
+  };
+  const setTool = (id) => {
+    const tool = id && P.personaById(id); haptic();
+    if (tool) { convo.persona = id; toast(`${tool.name} is on. Simrah will answer as it.`); }
+    else { delete convo.persona; toast("Back to Simrah. She'll pick the right tool for each message."); }
+    saveSoon(); draw(); input.focus();
+  };
+  const personaCard = (tool) => h("div", { class: "ch-tool-card" },
+    h("div", { class: "ch-tool-face" }, portrait({ size: 76, env: env.env }), h("span", { class: "ch-tool-badge" }, icon(tool.icon))),
+    h("small", { class: "ch-tool-kicker" }, `${tool.group} · picked by you`),
+    h("h2", null, tool.name), h("p", null, tool.blurb),
+    h("p", { class: "ch-tool-note" }, "Simrah now answers as this tool, in its own format, until you turn it off."),
+    h("div", { class: "ch-sugg" }, tool.starters.map((t) => h("button", { type: "button", onclick: () => { input.value = t; fit(); send(); } }, icon("send"), h("span", null, t)))),
+    h("button", { type: "button", class: "btn ghost small", onclick: () => pickTool() }, icon("grid"), "Pick a different tool"));
+  const pickTool = () => sheet("Use a tool", (close) => {
+    const order = env.env === "research" ? "Research" : env.env === "business" ? "Business" : env.env === "student" ? "Learning" : "";
+    const groups = [...P.PERSONA_GROUPS].sort((a, b) => (b === order) - (a === order));
+    const q = h("input", { class: "input", type: "search", placeholder: "Search tools: invoice, viva, flashcards…", "aria-label": "Search tools" });
+    const box = h("div", { class: "ch-pk" });
+    const paintTools = () => {
+      const t = q.value.trim().toLowerCase();
+      box.replaceChildren(...groups.map((g) => {
+        const list = P.PERSONAS.filter((x) => x.group === g && (!t || `${x.name} ${x.blurb} ${x.group}`.toLowerCase().includes(t)));
+        return list.length ? h("section", null, h("h4", null, g), h("div", { class: "ch-pk-grid" }, list.map((x) => h("button", { type: "button", class: "ch-pk-tool" + (convo.persona === x.id ? " on" : ""), onclick: () => { close(); setTool(x.id); } },
+          h("span", { class: "ch-pk-ic" }, icon(x.icon)), h("b", null, x.name), h("small", null, x.blurb))))) : null;
+      }).filter(Boolean));
+      if (!box.children.length) box.append(h("p", { class: "muted center" }, "No tool matches that."));
+    };
+    q.addEventListener("input", paintTools); paintTools();
+    return h("div", { class: "stack ch-pk-wrap" },
+      h("p", { class: "muted small" }, "Pick one and Simrah becomes it: she answers exactly as that tool would, right here in the chat, until you turn it off."),
+      convo.persona ? h("button", { type: "button", class: "btn ghost small", onclick: () => { close(); setTool(""); } }, icon("x"), "Turn the tool off (Simrah chooses again)") : null,
+      q, box);
+  }, { cls: "ch-sheet" });
   // v2.45 a new chat is a clean page: earlier chats are in the menu, not repeated here.
   const empty = () => {
+    const tool = convo.persona && P.personaById(convo.persona);
+    if (tool) return h("div", { class: "ch-empty" }, personaCard(tool));
     return h("div", { class: "ch-empty" },
       h("div", { class: "ch-hero" }, portrait({ size: 96, env: env.env })),
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
@@ -457,7 +503,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const draw = () => {
     nodes.clear();
     const els = convo.messages.length ? convo.messages.map((m, i) => { const el = bubble(m, i); nodes.set(m, el); return el; }) : [empty()];
-    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.();
+    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawPersona();
   };
   redraw = draw;
   redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); nu.classList?.add("ch-still"); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
@@ -529,6 +575,15 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       Object.assign(bot, { route: "work", unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
       await askAi(convo, bot); await buildWorkFiles(bot); draw();
       if (bot.status === "pending") scheduleRetry();
+      return done();
+    }
+    // v2.73 a tool the person picked: no routing to other tools; Simrah answers AS that tool, in its format
+    if (convo.persona && P.personaById(convo.persona) && navigator.onLine !== false && !writeOnDoc && (text || files.length)) {
+      if (files.length) { bot.say = "Reading your files…"; paint(bot); userMsg.aiAttach = await aiAttachments(files); }
+      Object.assign(bot, { route: "ai", forceAi: true, persona: convo.persona }); if (unrOn()) bot.unrestricted = true;
+      await askAi(convo, bot); draw();
+      if (bot.status === "pending") scheduleRetry();
+      await afterAnswer(bot, text, null);
       return done();
     }
     // 0. what Simrah remembers, straight from the phone
@@ -1024,7 +1079,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, nextTop, queueBox, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
   main.replaceChildren(root); drawStyle();
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).

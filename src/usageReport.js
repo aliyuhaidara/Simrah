@@ -67,7 +67,7 @@ export function usageReport(query = {}) {
   const per = new Map();
   for (const r of appCalls(range)) addTo(per.get(r.user_id ?? "") || per.set(r.user_id ?? "", blank()).get(r.user_id ?? ""), r);
   for (const r of businessCalls(range)) addTo(per.get(r.user_id) || per.set(r.user_id, blank()).get(r.user_id), r, true);
-  const users = new Map(db.all("SELECT id, name, email, role, plan, profile, created_at, last_seen, suspended FROM users").map((u) => [u.id, u]));
+  const users = new Map(db.all("SELECT id, name, email, role, plan, profile, created_at, last_seen, suspended, avatar_at FROM users").map((u) => [u.id, u]));
   const q = String(query.q || "").trim().toLowerCase();
   const kind = String(query.kind || "");
   const rows = [];
@@ -78,7 +78,7 @@ export function usageReport(query = {}) {
     const s = per.get(id) || blank();
     const row = {
       id: id || null, name: u?.name || (id ? "Deleted account" : "No account (system work)"), email: u?.email || "",
-      role: u?.role || "", kind: p.role || "", plan: u?.plan || "", joined: u?.created_at || null, lastSeen: u?.last_seen || null, suspended: !!u?.suspended,
+      role: u?.role || "", kind: p.role || "", plan: u?.plan || "", joined: u?.created_at || null, lastSeen: u?.last_seen || null, suspended: !!u?.suspended, avatar: !!u?.avatar_at,
       calls: s.calls, failed: s.failed, input: s.input, output: s.output, usd: round(s.usd, 4), ngn: round(s.ngn), unpriced: s.unpriced, businessCalls: s.businessCalls,
       models: [...s.models], tasks: [...s.tasks.values()].map((t) => ({ ...t, usd: round(t.usd, 4), ngn: round(t.ngn) })).sort((a, b) => b.ngn - a.ngn || b.calls - a.calls),
     };
@@ -98,10 +98,26 @@ export function usageReport(query = {}) {
   };
 }
 
+/** v2.73 What a person did besides AI calls, for the report: active days, chat questions, practice, reviews, XP, hours. */
+function activityOf(userId, range) {
+  const day0 = range.from, day1 = range.to, safe = (f, d = 0) => { try { return f() ?? d; } catch { return d; } };
+  const aiDays = safe(() => db.all("SELECT DISTINCT substr(created_at,1,10) AS d FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<?", userId, range.sinceIso, range.untilIso).map((r) => r.d), []);
+  const chat = safe(() => db.get("SELECT COALESCE(SUM(asks),0) AS asks, COALESCE(SUM(tools),0) AS tools, COALESCE(SUM(web),0) AS web, COUNT(*) AS days FROM chat_daily WHERE user_id=? AND day>=? AND day<=?", userId, day0, day1), {});
+  const chatDays = safe(() => db.all("SELECT day FROM chat_daily WHERE user_id=? AND day>=? AND day<=?", userId, day0, day1).map((r) => r.day), []);
+  const practice = safe(() => db.get("SELECT COUNT(*) AS answered, COALESCE(SUM(correct),0) AS correct FROM attempts WHERE user_id=? AND created_at>=? AND created_at<?", userId, range.sinceIso, range.untilIso), {});
+  const reviews = safe(() => db.get("SELECT COUNT(*) AS n FROM recall_reviews WHERE user_id=? AND last>=? AND last<?", userId, range.sinceIso, range.untilIso)?.n, 0);
+  const xp = safe(() => db.get("SELECT COALESCE(SUM(amount),0) AS n FROM xp_events WHERE user_id=? AND day>=? AND day<=?", userId, day0, day1)?.n, 0);
+  const signIns = safe(() => db.get("SELECT COUNT(*) AS n FROM sessions WHERE user_id=? AND created_at>=? AND created_at<?", userId, range.sinceIso, range.untilIso)?.n, 0);
+  const hours = Array(24).fill(0);
+  for (const r of safe(() => db.all("SELECT CAST(substr(created_at,12,2) AS INTEGER) AS h, COUNT(*) AS n FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY h", userId, range.sinceIso, range.untilIso), [])) if (r.h >= 0 && r.h < 24) hours[r.h] = r.n;
+  const activeDays = new Set([...aiDays, ...chatDays]).size;
+  return { activeDays, chatQuestions: chat.asks || 0, toolsUsed: chat.tools || 0, webLookups: chat.web || 0, practiceAnswered: practice.answered || 0, practiceCorrect: practice.correct || 0, reviews, xp, signIns, hours };
+}
+
 /** One person in detail: day by day, each task, each model and their most recent calls. */
 export function userUsage(userId, query = {}) {
   const range = reportRange(query);
-  const u = db.get("SELECT id, name, email, role, plan, profile, created_at, last_seen FROM users WHERE id=?", userId);
+  const u = db.get("SELECT id, name, email, role, plan, profile, created_at, last_seen, avatar_at FROM users WHERE id=?", userId);
   const s = blank();
   for (const r of appCalls(range, userId)) addTo(s, r);
   for (const r of businessCalls(range, userId)) addTo(s, r, true);
@@ -116,7 +132,8 @@ export function userUsage(userId, query = {}) {
     .map((r) => ({ task: r.purpose, model: r.model, ok: !!r.ok, input: r.input, output: r.output, ngn: round(callCost(r).ngn, 4), error: r.ok ? null : String(r.error || "").slice(0, 160), at: r.created_at }));
   return {
     range: { from: range.from, to: range.to },
-    user: u ? { id: u.id, name: u.name, email: u.email, role: u.role, kind: profileOf(u).role || "", plan: u.plan || "", joined: u.created_at, lastSeen: u.last_seen } : { id: userId, name: "Deleted account" },
+    user: u ? { id: u.id, name: u.name, email: u.email, role: u.role, kind: profileOf(u).role || "", plan: u.plan || "", joined: u.created_at, lastSeen: u.last_seen, avatar: !!u.avatar_at } : { id: userId, name: "Deleted account" },
+    activity: activityOf(userId, range),
     totals: { calls: s.calls, failed: s.failed, input: s.input, output: s.output, ngn: round(s.ngn), usd: round(s.usd, 4), unpriced: s.unpriced, businessCalls: s.businessCalls },
     tasks: [...s.tasks.values()].map((t) => ({ ...t, ngn: round(t.ngn), usd: round(t.usd, 4) })).sort((a, b) => b.ngn - a.ngn || b.calls - a.calls),
     models: [...s.models],

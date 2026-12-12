@@ -36,6 +36,10 @@ export async function adminReports({ main, setTitle }) {
   const kindSel = h("select", { class: "input", "aria-label": "Kind of account" }, KINDS.map(([v, l]) => h("option", { value: v }, l)));
   const all = h("input", { type: "checkbox" });
   const csv = h("a", { class: "btn soft", href: "#", download: "" }, icon("download"), "Spreadsheet (CSV)");
+  // v2.73 the whole report in the Simrah template (PDF with everyone's photos, or Word)
+  const filterText = () => [kind && KIND_NAME[kind], q && `matching “${q}”`, everyone && "including people with no AI use"].filter(Boolean).join(" · ");
+  const reportBtn = h("button", { type: "button", class: "btn" }, icon("file"), "Simrah report");
+  reportBtn.addEventListener("click", () => { if (data) exportReport("all", data, "Usage, cost & activity: everyone"); });
   const chips = h("div", { class: "rp-chips", role: "tablist", "aria-label": "Dates" });
   const body = h("div", { class: "rp-body", "aria-live": "polite" }, h("p", { class: "muted" }, "Loading…"));
 
@@ -110,15 +114,26 @@ export async function adminReports({ main, setTitle }) {
           h("ul", { class: "rp-recent" }, d.recent.map((c) => h("li", { class: c.ok ? "" : "bad" }, h("span", null, task(c.task), h("small", null, `${when(c.at)} · ${tok(c.input + c.output)} tokens`)), h("b", null, c.ok ? naira(c.ngn) : "failed"), c.error ? h("small", { class: "rp-err" }, c.error) : null))),
           h("div", { class: "row wrap", style: { gap: "8px" } },
             h("a", { class: "btn soft small", href: `/admin/learners?learner=${encodeURIComponent(u.id)}`, "data-link": "", onclick: () => close() }, icon("user"), "Manage account"),
+            h("button", { type: "button", class: "btn small", onclick: () => exportReport("person", d, `Usage, cost & activity: ${d.user.name || "account"}`) }, icon("file"), "Their report"),
             h("a", { class: "btn ghost small", href: `/api/admin/reports/usage.csv?${new URLSearchParams({ from, to, q: d.user.email || "" })}`, download: "" }, icon("download"), "Their CSV")));
       }).catch((e) => { box.replaceChildren(h("p", { class: "notice" }, e.message)); toast(e.message); });
       return box;
     }, { cls: "rp-sheet-wrap" });
   }
 
+  async function exportReport(kindOf, d, title) {
+    const [{ docOut }, R] = await Promise.all([import("../chat/docOut.js"), import("../reportPdf.js")]);
+    const safe = (x) => String(x).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
+    docOut({ title, formats: [
+      { id: "pdf", label: "PDF", sub: kindOf === "person" ? "Their photo, cost and activity tiles, charts and every task" : "Totals, top tasks and everyone with their photo", plain: true,
+        make: async () => ({ blob: await R.pagesToPdf(kindOf === "person" ? await R.personReport(d) : await R.overallReport(d, { filters: filterText() }), title), name: `${safe(title)}.pdf` }) },
+      { id: "docx", label: "Word", sub: "The same figures as tables, editable", plain: true, make: async () => ({ blob: (await R.reportDocx(kindOf, d, { filters: filterText() })).blob, name: `${safe(title)}.docx` }) },
+    ] });
+  }
+
   drawChips();
   main.replaceChildren(
-    h("header", { class: "rp-head" }, h("div", null, h("h2", { class: "page-title" }, "Usage & cost"), h("p", { class: "muted small" }, "What each person did with the AI and what it cost. Estimates from token counts; your provider's bill is the final word.")), csv),
+    h("header", { class: "rp-head" }, h("div", null, h("h2", { class: "page-title" }, "Usage & cost"), h("p", { class: "muted small" }, "What each person did with the AI and what it cost. Estimates from token counts; your provider's bill is the final word.")), h("div", { class: "row wrap", style: { gap: "8px" } }, reportBtn, csv)),
     h("div", { class: "rp-filters card flat" }, chips,
       h("div", { class: "rp-row" }, h("label", { class: "field" }, h("span", null, "From"), fromIn), h("label", { class: "field" }, h("span", null, "To"), toIn), h("label", { class: "field" }, h("span", null, "Accounts"), kindSel)),
       h("div", { class: "rp-row" }, search, h("label", { class: "rp-check" }, all, " Include people with no AI use"))),

@@ -1,3 +1,41 @@
+## 2.73.0 — The Simrah template with her portrait; reports with photos; "Use a tool" in chat
+
+- **The S symbol is retired.** Simrah's mark is now just the word **Simrah** and her portrait in a gold ring:
+  - the app mark and lockup;
+  - every link preview card (main, best tools, Research, Business), with new `?v=2730` image addresses so WhatsApp picks them up.
+- **Link preview cards now show every top Research tool:** Full thesis writer, Experiments on data, Discover real papers, Gap Finder, Literature review, Methods & sampling, Statistics lab, Full proposal, Examiner critique, Plagiarism check, Natural voice, Every citation style, Viva & defence prep, Slides & poster, and Arabic plus 9 more languages.
+- **A new Simrah template for Word, PDF and PowerPoint.** The Simrah template now has:
+  - **PDF:** a soft teal cover with her portrait, the word *Simrah*, a short gold rule, the title in a serif and *Prepared for {name} · date*. Teal headings have a gold accent and tables have a navy header with striped rows. Later pages carry a slim header with a small portrait, and every page has a *Simrah · n / N* foot.
+  - **Word:** the same cover with her real portrait as a picture, serif title, gold rule and a *Simrah · Page n* footer. Both chat answers and Simrah Docs files use it.
+  - **PowerPoint:** the title slide has her portrait, *Simrah* and a gold rule; section slides are navy; every other slide has a quiet foot with a small portrait, *Simrah* and the slide number.
+  - *No template* still gives plain files.
+- **Usage, cost & activity reports in the Simrah template** (Administration → Usage & cost):
+  - **Simrah report** for everyone: totals, top tasks, and a table of people with their profile pictures;
+  - **Their report** for one person:
+    - their photo, account, plan and dates;
+    - cost, AI-task, token and active-day tiles;
+    - chat questions, practice and accuracy, flashcard reviews and XP;
+    - cost (or tasks) per day, and the hours they use Simrah;
+    - where the cost went by part of the app;
+    - every task, and their most recent activity.
+  - Each report is a PDF, or a Word file with the same figures as tables.
+- **"Use a tool" in Simrah Chat:** pick from 30 tools under + → *Use a tool*. Groups:
+  - Learning: Lesson Tutor, Exam Practice, Flashcards, Essay Marker, Maths Solver, Language Teacher;
+  - Research: Thesis Writer, Literature Review, Gap Finder, Methods & Sampling, Statistics Lab, Proposal Writer, Examiner Critique, Viva & Defence, Citation Styles, Natural Voice, Slides & Poster;
+  - Business: Invoice & Receipt, Cashbook, Marketing Copy, Business Plan, Customer Replies, Pricing Advisor;
+  - Career: CV Writer, Interview Coach;
+  - Everyday: Letters, Translator, Summariser, Kitchen;
+  - Deen: Deen Study Companion.
+
+  Simrah doesn't send you to the tool: she *becomes* it, answering exactly as that tool would, in its format, until you tap ✕ on the *Simrah is acting as…* bar.
+- **Premium design pass:**
+  - serif page titles with a gold accent;
+  - deeper navy-to-teal buttons;
+  - cards that lift when tappable;
+  - gold focus rings;
+  - refined tables, sheets, toasts and scrollbars;
+  - a readable sub-line on the dark report header.
+
 ## 2.72.0 — New link preview cards; Simrah Next becomes a daily habit
 
 - **New Research and Business link preview cards:** a cleaner design under the app's current name, **Simrah**. Each card shows:

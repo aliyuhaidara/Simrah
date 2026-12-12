@@ -4,6 +4,7 @@
 // redactions. Nothing here needs the network.
 
 import { detectPage } from "./detect.js";
+import { drawPortrait } from "./brand.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
 
@@ -290,7 +291,7 @@ export function drawMarks(canvas, marks = []) {
 
 /** Text → A4 page pictures (150 dpi), wrapping words, with headings, lists, tables and right-to-left scripts.
  *  Returns [{ canvas, words: [{ s, x, y, h }] }] where words are whole lines (for the PDF's invisible text layer). */
-export function typeset(md, { title = "", brand = false } = {}) {
+export function typeset(md, { title = "", brand = false, portrait = null, forWhom = "" } = {}) {
   const W = 1240, H = 1754, M = 110, pages = []; let c, x, y, words;
   const FONT = '"Segoe UI", Roboto, "Noto Sans", "Noto Naskh Arabic", Arial, sans-serif';
   const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = M; words = []; pages.push({ canvas: c, words }); };
@@ -315,9 +316,21 @@ export function typeset(md, { title = "", brand = false } = {}) {
     y += Math.round(size * gap);
   };
   newPage();
-  if (brand) { x.fillStyle = "#0b7a8f"; x.fillRect(0, 0, W, 70); x.fillStyle = "#fff"; x.font = `700 26px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; x.fillText("SIMRAH", M, 22); y = M + 40; }
-  if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: brand ? "#0b2a45" : "#111" });
-  if (brand && title) { x.fillStyle = "#0b7a8f"; x.fillRect(M, y - 8, W - 2 * M, 4); y += 24; }
+  // v2.73 the Simrah cover: a soft teal wash, her portrait in a gold ring, the word "Simrah", a short gold rule,
+  // the title in a serif, and "Prepared for … · date". Later pages get a slim header with a small portrait.
+  const SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
+  if (brand) {
+    const g = x.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, "#e6f3f6"); g.addColorStop(1, "#ffffff");
+    x.fillStyle = g; x.fillRect(0, 0, W, 560); x.fillStyle = "#0b2a45"; x.fillRect(0, 0, W, 10); x.fillStyle = "#c9a24a"; x.fillRect(0, 10, W, 3);
+    drawPortrait(x, portrait, W / 2, 175, 95);
+    x.textAlign = "center"; x.direction = "ltr"; x.fillStyle = "#0b7a8f"; x.font = `400 44px ${SERIF}`; x.fillText("Simrah", W / 2, 290);
+    x.fillStyle = "#c9a24a"; x.fillRect(W / 2 - 50, 352, 100, 3);
+    y = 386;
+    if (title) { for (const l of wrap(title, 50, 700, W - 2 * M - 80)) { x.font = `700 50px ${SERIF}`; x.fillStyle = "#0b2a45"; x.textAlign = "center"; x.fillText(l, W / 2, y); words.push({ s: l, x: M, y, h: 50 }); y += 66; } }
+    const who = [forWhom ? `Prepared for ${forWhom}` : "", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join("   ·   ");
+    x.font = `22px ${FONT}`; x.fillStyle = "#5b6b80"; x.textAlign = "center"; x.fillText(who, W / 2, y + 8); y += 60;
+    x.fillStyle = "#d7e6ea"; x.fillRect(M, y, W - 2 * M, 2); y += 40; x.textAlign = "left";
+  } else if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: "#111" });
   const lines = String(md || "").replace(/\r/g, "").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -329,20 +342,33 @@ export function typeset(md, { title = "", brand = false } = {}) {
         const cells = Array.from({ length: cols }, (_, k) => wrap(r[k] || "", size, ri ? 400 : 700, cw - 14).slice(0, 6));
         const rh = Math.max(1, ...cells.map((cl) => cl.length)) * lh + 12;
         if (y + rh > H - M) newPage();
-        if (!ri) { x.fillStyle = "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); }
-        x.strokeStyle = "#9aa7b8"; x.lineWidth = 1;
-        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
+        if (!ri) { x.fillStyle = brand ? "#0b2a45" : "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); } else if (brand && ri % 2 === 0) { x.fillStyle = "#f3f9fa"; x.fillRect(M, y, W - 2 * M, rh); }
+        x.strokeStyle = brand ? "#d7e6ea" : "#9aa7b8"; x.lineWidth = 1;
+        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = brand && !ri ? "#fff" : "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
         words.push({ s: r.join("  "), x: M, y: y + 6, h: size }); y += rh;
       });
       y += 20; continue;
     }
     const hd = /^(#{1,6})\s+(.*)/.exec(l);
-    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? "#0b7a8f" : "#0b2a45", gap: 0.35 }); continue; }
+    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? (lvl === 1 ? "#0b2a45" : "#0b7a8f") : "#0b2a45", gap: brand && lvl < 3 ? 0.2 : 0.35 }); if (brand && lvl < 3) { x.fillStyle = "#c9a24a"; x.fillRect(M, y - 4, 56, 3); y += 18; } continue; }
     const bl = /^\s*[-*•]\s+(.*)/.exec(l); if (bl) { write("•  " + bl[1], { indent: 24, gap: 0.15 }); continue; }
     const nl = /^\s*(\d+[.)])\s+(.*)/.exec(l); if (nl) { write(`${nl[1]}  ${nl[2]}`, { indent: 24, gap: 0.15 }); continue; }
     if (!l.trim()) { y += 10; continue; }
     write(l.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"));
   }
-  pages.forEach((p, i) => { if (brand) { const px = ctx2d(p.canvas); if (i) { px.fillStyle = "#0b7a8f"; px.fillRect(0, 0, W, 14); } px.fillStyle = "#0b7a8f"; px.fillRect(M, H - 100, W - 2 * M, 2); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "left"; px.direction = "ltr"; px.fillText("Prepared with Simrah", M, H - 84); } if (pages.length > 1) { const px = ctx2d(p.canvas); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = brand ? "right" : "center"; px.direction = "ltr"; px.fillText(`${i + 1} / ${pages.length}`, brand ? W - M : W / 2, brand ? H - 84 : H - 70); } });
+  pages.forEach((p, i) => {
+    const px = ctx2d(p.canvas); px.direction = "ltr";
+    if (brand) {
+      if (i) { // slim header: small portrait, the word Simrah, the title on the right, a gold hairline
+        drawPortrait(px, portrait, M + 22, 52, 22); px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `400 26px ${SERIF}`; px.fillText("Simrah", M + 56, 38);
+        px.textAlign = "right"; px.fillStyle = "#5b6b80"; px.font = `20px ${FONT}`; let t = title || ""; while (t && px.measureText(t).width > W - 2 * M - 260) t = t.slice(0, -2); px.fillText(t !== (title || "") ? t + "…" : t, W - M, 42);
+        px.fillStyle = "#c9a24a"; px.fillRect(M, 84, W - 2 * M, 1.5);
+      }
+      px.fillStyle = "#c9a24a"; px.fillRect(M, H - 96, W - 2 * M, 1.5);
+      px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `400 21px ${SERIF}`; px.fillText("Simrah", M, H - 80);
+      px.fillStyle = "#5b6b80"; px.font = `19px ${FONT}`; px.fillText("Prepared with care", M + 82, H - 78);
+      px.textAlign = "right"; px.fillText(`${i + 1} / ${pages.length}`, W - M, H - 78);
+    } else if (pages.length > 1) { px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "center"; px.fillText(`${i + 1} / ${pages.length}`, W / 2, H - 70); }
+  });
   return pages;
 }

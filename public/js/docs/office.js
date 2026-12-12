@@ -15,6 +15,7 @@ import { LAYOUT_INFO, baseLayout, flatDeck, slideCommand, deckFromText } from ".
 import { sheetCommand } from "./sheetbrain.js";
 import { writeLocal } from "./writebrain.js";
 import { openAssistant } from "./simrahbar.js";
+import { portraitBytes } from "./brand.js";
 
 const V = "2.40.0";
 export const OFFICE_ACCEPT = ".docx,.dotx,.txt,.md,.markdown,.html,.htm,.xlsx,.xlsm,.csv,.tsv,.pptx,.ppsx";
@@ -609,10 +610,10 @@ function slides(ctx) {
     addEventListener("keydown", key); document.body.append(root); root.requestFullscreen?.().catch(() => {}); root.focus(); draw();
   };
   const exportMenu = () => exportSheet("Save as", [
-    ["layers", "PowerPoint (.pptx)", "Opens in PowerPoint, WPS and Google Slides", () => deliver(deckToPptx(flatDeck(deck), T()), `${safe(file.title)}.pptx`)],
+    ["layers", "PowerPoint (.pptx)", "Opens in PowerPoint, WPS and Google Slides", async () => deliver(deckToPptx(flatDeck(deck), T(), { portrait: T() === THEMES.simrah ? await portraitBytes() : null }), `${safe(file.title)}.pptx`)],
     ["download", "PDF (one slide per page)", null, async () => { const pages = []; for (const s of deck.slides) pages.push({ jpeg: new Uint8Array(await (await toBlob(await canvasOfSlide(s, 1600, 900), "image/jpeg", 0.88)).arrayBuffer()), size: "fit", text: `${s.title}\n${s.body}` }); deliver(new Blob([makePdf({ pages, title: file.title })], { type: "application/pdf" }), `${safe(file.title)}.pdf`); }],
     ["image", "Pictures of the slides", "One JPG per slide (zip)", async () => { const { zipFiles } = await import("./pdfkit.js"); const files = []; for (const [k, s] of deck.slides.entries()) files.push([`slide-${String(k + 1).padStart(2, "0")}.jpg`, new Uint8Array(await (await toBlob(await canvasOfSlide(s, 1920, 1080), "image/jpeg", 0.9)).arrayBuffer())]); deliver(new Blob([zipFiles(files)], { type: "application/zip" }), `${safe(file.title)}-slides.zip`); }],
-    ["share", "Share as PowerPoint", null, () => deliver(deckToPptx(flatDeck(deck), T()), `${safe(file.title)}.pptx`, true)],
+    ["share", "Share as PowerPoint", null, async () => deliver(deckToPptx(flatDeck(deck), T(), { portrait: T() === THEMES.simrah ? await portraitBytes() : null }), `${safe(file.title)}.pptx`, true)],
   ]);
   /* v2.40 Ask Simrah: her own engine plans decks, picks layouts and designs and writes notes; AI only for fresh content. */
   const askSimrah = () => openAssistant({

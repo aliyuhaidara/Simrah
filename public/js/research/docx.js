@@ -1,6 +1,6 @@
 // v2.18.3 A real Word file (.docx) made in the browser: headings, paragraphs, bullets, tables, a reference list with
 // hanging indents, page numbers and the document's title. No library: the .docx is a zip of a few XML files.
-import { coverXml, brandStyles, footRun } from "../docs/brand.js";
+import { coverXml, brandStyles, footerXml } from "../docs/brand.js";
 const enc = new TextEncoder();
 const x = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 
@@ -55,9 +55,10 @@ export function markdownBody(md) {
   return out.join("");
 }
 
-export function buildDocx({ title, author = "", subtitle = "", question = "", sections = [], refs = [], refHeading = "References", declaration = "", numbered = false, brand = false, rtl = false }) {
+export function buildDocx({ title, author = "", subtitle = "", question = "", sections = [], refs = [], refHeading = "References", declaration = "", numbered = false, brand = false, rtl = false, portrait = null, forWhom = "" }) {
   const body = [];
-  if (brand) body.push(coverXml(title, { author: [author, subtitle].filter(Boolean).join("  ·  ") })); // v2.55 the Simrah template
+  const pic = brand && portrait && portrait.length ? portrait : null; // v2.73 her portrait on the cover
+  if (brand) body.push(coverXml(title, { author: [forWhom ? "" : author, subtitle].filter(Boolean).join("  ·  "), forWhom, portraitRid: pic ? "rId9" : "" })); // v2.55 the Simrah template
   else {
   body.push(para(run(title || "Research", {}), { style: "Title", jc: "center" }));
   if (author || subtitle) body.push(para(run([author, subtitle].filter(Boolean).join("  ·  "), { color: "5B6B80" }), { jc: "center" }));
@@ -80,10 +81,10 @@ export function buildDocx({ title, author = "", subtitle = "", question = "", se
   const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
   const iso = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   return zip([
-    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${pic ? '<Default Extension="png" ContentType="image/png"/>' : ""}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
-    ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`],
-    ["word/document.xml", document], ["word/styles.xml", brand ? brandStyles(stylesOut) : stylesOut], ["word/footer1.xml", brand ? footer.replace('<w:jc w:val="center"/></w:pPr>', '<w:jc w:val="center"/></w:pPr>' + footRun) : footer],
+    ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${pic ? '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/simrah.png"/>' : ""}</Relationships>`],
+    ["word/document.xml", document], ["word/styles.xml", brand ? brandStyles(stylesOut) : stylesOut], ["word/footer1.xml", brand ? footerXml : footer], ...(pic ? [["word/media/simrah.png", pic]] : []),
     ["docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(title)}</dc:title><dc:creator>${x(author || "Simrah Research")}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created></cp:coreProperties>`],
   ]);
 }

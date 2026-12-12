@@ -41,7 +41,7 @@ async function note(clientId, kind, net, saved) {
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=3"];
+    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=4"];
     let hashes = {};
     try {
       const res = await fetch("/asset-manifest.json", { cache: "no-store" });

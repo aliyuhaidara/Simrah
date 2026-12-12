@@ -106,7 +106,7 @@ test("the preview card lists every app from the launcher, not sub-features", asy
   for (const n of ["Simrah Chat", "Docs & PDF", "Library", "Business", "Research", "Medical Desk"]) assert.ok(names.includes(n), n);
   for (const n of ["Writer", "Qibla", "Pantry chef", "Profile and settings", "Live games"]) assert.ok(!names.includes(n), n);
   assert.ok(apps.length >= 30 && apps.every((a) => a.icon && /^#/.test(a.color)));
-  assert.match(read("src/settings.js"), /og-simrah-best-1200x630-v2452\.jpg/); // v2.45.1 a best-apps card too
+  assert.match(read("src/settings.js"), /og-simrah-best-1200x630-v2730\.jpg/); // v2.45.1 a best-apps card too
 });
 
 test("phones open the chat in every environment, with a quick switch back", () => {

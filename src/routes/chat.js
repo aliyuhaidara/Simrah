@@ -25,6 +25,7 @@ import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, 
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
+import { personaLine } from "../../public/js/chat/personas.js";
 /** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
 // v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
 const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
@@ -165,7 +166,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const web = !!b.web && pol.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
-    const prefs = prefsOf(user.id), generic = !unr && pol.shareAnswers && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
+    const persona = personaLine(clip(b.persona, 30)); // v2.73 the tool the person picked: Simrah answers as it
+    const prefs = prefsOf(user.id), generic = !persona && !unr && pol.shareAnswers && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
     const learned = useMemory ? learn(user.id, localFacts(last.content)) : [];
     const mem = useMemory ? memoryBrief(user.id) : [];
     const first = String(user.name || "").split(" ")[0], envName = b.env === "business" ? "a business owner (Business workspace)" : b.env === "research" ? "an academic researcher (Research workspace)" : b.env === "student" ? `a ${clip(b.level, 60) || "student"}` : "someone using Simrah";
@@ -177,7 +179,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, langLine, quick ? QUICK_RESEARCH : "", ...nextLines(user, b),
+      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, langLine, quick ? QUICK_RESEARCH : "", persona, ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",
@@ -219,7 +221,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   };
   /** v2.41 free first: the encyclopedia, the dollar rate, news, hadith, then an answer already given to someone else. */
   const freeFirst = async (user, b) => {
-    if (b.fresh || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
+    if (b.fresh || b.persona || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
     const pol = chatPolicy(), msgs = Array.isArray(b.messages) ? b.messages : [], last = msgs[msgs.length - 1];
     if (!last || last.role === "assistant") return null;
     const text = clip(last.content, 600);
@@ -305,7 +307,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const beat = setInterval(() => line({ t: "k" }), 15_000); res.once("close", () => clearInterval(beat)); res.once("finish", () => clearInterval(beat));
     line({ t: "s", v: "Thinking like a researcher…" });
     try {
-      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }), extra: [styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n") });
+      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }), extra: [personaLine(clip(b.persona, 30)), styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n") });
       bump(user.id, "asks");
       const text = scrub(out.text || "");
       for (let i = 0; i < text.length; i += 400) line({ t: "d", v: text.slice(i, i + 400) });
