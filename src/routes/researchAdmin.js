@@ -12,6 +12,13 @@ import { BENCH, benchRuns, benchRunning, startBench } from "../researchBench.js"
 
 const DEFAULTS = { on: true, dailyCalls: 60, autopilot: true, web: true, openAlex: true, subscriptions: true, chatUnlimited: true }; // v2.41.2 chatUnlimited: the research chat ignores the daily allowances
 export const researchSettings = () => ({ ...DEFAULTS, ...(getSetting("researchAdmin", {}) || {}) });
+/* v2.69 the administrator switches each research tool on or off. Tools are named by id (the research task ids, plus
+   the tools that have their own screens). research.js registers the list with its labels. */
+let catalogue = () => [];
+export const registerToolCatalogue = (fn) => { catalogue = fn; };
+export const toolsOff = () => new Set(Array.isArray(researchSettings().toolsOff) ? researchSettings().toolsOff : []);
+export const toolOn = (id) => !toolsOff().has(id);
+export function assertToolOn(user, id, label = "") { if (user?.role !== "admin" && !toolOn(id)) throw new HttpError(403, `${label || "This research tool"} is switched off by the administrator.`); }
 
 /** Calls a learner's research AI may still make today (0 limit = unlimited). Used by the learner route. */
 export function researchCallsLeft(userId) {
@@ -60,6 +67,19 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     putSetting("researchAdmin", next);
     adminLog(admin, "research-settings", "", JSON.stringify(next).slice(0, 200));
     return { settings: researchSettings() };
+  });
+
+  router.get("/api/admin/research/tools", (ctx) => {
+    requireAdmin(ctx); const off = toolsOff();
+    return { tools: catalogue().map((t) => ({ ...t, on: !off.has(t.id) })) };
+  });
+  router.put("/api/admin/research/tools", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 20_000);
+    const known = new Set(catalogue().map((t) => t.id)), off = toolsOff();
+    for (const [id, on] of Object.entries(b.tools || {})) if (known.has(id) && typeof on === "boolean") on ? off.delete(id) : off.add(id);
+    putSetting("researchAdmin", { ...researchSettings(), toolsOff: [...off] });
+    adminLog(admin, "research-tools", "", `off: ${[...off].join(", ")}`.slice(0, 200));
+    return { tools: catalogue().map((t) => ({ ...t, on: !off.has(t.id) })) };
   });
 
   router.post("/api/admin/research/test", async (ctx) => {

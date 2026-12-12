@@ -52,7 +52,7 @@ const mdToHtml = (md) => {
   if (ul) out.push("</ul>"); return out.join("\n");
 };
 
-export function buildExport({ project, items, style = "APA7", user = "", declaration = "", clean = true }) {
+export function buildExport({ project, items, style = "APA7", user = "", declaration = "", clean = true, rtl = false }) {
   const sources = items.filter((i) => i.kind === "source");
   let docs = items.filter((i) => ["section", "draft"].includes(i.kind));
   // v2.50 every export goes through the paper cleaning engine: no placeholders, Simrah's notes, repeats or empty headings, and in paper order.
@@ -75,7 +75,7 @@ export function buildExport({ project, items, style = "APA7", user = "", declara
     return `@article{${key},\n  title={${s.title || ""}},\n  author={${authorsOf(d.authors).join(" and ")}},\n  year={${d.year || ""}},\n  journal={${d.venue || ""}},\n  doi={${d.doi || ""}}\n}`; }).join("\n\n");
   const ris = sources.map((s) => { const d = s.data || {}; return ["TY  - JOUR", ...authorsOf(d.authors).map((a) => `AU  - ${nameOf(a, "APA7")}`), `TI  - ${s.title || ""}`, d.venue ? `JO  - ${d.venue}` : "", d.year ? `PY  - ${d.year}` : "", d.doi ? `DO  - ${d.doi}` : "", "ER  - "].filter(Boolean).join("\n"); }).join("\n\n");
   // The Word file is a real .docx built from the same sections, references and declaration.
-  const docx = () => buildDocx({ title: project.title, author: user, subtitle: project.field || "", question: project.question || "",
+  const docx = () => buildDocx({ rtl, title: project.title, author: user, subtitle: project.field || "", question: project.question || "",
     sections: docs.map((d) => ({ title: d.title, md: citeText(d.body, sources, style) })),
     refs: refs.map((r) => (style === "IEEE" ? `[${r.i + 1}] ` : style === "Vancouver" ? `${r.i + 1}. ` : "") + r.html), declaration });
   return { html, md, bib, ris, docx, tidy, counts: { sections: docs.length, sources: sources.length, words: docs.reduce((n, d) => n + String(d.body || "").split(/\s+/).filter(Boolean).length, 0) } };

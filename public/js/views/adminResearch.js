@@ -210,10 +210,32 @@ export async function adminResearch({ main, setTitle }) {
       box, h("div", { class: "rb-run" }, model, go));
   };
 
+  // v2.69 every research tool can be switched off (administrators still see and use them all)
+  const toolsCard = () => {
+    const box = h("div", { class: "ar-tools" }, h("p", { class: "small muted" }, "Loading…")), q = h("input", { class: "input", type: "search", placeholder: "Find a tool", "aria-label": "Find a research tool" });
+    let tools = [];
+    const paint = () => {
+      const t = q.value.trim().toLowerCase(), groups = new Map();
+      for (const x of tools.filter((x) => !t || x.label.toLowerCase().includes(t))) { if (!groups.has(x.group)) groups.set(x.group, []); groups.get(x.group).push(x); }
+      box.replaceChildren(...[...groups].flatMap(([g, list]) => [h("h3", null, g), ...list.map((x) => {
+        const b = h("button", { class: "ar-sw" + (x.on ? " on" : ""), type: "button", role: "switch", "aria-checked": String(x.on), "aria-label": x.label });
+        b.addEventListener("click", async () => { try { tools = (await api.put("/api/admin/research/tools", { tools: { [x.id]: !x.on } })).tools; paint(); toast(`${x.label}: ${x.on ? "off" : "on"}.`); } catch (e) { toast(e.message); } });
+        return h("div", { class: "ar-row" }, h("div", null, h("b", null, x.label)), b);
+      })]));
+    };
+    q.addEventListener("input", paint);
+    api.get("/api/admin/research/tools").then((r) => { tools = r.tools; paint(); }).catch((e) => box.replaceChildren(h("p", { class: "small bad" }, e.message)));
+    const all = (on) => async () => { try { tools = (await api.put("/api/admin/research/tools", { tools: Object.fromEntries(tools.map((x) => [x.id, on])) })).tools; paint(); } catch (e) { toast(e.message); } };
+    return h("section", { class: "ar-card" }, h("h2", null, "Research tools"),
+      h("p", { class: "small muted" }, "Switch any tool off and researchers no longer see it; Simrah won't run it from the chat either. Administrators keep every tool."),
+      h("div", { class: "row wrap", style: { gap: "8px" } }, q, h("button", { class: "btn ghost small", type: "button", onclick: all(true) }, "All on"), h("button", { class: "btn ghost small", type: "button", onclick: all(false) }, "All off")),
+      h("details", { class: "ar-tools-d" }, h("summary", null, "Show every tool"), box));
+  };
+
   function draw() {
     root.replaceChildren(
       h("header", { class: "ar-top" }, h("h1", null, "Research"), h("p", { class: "small muted" }, "Provider, access and every project in the Academic research environment.")),
-      providerCard(), benchCard(), accessCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
+      providerCard(), benchCard(), accessCard(), toolsCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
   }
   draw();
 }

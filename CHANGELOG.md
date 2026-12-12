@@ -1,3 +1,20 @@
+## 2.69.0 — New chat tray, a whole thesis with real experiments, research in Arabic, research tool switches
+
+- **Chat redesign (phone and computer):** *How Simrah answers* now sits in the message box: a chip next to **+** with four styles (Natural, Short, Detailed, Formal) and **Reply in** (English, Arabic, French, Hausa, Yorùbá, Igbo, Fulfulde, Kanuri, Pidgin, Kiswahili, Urdu). Arabic and Urdu answers read right to left. It works in Chat, Business and Research. The setting was removed from Chat settings, which now link to the chip.
+- **Research chat has its own words and a mode switch:** *Deep work* (the research agent with sources, methods and chapters) or *Quick task* (rewording, formatting and short explanations on the cheaper everyday model). In the cost report it is logged as *Research: quick tasks*. The box says "Pose a research question" or "Ask for a quick task".
+- **The "How are you feeling today?" check-in is gone from the chat.** The suggestion now says "Translate a message", not just Hausa.
+- **Write my whole thesis (Research → project → Plan):** one run does all of this:
+  - Finds real papers for the library (OpenAlex).
+  - Runs an experiment on your own CSV, a link to a CSV, or a free public dataset (diabetes, iris, penguins, Titanic, wine quality, California housing, tips, auto MPG). It compares five models against a baseline with 5-fold cross-validation and a held-out test set, plus permutation importance. It runs on your own server; no Python is needed.
+  - Writes Chapters 1–5. Chapter 4 is written only from the computed numbers and tables.
+  - Adds Appendices A–D: the dataset, every result, a Python/scikit-learn script that repeats the experiment, and the settings.
+  - Writing it again replaces those chapters, never your other sections.
+- **Research in Arabic (or French, Hausa, Yorùbá, Igbo, Fulfulde, Kiswahili, Urdu, Portuguese):**
+  - Research setup has a new *Write my research in* choice.
+  - Every chapter, heading and table is written in that language, with standard Arabic academic terms; references stay as published.
+  - The editor and the Word export read right to left for Arabic and Urdu.
+- **Admin → Research → Research tools (new):** switch any research tool on or off, including Write my whole thesis, Gap Finder, critique, natural voice, similarity check, quick tasks and every AI tool. Researchers no longer see a tool that is off; the server refuses it and Simrah won't run it from the chat. Administrators keep every tool.
+
 ## 2.68.1 — Own image server on a small machine
 
 - **New setting: Pictures drawn at the same time** (default 1). For an old laptop or any small server. While it is drawing, the next request goes to the paid backup (Google or Meta) if one is set up. Otherwise the person is asked to try again in a minute.

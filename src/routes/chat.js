@@ -17,6 +17,7 @@ import { splitReply, scrub, safeRange } from "../engine/replyClean.js";
 import { planOf } from "../plans.js";
 import { billingOn } from "../control.js";
 import { researchChat } from "./research.js";
+import { assertToolOn } from "./researchAdmin.js";
 import { forget, forgetAll, learn, memoryBrief, memoryCount, memoryItems, memoryStats, noteUse } from "../chatMemory.js";
 import { knowledgeEntries } from "../engine/knowledge.js";
 import { getUsdNgn, liveUsdNgn } from "../settings.js";
@@ -25,6 +26,12 @@ import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
 /** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
+// v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
+const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
+export const styleLine = (v) => STYLE_LINES[v] || "";
+const LANGS = { en: "English", ar: "Arabic", fr: "French", ha: "Hausa", yo: "Yoruba", ig: "Igbo", ff: "Fulfulde", kr: "Kanuri", pcm: "Nigerian Pidgin", sw: "Swahili", ur: "Urdu" };
+export const replyLang = (v) => (LANGS[v] ? `Always reply in ${LANGS[v]}${v === "ar" ? " (Modern Standard Arabic, right-to-left; keep technical terms, citations and code as they are)" : ""}, whatever language the message is in.` : "");
+const QUICK_RESEARCH = "This is a quick research task (formatting, rewording, a short explanation, a citation in a given style, a summary of pasted text). Do it directly and briefly. Never invent sources, page numbers or DOIs; if a real source is needed, say the person should switch to Deep work.";
 const nextLines = (user, b) => { try { return chatLines(user, b); } catch { return []; } };
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
@@ -162,13 +169,15 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const learned = useMemory ? learn(user.id, localFacts(last.content)) : [];
     const mem = useMemory ? memoryBrief(user.id) : [];
     const first = String(user.name || "").split(" ")[0], envName = b.env === "business" ? "a business owner (Business workspace)" : b.env === "research" ? "an academic researcher (Research workspace)" : b.env === "student" ? `a ${clip(b.level, 60) || "student"}` : "someone using Simrah";
-    const style = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." }[prefs.style] || "";
+    const style = styleLine(b.style ?? prefs.style), langLine = replyLang(b.lang);
+    const quick = b.quick === true && b.env === "research"; // v2.69 Research "Quick task": the everyday model, not the research agent
+    if (quick) assertToolOn(user, "quick", "Quick tasks");
     const tone = { warm: "Be warm, natural and helpful, like a smart friend.", concise: "Be crisp and efficient.", formal: "Be polite and professional.", playful: "Be friendly with a light, playful touch." }[pol.tone] || "";
     const earlier = generic ? "" : clip(b.summary, 2500).trim(), recent = generic ? [] : (Array.isArray(b.recent) ? b.recent : []).slice(0, 6).map((t) => clip(t, 70)).filter(Boolean);
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, ...nextLines(user, b),
+      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, langLine, quick ? QUICK_RESEARCH : "", ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",
@@ -186,8 +195,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // Speed: short everyday messages think briefly; files, long questions and documents to write think harder.
     const heavy = unr || imgs.length || texts || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
     // Everyday messages on the fast model when the administrator set one ("auto"), files and documents on the main model.
-    const fast = !unr && !!config.ai.fastModel && (pol.model === "fast" || (pol.model === "auto" && !heavy));
-    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, prefs.style) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : b.env === "research" ? "research" : "" };
+    const fast = !unr && !!config.ai.fastModel && (quick || pol.model === "fast" || (pol.model === "auto" && !heavy));
+    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
   };
   /** After the answer: count it, keep what she should remember, and tidy the reply for the phone. */
   const finish = (user, p, text, sources = []) => {
@@ -217,7 +226,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     if (pol.blocked.some((w) => w && text.toLowerCase().includes(w))) return null;
     let r = null;
     try { r = await freeAnswer(text, { freeSources: pol.freeSources, user, budget: assertBudget }); } catch { r = null; }
-    if (!r && pol.shareAnswers && shareable(b)) { try { r = savedAnswer(shareKey(b, prefsOf(user.id).style)); } catch { r = null; } }
+    if (!r && pol.shareAnswers && shareable(b)) { try { r = savedAnswer(shareKey(b, `${b.style ?? prefsOf(user.id).style}${b.lang ? `|${b.lang}` : ""}`)); } catch { r = null; } }
     if (!r) return null;
     bump(user.id, "tools"); if (r.cached !== false) bump(user.id, "saved"); // a first translation or recipe is one small AI call, then free for everyone
     return { reply: r.reply, actions: r.actions || [], remembered: [], title: r.title || "", sources: r.sources || [], followups: r.followups || [], do: r.do || null, free: r.free };
@@ -296,7 +305,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const beat = setInterval(() => line({ t: "k" }), 15_000); res.once("close", () => clearInterval(beat)); res.once("finish", () => clearInterval(beat));
     line({ t: "s", v: "Thinking like a researcher…" });
     try {
-      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }) });
+      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }), extra: [styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n") });
       bump(user.id, "asks");
       const text = scrub(out.text || "");
       for (let i = 0; i < text.length; i += 400) line({ t: "d", v: text.slice(i, i + 400) });

@@ -22,6 +22,7 @@ const GOALS = ["Pass comfortably", "Aim for a good grade", "Aim for the top", "R
  *   professional – working, preparing for a certification, membership or licence
  *   both         – working and studying (e.g. a master's or PhD alongside a job)
  */
+export const RESEARCH_LANGUAGES = ["English", "Arabic", "French", "Hausa", "Yoruba", "Igbo", "Fulfulde", "Swahili", "Urdu", "Portuguese"];
 const ROLES = ["secondary", "university", "tertiary", "professional", "both", "self-employed", "researcher"];
 export const learnerType = (p) => (p?.role === "student" ? "university" : ROLES.includes(p?.role) ? p.role : "");
 /** Working learners get the more grown-up workspace. */
@@ -83,6 +84,8 @@ export function cleanProfile(input, previous = {}) {
   if (has("researchMethod")) p.researchMethod = text(input.researchMethod, 80);
   if (has("researchStage")) p.researchStage = text(input.researchStage, 80);
   if (has("researchStyle")) p.researchStyle = text(input.researchStyle, 30);
+  // v2.69 the language a research project is written in (a whole thesis in Arabic, French, Hausa…)
+  if (has("researchLanguage")) p.researchLanguage = RESEARCH_LANGUAGES.includes(input.researchLanguage) ? input.researchLanguage : undefined;
   if (has("researchMode")) p.researchMode = ["guide", "coauthor", "full"].includes(input.researchMode) ? input.researchMode : undefined;
   if (has("researchDeadline")) p.researchDeadline = /^\d{4}-\d{2}-\d{2}$/.test(String(input.researchDeadline || "")) ? input.researchDeadline : undefined;
   if (has("researchInstitution")) p.researchInstitution = text(input.researchInstitution, 140);

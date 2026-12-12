@@ -223,3 +223,26 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch-q-btn { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: #475569; display: grid; place-items: center; cursor: pointer; }
 .ch-q-btn:hover { background: #f1f5f9; } .ch-q-btn svg { width: 16px; height: 16px; }
 .ch-send.queue { background: #0369a1; }
+/* v2.69 chat redesign: the answer style lives in the tray, Research has a Deep work / Quick task desk */
+.ch-box { border-radius: 28px; padding: 6px 6px 6px 8px; gap: 4px; box-shadow: 0 1px 2px #0b1f4d10, 0 12px 32px -20px #0b1f4d; }
+.ch-style { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; height: 34px; max-width: 132px; padding: 0 11px 0 9px; border-radius: 17px; border: 1px solid var(--line, #e2e8f0); background: var(--surface, #fff); color: #0b2a45; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.ch-style svg { width: 15px; height: 15px; color: #0891b2; flex: none; } .ch-style span { overflow: hidden; text-overflow: ellipsis; }
+.ch-style em { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; padding: 1px 5px; border-radius: 6px; background: #e0f2fe; color: #0369a1; }
+.ch-style:hover { border-color: #0891b2; } .ch-style:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
+@media (max-width: 420px) { .ch-style span { display: none; } .ch-style { padding: 0 9px; } }
+.ch-stylegrid.v269 { grid-template-columns: 1fr 1fr; gap: 10px; }
+.ch-stylegrid.v269 button { justify-items: start; text-align: left; gap: 2px; padding: 14px; border-radius: 18px; }
+.ch-stylegrid.v269 .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: #e0f2fe; margin-bottom: 6px; }
+.ch-stylegrid.v269 b { font-size: 15px; } .ch-stylegrid.v269 small { color: var(--muted, #64748b); font-size: 12.5px; }
+.ch-stylegrid.v269 button.on { border-color: #0891b2; box-shadow: 0 0 0 3px #0891b222; }
+.ch-langrow { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line, #e2e8f0); }
+.ch-langrow > span { display: inline-flex; gap: 8px; align-items: center; } .ch-langrow svg { width: 18px; height: 18px; color: #0891b2; }
+.ch-desk { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 2px 8px; border-radius: 16px; background: color-mix(in srgb, var(--line, #e2e8f0) 55%, transparent); }
+.ch-desk button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ch-desk button svg { width: 18px; height: 18px; flex: none; color: var(--muted, #64748b); }
+.ch-desk button span { display: grid; line-height: 1.2; min-width: 0; } .ch-desk b { font-size: 13.5px; } .ch-desk small { font-size: 11.5px; color: var(--muted, #64748b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-desk button.on { background: var(--surface, #fff); box-shadow: 0 1px 3px #0b1f4d1f; } .ch-desk button.on svg { color: #7c3aed; }
+.ch-rtl .ch-list .ch-msg.bot .md, .ch-rtl .ch-input { font-family: inherit; }
+:root[data-theme="dark"] .ch-style { color: #e2e8f0; background: #0f172a; } :root[data-theme="dark"] .ch-style em, :root[data-theme="dark"] .ch-stylegrid.v269 .ic { background: #0c4a6e; color: #e0f2fe; }
+:root[data-theme="dark"] .ch-desk button.on { background: #1e293b; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .ch-style { color: #e2e8f0; background: #0f172a; } :root[data-theme="auto"] .ch-style em, :root[data-theme="auto"] .ch-stylegrid.v269 .ic { background: #0c4a6e; color: #e0f2fe; } :root[data-theme="auto"] .ch-desk button.on { background: #1e293b; } }

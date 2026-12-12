@@ -454,3 +454,16 @@
 .rb-task ul { margin: 8px 0; padding-inline-start: 18px; }
 .rb-answer { white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; font-size: .78rem; background: var(--soft, rgba(127,127,127,.08)); padding: 8px; border-radius: 8px; margin: 0; }
 .rb-latest small, .rb-row span { overflow-wrap: anywhere; }
+/* v2.69 research written in another language */
+.rs-lang { display: grid; gap: 6px; margin-top: 14px; }
+.rx-doc[dir="rtl"] { text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Segoe UI", Tahoma, system-ui, sans-serif; line-height: 1.9; }
+.rx-doc[dir="rtl"] ul, .rx-doc[dir="rtl"] ol { padding-right: 1.4em; padding-left: 0; }
+/* v2.69 Write my whole thesis */
+.th-card { display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, #f5f3ff, #ecfeff); border: 1px solid #ddd6fe; }
+.th-head { display: flex; gap: 12px; align-items: center; } .th-head > span:last-child { display: grid; gap: 2px; } .th-head small { color: var(--muted, #64748b); }
+.th-ic { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; background: #7c3aed; color: #fff; } .th-ic svg { width: 22px; height: 22px; }
+.th-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .th-steps li { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted, #64748b); }
+.th-steps svg { width: 16px; height: 16px; } .th-steps li.ok { color: #047857; } .th-steps li.now { color: #6d28d9; font-weight: 700; }
+.th-card > .btn { justify-self: start; }
+:root[data-theme="dark"] .th-card { background: linear-gradient(135deg, #1e1b4b, #083344); border-color: #4c1d95; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .th-card { background: linear-gradient(135deg, #1e1b4b, #083344); border-color: #4c1d95; } }

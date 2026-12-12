@@ -8,6 +8,7 @@ import { mdToHtml, htmlToMd } from "../research/editor.js";
 import { summarise } from "../research/stats.js";
 import { exportBar, mailFile, makeFile } from "../research/exportBar.js";
 import { cleanPaper, cleanBody, describeReport } from "../research/cleanPaper.js";
+import { thesisCard } from "../research/thesisCard.js";
 
 const clip = (s, n) => (String(s || "").length > n ? String(s || "").slice(0, n - 1) + "…" : String(s || ""));
 const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
@@ -95,6 +96,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   onCleanup?.(() => { leaveEditor?.({ save: true }); });
   const load = async () => { const d = await api.get(`/api/research/projects/${params.id}`); items = d.items || []; log = d.log || []; delete d.items; delete d.log; proj = d; };
   try { await load(); } catch (e) { main.replaceChildren(h("div", { class: "rs-empty" }, icon("book"), h("b", null, "Project not found"), h("span", null, e.message))); return; }
+  // v2.69 tools the administrator switched off are not shown (administrators see every tool)
+  let off = new Set(); if (state.user?.role !== "admin") { try { off = new Set((await api.get("/api/research/off")).off || []); } catch { /* show all */ } }
   setTitle(clip(proj.title, 30), "/research/projects");
   const profile = () => state.user?.profile || {};
   const style = () => proj.meta?.citeStyle || profile().researchStyle || "APA7";
@@ -178,7 +181,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     sheet("Export your research", (close) => {
       const st = h("select", { class: "input" }, ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"].map((s) => h("option", { value: s, selected: style() === s }, s)));
       const decl = h("input", { type: "checkbox", checked: true, id: "rs-decl" });
-      const info = () => buildExport({ project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" });
+      const info = () => buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" });
       const c = info().counts, base = fileSafe(proj.title);
       const opt = (ic, title, sub, fn) => h("button", { type: "button", class: "rs-exp", onclick: async () => { try { await fn(info()); } catch (e) { toast(e.message); } } }, h("span", { class: "rs-act-ic" }, icon(ic)), h("span", { class: "rs-act-t" }, h("b", null, title), h("small", null, sub)));
       return h("div", { class: "stack" },
@@ -237,7 +240,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     topics: 1, objectives: 1, proposal: 1, timeline: 1, budget: 1, summarise: 2, framework: 2, sampling: 3, ethics: 3, dmp: 3, results: 4, discussion: 4, conclusion: 3, limitations: 3, paraphrase: 3, refcheck: 3, slides: 4, poster: 4, grant: 4 };
   const toolTile = (task, preset) => { const t = TOOLS[task]; return h("button", { type: "button", class: `rx-tile hue${HUE[task] || 1}`, onclick: () => compose(task, preset) }, h("span", { class: "rx-tile-ic" }, icon(t.ic)), h("b", null, t.label), h("small", null, t.desc)); };
   const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
-  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
+  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.filter((k) => typeof k === "object" || !off.has(k)).map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
   /** v2.64 the tools for one stage, with the other stages one tap away (the project's stage is not changed). */
   function stageTools() {
     let at = STAGE_TOOLS[proj.stage] ? proj.stage : "idea";
@@ -278,6 +281,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rs-plan-grid" },
       h("div", { class: "rs-stack rs-plan-main" }, q,
         h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
+        (proj.meta?.kind || "research") === "research" && !off.has("thesis") ? thesisCard(proj, { onDone: reload }) : null,
         stageTools()),
       h("aside", { class: "rs-stack rs-plan-side" },
         h("div", { class: "rs-stats" }, [["Sources", sources().length, "library"], ["Sections", docs().length, "write"], ["Words", words(docs().map((d) => d.body).join(" ")), "write"]].map(([l, v, t]) => h("button", { type: "button", class: "rs-stat", onclick: () => toTab(t) }, h("b", null, v.toLocaleString("en-NG")), h("span", null, l)))),
@@ -526,7 +530,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     leaveEditor?.({ save: true });
     if (!it) { editing = null; return drawDocs(); }
     const title = h("input", { class: "rx-ed-title", value: it.title || "", maxlength: 300, placeholder: "Section title", "aria-label": "Section title" });
-    const doc = h("div", { class: "rx-doc", contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
+    const doc = h("div", { class: "rx-doc", dir: /^(Arabic|Urdu)$/.test(profile().researchLanguage || "") ? "rtl" : "auto", lang: { Arabic: "ar", Urdu: "ur", French: "fr", Hausa: "ha", Yoruba: "yo", Igbo: "ig" }[profile().researchLanguage] || null, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
     doc.innerHTML = mdToHtml(it.body || "");
     const status = h("button", { class: "rx-ed-status", type: "button", title: "Save now (Ctrl+S)" }, "Saved"), count = h("span", null);
     const result = h("div", { class: "rx-ed-result hidden" });
@@ -733,7 +737,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       const base = fileSafe(scope === "answer" ? clip(m?.q || "Simrah answer", 60) : proj.title);
       const e = scope === "answer"
         ? buildExport({ project: { ...proj, title: clip(m?.q || "Simrah", 120), question: "" }, items: [{ kind: "section", title: "Simrah", body: m.content, author: "simrah", data: {} }, ...sources()], style: style(), user: state.user?.name || "", declaration: "" })
-        : buildExport({ project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration() });
+        : buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration() });
       if (fmt === "docx") download(`${base}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", e.docx());
       else if (fmt === "pdf") printHtml(e.html);
       else if (fmt === "md") download(`${base}.md`, "text/markdown", e.md);
@@ -746,7 +750,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
 
   /* ---------- Simrah: chat and tools ---------- */
   function drawSimrah() {
-    const nTools = GROUPS.reduce((n, g) => n + g[1].length, 0);
+    const nTools = GROUPS.reduce((n, g) => n + g[1].filter((k) => !off.has(k)).length, 0);
     const seg = h("div", { class: "rx-switch big", role: "tablist" }, [["chat", "Chat", "send"], ["tools", `Tools · ${nTools}`, "layers"]].map(([k, l, ic]) => h("button", { type: "button", role: "tab", "aria-selected": String(simrahMode === k), class: (simrahMode === k ? "on " : "") + "sw-" + k, onclick: () => { simrahMode = k; drawSimrah(); } }, icon(ic), l)));
     if (simrahMode === "tools") return content.replaceChildren(h("div", { class: "rs-stack" }, seg, ...GROUPS.flatMap(([g, ks]) => [h("h4", null, g), toolGrid(ks)])));
     let web = false;

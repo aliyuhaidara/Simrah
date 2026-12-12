@@ -9,11 +9,12 @@ import { completeFull, AiError } from "../engine/ai.js";
 import { scrub } from "../engine/replyClean.js";
 import { webSearchEnabled } from "../config.js";
 import { featureOn } from "../control.js";
-import { researchSettings, researchCallsLeft } from "./researchAdmin.js";
+import { researchSettings, researchCallsLeft, registerToolCatalogue, assertToolOn, toolOn, toolsOff } from "./researchAdmin.js";
 import { requireResearchPlan, publicResearchPlans, researchAccess } from "../researchPlans.js";
 import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../paystack.js";
 import { requestOrigin } from "../http.js";
 import { registerResearchTools } from "./researchTools.js";
+import { registerThesis } from "../thesisJob.js";
 import { noteTarget, cleanNoteBody, mergeText, legacyNoteKey, splitSections, sectionTitle, sectionSlot, isPaperSlot, slotLabel as fileSlotLabel, slotOf as fileSlotOf, TASK_SLOT } from "../researchFiling.js";
 
 // OpenAlex free API (no key needed; we identify ourselves politely).
@@ -96,6 +97,8 @@ const cleanProject = (b, existing = {}) => {
 };
 
 // --- Research AI system prompt ---
+// v2.69 a whole project in another language: every chapter, heading, table and caption in it, sources kept as published
+export const langRule = (lang) => (!lang || lang === "English" ? "" : `\n- Write everything you draft for this project (chapters, headings, tables, captions, questionnaires, summaries) in ${lang}${lang === "Arabic" ? " (Modern Standard Arabic, formal academic register: use standard academic terms such as الفصل الأول، المقدمة، مشكلة الدراسة، أسئلة الدراسة، منهجية البحث، الإطار النظري، الدراسات السابقة، النتائج، الخاتمة، المراجع; Arabic-Indic or Western digits consistently)" : ""}. Talk to the learner in ${lang} too unless they write in another language. Keep references exactly as published (do not translate titles of English sources), keep statistics notation (p, t, F, χ², β) and code as they are.`);
 const RESEARCH_SYSTEM = (profile) => {
   const p = parse(profile || "{}", {});
   return `You are Simrah Research, an advanced academic research partner. \
@@ -109,6 +112,7 @@ Researcher profile:
 - Field: ${p.researchField || "not specified"}
 - Research mode: ${p.researchMode || "coauthor"} (guide = advise only; coauthor = work together; full = do the work end-to-end with checkpoints)
 - Citation style: ${p.researchStyle || "APA7"}
+- Writing language: ${p.researchLanguage || "English"}
 
 Standards:
 - Never fabricate citations, statistics, quotes or findings. If you cannot verify a claim, say so explicitly.
@@ -116,7 +120,7 @@ Standards:
 - Results chapters must be based on real data the learner has uploaded, or clearly flagged as a structural shell waiting for data.
 - Do not tag sentences as AI-written inside the text; the app tracks who wrote what.
 - Format: clean Markdown only (## headings, - bullet lists, **bold**, tables with | when truly tabular). No horizontal rules (---), no emojis, no decorative symbols, no headings such as "Output" or "Pipeline", and no commentary about your own process inside the writing itself.
-- Always cite sources in the learner's chosen style.`;
+- Always cite sources in the learner's chosen style.${langRule(p.researchLanguage)}`;
 };
 
 // --- AI task dispatcher ---
@@ -177,6 +181,10 @@ const TASKS = {
   enhance: { label: "Build my research from the gaps", maxTokens: 5000 },
 };
 
+// v2.69 every tool the administrator can switch off, with its label
+export const EXTRA_TOOLS = [["thesis", "Write my whole thesis (with experiments)", "Whole work"], ["gaps", "Gap Finder (review papers, find the gap)", "Read"], ["critique", "Critique like an examiner", "Check"], ["humanize", "Natural voice rewrite", "Check"], ["plagiarism", "Similarity check", "Check"], ["quick", "Quick tasks in the research chat", "Chat"]];
+const HIDDEN_TASKS = new Set(["converse", "chat", "askpaper"]);
+registerToolCatalogue(() => [...EXTRA_TOOLS.map(([id, label, group]) => ({ id, label, group })), ...Object.entries(TASKS).filter(([k]) => !HIDDEN_TASKS.has(k)).map(([id, t]) => ({ id, label: t.label, group: "AI tools" }))]);
 function buildPrompt0(task, project, body) {
   const KINDS = { research: "a thesis or dissertation", journal: "a journal article for peer review", publication: "a publication (book chapter, conference paper, report or policy brief)" };
   const kind = project.meta?.kind || "research";
@@ -840,6 +848,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     if (!def) throw new HttpError(400, "Unknown task.");
     const rset = researchSettings();
     if (task === "autopilot" && !rset.autopilot && user.role !== "admin") throw new HttpError(403, "Autopilot is switched off by the administrator.");
+    if (!HIDDEN_TASKS.has(task)) assertToolOn(user, task, def.label);
     if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow.");
     const profile = parse(user.profile || "{}", {});
     const brief = projectBrief(proj.id);
@@ -954,7 +963,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     add_papers: "Add papers to the project library. args: {refs?: [\"R1\",\"R3\"], dois?: [\"10.…\"]}.",
     get_project: "The project's title, question, field, level, stage, kind, target journal, citation style, sections (with word counts) and library (S1…). args: {}",
     update_project: "Change the project. args: any of {title, question, field, level, stage: idea|proposal|literature|data|analysis|writing|revision|done, citeStyle: APA7|Harvard|IEEE|MLA|Chicago|Vancouver, kind: research|journal|publication, venue}",
-    update_profile: "Change the researcher's profile. args: any of {researchLevel, researchField, researchTopic, researchMethod, researchStage, researchStyle, researchMode: guide|coauthor|full, researchDeadline: YYYY-MM-DD, researchInstitution}",
+    update_profile: "Change the researcher's profile. args: any of {researchLevel, researchField, researchTopic, researchMethod, researchStage, researchStyle, researchLanguage: English|Arabic|French|Hausa|Yoruba|Igbo|Fulfulde|Swahili|Urdu|Portuguese, researchMode: guide|coauthor|full, researchDeadline: YYYY-MM-DD, researchInstitution}",
     read_section: "Read a written section. args: {title}",
     write_section: "Write ONE section of the paper into Write. Sections are found by what they are (\"Intro\" and \"Introduction\" are the same section), so nothing is made twice: new text is merged into the section that is there, and anything already written is left out. If the text holds several sections (each under its own heading) it is filed section by section. args: {title, body (Markdown), mode?: merge|append|replace}. Use replace only when the researcher asked to rewrite it.",
     add_note: "Save a note. There is ONE note per place: a section of the paper (\"Notes on Methodology\") or \"General notes\". A new note is merged into the one that is there and repeats are left out. args: {section?: abstract|introduction|literature|framework|methodology|results|discussion|conclusion|limitations (omit for a general note), title?: what this entry is about, body}. Never save the same text as a note and as a section.",
@@ -972,7 +981,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   };
   const AGENT_GUIDE = `\n\nYOU CAN ACT IN THE APP. You are not limited to advice: when the researcher asks you to find papers, change their project or profile, write or update a section, run a tool, or export, do it with the tools below, then report what you did.\nTo use tools, reply with ONLY one or more lines, each exactly: ACTION {"tool": "name", "args": {...}}\nYou then receive the results and continue. When you are done, reply normally (no ACTION lines). Never say you cannot search the literature: use search_papers. Never invent a paper: cite only papers returned by search_papers or already in the library, with their real DOI. Never claim something was done unless a tool result confirms it. Ask before replacing long existing text.\nNOTES AND SECTIONS, SECTION BY SECTION: one note per place and one section per part of the paper, never overlapping. Before saving, read get_project so you know what is already there. Put each note under the section it is about (add_note with section). Write one section per write_section call, under its own name (Introduction, Literature review, Methodology…), never several in one note. Do not save the same text as a note and as a section, and do not repeat what a section already says in a note. To change a section, use write_section with that section\u0027s name: it is updated, not copied.\nTools:\n${Object.entries(AGENT_TOOLS).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`;
   const CHAT_NOTE = "\n\nYou are in Simrah Chat on the researcher's phone. Every instruction is a job: do it with your tools (search, add, write, run_tool, critique_text, natural_voice, plagiarism_check, review_paper, find_gaps, save_to_library, offer_export) instead of describing how. If they attach a paper and ask about it, use @attachment1. Finish with a short report of what you did and what you found.";
-  const PROFILE_KEYS = { researchLevel: 100, researchField: 120, researchTopic: 3000, researchMethod: 80, researchStage: 80, researchStyle: 20, researchMode: 20, researchDeadline: 10, researchInstitution: 200 };
+  const PROFILE_KEYS = { researchLevel: 100, researchField: 120, researchTopic: 3000, researchMethod: 80, researchStage: 80, researchStyle: 20, researchLanguage: 20, researchMode: 20, researchDeadline: 10, researchInstitution: 200 };
 
   const chatContext = (proj, brief, lib) => `\n\nProject: "${proj.title}". Research question: ${proj.question || "(not set)"}. Field: ${proj.field || "(not set)"}. Stage: ${proj.stage}. Mode: ${proj.mode}.${brief}${lib.text ? `\n\nPassages from the researcher's papers that may be relevant to this message (cite as [S#] when you use them):\n${lib.text}` : ""}\n\nYou are chatting with the researcher. Be a real collaborator: give your own view, push back where the reasoning is weak, propose the next concrete step, and offer to do it. Keep answers focused and use short paragraphs.`;
   async function runAgent({ user, proj, convo, system, web, onAction = null, files = [] }) {
@@ -1061,6 +1070,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
       async ask_library(a) { const r = libraryPassages(proj.id, a.question, { budget: 12000 }); did("ask_library", "Read your papers"); return r.text || "The library has no text yet."; },
       async run_tool(a) {
         const task = String(a.task || ""); if (!TASKS[task] || ["converse", "chat", "askpaper"].includes(task)) return "Unknown tool.";
+        if (user.role !== "admin" && !toolOn(task)) return `${TASKS[task].label} is switched off by the administrator. Tell the researcher, and do the work another way if you can.`;
         if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) return "Today's research allowance is used up.";
         const inputs = typeof a.inputs === "object" && a.inputs ? a.inputs : {};
         const prompt = buildPrompt(task, { ...P(), meta: parse(P().meta, {}), __brief: projectBrief(proj.id) }, inputs);
@@ -1144,7 +1154,8 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
       if (!calls.length || last) return finish(said);
       const results = [];
       for (const call of calls.slice(0, 6)) {
-        let out; try { onAction?.(TOOL_SAYS[call.tool] || "Working…"); out = await tools[call.tool](withFiles(call.args || {})); } catch (e) { out = `Failed: ${clip(e.message, 160)}`; }
+        const gate = { critique_text: "critique", natural_voice: "humanize", plagiarism_check: "plagiarism", review_paper: "gaps", find_gaps: "gaps" }[call.tool];
+        let out; try { if (gate && user.role !== "admin" && !toolOn(gate)) throw new Error("that tool is switched off by the administrator; tell the researcher"); onAction?.(TOOL_SAYS[call.tool] || "Working…"); out = await tools[call.tool](withFiles(call.args || {})); } catch (e) { out = `Failed: ${clip(e.message, 160)}`; }
         results.push(`[${call.tool}]\n${out}`);
       }
       msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (not from the researcher):\n${results.join("\n\n")}\n\nContinue: use more tools if needed, or give the researcher your final reply.` });
@@ -1185,7 +1196,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     futureWork: list(j?.futureWork, 5, (x) => S(x, 300) || null), keywords: list(j?.keywords, 8, (x) => S(x, 60) || null),
   });
   const gapGate = async (ctx) => {
-    const user = requireUser(ctx); requireResearcher(user); requireResearchPlan(user); if (!user.__researchChat) assertCanAsk(user); assertBudget();
+    const user = requireUser(ctx); requireResearcher(user); requireResearchPlan(user); assertToolOn(user, "gaps", "Gap Finder"); if (!user.__researchChat) assertCanAsk(user); assertBudget();
     const proj = db.get("SELECT * FROM research_projects WHERE id=? AND user_id=?", ctx.params.id, user.id);
     if (!proj) throw new HttpError(404, "Project not found.");
     if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow.");
@@ -1270,7 +1281,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   });
 
   // v2.33 Critique, Natural voice (humanizer) and the Plagiarism check.
-  chatImpl = async ({ user: who, projectId = "", history = [], message = "", files = [], web = false, onAction = null }) => {
+  chatImpl = async ({ user: who, projectId = "", history = [], message = "", files = [], web = false, onAction = null, extra = "" }) => {
     let user = who;
     requireResearcher(user); requireResearchPlan(user);
     if (chatUnlimited()) user = { ...user, __researchChat: true };
@@ -1286,12 +1297,14 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const hist = (Array.isArray(history) ? history : []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, 6000) })).filter((m) => m.content); // v2.47 a longer memory
     const convo = [...hist, { role: "user", content: said + note }];
     const lib = libraryPassages(proj.id, said, { budget: 16000 });
-    const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + chatContext(proj, brief, lib) + AGENT_GUIDE + CHAT_NOTE, web: web === true && rset.web && webSearchEnabled(), onAction, files: docs });
+    const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + chatContext(proj, brief, lib) + AGENT_GUIDE + CHAT_NOTE + (extra ? `\n\nHow this person wants answers:\n${String(extra).slice(0, 600)}` : ""), web: web === true && rset.web && webSearchEnabled(), onAction, files: docs });
     if (!String(out.text || "").trim()) throw new HttpError(502, "Simrah's research model returned an empty answer. Try again.");
     noteAsk(user.id);
     db.run("INSERT INTO research_log (project_id,at,actor,action,detail) VALUES (?,?,?,?,?)", proj.id, now(), "simrah", "Chat with Simrah", out.actions.map((a) => a.summary).join("; ").slice(0, 300) || "converse");
     return { ...out, project: { id: proj.id, title: proj.title } };
   };
+  router.get("/api/research/off", (ctx) => { requireUser(ctx); return { off: [...toolsOff()] }; });
+  registerThesis(router, { assertToolOn, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system: RESEARCH_SYSTEM, noteAsk });
   registerResearchTools(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, noteAsk, researchSettings, researchCallsLeft, alexJson, system: RESEARCH_SYSTEM });
 }
 
