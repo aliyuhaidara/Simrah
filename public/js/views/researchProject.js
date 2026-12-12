@@ -19,7 +19,7 @@ const plainPreview = (md) => String(md || "").split("\n").map((l) => l.trim()).f
 const ago = (at) => { const m = Math.round((Date.now() - new Date(at)) / 60000); return isNaN(m) ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-NG", { day: "numeric", month: "short" }); };
 const STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
 const TEMPLATES = ["Introduction", "Literature review", "Methodology", "Results", "Discussion", "Conclusion", "Abstract"];
-const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["analyse", "Analyse", "chart"], ["simrah", "Simrah", "sparkle"]];
+const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["analyse", "Analyse", "chart"], ["simrah", "Tools", "sparkle"]];
 const WHO = { learner: "You", simrah: "Simrah", both: "Together" };
 // Where each Simrah tool files its answer in Write (v2.33).
 const SLOT_BY_TASK = { review: "literature", method: "methodology", abstract: "abstract", framework: "framework", results: "results", discussion: "discussion", conclusion: "conclusion", limitations: "limitations", autopilot: "whole", proposal: "plan" };
@@ -751,36 +751,10 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   /* ---------- Simrah: chat and tools ---------- */
   function drawSimrah() {
     const nTools = GROUPS.reduce((n, g) => n + g[1].filter((k) => !off.has(k)).length, 0);
-    const seg = h("div", { class: "rx-switch big", role: "tablist" }, [["chat", "Chat", "send"], ["tools", `Tools · ${nTools}`, "layers"]].map(([k, l, ic]) => h("button", { type: "button", role: "tab", "aria-selected": String(simrahMode === k), class: (simrahMode === k ? "on " : "") + "sw-" + k, onclick: () => { simrahMode = k; drawSimrah(); } }, icon(ic), l)));
-    if (simrahMode === "tools") return content.replaceChildren(h("div", { class: "rs-stack" }, seg, ...GROUPS.flatMap(([g, ks]) => [h("h4", null, g), toolGrid(ks)])));
-    let web = false;
-    const thread = h("div", { class: "rs-thread", "aria-live": "polite" });
-    // v2.22 a failed answer is shown with Try again, and is never sent back to Simrah as if she had said it.
-    const bubble = (m) => m.err ? h("div", { class: "rs-msg assistant err" }, h("p", { class: "rs-ai-err" }, `I couldn't answer: ${m.content}`),
-      h("div", { class: "rs-msg-acts" }, h("button", { type: "button", onclick: () => { const i = chat.indexOf(m); if (i > 0 && chat[i - 1].role === "user") chat.splice(i - 1, 2); else chat.splice(i, 1); render(); ask(m.q); } }, icon("refresh"), "Try again")))
-      : h("div", { class: "rs-msg " + m.role }, m.role === "assistant" ? mdEl(m.content) : h("p", null, m.content),
-      // v2.31 what Simrah did in the app, and the buttons she offered
-      m.actions?.length ? h("ul", { class: "rs-did" }, ...m.actions.map((a) => h("li", null, icon("check"), a.summary))) : null,
-      m.links?.length || m.exports?.length ? h("div", { class: "rs-msg-offer" }, ...(m.links || []).map((l) => h("a", { class: "btn soft small", href: l.href, "data-link": "" }, icon("next"), l.label)),
-        ...(m.exports || []).map((x) => { const [scope, fmt] = x.split(":"); return h("button", { class: "btn small", type: "button", onclick: () => exportAs(scope, fmt, m) }, icon("download"), `${scope === "project" ? "Project" : "This answer"} · ${FMT[fmt] || fmt}`); })) : null,
-      m.role === "assistant" ? h("div", { class: "rs-msg-acts" }, h("button", { type: "button", onclick: async () => { try { const it = await addItem("note", "From chat: " + clip(m.q || "Simrah", 40), m.content, "simrah"); toast(it.how === "same" ? "Already in your notes." : `Saved in “${clip(it.title, 40)}”.`); } catch (e) { toast(e.message); } } }, icon("check"), "Save as note"),
-        h("button", { type: "button", onclick: () => sheet("Download this answer", (close) => h("div", { class: "stack" }, ...["docx", "pdf", "md", "txt"].map((fmt) => h("button", { class: "rs-exp", type: "button", onclick: () => { close(); exportAs("answer", fmt, m); } }, h("span", { class: "rs-act-ic" }, icon(fmt === "pdf" ? "download" : "file")), h("span", { class: "rs-act-t" }, h("b", null, FMT[fmt]), h("small", null, fmt === "docx" ? "Opens in Word and Google Docs" : fmt === "pdf" ? "Print dialog: choose Save as PDF" : fmt === "md" ? "Markdown" : "Plain text")))),
-          h("button", { class: "rs-exp", type: "button", onclick: async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await mailFile(await makeFile("docx", { title: clip(m?.q || "Simrah answer", 60), text: m.content, user: state.user?.name || "" }), clip(m?.q || "Simrah answer", 60)); close(); } catch (er) { toast(er.message); b.disabled = false; } } }, h("span", { class: "rs-act-ic" }, icon("mail")), h("span", { class: "rs-act-t" }, h("b", null, "Send to mail"), h("small", null, "Word file to your own email"))))) }, icon("download"), "Download"),
-        h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(m.content); toast("Copied."); } catch { toast("Select the text to copy it."); } } }, icon("copy"), "Copy")) : null);
-    const render = () => { thread.replaceChildren(...(chat.length ? chat.map(bubble) : [h("div", { class: "rs-chat-empty" }, h("span", { class: "rs-hero-ic sm" }, icon("sparkle")), h("b", null, "Ask Simrah anything, or ask her to do it"), h("small", null, "She can search the literature, add papers to your library, write and update sections, change your project or profile, run any tool and export your work."))])); thread.scrollTop = thread.scrollHeight; };
-    const input = h("textarea", { class: "rs-chat-in", rows: 1, maxlength: 3000, placeholder: "Ask Simrah anything…", "aria-label": "Message to Simrah", enterkeyhint: "send" });
-    const send = h("button", { class: "rs-send", type: "button", "aria-label": "Send" }, icon("send"));
-    const ask = async (text) => { text = (text || input.value).trim(); if (!text || send.disabled) return; input.value = ""; input.style.height = "auto";
-      const history = chat.filter((m) => !m.err).slice(-10).map((m) => ({ role: m.role, content: m.content })); chat.push({ role: "user", content: text }); render(); send.disabled = true;
-      const wait = h("div", { class: "rs-msg assistant" }, h("div", { class: "rs-working" }, h("span", { class: "rs-dots3" }, h("i"), h("i"), h("i")), web ? "Searching and thinking…" : "Thinking…")); thread.append(wait); thread.scrollTop = thread.scrollHeight;
-      try { const r = await post(`/api/research/projects/${proj.id}/ai`, { task: "converse", message: text, history, web }); chat.push({ role: "assistant", content: r.text, q: text, actions: r.actions || [], exports: r.exports || [], links: r.links || [] }); saveChat(); await reload(); if (r.actions?.some((a) => ["update_project", "update_profile"].includes(a.tool))) { root.replaceChildren(header(), tabs(), content); } }
-      catch (e) { chat.push({ role: "assistant", content: e.message, q: text, err: true }); } finally { send.disabled = false; render(); input.focus(); } };
-    send.addEventListener("click", () => ask()); input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(min-width: 700px)").matches) { e.preventDefault(); ask(); } });
-    const webBtn = h("button", { type: "button", class: "rs-chip", "aria-pressed": "false", onclick: () => { web = !web; webBtn.setAttribute("aria-pressed", String(web)); webBtn.classList.toggle("on", web); } }, icon("search"), "Search the web");
-    const chips = h("div", { class: "rs-chips" }, ["Find 5 recent papers for my question and add the best to my library", "What should I do next?", "Find gaps in my library", "Write my introduction in Write", "Critique my research question", "Export my project as Word"].map((c) => h("button", { type: "button", class: "rs-chip", onclick: () => ask(c) }, c)), webBtn);
-    const clear = chat.length ? h("button", { class: "btn ghost small", type: "button", onclick: () => { chat = []; saveChat(); render(); } }, icon("trash"), "Clear chat") : null;
-    content.replaceChildren(h("div", { class: "rs-chat" }, seg, chips, thread, clear, h("div", { class: "rs-composer" }, input, send))); render();
+    // v2.69 one place to chat: the Research chat (it works in this project). Projects keep the tools.
+    const toChat = h("button", { type: "button", class: "rs-next rs-tochat", onclick: () => { try { sessionStorage.setItem("simrah.research.chatProject", JSON.stringify({ id: proj.id, title: proj.title })); } catch { /* storage blocked */ } go("/research/chat"); } },
+      h("span", { class: "rs-act-ic on" }, icon("chat")), h("span", { class: "rs-act-t" }, h("small", null, "Talk it through"), h("b", null, "Chat with Simrah about this project"), h("small", null, "Opens the Research chat, working in this project: she can read and write its sections and library.")), h("span", { class: "rs-go" }, icon("next")));
+    return content.replaceChildren(h("div", { class: "rs-stack" }, toChat, h("p", { class: "small muted" }, `${nTools} tools. Tap one to run it on this project.`), ...GROUPS.flatMap(([g, ks]) => { const list = ks.filter((k) => !off.has(k)); return list.length ? [h("h4", null, g), toolGrid(list)] : []; })));
   }
 
   draw();

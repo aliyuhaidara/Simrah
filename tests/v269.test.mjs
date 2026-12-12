@@ -73,3 +73,25 @@ test("the chat screen carries the tray chip, the research desk and right-to-left
   assert.match(js, /dir: "auto"/);
 });
 test("the feeling check-in is gone from the chat", () => { const js = readFileSync(new URL("../public/js/views/chat.js", import.meta.url), "utf8"); assert.doesNotMatch(js, /N\.checkinEl\(/); });
+
+test("Research and Business sign-in and sign-up links carry their own preview cards", async () => {
+  for (const [path, img, words] of [["/research/join", "og-research-1200x630", /Join Simrah Research/], ["/research/login", "og-research-1200x630", /Simrah Research/], ["/business/join", "og-business-1200x630", /Join Simrah Business/], ["/business/login", "og-business-1200x630", /Simrah Business/]]) {
+    const html = await (await fetch(base + path)).text();
+    assert.match(html, new RegExp(`<meta property="og:image" content="[^"]*${img}`), path);
+    assert.match(html, /<meta property="og:image:width" content="1200">/);
+    assert.match((/<meta property="og:title" content="([^"]*)">/.exec(html) || [])[1] || "", words, path);
+  }
+  assert.doesNotMatch(await (await fetch(base + "/login")).text(), /og-research/, "the general sign-in keeps the general card");
+  const auth = readFileSync(new URL("../public/js/views/auth.js", import.meta.url), "utf8");
+  assert.match(auth, /role: "researcher", home: "\/research"/); assert.match(auth, /role: "self-employed", home: "\/business"/);
+  const main = readFileSync(new URL("../public/js/main.js", import.meta.url), "utf8");
+  assert.ok(main.indexOf('["/business/join"') < main.indexOf('["/business/:page"'), "matched before /business/:page");
+});
+
+test("projects keep the tools; the chat lives in the Research chat (opened on the project)", () => {
+  const js = readFileSync(new URL("../public/js/views/researchProject.js", import.meta.url), "utf8");
+  assert.doesNotMatch(js, /task: "converse"/);
+  assert.match(js, /simrah\.research\.chatProject/);
+  const chat = readFileSync(new URL("../public/js/views/chat.js", import.meta.url), "utf8");
+  assert.match(chat, /simrah\.research\.chatProject/);
+});

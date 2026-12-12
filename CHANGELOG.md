@@ -1,3 +1,14 @@
+## 2.70.0 — Research and Business sign-up links with their own preview cards; one chat for Research
+
+- **New links:** `/research/join`, `/research/login`, `/business/join` and `/business/login`.
+  - Each has its own sign-in page: Research in purple ("Ask. Write. Defend."), Business in amber ("Sell. Track. Grow."), with matching words.
+  - Each has its own link preview card on WhatsApp, Facebook, X and Telegram.
+  - An account made from a Research link starts as a researcher (straight into Research setup). One made from a Business link starts as a business owner.
+  - Signed-in people who open the link go straight to Research or Business.
+  - Find both links, with Copy and Share buttons, in **Admin → Research** and **Admin → Business** (*Sign-up links*).
+- **Projects no longer have their own chat.** The project's *Tools* tab has every tool and a **Chat with Simrah about this project** button. It opens the Research chat already working in that project (it reads and writes its sections and library). There is one chat for Research, with Deep work and Quick task.
+- **Research → Tools** now starts with **Write my whole thesis**. It also hides any tool the administrator switched off.
+
 ## 2.69.0 — New chat tray, a whole thesis with real experiments, research in Arabic, research tool switches
 
 - **Chat redesign (phone and computer):** *How Simrah answers* now sits in the message box: a chip next to **+** with four styles (Natural, Short, Detailed, Formal) and **Reply in** (English, Arabic, French, Hausa, Yorùbá, Igbo, Fulfulde, Kanuri, Pidgin, Kiswahili, Urdu). Arabic and Urdu answers read right to left. It works in Chat, Business and Research. The setting was removed from Chat settings, which now link to the chip.

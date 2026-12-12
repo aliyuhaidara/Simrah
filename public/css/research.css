@@ -467,3 +467,7 @@
 .th-card > .btn { justify-self: start; }
 :root[data-theme="dark"] .th-card { background: linear-gradient(135deg, #1e1b4b, #083344); border-color: #4c1d95; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] .th-card { background: linear-gradient(135deg, #1e1b4b, #083344); border-color: #4c1d95; } }
+.th-seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #eef2f7; }
+.th-seg button { flex: 1 0 auto; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.th-seg button.on { background: #fff; box-shadow: 0 1px 3px #0b1f4d22; color: #6d28d9; }
+:root[data-theme="dark"] .th-seg { background: #1e293b; } :root[data-theme="dark"] .th-seg button.on { background: #0f172a; color: #c4b5fd; }

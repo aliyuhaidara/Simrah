@@ -1,4 +1,5 @@
 // v2.18 Administration → Research: provider (OpenRouter), model, access limits, usage and every research project.
+import { envLinksCard } from "../envLinks.js";
 import { api } from "../api.js";
 import { h, icon, toast, sheet, confirmDialog, mdEl } from "../ui.js";
 
@@ -235,7 +236,7 @@ export async function adminResearch({ main, setTitle }) {
   function draw() {
     root.replaceChildren(
       h("header", { class: "ar-top" }, h("h1", null, "Research"), h("p", { class: "small muted" }, "Provider, access and every project in the Academic research environment.")),
-      providerCard(), benchCard(), accessCard(), toolsCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
+      providerCard(), benchCard(), accessCard(), toolsCard(), envLinksCard("research"), trialsCard(), plansCard(), statsCard(), projectsCard());
   }
   draw();
 }

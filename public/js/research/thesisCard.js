@@ -30,7 +30,7 @@ export function thesisCard(proj, { onDone }) {
     const file = h("input", { type: "file", accept: ".csv,text/csv,.tsv,.txt", class: "input" }), link = h("input", { class: "input", type: "url", placeholder: "https://…/data.csv" });
     const target = h("select", { class: "input", "aria-label": "Column to predict" }), notes = h("textarea", { class: "input", rows: 3, maxlength: 2000, placeholder: "Anything your supervisor asked for (optional): chapter length, a model to include, your department's format…" });
     let csv = "", name = "", src = "public";
-    const srcSeg = h("div", { class: "dc-seg" }, [["public", "Free public dataset"], ["file", "My own CSV"], ["link", "Link to a CSV"]].map(([v, l]) => h("button", { type: "button", class: v === src ? "on" : "", onclick: (e) => { src = v; srcSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); drawSrc(); } }, l)));
+    const srcSeg = h("div", { class: "dc-seg th-seg" }, [["public", "Free public dataset"], ["file", "My own CSV"], ["link", "Link to a CSV"]].map(([v, l]) => h("button", { type: "button", class: v === src ? "on" : "", onclick: (e) => { src = v; srcSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); drawSrc(); } }, l)));
     const srcBox = h("div", { class: "stack" });
     const drawSrc = () => srcBox.replaceChildren(src === "public" ? cat : src === "file" ? file : link, h("label", { class: "stack" }, h("b", null, "Column to predict"), target));
     const fillTarget = (cols, pick) => target.replaceChildren(...cols.map((c) => h("option", { value: c, selected: c === pick }, c)));

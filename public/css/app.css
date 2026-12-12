@@ -8321,3 +8321,8 @@ body.ch-on .ws-quick, .ws-quick-slot { display: none; }
 .el-card { width: 100%; }
 .el-hero .btn.el-go { background: #ffd76a; background-image: none; color: #2a1300; box-shadow: 0 8px 18px -10px #000a; }
 .ws-quick.bw-quick { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; } .ws-quick.bw-quick span { display: none; } .ws-quick.bw-quick svg { width: 18px; height: 18px; }
+/* v2.69 sign-up links for Research and Business */
+.env-links { display: grid; gap: 10px; }
+.env-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line, #e2e8f0); }
+.env-link > span { flex: 1; min-width: 200px; display: grid; gap: 2px; } .env-link code { font-size: 12.5px; color: var(--muted, #64748b); word-break: break-all; }
+.env-og { width: 100%; max-width: 420px; border-radius: 12px; border: 1px solid var(--line, #e2e8f0); }

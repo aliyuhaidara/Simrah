@@ -81,6 +81,18 @@ async function hadithCard(html, col, ref, origin) {
 }
 
 /** Called for every app-shell page; returns the html with a better card when the address is a shared Deen link. */
+/* v2.69 the Research and Business sign-in and sign-up links carry their own card (title, words and picture). */
+const ENV_CARDS = {
+  research: { title: "Simrah Research: your thesis, from question to defence", join: "Join Simrah Research", description: "Write your project, thesis or journal paper with real, citable papers: find the gap, plan the method, run experiments on data and write Chapters 1 to 5, in English or Arabic. Free trial.", alt: "Simrah Research: real papers, a full thesis with experiments, Arabic and English" },
+  business: { title: "Simrah Business: run your business from your phone", join: "Join Simrah Business", description: "Invoices and receipts in Naira, stock and sales, customers, branding and posts, and a business coach. Free to start and it works offline.", alt: "Simrah Business: invoices, stock and sales, branding and a coach" },
+};
+export const isEnvAuth = (path) => /^\/(research|business)\/(join|login)\/?$/.test(path);
+export function envAuthPreview(html, path, origin) {
+  const m = /^\/(research|business)\/(join|login)\/?$/.exec(path); if (!m) return html;
+  const c = ENV_CARDS[m[1]];
+  return card(html, { title: m[2] === "join" ? `${c.join} · ${c.title.split(": ")[1]}` : c.title, description: c.description, url: `${origin}/${m[1]}/${m[2]}`, image: `${origin}/brand/og-${m[1]}-1200x630.jpg?v=2690`, imageW: 1200, imageH: 630, imageAlt: c.alt, type: "website" });
+}
+
 export async function deenPreview(html, path, url, origin) {
   const v = /^\/deen\/videos\/([A-Za-z0-9_-]{4,64})\/?$/.exec(path);
   if (v) return videoCard(html, v[1], origin);

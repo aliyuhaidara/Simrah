@@ -32,7 +32,7 @@ import { recordRoute } from "./perf.js";
 import { cssVersion, fullCss, getCustom } from "./customize.js";
 import { appleAssociation, assetLinks } from "./nativeApps.js";
 import { startDevTimer } from "./devReports.js";
-import { deenPreview, isDeenShare } from "./sharePreviews.js";
+import { deenPreview, isDeenShare, envAuthPreview, isEnvAuth } from "./sharePreviews.js";
 import { seoRoute, seoShell, siteOrigin } from "./seo.js";
 import { canHandOff, maybeHandOff, collect } from "./handoff.js";
 import { noteServerError } from "./liveLog.js";
@@ -318,6 +318,7 @@ export async function handle(req, res) {
     // Single-page app: every other path renders the app shell.
     // v2.22 shared Deen links (videos, ayahs, hadith) get their own rich preview card (src/sharePreviews.js).
     let shellHtml = seoShell(withPreview(appShell(url, req), path, req), path, siteOrigin(requestOrigin(req)));
+    if (isEnvAuth(path)) shellHtml = envAuthPreview(shellHtml, path, config.origin || requestOrigin(req));
     if (isDeenShare(path)) shellHtml = await deenPreview(shellHtml, path, url, config.origin || requestOrigin(req)).catch(() => shellHtml);
     return send(res, 200, shellHtml, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...securityHeaders(req) });
   } catch (error) {

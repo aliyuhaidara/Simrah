@@ -219,6 +219,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   if (convo && (!mine(convo) || !Array.isArray(convo.messages))) convo = null;
   if (!convo && envOverride) convo = (await C.list().catch(() => [])).find((c) => mine(c) && Date.now() - c.updated < 6 * 3600e3) || null;
   if (!convo) convo = fresh();
+  // v2.69 "Chat about this project" from a research project: a new chat that works in that project
+  if (envOverride === "research") { try { const pj = JSON.parse(sessionStorage.getItem("simrah.research.chatProject") || "null"); if (pj?.id) { sessionStorage.removeItem("simrah.research.chatProject"); if (convo.projectId !== pj.id) convo = { ...fresh(), projectId: pj.id, projectTitle: pj.title }; } } catch { /* storage blocked */ } }
   current = convo;
   const pin = () => { setOpen(envOverride, convo.id); if (!envOverride && convo.messages.length && location.pathname !== urlFor(convo.id)) history.replaceState(history.state, "", urlFor(convo.id)); };
   if (convo.messages.length) pin();

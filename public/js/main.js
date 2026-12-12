@@ -30,9 +30,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=2.17.0").then((m) => m.join), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=2.69.0").then((m) => m.join), { public: true, noCompanion: true }],
+  // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
+  ["/research/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -434,7 +439,8 @@ async function render() {
   let found = match(url.pathname) || match("/");
   // Visitors see the landing page at "/" instead of being sent to sign in.
   if (!state.user && url.pathname === "/") found = { load: () => import("./views/landing.js").then((m) => m.landing), opts: { public: true }, params: {} };
-  if (!found.opts.public && !state.user) return go("/login?next=" + encodeURIComponent(url.pathname + url.search), { replace: true });
+  { const envAuth = /^\/(research|business)\/(join|login)\/?$/.exec(url.pathname); if (envAuth && state.user) return go(`/${envAuth[1]}`, { replace: true }); }
+  if (!found.opts.public && !state.user) return go(`${/^\/research(\/|$)/.test(url.pathname) ? "/research" : /^\/business(\/|$)/.test(url.pathname) ? "/business" : ""}/login?next=` + encodeURIComponent(url.pathname + url.search), { replace: true });
   // v2.36 people who chose "Chat first" land in Simrah Chat (Business and Research included, when they chose it).
   if (state.user && url.pathname === "/" && !url.searchParams.has("home") && !state.user.organizationAdmin && !state.user.organizationProgram && state.user.profile?.onboarded && (await import("./views/chat.js")).uiMode() === "chat" && state.config?.features?.chat !== false) found = match("/chat");
   // v2.17 a dedicated organization administrator sees only their organization workspace.
