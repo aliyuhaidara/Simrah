@@ -98,7 +98,93 @@ ComfyUI runs Wan 2.2 well (24 GB, or less with GGUF models), but its API takes w
 
 ---
 
-## 6. Safety and limits that stay on
+## 6. On a spare Windows laptop (no NVIDIA graphics card)
+
+Example: a Surface Laptop 4 (Intel i5-1145G7, 16 GB RAM, Intel Iris Xe graphics).
+
+**What it can do:**
+- **Pictures:** yes. Use a small, fast model at 512 × 512. Each picture takes from tens of seconds to a few minutes, one at a time.
+- **Video:** no.
+- **Big reasoning model:** no.
+- **Small chat model:** possible but slow, so it can't be the main AI for everyone.
+
+**Keep your paid image service (Google or Meta) switched on as the backup.** Simrah uses the laptop first. While the laptop is busy, off, or out of power, the backup answers.
+
+### A. Prepare the laptop
+
+1. **Power** (Settings → System → Power):
+   - Set **Screen and sleep** to *Never* when plugged in.
+   - In Control Panel → Power Options → *Choose what closing the lid does*, set it to **Do nothing**.
+2. **Battery:** turn on **Battery limit / Smart charging** in the Surface app. A laptop kept on the charger all the time otherwise wears out its battery.
+3. **Updates:** set **Active hours** so Windows doesn't restart it during the day.
+4. **Placement:** keep it cool, on a hard surface with the lid open a little. Put it on an inverter or UPS: when power cuts, the backup service answers.
+
+### B. Install the picture server (LocalAI in Docker)
+
+1. Install **WSL 2**. Open *Terminal as administrator* and run `wsl --install`, then restart.
+2. Install **Docker Desktop for Windows** and keep "Use WSL 2" ticked. In Docker Desktop → Settings → Resources, give it **8 GB** of memory.
+3. In Terminal, start LocalAI's CPU build. Choose your own long password in place of `CHOOSE-A-LONG-PASSWORD`:
+   ```
+   docker run -d --name localai --restart always -p 8080:8080 -e API_KEY=CHOOSE-A-LONG-PASSWORD localai/localai:latest
+   ```
+   Check LocalAI's GitHub page for the current CPU image name if this one has changed.
+4. Open `http://localhost:8080` on the laptop. In **Models**, install a small Stable Diffusion model that runs on CPU, such as **SD-Turbo** or **Stable Diffusion 1.5**. FLUX is too heavy for this laptop.
+   - **Licence check:** read the model's licence before paying users see its pictures. Stability AI's community licence allows business use below a revenue limit.
+5. In Docker Desktop → Settings → General, tick **Start Docker Desktop when you sign in**. Turn on automatic sign-in for this laptop, so everything comes back after a restart.
+
+### C. Give it a safe https address (Cloudflare Tunnel, free)
+
+Simrah on your cPanel host must reach the laptop over https. Don't open ports on your router: use a tunnel.
+
+1. Create a free Cloudflare account and add your domain to it. This means moving the domain's DNS to Cloudflare. If you'd rather not move it, a quick tunnel works for testing (step 4).
+2. Install **cloudflared** for Windows, then in Terminal run:
+   ```
+   cloudflared tunnel login
+   cloudflared tunnel create simrah-gpu
+   cloudflared tunnel route dns simrah-gpu ai.yourdomain.com
+   ```
+3. Create `C:\Users\<you>\.cloudflared\config.yml`:
+   ```
+   tunnel: simrah-gpu
+   credentials-file: C:\Users\<you>\.cloudflared\<tunnel-id>.json
+   ingress:
+     - hostname: ai.yourdomain.com
+       service: http://localhost:8080
+     - service: http_status:404
+   ```
+   Then run `cloudflared service install` so the tunnel starts with Windows.
+4. **Test only:** `cloudflared tunnel --url http://localhost:8080` gives a temporary `https://….trycloudflare.com` address. It changes every time it restarts, so don't use it for real.
+
+LocalAI's `API_KEY` keeps strangers out. Without the password nobody can use the laptop, even though the address is public.
+
+### D. Connect Simrah
+
+In **Administration → Keys & services → Own AI server**, set:
+
+| Setting | Value |
+|---|---|
+| Use the own image server | On |
+| Kind of server | OpenAI-compatible |
+| Server address | `https://ai.yourdomain.com/v1` |
+| Server key | your `API_KEY` |
+| Model name | the name LocalAI shows for the model you installed |
+| Picture size | 512 × 512 |
+| Steps | 1–4 for a Turbo model, 20 for SD 1.5 |
+| Time limit | 300 |
+| Pictures at the same time | 1 |
+| Estimated cost per picture | `0` |
+
+Press **Test**. The first picture is slow while the model loads.
+
+### E. A small chat model on the laptop (optional, later)
+
+**Ollama for Windows** runs small models (about 3–4 B) on the CPU at a few words per second. That's fine for testing, and it could later serve as an offline backup. It is not fast enough to be Simrah's main AI for many users.
+
+Ollama has no password of its own. If you ever put it on the internet, put it behind the tunnel *and* a password check, for example Caddy requiring `Authorization: Bearer <password>`.
+
+---
+
+## 7. Safety and limits that stay on
 
 - Every picture and clip is logged in **Usage & cost** as provider **own**, at your estimated price.
 - The AI video allowances (per person, per day) and Simrah AI credit still apply.
@@ -109,7 +195,7 @@ ComfyUI runs Wan 2.2 well (24 GB, or less with GGUF models), but its API takes w
   - LTX video models need a paid licence above a revenue threshold.
   - Gemma has its own terms.
 
-## 7. Sources
+## 8. Sources
 
 - FLUX schnell as the self-hosting starting point and its VRAM: https://pinggy.io/blog/best_free_open_source_ai_image_generators_to_self_host/ · https://www.digitalapplied.com/blog/local-image-generation-flux-stable-diffusion-comfyui-2026
 - LocalAI image generation (OpenAI `/v1/images/generations`, stable-diffusion.cpp backend): https://localai.io/docs/features/image-generation/

@@ -9,7 +9,7 @@ import { commonsImages, commonsVideos, LESSON_SYSTEM } from "../visualLab.js";
 import { addLessonVideo, listLessonVideos, matchLessonVideos, removeLessonVideo } from "../lessonVideos.js";
 import { jobInfo, saveVideoSettings, startVideo, videoEnabled, videoFile, videoKeyPresent, videoLeft, videoSettings } from "../aiVideo.js";
 import { googleImage, googleImageModel, googleImagesEnabled, googleSpeech, googleVoiceEnabled, speechAllowance } from "../googleAi.js";
-import { ownImage, ownImageModel, ownImagesEnabled } from "../ownImage.js";
+import { ownImage, ownImageBusy, ownImageModel, ownImagesEnabled } from "../ownImage.js";
 
 const IMAGE_MODEL = "muse-image-1.0";
 const IMAGE_DATA_LIMIT = 5 * 1024 * 1024;
@@ -29,7 +29,8 @@ async function metaImage({ prompt, image, userId, walletHoldId }) {
   // v2.68 the own image server comes first; if it fails and a paid image service is set up, that one answers instead.
   if (ownImagesEnabled()) {
     const fallback = googleImagesEnabled() || (config.ai.provider === "meta" && !!config.ai.apiKey);
-    try { const out = await ownImage({ prompt, image }); logImageUsage({ userId, provider: "own", model: ownImageModel(), ok: true, images: 1, walletHoldId }); return out; }
+    if (ownImageBusy() && !fallback) throw new HttpError(429, "Simrah is drawing another picture right now. Try again in a minute.");
+    if (!ownImageBusy()) try { const out = await ownImage({ prompt, image }); logImageUsage({ userId, provider: "own", model: ownImageModel(), ok: true, images: 1, walletHoldId }); return out; }
     catch (error) {
       logImageUsage({ userId, provider: "own", model: ownImageModel(), ok: false, error: error.message, walletHoldId: fallback ? null : walletHoldId });
       if (!fallback) throw new HttpError(502, `Image Studio could not create the image: ${String(error.message || error).slice(0, 220)}`);

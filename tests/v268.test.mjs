@@ -14,7 +14,7 @@ process.env.AI_PROVIDER = "";
 const { handle } = await import("../src/app.js");
 const { openDatabase, db } = await import("../src/db.js");
 const { createInvite } = await import("../src/auth.js");
-const { ownImage, ownImageCheck, ownUrlProblem, ownImageSettings, ownVideo } = await import("../src/ownImage.js");
+const { ownImage, ownImageCheck, ownUrlProblem, ownImageSettings, ownVideo, ownImageBusy } = await import("../src/ownImage.js");
 const { videoEnabled, saveVideoSettings } = await import("../src/aiVideo.js");
 const { callCost } = await import("../src/cost.js");
 const { GROUPS } = await import("../src/services.js");
@@ -29,6 +29,7 @@ const gpu = createServer(async (req, res) => {
   seen.push({ path: req.url, auth: req.headers.authorization || "", body: body ? JSON.parse(body) : null });
   res.setHeader("content-type", "application/json");
   if (fail) { res.statusCode = 500; return res.end(JSON.stringify({ error: { message: "out of memory" } })); }
+  if (req.url === "/slow/v1/images/generations") { await new Promise((r) => setTimeout(r, 300)); return res.end(JSON.stringify({ data: [{ b64_json: PNG }] })); }
   if (req.url === "/v1/images/generations") return res.end(JSON.stringify({ data: [{ b64_json: PNG }] }));
   if (req.url === "/link/v1/images/generations") return res.end(JSON.stringify({ data: [{ url: "/generated/a.png" }] }));
   if (req.url === "/generated/a.png") { res.setHeader("content-type", "image/png"); return res.end(Buffer.from(PNG, "base64")); }
@@ -123,4 +124,17 @@ test("own video server: a raw MP4 or a base64 clip; switches AI video on without
   assert.equal(videoEnabled(), true);
   setOwn({});
   assert.equal(videoEnabled(), !!process.env.GOOGLE_AI_API_KEY);
+});
+
+test("a small server draws one picture at a time; a second request is turned away while it works", async () => {
+  setOwn({ OWN_IMAGES: "1", OWN_IMAGE_URL: `${gpuUrl}/slow/v1` });
+  assert.equal(ownImageBusy(), false);
+  const first = ownImage({ prompt: "a mango" });
+  assert.equal(ownImageBusy(), true);
+  await first;
+  assert.equal(ownImageBusy(), false);
+  process.env.OWN_IMAGE_PARALLEL = "2";
+  const a = ownImage({ prompt: "a" });
+  assert.equal(ownImageBusy(), false);
+  await a;
 });

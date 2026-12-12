@@ -68,6 +68,7 @@ export const GROUPS = [
     { key: "OWN_IMAGE_MODEL", label: "Model name on your server", placeholder: "e.g. flux.1-schnell" },
     { key: "OWN_IMAGE_SIZE", label: "Picture size", type: "select", options: [["", "1024 × 1024"], ["768x768", "768 × 768 (faster)"], ["512x512", "512 × 512 (fastest)"], ["1024x768", "1024 × 768 landscape"], ["768x1024", "768 × 1024 portrait"]] },
     { key: "OWN_IMAGE_STEPS", label: "Steps (FLUX schnell: 4; SDXL: 25)", placeholder: "4", check: (v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 60) || "Enter 1 to 60." },
+    { key: "OWN_IMAGE_PARALLEL", label: "Pictures drawn at the same time (an old laptop: 1)", placeholder: "1", check: (v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 8) || "Enter 1 to 8." },
     { key: "OWN_IMAGE_TIMEOUT_S", label: "Time limit per picture (seconds)", placeholder: "180", check: (v) => !v || (Number(v) >= 20 && Number(v) <= 600) || "Enter 20 to 600." },
     { key: "OWN_VIDEOS", label: "Use the own server for short AI videos (still limited by Administration → AI video allowances)", type: "select", options: [["", "Off"], ["1", "On"]] },
     { key: "OWN_VIDEO_URL", label: "Video address (full)", placeholder: "LocalAI: https://gpu.example.com/video", check: ownUrlProblem },

@@ -23,8 +23,14 @@ export function ownImageSettings() {
     steps: Math.max(1, Math.min(60, Number(env("OWN_IMAGE_STEPS")) || 4)),
     timeoutMs: Math.max(20, Math.min(600, Number(env("OWN_IMAGE_TIMEOUT_S")) || 180)) * 1000,
     usd: Math.max(0, Number(env("OWN_IMAGE_USD")) || 0),
+    parallel: Math.max(1, Math.min(8, Number(env("OWN_IMAGE_PARALLEL")) || 1)),
   };
 }
+
+// v2.68.1 a small server (an old laptop) draws one picture at a time: while it is busy, Image Studio uses the paid
+// fallback if there is one, or asks the person to try again in a minute.
+let drawing = 0;
+export const ownImageBusy = () => drawing >= ownImageSettings().parallel;
 
 export const ownImagesEnabled = () => { const s = ownImageSettings(); return s.on && !!s.url; };
 export const ownImageModel = () => { const s = ownImageSettings(); return `own:${s.model || s.kind}`; };
@@ -70,7 +76,12 @@ async function call(s, path, body, fetcher) {
  * One picture from the own server: returns a data: URL. `image` ({ dataUrl }) turns it into an edit of that picture.
  * LocalAI may answer with a link instead of the picture itself; a link on the same server is fetched.
  */
-export async function ownImage({ prompt, image = null }, fetcher = fetch) {
+export async function ownImage(args, fetcher = fetch) {
+  drawing++;
+  try { return await drawOwn(args, fetcher); } finally { drawing--; }
+}
+
+async function drawOwn({ prompt, image = null }, fetcher) {
   const s = ownImageSettings();
   if (!s.url) throw new Error("Add the own image server's address first.");
   const [w, hgt] = s.size.split("x").map(Number);

@@ -1,3 +1,8 @@
+## 2.68.1 — Own image server on a small machine
+
+- **New setting: Pictures drawn at the same time** (default 1). For an old laptop or any small server. While it is drawing, the next request goes to the paid backup (Google or Meta) if one is set up. Otherwise the person is asked to try again in a minute.
+- `SELF_HOSTED_AI.md` has a new section: hosting pictures on a spare Windows laptop with LocalAI (CPU), Docker Desktop and a free Cloudflare Tunnel.
+
 ## 2.68.0 — Your own AI server: pictures, short videos and Research, without paid AI services
 
 - **Administration → Keys & services → Own AI server (new):** point Simrah at an AI you host yourself on a rented GPU (or your own PC).
