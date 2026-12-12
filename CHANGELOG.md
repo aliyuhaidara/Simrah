@@ -1,3 +1,7 @@
+## 2.75.1 — Reply buttons look right again
+
+- The buttons under each reply (copy, read aloud, share, try again, Download, Edit) had lost their styling in 2.73 and showed as plain boxes. They are back to the soft round look.
+
 ## 2.75.0 — The Haidar IT Solutions badge on every template and preview card
 
 - **Every Simrah template now carries the "A product of Haidar IT Solutions" badge:**

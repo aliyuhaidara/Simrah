@@ -398,7 +398,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         h("button", { type: "button", "aria-label": "Copy message", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy")),
         h("button", { type: "button", "aria-label": "Edit and send again", title: "Edit", onclick: () => editMsg(m) }, icon("pencil"))) : null);
     const isLast = idx === lastIndex();
-    const tools = h("div", { class: "ch-pk" },
+    const tools = h("div", { class: "ch-tools" },
       m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(m.content.replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Share", title: "Share or send to my email", onclick: () => shareSheet(m) }, icon("share")) : null,

@@ -51,6 +51,13 @@ test("every link preview card is new (v2750) and on disk", () => {
   assert.match(readFileSync("src/seo.js", "utf8"), /v2750\.jpg/);
 });
 
+test("the reply toolbar (copy, read aloud, share, Download, Edit) keeps its own styled class, not the tool picker's", () => {
+  const view = readFileSync("public/js/views/chat.js", "utf8"), css = readFileSync("public/css/chat.css", "utf8");
+  assert.match(view, /const tools = h\("div", \{ class: "ch-tools" \}/);
+  assert.match(css, /\.ch-tools button \{[^}]*border: 0/);
+  assert.match(css, /\.ch-tools button\.lbl/);
+});
+
 test("version 2.75.0", () => {
   assert.ok(JSON.parse(readFileSync("package.json", "utf8")).version >= "2.75.0");
 });
