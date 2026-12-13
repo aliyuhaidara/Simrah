@@ -1,3 +1,6 @@
+## 2.78.6
+- **"Other" in Write now offers the rest of the paper.** Tapping Other lists one-tap sections: for a thesis, Title page and front pages, Theoretical framework, Recommendations, Limitations, Declarations, References and Appendices; for an article, Keywords, Highlights, Limitations, Acknowledgements, References and Appendices. Sections already in the paper are left out, and you can still type your own title.
+
 ## 2.78.5
 - The "Analyse your data" card on the Simrah tab now has the same arrow as the Chat card.
 
