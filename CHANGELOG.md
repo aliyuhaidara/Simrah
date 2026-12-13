@@ -1,3 +1,12 @@
+## Unreleased — Simrah AI & agents: one simpler place to set up the AI
+
+- **Administration → Simrah is now "Simrah AI & agents"**, one page with six tabs (Overview, Personality, Engine, Agent, Features, Voice) instead of one long scroll. The open tab is kept in the address (`/admin/simrah?tab=engine`), and old links to the page's sections still land on the right tab.
+- **Overview** shows at a glance whether the AI is working (provider, the models in use, paused or not, requests and failures today, the last problem), a "Test the AI now" button, and a setup checklist: each step says whether it is done and goes straight to where it is done.
+- **Engine:** model names can be picked from the models your key can use, and "Check and save" tries every model before saving, so a typo no longer stops lessons for everyone. If a model doesn't answer you see why and choose whether to save anyway. The quick, Quick Solve and research models and the other options are folded under "More models and options", and "Back to the server's settings" empties every box in one tap.
+- **Agent:** Simrah Work, Unrestricted chat and Pocket Simrah switches for everyone, and three ready-made settings for the Work agent (Careful, Balanced, Powerful) instead of six numbers. Your own numbers are still under "Set the numbers yourself". People, plugins and the offline models stay on the Simrah Work page, linked from the tab.
+- **Features:** your own features and the on/off switches for each part of the app together, with a search box and an on/off filter.
+- New: `POST /api/admin/simrah/engine/check` tries model names without saving them. `GET /api/admin/simrah` now also returns `status` and `agent`.
+
 ## 2.64.7 — More Nigerian languages, and "pending" sandbox tests count
 
 - **Simrah Next now covers 13 languages:** English, Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw and Nupe. All of them work for voice chat (heard on the server), "Answer in", the Talk sheet, WhatsApp voice notes and the suggestion chips.

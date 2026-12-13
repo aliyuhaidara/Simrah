@@ -13,7 +13,7 @@ const LINKS = [
   ["chat", "Simrah Chat rules", "Costs, memory, limits", "/admin/chat"],
   ["user", "People", "Accounts and plans", "/admin/learners"],
   ["sliders", "App settings", "Features and look", "/admin/settings"],
-  ["sparkle", "Simrah", "Her voice and engine", "/admin/simrah"],
+  ["sparkle", "Simrah AI & agents", "Status, engine, agent and voice", "/admin/simrah"],
   ["bell", "Support", "Requests waiting", "/admin/support"],
 ];
 const hidden = () => { try { return localStorage.getItem(HIDE) === "1"; } catch { return false; } };

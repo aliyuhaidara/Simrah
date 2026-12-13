@@ -525,6 +525,38 @@ export async function diagnoseAi() {
   return out;
 }
 
+/**
+ * v2.65 Check model names before they are saved (Administration → Simrah AI → Engine): lists the models the key can
+ * use and sends a one-word request to each name given, so a typo is caught before it stops lessons for everyone.
+ * Nothing is saved and the live engine is not touched. `models` is { role: name }; empty names are skipped.
+ */
+export async function checkModels(models = {}) {
+  const out = { enabled: aiEnabled(), provider: config.ai.provider || null, available: null, listError: "", tests: [] };
+  if (!out.enabled) return out;
+  const listed = await listModels();
+  out.available = listed.ids;
+  out.listError = listed.error;
+  const byModel = new Map();
+  for (const [role, raw] of Object.entries(models)) {
+    const model = String(raw || "").trim();
+    if (!model) continue;
+    if (!byModel.has(model)) byModel.set(model, []);
+    byModel.get(model).push(role);
+  }
+  for (const [model, roles] of [...byModel].slice(0, 6)) {
+    const started = Date.now();
+    try {
+      const { text } = await completeFull({ system: "Reply with the single word OK.", messages: [{ role: "user", content: "Say OK." }], maxTokens: 2000, purpose: "test", model, test: true });
+      out.tests.push({ model, roles, ok: true, ms: Date.now() - started, reply: String(text).slice(0, 40) });
+    } catch (error) {
+      const known = out.available && !out.available.includes(model);
+      out.tests.push({ model, roles, ok: false, ms: Date.now() - started, error: known ? `This key can't use "${model}".` : String(error.message || error).slice(0, 300) });
+    }
+  }
+  out.ok = out.tests.every((t) => t.ok);
+  return out;
+}
+
 /** Parses JSON from a model reply, tolerating code fences or surrounding prose. */
 export function parseJsonReply(text) {
   const cleaned = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");

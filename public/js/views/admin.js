@@ -261,7 +261,7 @@ export async function admin({ main, setTitle, query }) {
     h("h2", { class: "page-title" }, "Administration"), fabBack,
     adminHub(
       linkCard("/admin/signin", "lock", "Sign-in & security", "Google and Microsoft sign-in (client ID and secret), the organisation sign-in page, and who can create accounts."),
-      linkCard("/admin/simrah", "sparkle", state.config.assistantName, `How ${state.config.assistantName} sounds and her house rules, features you add yourself, which parts are on, and the AI engine behind her.`),
+      linkCard("/admin/simrah", "sparkle", `${state.config.assistantName} AI & agents`, `One place for the AI: is it working, a setup checklist, her personality, the engine (models tried before saving), the Work agent with ready-made settings, features and voice.`),
       linkCard("/admin/builds", "refresh", "What the AI is building", "Live course builds, school courses, upgrades and past questions. Select any to pause, resume, run first or cancel.", (d.jobs || []).filter((j) => ["running", "queued", "paused"].includes(j.status)).length || null),
       linkCard("/admin/research", "flask", "Research", "The Academic research environment: choose its own AI provider (OpenRouter) and model, switch it and Autopilot on or off, set daily limits, see usage, and read or remove any research project."),
       linkCard("/admin/dev", "code", "Developer", "Updates and rollback, server log, SQL console with saved and emailed reports, speed of every route, the app's blueprint, jobs, view as and sign in as a learner."),

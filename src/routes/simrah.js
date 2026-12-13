@@ -1,4 +1,7 @@
 import { freshly } from "../aiCache.js";
+import { db } from "../db.js";
+import { aiPaused, checkModels, missingModelList } from "../engine/ai.js";
+import { WORK_PRESETS, workPolicy, workPresetOf } from "../work/policy.js";
 import { aiEnabled, config } from "../config.js";
 import { FEATURES, featureOn, getFeatures } from "../control.js";
 import { HttpError, readJson } from "../http.js";
@@ -22,6 +25,7 @@ import { APP_LANGS, DEFAULT_STYLE, ELEVEN_WIDE, PROVIDERS, activeVoice, arabicCl
  *   GET    /api/admin/simrah                    Simrah's character, engine, added features and switches
  *   PUT    /api/admin/simrah/character          { tone, length, emojis, mirrorLanguage, rules, greeting }
  *   PUT    /api/admin/simrah/engine             { model, fastModel, solveModel, reasoningEffort, concurrency, webSearch }
+ *   POST   /api/admin/simrah/engine/check       v2.65 { model, fastModel, solveModel, researchModel } → each name tried, nothing saved
  *   POST   /api/admin/simrah/features           a new added feature (a helper Simrah runs from the admin's brief)
  *   PUT    /api/admin/simrah/features/:id       change it (or { on } to switch it)
  *   DELETE /api/admin/simrah/features/:id
@@ -95,7 +99,24 @@ export function registerSimrah(router, { requireUser, requireAdmin, adminLog, as
     custom: getCustomHelpers(), areas: [...AREAS.map((a) => ({ id: a.id, name: a.name })), { id: "more", name: "More from Simrah" }], groups: GROUPS, icons: CUSTOM_ICONS,
     voice: { ...voiceState(), hear: hearState() },
     features: getFeatures(), featureInfo: Object.fromEntries(Object.entries(FEATURES).map(([k, v]) => [k, { label: v.label, note: v.note }])),
+    status: aiStatus(), agent: agentState(),
   });
+  /** v2.65 the Overview tab: is the AI working, on what, and how today went. */
+  const aiStatus = () => {
+    const since = new Date().toISOString().slice(0, 10);
+    const today = db.get("SELECT COUNT(*) AS calls, COALESCE(SUM(1-ok),0) AS failures FROM ai_usage WHERE created_at>=? AND purpose<>'test'", since) || { calls: 0, failures: 0 };
+    const last = db.get("SELECT error, created_at FROM ai_usage WHERE ok=0 AND purpose<>'test' ORDER BY id DESC LIMIT 1");
+    return {
+      enabled: aiEnabled(), provider: config.ai.provider || null, paused: aiPaused() || null, missing: missingModelList(),
+      models: { model: config.ai.model || "", fastModel: config.ai.fastModel || "", solveModel: config.ai.solveModel || "", researchModel: config.ai.researchModel || "" },
+      today: { calls: today.calls || 0, failures: today.failures || 0 }, lastError: last ? { error: String(last.error || "").slice(0, 200), at: last.created_at } : null,
+    };
+  };
+  /** v2.65 the Agent tab: Simrah Work's switches, its settings and the ready-made presets. */
+  const agentState = () => {
+    const f = getFeatures(), policy = workPolicy();
+    return { everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi }, policy, preset: workPresetOf(policy), presets: WORK_PRESETS };
+  };
   router.get("/api/admin/simrah", (ctx) => { requireAdmin(ctx); return simrahState(); });
   router.put("/api/admin/simrah/character", async (ctx) => {
     const admin = requireAdmin(ctx);
@@ -110,6 +131,15 @@ export function registerSimrah(router, { requireUser, requireAdmin, adminLog, as
     const e = await wrap(() => saveEngine(b));
     adminLog(admin, "simrah-engine", "", [e.model, e.fastModel, e.solveModel, e.reasoningEffort].filter(Boolean).join(" · ") || "server settings");
     return simrahState();
+  });
+  router.post("/api/admin/simrah/engine/check", async (ctx) => {
+    requireAdmin(ctx);
+    const b = await readJson(ctx.req);
+    const pick = (k) => (typeof b[k] === "string" ? b[k].trim().slice(0, 120) : "");
+    // An empty box means "the server's setting", so that is what gets tried for it.
+    const def = engineDefaults();
+    const models = { main: pick("model") || def.model, fast: pick("fastModel"), solve: pick("solveModel"), research: pick("researchModel") };
+    return checkModels(models);
   });
   router.post("/api/admin/simrah/features", async (ctx) => {
     const admin = requireAdmin(ctx);

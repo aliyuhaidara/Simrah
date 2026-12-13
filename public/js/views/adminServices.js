@@ -77,8 +77,8 @@ export async function adminServices({ main, setTitle }) {
       } catch (e) { result.textContent = e.message; result.className = "notice error small"; } finally { test.disabled = false; }
     });
 
-    const extra = g.id === "ai" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "The three models are the same settings as Administration → ", h("a", { href: "/admin/simrah", "data-link": "" }, "Simrah"), " → AI engine. Choosing Off here only removes a provider set on this page; to stop the AI altogether use the AI switch in the ", h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), ".")
-      : g.id === "voice" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Choose the speech service and the voice in ", h("a", { href: "/admin/simrah", "data-link": "" }, "Administration → Simrah → Voice"), ".")
+    const extra = g.id === "ai" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "The three models are the same settings as Administration → ", h("a", { href: "/admin/simrah?tab=engine", "data-link": "" }, "Simrah AI & agents"), " → Engine. Choosing Off here only removes a provider set on this page; to stop the AI altogether use the AI switch in the ", h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), ".")
+      : g.id === "voice" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Choose the speech service and the voice in ", h("a", { href: "/admin/simrah?tab=voice", "data-link": "" }, "Administration → Simrah AI & agents → Voice"), ".")
       : g.id === "paystack" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Plans and prices, and whether learners pay, are in ", h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), ".") : null;
 
     return h("div", { class: "card stack" },
