@@ -1,3 +1,6 @@
+## 2.78.4
+- **Paper takes Analyse's place on the phone bar.** The bar is Plan, Library, Write, Paper, Simrah again (six slots). Analyse now lives under the Simrah tab as an "Analyse your data" card, and the Simrah icon stays highlighted while you are on Analyse.
+
 ## 2.78.3
 - **Whole paper on the phone bar.** Inside a research project the bottom bar now has a "Paper" icon (between Write and Analyse) that opens the whole-paper writer, and it is highlighted while you are on that tab instead of "Plan".
 

@@ -361,12 +361,12 @@
 .bw.rw .rw-projnav { display: none; }
 @media (max-width: 999px) {
   .bw.rw.rw-inproject nav.rw-nav { display: none !important; }
-  .bw.rw.rw-inproject nav.rw-projnav { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .bw.rw.rw-inproject nav.rw-projnav { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .bw.rw.rw-inproject .rs-seg { display: none !important; }
   .bw.rw .rw-projnav .rw-home-btn { color: #ffd76a; }
   .bw.rw .rw-projnav .rw-home-btn::after { content: ""; position: absolute; right: -1px; top: 18%; bottom: 18%; width: 1px; background: #ffffff26; }
   .bw.rw .rw-projnav a { position: relative; }
-  .bw.rw .rw-projnav a span { font-size: 10px; }
+  .bw.rw .rw-projnav a span { font-size: 10.5px; }
 }
 /* v2.29 template mode */
 .bw .bs-modes.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
