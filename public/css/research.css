@@ -498,3 +498,10 @@ details.wr-grp > summary { list-style: none; cursor: pointer; display: grid !imp
 .wr-t { all: unset; cursor: pointer; flex: 1; display: grid; gap: 1px; min-width: 0; } .wr-t b { font-size: 14px; overflow-wrap: anywhere; } .wr-t small { color: var(--muted, #64748b); font-size: 12px; }
 .wr-read section { margin-bottom: 22px; } .wr-read h2 { font-size: 1.15rem; }
 .wr-review { margin-top: 14px; padding: 12px; border-radius: 12px; background: rgba(245,158,11,.1); }
+/* v2.77.1 the writer card in Administration → Research, on a phone too */
+.wr-seg { display: grid; gap: 6px; } .wr-seg button { all: unset; box-sizing: border-box; cursor: pointer; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line, rgba(127,127,127,.3)); font-weight: 600; font-size: 14px; text-align: left; }
+.wr-seg button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wr-adm-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; } .wr-adm-row .wr-f { flex: 1 1 160px; min-width: 0; } .wr-adm-row .input { width: 100%; box-sizing: border-box; }
+.wr-adm-h { margin: 10px 0 0; }
+.wr-person { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .wr-person span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.wr-chk + .wr-chk { margin-top: 2px; }

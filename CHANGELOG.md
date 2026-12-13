@@ -1,3 +1,7 @@
+## 2.78.1 — The writer card in Administration → Research on a phone
+
+- The who-can-use-it choices are now proper full-width buttons, the limits fit on one screen, and granted people are listed cleanly.
+
 ## 2.78.0 — Monnify bills replace VTpass
 
 - **Monnify Bills Payment** is now the bill provider for airtime, data, electricity, cable TV and JAMB and WAEC PINs in the chat. Administration → Simrah Next has a Provider choice (Monnify or VTpass), keeps the keys encrypted, and "Check my Monnify keys" confirms Monnify accepts them and lists what the account offers (it buys nothing).
