@@ -5,6 +5,7 @@ import { featureOn, signupMode } from "./control.js";
 import { cleanPhone, missingGender, missingPathProfile, missingPhone, missingProfile } from "./engine/profile.js";
 import { organizationAdminForUser, organizationForUser } from "./organizationAccess.js";
 import { db, now } from "./db.js";
+import { myAccess } from "./adminAccess.js";
 import { HttpError, cookie, isHttps, parseCookies } from "./http.js";
 import { alertAdmins, notifyAdmin, whoFacts } from "./notify/alerts.js";
 import { creditWalletTx, SEAT_PRICE_NGN } from "./usageWallet.js";
@@ -98,6 +99,12 @@ export function currentUser(req) {
 const knownCount = (u) => { try { return Object.values(JSON.parse(u.knowme || "{}")?.answers || {}).filter((a) => a?.a).length; } catch { return 0; } };
 export function publicUser(u) {
   if (!u) return u;
+  const out = publicUserBase(u);
+  // v2.65 an administrator's access (super, full or chosen areas), so Administration shows only what they can open.
+  if (u.role === "admin" && out) { try { out.adminAccess = myAccess(u); } catch { /* settings not ready */ } }
+  return out;
+}
+function publicUserBase(u) {
   const profile = (() => { try { return JSON.parse(u.profile || "{}") || {}; } catch { return {}; } })();
   // v1.11: the key details still missing (empty for administrators, or when Required profile details is off).
   // v1.23: male or female is asked of everyone (administrators too), even with Required profile details switched off.

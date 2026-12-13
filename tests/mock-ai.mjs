@@ -90,6 +90,7 @@ const sources = [{ uri: "https://icanig.org/students/pathfinder", title: "icanig
 
 /** Decides what the "model" says from the words of the request. */
 export function reply(text) {
+  if (/WRITER-CITE-TEST/.test(text) && /Write exactly these sections/.test(text)) return { text: "## 1.1 Background to the study\n\nAs shown [S1] and [S7], learning improves [S1, S9]." }; // v2.77 a reply with citations that are not in the library
   // v2.59 Simrah Work: several tasks in one request, a single task that calls a tool, and the answer after the tool ran
   if (/doing a piece of work for the person/.test(text)) {
     if (/You will get several separate tasks/.test(text)) return { json: { answers: [...text.matchAll(/<task id="(t\d+)">/g)].map((m) => ({ id: m[1], answer: `Mock answer for ${m[1]}.` })) } };
@@ -183,7 +184,7 @@ export function startMockAi(port = 0, { fail = () => false } = {}) {
     req.on("end", () => {
       calls.push({ url: req.url, body });
       res.setHeader("content-type", "application/json");
-      if (fail(wordsOf(body), req.url)) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
+      if (fail(wordsOf(body))) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
       // v2.41 streamed answers, in each provider's own event shape.
       if (/"stream":\s*true|streamGenerateContent/.test(body + req.url)) {
         const r = reply(wordsOf(body)), text = r.json ? JSON.stringify(r.json) : r.text, pieces = text.match(/[\s\S]{1,12}/g) || [""];

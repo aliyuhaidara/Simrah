@@ -5,7 +5,7 @@ import { h, icon, modal, toast } from "../ui.js";
 
 const ICONS = { ai: "sparkle", google: "image", voice: "speaker", paystack: "card", mail: "mail", whatsapp: "chat", other: "sliders" };
 const SOURCE = { app: ["Set here", "good"], server: ["Server's setting", ""], none: ["Not set", "warn"] };
-const TESTS = new Set(["ai", "business-ai", "google", "voice", "paystack", "mail", "whatsapp"]);
+const TESTS = new Set(["ai", "own-ai", "business-ai", "google", "voice", "paystack", "mail", "whatsapp"]);
 
 export async function adminServices({ main, setTitle }) {
   setTitle("Keys & services", "/admin/dev");
@@ -74,11 +74,12 @@ export async function adminServices({ main, setTitle }) {
         const r = await api.post("/api/admin/services/test", { group: g.id });
         result.textContent = r.ok ? `✓ ${r.message}` : r.message;
         result.className = r.ok ? "small" : "notice error small";
+        if (r.image && /^data:image\/(png|jpeg|webp);base64,/.test(r.image)) result.append(h("img", { src: r.image, alt: "Test picture from your own image server", style: { display: "block", width: "160px", height: "160px", objectFit: "cover", borderRadius: "12px", marginTop: "8px" } }));
       } catch (e) { result.textContent = e.message; result.className = "notice error small"; } finally { test.disabled = false; }
     });
 
-    const extra = g.id === "ai" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "The three models are the same settings as Administration → ", h("a", { href: "/admin/simrah?tab=engine", "data-link": "" }, "Simrah AI & agents"), " → Engine. Choosing Off here only removes a provider set on this page; to stop the AI altogether use the AI switch in the ", h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), ".")
-      : g.id === "voice" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Choose the speech service and the voice in ", h("a", { href: "/admin/simrah?tab=voice", "data-link": "" }, "Administration → Simrah AI & agents → Voice"), ".")
+    const extra = g.id === "ai" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "The three models are the same settings as Administration → ", h("a", { href: "/admin/simrah", "data-link": "" }, "Simrah"), " → AI engine. Choosing Off here only removes a provider set on this page; to stop the AI altogether use the AI switch in the ", h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), ".")
+      : g.id === "voice" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Choose the speech service and the voice in ", h("a", { href: "/admin/simrah", "data-link": "" }, "Administration → Simrah → Voice"), ".")
       : g.id === "paystack" ? h("p", { class: "tiny muted", style: { margin: 0 } }, "Plans and prices, and whether learners pay, are in ", h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), ".") : null;
 
     return h("div", { class: "card stack" },

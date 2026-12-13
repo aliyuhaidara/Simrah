@@ -18,7 +18,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const slugify = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "course";
 const brand = () => config.appName || "Simrah";
 const LOGO = "/brand/portrait-circle-512.png";
-const CARD = "/brand/og-simrah-best-1200x630-v2452.jpg";
+const CARD = "/brand/og-simrah-best-1200x630-v2750.jpg";
 
 /** Search settings an administrator can change (verification codes, social profiles). */
 export function seoSettings() {

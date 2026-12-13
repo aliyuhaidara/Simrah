@@ -25,21 +25,6 @@ export function saveWorkPolicy(input = {}) {
   return p;
 }
 
-/**
- * v2.65 Ready-made settings for the Work agent, so an administrator picks one instead of tuning six numbers.
- * "balanced" is the shipped default. Anything else the administrator types by hand shows as "custom".
- */
-export const WORK_PRESETS = {
-  careful: { label: "Careful", note: "Fewer, smaller jobs and a tight daily cap. Lowest AI spend.", policy: { maxTasks: 4, maxParallel: 1, agentRounds: 1, dailyAiCalls: 30, batchAi: true, freeFirst: true } },
-  balanced: { label: "Balanced", note: "The recommended setting: several jobs at once, free sources first.", policy: { maxTasks: WORK_DEFAULTS.maxTasks, maxParallel: WORK_DEFAULTS.maxParallel, agentRounds: WORK_DEFAULTS.agentRounds, dailyAiCalls: WORK_DEFAULTS.dailyAiCalls, batchAi: true, freeFirst: true } },
-  powerful: { label: "Powerful", note: "Big jobs, more running at once and a high daily cap. Can cost much more.", policy: { maxTasks: 20, maxParallel: 6, agentRounds: 5, dailyAiCalls: 400, batchAi: true, freeFirst: true } },
-};
-/** Which preset the saved settings match, or "custom". */
-export function workPresetOf(p = workPolicy()) {
-  for (const [id, x] of Object.entries(WORK_PRESETS)) if (Object.entries(x.policy).every(([k, v]) => p[k] === v)) return id;
-  return "custom";
-}
-
 let manager = null;
 /** The plugin manager (one per process): files under DATA_DIR/work-plugins, the list in the settings table. */
 export function pluginManager() {

@@ -1,11 +1,274 @@
-## 2.65.0 — Simrah AI & agents: one simpler place to set up the AI
+## 2.80.2
+- A Research or Business tool Simrah imitates in plain chat now follows that environment's tier and rules from AI & agent control (before, it used the General ones).
 
-- **Administration → Simrah is now "Simrah AI & agents"**, one page with six tabs (Overview, Personality, Engine, Agent, Features, Voice) instead of one long scroll. The open tab is kept in the address (`/admin/simrah?tab=engine`), and old links to the page's sections still land on the right tab.
-- **Overview** shows at a glance whether the AI is working (provider, the models in use, paused or not, requests and failures today, the last problem), a "Test the AI now" button, and a setup checklist: each step says whether it is done and goes straight to where it is done.
-- **Engine:** model names can be picked from the models your key can use, and "Check and save" tries every model before saving, so a typo no longer stops lessons for everyone. If a model doesn't answer you see why and choose whether to save anyway. The quick, Quick Solve and research models and the other options are folded under "More models and options", and "Back to the server's settings" empties every box in one tap.
-- **Agent:** Simrah Work, Unrestricted chat and Pocket Simrah switches for everyone, and three ready-made settings for the Work agent (Careful, Balanced, Powerful) instead of six numbers. Your own numbers are still under "Set the numbers yourself". People, plugins and the offline models stay on the Simrah Work page, linked from the tab.
-- **Features:** your own features and the on/off switches for each part of the app together, with a search box and an on/off filter.
-- New: `POST /api/admin/simrah/engine/check` tries model names without saving them. `GET /api/admin/simrah` now also returns `status` and `agent`.
+## 2.80.1
+- Research agent cost cuts (see 2.80.0 notes): 4 tool rounds with a loop guard, short tool list, shorter memory of older answers.
+
+## 2.80.0 — AI and agent control for administrators
+- **New admin page: AI & agent control** (Simrah → Agent). Administrators now decide how the AI and the Research agent behave.
+- **Agent tiers.** Lite, Standard (how Simrah has always worked), Enhanced and Premium, each editable: tool rounds for the Research agent (so the most AI calls per message), earlier messages remembered, longest answer, thinking depth, which model, web search, and which agent tools it may use.
+- **Each environment answers its own way.** For General, Study, Research and Business: the tier everyone there gets, tone, answer length, format, a fixed reply language, and your own rules the AI always follows. In Research the agent can be switched off so chat answers in words only.
+- **A higher agent for chosen people.** Search a person, give them a tier (for ever or until a date) and their own extra instructions. Their tier applies in every environment and falls back to the environment default when the date passes.
+- **Preview.** Pick an environment and a person to see the tier that applies, the most AI calls a message can cost, and the exact lines added to the AI's instructions.
+- **The Research agent now costs less by default** (Standard tier, all editable): at most 4 tool rounds instead of 6 (and it stops early if it asks for the same tools twice); only the tools a message can need are described to the AI instead of all 19 every time; and it remembers the last 12 messages instead of 20, with older answers shortened (the latest two stay whole).
+- Changes apply from the next message and are written to the admin audit log.
+
+## 2.79.1
+- **Clear layout stays cleared.** After "Clear layout for this paper" the paper no longer picked up your last layout again; new papers still start from it.
+- **Header and footer alignment buttons are always shown,** so you can pick the side before typing the text.
+
+## 2.79.0 — Paper layout: institution logo, headers, footers, watermark
+- **Upload your institution's logo and Simrah places it for you.** Paper preview now has "Set up layout" (also in the Export sheet). Upload a PNG or JPG once; it is resized in the browser and placed on the title page at the position and size you choose (left, centre or right; small, medium or large), above the institution and department names, with the title, question and author below.
+- **Headers, footers, page numbers.** A header text (left, centre or right), an optional small logo in the header, a footer text, and page numbers placed left, centre or right. Title page can be left clear (the default), as in a thesis.
+- **Watermark.** Text (DRAFT, CONFIDENTIAL, anything up to 40 characters) or your logo, light or medium, behind the text on every page.
+- **A live two-page preview** (title page and a body page) follows every change in the sheet and stays pinned at the top on a phone. The Paper preview shows the same logo, header, footer and watermark.
+- **Real Word output.** The .docx has a proper title page, header and footer parts, a different first page (no header or footer on the title page), a PAGE field, and Word's own watermark shapes (text or washed-out picture), so it can still be edited in Word under Design > Watermark and Insert > Header. Checked by rendering the file in LibreOffice.
+- **PDF output.** The header, footer and page numbers are printed as page margin boxes (so they repeat on every page and stay clear of the text); the title page has none. In the print dialog turn on "Background graphics" so the header logo prints.
+- **Remembered.** The layout is saved per paper and also becomes the starting point for your next paper, so the logo and header are ready each time. "Clear layout" removes it from one paper. It is deleted with the paper. A paper with no layout exports exactly as before.
+- Safety: logos must be PNG or JPG data under about 260 KB after resizing; the header and footer words never become markup in the HTML or the PDF stylesheet.
+- Tests: `tests/v279layout.test.mjs`.
+
+## 2.78.10
+- **Export sheet on phones.** The "Send to mail" block no longer sits between the download options: all the downloads (Word, PDF, Markdown, BibTeX, RIS) come first, then Send to mail with the format list and a full-width Send button, with proper spacing.
+
+## 2.78.9
+- **Paper order fixed.** Paper preview and exports put Appendices before Declarations and References. The order is now Declarations, References, then Appendices, as in a Nigerian thesis and a journal article.
+
+## 2.78.8
+- Whole paper: the References row no longer shows a tick with "0 words" when the library is empty (it says "Nothing to list yet. Add papers to your library."), and the library note reads "Your library is empty." or "Only 1 paper is in the library." instead of "Only 0 papers".
+
+## 2.78.7 — Paper cleaner review
+- **Applying the clean-up no longer deletes empty sections.** Sections you had added but not written yet (References, Appendices, Declarations...) were counted as "empty headings" and removed by "Apply to my sections". They are now left alone, kept in paper order, left out of the preview and exports only, and no longer trigger the cleaner card.
+- **A longer copy is no longer lost.** When Simrah and you had two copies of a section and the second was much longer, the cleaner could drop all of it as "repeated". It now judges by how much of the new copy is already there.
+- **Figure and table captions survive.** `[Figure 1: …]`, `[Table 2 …]` and bracketed citations such as `[Smith, 2020]` were removed as placeholders.
+- **Questionnaire items survive.** Lines such as "Your age?" or "Your gender: Male ( ) Female ( )" are no longer taken for notes to the researcher, and a real "Next steps" heading in a conclusion is kept (only "next steps for you" style notes go).
+- Tests: `tests/v2786cleaner.test.mjs`.
+
+## 2.78.6
+- **"Other" in Write now offers the rest of the paper.** Tapping Other lists one-tap sections: for a thesis, Title page and front pages, Theoretical framework, Recommendations, Limitations, Declarations, References and Appendices; for an article, Keywords, Highlights, Limitations, Acknowledgements, References and Appendices. Sections already in the paper are left out, and you can still type your own title.
+
+## 2.78.5
+- The "Analyse your data" card on the Simrah tab now has the same arrow as the Chat card.
+
+## 2.78.4
+- **Paper takes Analyse's place on the phone bar.** The bar is Plan, Library, Write, Paper, Simrah again (six slots). Analyse now lives under the Simrah tab as an "Analyse your data" card, and the Simrah icon stays highlighted while you are on Analyse.
+
+## 2.78.3
+- **Whole paper on the phone bar.** Inside a research project the bottom bar now has a "Paper" icon (between Write and Analyse) that opens the whole-paper writer, and it is highlighted while you are on that tab instead of "Plan".
+
+## 2.78.2 — Whole-paper tab on a phone
+
+- When you open a written part, its buttons (Edit, Rewrite this part, Send to Write, Copy) now sit above the text, so a long chapter no longer pushes them off the screen.
+
+## 2.78.1 — The writer card in Administration → Research on a phone
+
+- The who-can-use-it choices are now proper full-width buttons, the limits fit on one screen, and granted people are listed cleanly.
+
+## 2.78.0 — Monnify bills replace VTpass
+
+- **Monnify Bills Payment** is now the bill provider for airtime, data, electricity, cable TV and JAMB and WAEC PINs in the chat. Administration → Simrah Next has a Provider choice (Monnify or VTpass), keeps the keys encrypted, and "Check my Monnify keys" confirms Monnify accepts them and lists what the account offers (it buys nothing).
+- Installs that already have VTpass keys stay on VTpass until you switch. VTpass remains available.
+- Billers and products are found by name at run time, because Monnify's codes differ by account. A purchase is never retried by Simrah: an unclear answer is asked again by reference, so nobody served is flagged for refund.
+- Not verified against Monnify's live service (their docs site could not be read from the build environment): the JSON field names for vend (`productCode`, `customerId`, `vendAmount`, `vendReference`, `validationReference`) and requery (`reference`), and amounts in naira. Run the key check and one small sandbox purchase of each kind before going live. Cable-TV "renew" is not offered with Monnify; people choose a bouquet.
+
+## 2.77.0 — Write my whole thesis or article gets its own page; journal-article mode; Write sections for Nigeria and abroad
+
+- **A page of its own.** Projects have a new "Whole paper" tab. The written thesis or article lives there, apart from Write, so a run never replaces your sections or the paper preview. "Send to Write" copies chapters across only when you press it (a chapter with the same title is replaced, nothing else is touched).
+- **One engine, not two.** "Run the whole pipeline" and "Write my whole thesis" are merged. It plans the study (aim, objectives, questions, hypotheses), finds real papers and adds them to your library (optionally Nigerian and African studies, a web search that is confirmed against the literature database so no reference is invented), groups the studies into themes, writes each chapter in small batches from the matching passages of your library, writes the abstract last, fills the front pages, can add an examiner's read of every chapter, and finally checks every citation (unknown ones are removed, uncited library papers are listed).
+- **You set the engine.** Layout (Nigerian Chapters 1 to 5, international, journal article, review article, short communication), level, length and depth, language, your own objectives and notes, where evidence comes from, how many papers to add, how many works to cite, results mode (no data yet: a shell with placeholders; your own findings: only those numbers; or a real experiment), which steps run, and quality. A cost estimate is shown first.
+- **Resumable.** Stop, pause (when the day's allowance runs out) or interrupt, then resume where it stopped. Rewrite one chapter with an instruction. Your own edits are kept when the rest is written again. Download Word, PDF, Markdown, BibTeX or RIS, or email the Word file.
+- **Administration → Research** has a card for it: on for everyone, only for people you grant (search and grant by name or email), or off; ceilings for new papers and depth; switches for the web option and the experiment. The older "Write my whole thesis" and autopilot switches still count.
+- **Journal articles and publications.** A project that is a journal article or other publication now has its own stage names, tools, section buttons ("Add all article sections") and a Whole-article layout (IMRaD, with a word limit). New tools: turn a thesis into journal articles, reporting-guideline checklist (CONSORT, STROBE, PRISMA and others), check a journal is genuine (indexing, fees, predatory signs, AJOL and Nigerian context), and a submission readiness check.
+- **Write sections.** Front pages (title page, declaration, certification, dedication, acknowledgements, contents and lists), Declarations, References and Appendices now have places in order; Recommendations and contribution to knowledge are their own place; "Chapter Five: Summary, Conclusion and Recommendations" is no longer mistaken for a discussion. Both the Nigerian five-chapter layout and the international one are recognised.
+- Deleting a source also renumbers the citations in the written paper.
+
+## 2.76.0 — Simrah Work follows the workspace rule
+
+- **Work now keeps the Business tools for people with Business access.** Accounts set up for another workspace, without a paid Business plan, no longer get these from Work:
+  - the invoice, payroll, cash-flow, stock, sales and expense workbooks;
+  - the break-even and ROI calculators.
+
+  Those tasks go to the ordinary AI step instead, as in Simrah Chat. The same applies to the tools the AI may call on its own while working, and the Work status list marks them as locked. Everything else in Work stays open to everyone: calculators, units, dates, GPA, loans and savings, Word and Excel conversion, text tools, and the school and everyday workbooks (budget, gradebook, attendance, timetable, task tracker). Administrators and unlimited accounts are not held back.
+- Plugins are not tied to a workspace, so they are not affected.
+
+## 2.75.1 — Reply buttons look right again
+
+- The buttons under each reply (copy, read aloud, share, try again, Download, Edit) had lost their styling in 2.73 and showed as plain boxes. They are back to the soft round look.
+
+## 2.75.0 — The Haidar IT Solutions badge on every template and preview card
+
+- **Every Simrah template now carries the "A product of Haidar IT Solutions" badge:**
+  - **PDF:** on the cover under *Prepared for …*, like a seal, and small in the middle of every later page's foot.
+  - **Word:** on the cover under *Prepared for …*, and the footer reads *Simrah · Page n · A product of Haidar IT Solutions*.
+  - **PowerPoint:** in the corner of the title and section slides, and small at the end of every other slide's foot.
+  - **Usage, cost & activity reports:** at the top right of every PDF page, and on the Word report's cover.
+  - *No template* still gives plain files.
+- **Every link preview card has the badge:** main, best tools, Research, Business and the Skill passport. The Skill passport card is also redrawn without the old S symbol. The cards have new image addresses (`v2750`) so WhatsApp and others fetch the new pictures.
+- The badge and the document portrait are saved for offline use, so templates keep them without a connection.
+
+## 2.74.0 — Tools stay in their workspace; Alibaba Cloud (Qwen) AI provider
+
+- **Tools now stay in their own workspace.** Everyone keeps the tools of the workspace their account is set up for:
+  - school and university learners: Learning;
+  - researchers: Research;
+  - the self-employed: Business.
+
+  The everyday, career and Deen tools stay open to all. Research and Business tools outside your own workspace need a **paid** plan for them; a free trial counts only in its own workspace. Administrators and unlimited accounts can use everything. This applies to:
+  - *Use a tool* in chat: locked groups show a lock and a "Research plan" or "Business plan" tag. Tapping one explains what's needed, and the server refuses it too.
+  - The chat's own tool picking: paper search, invoices and sales sheets.
+  - A Research or Business chat workspace sent from another kind of account: it is answered as general chat.
+  - The trader's book in Simrah Next (sales, expenses, who owes).
+- **New AI provider: Alibaba Cloud Model Studio (Qwen).** Choose it in Keys & services, under *Provider → Alibaba Cloud Model Studio (Qwen)*, with a Model Studio API key and a model such as `qwen-plus`, `qwen-flash` or `qwen-max`.
+  - Streaming chat, JSON answers and pictures (with vision models) work.
+  - It uses the international address by default. The address box switches to the China or US region.
+  - Qwen3's thinking is off for everyday answers to save cost, and on for Quick Solve or when *Reasoning effort* is set.
+  - List prices for the main Qwen models are built in.
+
+## 2.73.0 — The Simrah template with her portrait; reports with photos; "Use a tool" in chat
+
+- **The S symbol is retired.** Simrah's mark is now just the word **Simrah** and her portrait in a gold ring:
+  - the app mark and lockup;
+  - every link preview card (main, best tools, Research, Business), with new `?v=2730` image addresses so WhatsApp picks them up.
+- **Link preview cards now show every top Research tool:** Full thesis writer, Experiments on data, Discover real papers, Gap Finder, Literature review, Methods & sampling, Statistics lab, Full proposal, Examiner critique, Plagiarism check, Natural voice, Every citation style, Viva & defence prep, Slides & poster, and Arabic plus 9 more languages.
+- **A new Simrah template for Word, PDF and PowerPoint.** The Simrah template now has:
+  - **PDF:** a soft teal cover with her portrait, the word *Simrah*, a short gold rule, the title in a serif and *Prepared for {name} · date*. Teal headings have a gold accent and tables have a navy header with striped rows. Later pages carry a slim header with a small portrait, and every page has a *Simrah · n / N* foot.
+  - **Word:** the same cover with her real portrait as a picture, serif title, gold rule and a *Simrah · Page n* footer. Both chat answers and Simrah Docs files use it.
+  - **PowerPoint:** the title slide has her portrait, *Simrah* and a gold rule; section slides are navy; every other slide has a quiet foot with a small portrait, *Simrah* and the slide number.
+  - *No template* still gives plain files.
+- **Usage, cost & activity reports in the Simrah template** (Administration → Usage & cost):
+  - **Simrah report** for everyone: totals, top tasks, and a table of people with their profile pictures;
+  - **Their report** for one person:
+    - their photo, account, plan and dates;
+    - cost, AI-task, token and active-day tiles;
+    - chat questions, practice and accuracy, flashcard reviews and XP;
+    - cost (or tasks) per day, and the hours they use Simrah;
+    - where the cost went by part of the app;
+    - every task, and their most recent activity.
+  - Each report is a PDF, or a Word file with the same figures as tables.
+- **"Use a tool" in Simrah Chat:** pick from 30 tools under + → *Use a tool*. Groups:
+  - Learning: Lesson Tutor, Exam Practice, Flashcards, Essay Marker, Maths Solver, Language Teacher;
+  - Research: Thesis Writer, Literature Review, Gap Finder, Methods & Sampling, Statistics Lab, Proposal Writer, Examiner Critique, Viva & Defence, Citation Styles, Natural Voice, Slides & Poster;
+  - Business: Invoice & Receipt, Cashbook, Marketing Copy, Business Plan, Customer Replies, Pricing Advisor;
+  - Career: CV Writer, Interview Coach;
+  - Everyday: Letters, Translator, Summariser, Kitchen;
+  - Deen: Deen Study Companion.
+
+  Simrah doesn't send you to the tool: she *becomes* it, answering exactly as that tool would, in its format, until you tap ✕ on the *Simrah is acting as…* bar.
+- **Premium design pass:**
+  - serif page titles with a gold accent;
+  - deeper navy-to-teal buttons;
+  - cards that lift when tappable;
+  - gold focus rings;
+  - refined tables, sheets, toasts and scrollbars;
+  - a readable sub-line on the dark report header.
+
+## 2.72.0 — New link preview cards; Simrah Next becomes a daily habit
+
+- **New Research and Business link preview cards:** a cleaner design under the app's current name, **Simrah**. Each card shows:
+  - four of its best features, each with its own icon;
+  - a sample result: *Chapter 4 · Results* for Research, *Today's sales* for Business;
+  - a *Start free* button.
+  - WhatsApp keeps old previews for a while. Add something to the end of a link (for example `?s=2`) to see the new card straight away.
+- **Simrah Next: a Today card** at the top of a new chat:
+  - how many days in a row you've used Simrah;
+  - the word of the day;
+  - today's sales;
+  - your next reminder.
+  Tap any of them to open it in the chat.
+- **A word a day in Hausa, Yoruba, Igbo or Pidgin:** it follows your answer language, otherwise Hausa. Tap one of three meanings to answer, and Simrah counts the words you've learned.
+- **The + menu now answers in the chat:**
+  - *My book* shows today, this week and what you're owed in one card, with buttons.
+  - *Routines* lists your reminders, each with a **Stop** button.
+  - *A word a day* opens the quiz.
+- **Reminders such as "remind me every day at 7am to read"** now become Simrah routines, sent on time by notification and WhatsApp, when Routines is on. Before, they became a calendar file.
+- **Admin → Simrah Next** has two new switches: *Today card and streak* and *A word a day*.
+
+## 2.71.0 — Administration merges, and the chat style chip fix
+
+- **Fix: the chat's style chip ("Natural") showed as a plain grey button on computers.** The phone kept an old copy of the chat's styles, and the offline copy of a styles file was never checked after an update. Both are fixed; this update brings the new look in.
+- **IJMB in the first-time setup:** choosing *Secondary school* now asks JSS, SS or **IJMB** (A-Level after SS 3). IJMB opens the IJMB section straight away.
+- **Plans & prices (new admin group):** every price in one place, in three tabs:
+  - *Learner plans*: charging, Paystack, and each plan's price and allowances. A button opens which apps and daily AI calls each plan includes.
+  - *Business*: business prices, subscriptions, Outcome Passes and ledger corrections.
+  - *Research*: free trials and Research plans.
+  - App → *Settings & plans* is now just *Settings*.
+- **People:** open a person in Users to see their **Allowance**, **Pathway** and **Uploads** as tabs. You can change their allowance there.
+- **People → Requests (new):** one list of everything people are waiting on, oldest first:
+  - requests for more allowance (give or decline here);
+  - Reset & Rise access requests and call-backs;
+  - open support messages.
+- **Retired from the Admin home:**
+  - The Invitations panel. *Create an invitation* now appears under App settings → Features when sign-up is set to *With an invitation*.
+  - *Clear earlier provider records*.
+  - The link-card chooser. The card you chose stays in use.
+
+## 2.70.0 — Research and Business sign-up links with their own preview cards; one chat for Research
+
+- **New links:** `/research/join`, `/research/login`, `/business/join` and `/business/login`.
+  - Each has its own sign-in page: Research in purple ("Ask. Write. Defend."), Business in amber ("Sell. Track. Grow."), with matching words.
+  - Each has its own link preview card on WhatsApp, Facebook, X and Telegram.
+  - An account made from a Research link starts as a researcher (straight into Research setup). One made from a Business link starts as a business owner.
+  - Signed-in people who open the link go straight to Research or Business.
+  - Find both links, with Copy and Share buttons, in **Admin → Research** and **Admin → Business** (*Sign-up links*).
+- **Projects no longer have their own chat.** The project's *Tools* tab has every tool and a **Chat with Simrah about this project** button. It opens the Research chat already working in that project (it reads and writes its sections and library). There is one chat for Research, with Deep work and Quick task.
+- **Research → Tools** now starts with **Write my whole thesis**. It also hides any tool the administrator switched off.
+
+## 2.69.0 — New chat tray, a whole thesis with real experiments, research in Arabic, research tool switches
+
+- **Chat redesign (phone and computer):** *How Simrah answers* now sits in the message box: a chip next to **+** with four styles (Natural, Short, Detailed, Formal) and **Reply in** (English, Arabic, French, Hausa, Yorùbá, Igbo, Fulfulde, Kanuri, Pidgin, Kiswahili, Urdu). Arabic and Urdu answers read right to left. It works in Chat, Business and Research. The setting was removed from Chat settings, which now link to the chip.
+- **Research chat has its own words and a mode switch:** *Deep work* (the research agent with sources, methods and chapters) or *Quick task* (rewording, formatting and short explanations on the cheaper everyday model). In the cost report it is logged as *Research: quick tasks*. The box says "Pose a research question" or "Ask for a quick task".
+- **The "How are you feeling today?" check-in is gone from the chat.** The suggestion now says "Translate a message", not just Hausa.
+- **Write my whole thesis (Research → project → Plan):** one run does all of this:
+  - Finds real papers for the library (OpenAlex).
+  - Runs an experiment on your own CSV, a link to a CSV, or a free public dataset (diabetes, iris, penguins, Titanic, wine quality, California housing, tips, auto MPG). It compares five models against a baseline with 5-fold cross-validation and a held-out test set, plus permutation importance. It runs on your own server; no Python is needed.
+  - Writes Chapters 1–5. Chapter 4 is written only from the computed numbers and tables.
+  - Adds Appendices A–D: the dataset, every result, a Python/scikit-learn script that repeats the experiment, and the settings.
+  - Writing it again replaces those chapters, never your other sections.
+- **Research in Arabic (or French, Hausa, Yorùbá, Igbo, Fulfulde, Kiswahili, Urdu, Portuguese):**
+  - Research setup has a new *Write my research in* choice.
+  - Every chapter, heading and table is written in that language, with standard Arabic academic terms; references stay as published.
+  - The editor and the Word export read right to left for Arabic and Urdu.
+- **Admin → Research → Research tools (new):** switch any research tool on or off, including Write my whole thesis, Gap Finder, critique, natural voice, similarity check, quick tasks and every AI tool. Researchers no longer see a tool that is off; the server refuses it and Simrah won't run it from the chat. Administrators keep every tool.
+
+## 2.68.1 — Own image server on a small machine
+
+- **New setting: Pictures drawn at the same time** (default 1). For an old laptop or any small server. While it is drawing, the next request goes to the paid backup (Google or Meta) if one is set up. Otherwise the person is asked to try again in a minute.
+- `SELF_HOSTED_AI.md` has a new section: hosting pictures on a spare Windows laptop with LocalAI (CPU), Docker Desktop and a free Cloudflare Tunnel.
+
+## 2.68.0 — Your own AI server: pictures, short videos and Research, without paid AI services
+
+- **Administration → Keys & services → Own AI server (new):** point Simrah at an AI you host yourself on a rented GPU (or your own PC).
+  - **Pictures:** Image Studio draws with your server first. It understands LocalAI and other OpenAI-compatible servers (FLUX.1 schnell, Stable Diffusion) and Stable Diffusion WebUI Forge / AUTOMATIC1111. Settings are the address, key, model, size, steps and time limit.
+  - **Fallback:** if your server is off and Google or Meta pictures are set up, they answer instead.
+  - **Test:** shows a real test picture from your server.
+  - **No paid AI needed:** Image Studio now works with no paid AI at all.
+- **Short videos from your own server:** for example Wan 2.2 on a 24 GB GPU, through LocalAI's `/video` or a ComfyUI bridge. They stay limited by the existing AI video allowances (per person and per day), and only one clip is made at a time on your server.
+- **Research on your own reasoning model:** Research AI accepts your own OpenAI-compatible server (for example gpt-oss-120b on vLLM). Compare it with the Research quality test.
+- **Costs:** pictures from your server appear in Usage & cost as provider **own**, at the per-picture estimate you enter (your GPU rent ÷ pictures; 0 counts as free).
+- **Guide:** `SELF_HOSTED_AI.md` covers which open projects to use, what GPU to rent and what it costs, and step-by-step setup on RunPod.
+
+## 2.67.0 — Research quality test: does the research model meet research standard?
+
+- **Administration → Research → Quality test (new):** one button asks the research model 19 fixed research tasks, the same way Simrah Research asks it, and scores every answer automatically out of 100. **Sampling & statistics** (Cochran, Yamane, finite population correction, degrees of freedom, effect size, variance explained, hypothesis decisions, a borderline p-value, Cronbach's alpha, odds ratios) have one correct answer each. **Methods & structure** (a full study design, Chapter One, a Chapter Four evaluation) and **critical appraisal** (an abstract with six planted flaws) are scored against what a supervisor expects. **References & honesty**: every reference the model gives is looked up on Crossref, and a made-up DOI, or a real DOI for a different paper, scores zero; the model must also refuse to summarise an invented paper and know a famous retraction. **Arabic**: the answer must be in academic Arabic.
+- Each test shows the score, a verdict (meets research standard; usable with supervision; below standard), a score per area and every answer with why it scored as it did. Type another model's name to test it and compare. Tests run one at a time in the background; their AI calls appear in Usage & cost as the research quality test.
+
+## 2.66.0 — Administration: related screens become one screen with tabs
+
+- **Monitor** (Now, Health, AI live, Usage & cost, Who uses what, AI building, Activity log), **People** (Users, Support, Messages, Allowances, Pathways, Uploads, Community, Reset & Rise, Business), **Simrah** (Voice & rules, Chat, Knowledge, Simrah Next, Work, Features), **App** (Settings & plans, Sign-in, Home screen, Customise, Phone apps) and **Developer** (Developer, Code & files, Server settings, Keys & services, Integrations, Admin access) each open as one screen with a tab bar that stays at the top and scrolls sideways on a phone.
+- Nothing moved address: old links and bookmarks open the right tab. The tabs show only what each administrator can open.
+- The old separate Library pages (school subjects, university courses, laws, shared courses, build ahead, Islamic books) now go to their place in the Library.
+
+## 2.65.0 — Usage & cost per person, and admin access levels
+
+- **Administration → Usage & cost reports (new):** what each person did with the AI and what it cost, for any dates (today, 7 or 30 days, this or last month, 90 days or your own). Totals, the tasks that cost most, and one card per person: tap it for cost per day, each task, the models used and the 50 most recent calls (failed ones with their error). Filter by name or by kind of account. **Spreadsheet (CSV)** gives one row per person and task. Business AI calls are included. Calls to a model with no known price are counted as ₦0 and flagged.
+- **Administration → Admin access (new, super admin only):** make each administrator a **super admin**, a **full admin** (everything except Developer & keys) or limit them to **chosen areas** (Monitor & reports, People & support, Content & learning, My Deen, Simrah & chat, Research, Business, App settings & money). The server checks it on every admin request, so a hidden page can't be reached by its address either. **Installing this changes nothing:** every administrator stays a super admin until a super admin first saves a change on Admin access; from then on the limits apply. `SUPER_ADMIN_EMAILS` can fix super admins from the hosting panel. There is always at least one super admin.
+- Once access is set, **full admins no longer open Developer, Code & files, Server settings, Keys & services or Integrations.** Only super admins do.
+- The Administration home and the floating Administration button show only what each administrator can open. Administrators with chosen areas get a simple home with just their areas. On phones the admin search stays at the top while scrolling, and wide tables scroll sideways.
+- `ADMIN_AUDIT.md` lists the admin screens that overlap and the proposed merges.
+
+## 2.64.8 — Warns when old copies of the app are left running
+
+- **Administration → Command centre → System health** has a new **Copies of the app** line. Some hosts (LiteSpeed's `lsnode`) leave the old copy running after a restart, and every copy uses the account's process slots (ten old copies used 90 of 125). If another copy of Simrah is running under the same account, the line turns amber, lists the process numbers and gives the one command that stops them; the next visit starts a single fresh copy.
 
 ## 2.64.7 — More Nigerian languages, and "pending" sandbox tests count
 

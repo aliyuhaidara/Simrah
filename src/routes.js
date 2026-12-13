@@ -2329,6 +2329,8 @@ import { registerMarking } from "./routes/marking.js";
 registerMarking(router, { requireUser, assertBudget });
 import { registerConnect } from "./routes/connect.js";
 registerConnect(router, { requireUser, requireAdmin, adminLog });
+import { registerReports } from "./routes/reports.js";
+registerReports(router, { requireAdmin, adminLog }); // v2.65 usage and cost reports, admin access
 import { configureWhatsApp } from "./whatsapp.js";
 configureWhatsApp({ assertBudget });
 import { registerCommunity } from "./routes/community.js";
@@ -2390,6 +2392,7 @@ import { registerNext } from "./routes/next.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
+import { registerAgentAdmin } from "./agentSettings.js";
 import { registerResearch } from "./routes/research.js";
 import { registerWork } from "./routes/work.js";
 import { registerPocket } from "./routes/pocket.js";
@@ -2431,4 +2434,5 @@ registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, as
 registerTrainingPrograms(router, { requireUser, requireAdmin, adminLog });
 registerResearch(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.18 academic research
 registerResearchAdmin(router, { requireAdmin, adminLog });
+registerAgentAdmin(router, { requireAdmin, adminLog }); // v2.80 the agent and AI answers, in the administrator's hands
 registerLessonReport(router, { requireAdmin }); // institution and employer learning programmes

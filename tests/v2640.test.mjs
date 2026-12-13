@@ -138,7 +138,10 @@ test("Simrah Next is off for everyone until an administrator makes it live; admi
   r = await admin.call("PUT", "/api/admin/next", { live: true, on: { family: false } });
   assert.equal(r.data.live, true);
   r = await user.call("GET", "/api/next");
-  assert.equal(r.data.on.business, true);
+  assert.equal(r.data.on.business, undefined); // v2.74 the trader's book is a Business tool: not for a learner's account
+  assert.ok(r.data.on.routines);
+  db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ role: "self-employed" }), user.id);
+  assert.equal((await user.call("GET", "/api/next")).data.on.business, true); // a business account has it
   assert.equal(r.data.on.family, undefined); // held back on its own switch
   const m2 = (await user.call("GET", "/manifest.webmanifest")).data;
   assert.ok(m2.shortcuts.some((s) => /talk=1/.test(s.url)));

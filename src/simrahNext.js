@@ -12,8 +12,9 @@
 //     app's existing reminder tick: no extra timer or process);
 //   • family accounts: one person makes a family, others join with a code, and a family pass covers everyone;
 //   • day and week passes in naira (Paystack), on top of the normal monthly plans;
-//   • bills inside the chat: airtime, data and electricity (VTpass) paid with Paystack, and bank transfers
+//   • bills inside the chat: airtime, data and electricity (Monnify, or VTpass) paid with Paystack, and bank transfers
 //     (Paystack Transfers), each only after the person has paid and the amount is confirmed.
+import { monnifyBills, checkMonnify } from "./monnifyBills.js";
 import { NG_LANGS, NG_LANG_BY } from "./nigerianLanguages.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { config } from "./config.js";
@@ -22,6 +23,7 @@ import { HttpError } from "./http.js";
 import { getSetting, getUsdNgn, putSetting } from "./settings.js";
 import { seal, unseal } from "./secretBox.js";
 import { describeDays } from "../public/js/next/parse.js";
+import { canUseEnv } from "./envAccess.js";
 
 /* ------------------------------------------------------------------ the switches */
 
@@ -56,6 +58,8 @@ export const NEXT_FEATURES = {
   oneScreen: { group: "screen", label: "One chat screen with everything", note: "A + menu in the chat with every tool in one place: Snap, Talk, Pay, My book, Routines, Family, Memory, Personal admin." },
   shareIn: { group: "screen", label: "Share to Simrah from any app", note: "Share text, links, photos and files from any app into the chat (the installed app appears in the phone's share sheet)." },
   shortcuts: { group: "screen", label: "Home-screen shortcuts and quick ask", note: "Long-press the app icon for Ask, Talk, Snap and My book; a quick-ask page that opens straight to the keyboard (the closest an installed web app gets to a widget or lock-screen button)." },
+  today: { group: "grow", label: "Today card and streak", note: "At the top of a new chat: how many days in a row they've used Simrah, today's sales, the next reminder and the word of the day. It brings people back each day, with no AI cost." },
+  dailyWord: { group: "talk", label: "A word a day in Nigerian languages", note: "One everyday word in Hausa, Yoruba, Igbo or Pidgin (their answer language, else Hausa) with a one-tap quiz. Words learned are counted." },
   viral: { group: "grow", label: "Share cards and Ask Simrah links", note: "Share any answer as a picture card or an \"Ask Simrah\" link that opens the same question for a friend, and invite friends to Simrah." },
 };
 export const NEXT_KEYS = Object.keys(NEXT_FEATURES);
@@ -92,6 +96,7 @@ const paystackOk = () => !!config.paystack?.secretKey;
 export function nextOn(k, user) {
   if (!NEXT_FEATURES[k] || !ready(k)) return false;
   if (user?.role === "admin") return true;
+  if (k === "business" && user && !canUseEnv(user, "business")) return false; // v2.74 the trader's book is a Business tool
   return nextLive() && featureSwitch(k);
 }
 /** What the phone is told: { live, preview, on: {feature: true…} }. */
@@ -108,7 +113,7 @@ export function nextAdmin() {
     live: s.live, groups: NEXT_GROUPS,
     features: NEXT_KEYS.map((k) => ({ key: k, ...NEXT_FEATURES[k], on: s.on[k] !== false, ready: ready(k) })),
     local: s.local, passes: s.passes, fees: s.fees, familySize: s.familySize, wellbeingHour: s.wellbeingHour,
-    vend: { mode: s.vend.mode, provider: "VTpass", apiKeySet: !!s.vend.apiKey, publicKeySet: !!s.vend.publicKey, secretKeySet: !!s.vend.secretKey, ready: vendReady() },
+    vend: { mode: s.vend.mode, provider: vendProvider(), providerName: vendProvider() === "vtpass" ? "VTpass" : "Monnify", apiKeySet: !!s.vend.apiKey, publicKeySet: !!s.vend.publicKey, secretKeySet: !!s.vend.secretKey, ready: vendReady() },
     paystack: paystackOk(), whatsapp: !!(config.whatsapp?.token && config.whatsapp?.phoneId),
     stats: stats(),
   };
@@ -139,6 +144,7 @@ export function saveNextAdmin(b = {}) {
   if (Number(b.wellbeingHour) >= 6 && Number(b.wellbeingHour) <= 22) s.wellbeingHour = Math.round(Number(b.wellbeingHour));
   if (b.vend && typeof b.vend === "object") {
     if (["sandbox", "live"].includes(b.vend.mode)) s.vend.mode = b.vend.mode;
+    if (["monnify", "vtpass"].includes(b.vend.provider)) s.vend.provider = b.vend.provider;
     for (const k of ["apiKey", "publicKey", "secretKey"]) {
       if (b.vend[k] === "") delete s.vend[k];
       else if (typeof b.vend[k] === "string" && b.vend[k].trim()) s.vend[k] = seal(config.dataDir, b.vend[k].trim().slice(0, 200));
@@ -474,15 +480,20 @@ export function familyLeave(user, memberId = "") {
 
 function vendKeys() {
   const v = nextSettings().vend, open = (x) => { try { return x ? unseal(config.dataDir, x) : ""; } catch { return ""; } };
-  return { mode: v.mode, apiKey: open(v.apiKey), publicKey: open(v.publicKey), secretKey: open(v.secretKey) };
+  // an install that already has VTpass keys keeps VTpass until the administrator switches
+  return { provider: v.provider === "vtpass" || v.provider === "monnify" ? v.provider : v.publicKey ? "vtpass" : "monnify", mode: v.mode, apiKey: open(v.apiKey), publicKey: open(v.publicKey), secretKey: open(v.secretKey) };
 }
-export const vendReady = () => { const k = vendKeys(); return !!(k.apiKey && k.secretKey && k.publicKey); };
+export const vendProvider = () => vendKeys().provider;
+export const vendReady = () => { const k = vendKeys(); return !!(k.apiKey && k.secretKey && (k.provider === "monnify" || k.publicKey)); };
 const vtBase = () => (vendKeys().mode === "live" ? "https://vtpass.com/api" : "https://sandbox.vtpass.com/api");
 let vtFetch = (url, opts) => fetch(url, opts);
 export const setVendFetch = (fn) => { vtFetch = fn; }; // tests
+let monnifyVt = null;
 async function vt(method, path, body) {
   const k = vendKeys();
   if (!vendReady()) throw new HttpError(503, "Bill payments aren't set up yet.");
+  // v2.78 Monnify is the default provider; VTpass stays as an option. Monnify's adapter answers in the same shapes.
+  if (k.provider === "monnify") { monnifyVt ||= monnifyBills({ keys: vendKeys, fetcher: (u, o) => vtFetch(u, o) }); return monnifyVt(method, path, body || {}); }
   const headers = method === "GET" ? { "api-key": k.apiKey, "public-key": k.publicKey } : { "api-key": k.apiKey, "secret-key": k.secretKey, "content-type": "application/json" };
   let res, data;
   try { res = await vtFetch(vtBase() + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) }); data = await res.json().catch(() => null); }
@@ -543,6 +554,7 @@ async function vtPay(body, wait = 3000) {
   return r;
 }
 export async function sandboxTest(id) {
+  if (vendKeys().provider !== "vtpass") throw new HttpError(409, "These sandbox tests are for VTpass's access form. With Monnify, use \"Check my keys\" and try a small purchase in sandbox mode.");
   if (vendKeys().mode !== "sandbox") throw new HttpError(409, "Switch the VTpass mode to Sandbox first: these tests must never use real money.");
   if (!vendReady()) throw new HttpError(409, "Save your VTpass sandbox keys first.");
   const svc = SANDBOX_SERVICES.find((x) => x.id === id); if (!svc) throw new HttpError(400, "Unknown service.");
@@ -576,6 +588,7 @@ export async function sandboxTest(id) {
 
 /** v2.64.4 Tells the admin which VTpass key is wrong (never returns a key). */
 export async function checkVendKeys() {
+  if (vendKeys().provider === "monnify") return checkMonnify({ keys: vendKeys, fetcher: (u, o) => vtFetch(u, o) });
   const k = vendKeys(), out = { mode: k.mode, base: vtBase(), lengths: { apiKey: k.apiKey.length, publicKey: k.publicKey.length, secretKey: k.secretKey.length }, checks: [] };
   const hint = { apiKey: k.apiKey.startsWith("PK_") ? "looks like a public key (PK_…)" : k.apiKey.startsWith("SK_") ? "looks like a secret key (SK_…)" : "", publicKey: k.publicKey && !k.publicKey.startsWith("PK_") ? "should start with PK_" : "", secretKey: k.secretKey && !k.secretKey.startsWith("SK_") ? "should start with SK_" : "" };
   out.hints = Object.fromEntries(Object.entries(hint).filter(([, v]) => v));

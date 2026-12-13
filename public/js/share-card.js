@@ -108,7 +108,7 @@ async function frame(kicker) {
   glow(W - 80, 60, 520, "rgba(22,201,194,.35)");
   glow(60, H - 40, 520, "rgba(237,171,114,.20)");
 
-  const [mark, face] = await Promise.all([loadImage("/brand/mark.svg?v=3"), loadImage("/brand/companion-256.jpg?v=6")]);
+  const [mark, face] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6")]);
   if (mark) ctx.drawImage(mark, 64, 60, 92, 92);
   ctx.fillStyle = "#cfe9f2"; ctx.font = `600 26px ${FONT}`; ctx.textBaseline = "alphabetic";
   ctx.fillText("", 176, 98);

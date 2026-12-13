@@ -13,7 +13,7 @@ const LABELS = {
 const valueText = (value) => Array.isArray(value) ? value.join(", ") : String(value ?? "");
 const choiceRows = (profile = {}) => Object.entries(LABELS).filter(([key]) => profile[key] !== undefined && profile[key] !== "" && !(Array.isArray(profile[key]) && !profile[key].length))
   .map(([key, label]) => [label, key === "role" ? (ROLE_LABELS[profile[key]] || profile[key]) : valueText(profile[key])]);
-const choiceCards = (profile) => {
+export const choiceCards = (profile) => {
   const rows = choiceRows(profile);
   return rows.length ? h("div", { class: "grid two admin-choice-grid" }, rows.map(([label, value]) => h("div", { class: "card flat" }, h("small", { class: "muted" }, label), h("b", null, value))))
     : h("p", { class: "small muted" }, "No study profile choices have been saved yet.");

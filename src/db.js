@@ -151,6 +151,12 @@ function migrate(c) {
     CREATE TABLE IF NOT EXISTS research_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
     CREATE INDEX IF NOT EXISTS research_log_project ON research_log(project_id);
+    CREATE TABLE IF NOT EXISTS research_manuscript (
+      project_id TEXT NOT NULL, key TEXT NOT NULL, grp TEXT NOT NULL DEFAULT 'body', ord INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'todo', data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (project_id, key));
+    CREATE TABLE IF NOT EXISTS research_layout (
+      project_id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS research_trials (
       user_id TEXT PRIMARY KEY, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS research_subs (
