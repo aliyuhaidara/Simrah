@@ -74,7 +74,8 @@ export function registerLayout(router, { requireUser, requireResearcher }) {
   });
   router.delete("/api/research/projects/:id/layout", (ctx) => {
     const { proj } = own(ctx);
-    db.run("DELETE FROM research_layout WHERE project_id=?", proj.id);
+    // An explicit empty layout, so this paper does not fall back to the person's last one; new papers still start from it.
+    db.run("INSERT INTO research_layout (project_id, data, updated_at) VALUES (?,?,?) ON CONFLICT(project_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at", proj.id, JSON.stringify({ ...EMPTY_LAYOUT }), now());
     return { ok: true };
   });
 }

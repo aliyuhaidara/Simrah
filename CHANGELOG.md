@@ -1,3 +1,7 @@
+## 2.79.1
+- **Clear layout stays cleared.** After "Clear layout for this paper" the paper no longer picked up your last layout again; new papers still start from it.
+- **Header and footer alignment buttons are always shown,** so you can pick the side before typing the text.
+
 ## 2.79.0 — Paper layout: institution logo, headers, footers, watermark
 - **Upload your institution's logo and Simrah places it for you.** Paper preview now has "Set up layout" (also in the Export sheet). Upload a PNG or JPG once; it is resized in the browser and placed on the title page at the position and size you choose (left, centre or right; small, medium or large), above the institution and department names, with the title, question and author below.
 - **Headers, footers, page numbers.** A header text (left, centre or right), an optional small logo in the header, a footer text, and page numbers placed left, centre or right. Title page can be left clear (the default), as in a thesis.

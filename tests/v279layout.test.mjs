@@ -74,7 +74,11 @@ test("the layout is saved per paper, remembered as the next paper's start, and r
   assert.equal((await other.call("GET", `/api/research/projects/${a}/layout`)).status, 404, "another person cannot read it");
   assert.equal((await other.call("PUT", `/api/research/projects/${a}/layout`, { institution: "x" })).status, 404);
   assert.equal((await u.call("DELETE", `/api/research/projects/${a}/layout`)).status, 200);
-  assert.equal((await u.call("GET", `/api/research/projects/${a}/layout`)).data.layout.institution, "Bayero University, Kano", "falls back to the person's last layout once the paper's own is cleared");
+  const cleared = (await u.call("GET", `/api/research/projects/${a}/layout`)).data;
+  assert.equal(cleared.layout.institution, "", "a cleared paper stays clear");
+  assert.equal(cleared.inherited, false);
+  const c = await mk("Third paper");
+  assert.equal((await u.call("GET", `/api/research/projects/${c}/layout`)).data.layout.institution, "Bayero University, Kano", "a new paper still starts from the last layout");
   await u.call("DELETE", `/api/research/projects/${b}`);
   assert.equal(db.get("SELECT COUNT(*) n FROM research_layout WHERE project_id=?", b).n, 0, "deleted with the paper");
 });
