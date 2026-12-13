@@ -60,7 +60,7 @@ export function writerPage(proj, { reload } = {}) {
       const editB = acts.children[0];
       const saveB = h("button", { class: "btn", type: "button", hidden: true, onclick: async () => { try { await api.put(`${base}/section/${key}`, { body: ta.value }); row.body = ta.value; ms = null; toast("Saved. Your edit is kept when the rest is written again."); close(); poll(); } catch (e) { toast(e.message); } } }, "Save my edit");
       ta.hidden = true;
-      return h("div", { class: "stack" }, view, ta, saveB, row.auto === "refs" ? null : note, acts);
+      return h("div", { class: "stack" }, acts, row.auto === "refs" ? null : note, saveB, view, ta); // the buttons first: a long chapter would push them off a phone screen
     });
   }
 

@@ -1,3 +1,7 @@
+## 2.78.2 — Whole-paper tab on a phone
+
+- When you open a written part, its buttons (Edit, Rewrite this part, Send to Write, Copy) now sit above the text, so a long chapter no longer pushes them off the screen.
+
 ## 2.78.1 — The writer card in Administration → Research on a phone
 
 - The who-can-use-it choices are now proper full-width buttons, the limits fit on one screen, and granted people are listed cleanly.
