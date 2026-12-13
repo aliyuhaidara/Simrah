@@ -115,6 +115,7 @@ const routes = [
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/apps", () => import("./views/apps.js").then((m) => m.apps), { tab: "apps", any: true }],
+  ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64

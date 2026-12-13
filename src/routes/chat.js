@@ -12,6 +12,7 @@ import { featureOn } from "../control.js";
 import { aiEnabled, config } from "../config.js";
 import { getSetting, putSetting } from "../settings.js";
 import { completeFull, completeJsonFull } from "../engine/ai.js";
+import { agentFor } from "../agentSettings.js";
 import { streamFull } from "../engine/stream.js";
 import { splitReply, scrub, safeRange } from "../engine/replyClean.js";
 import { planOf } from "../plans.js";
@@ -158,7 +159,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
-    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
+    const ag = agentFor(user, b.env), tier = ag.tier; // v2.80 the administrator's tier and rules for this environment and person
+    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : tier.history || pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
     // Older answers are trimmed (the last one stays whole: follow-ups like "make it shorter" point at it).
     const msgs = unr ? raw : raw.map((m, i) => (m.role === "assistant" && i < raw.length - 2 ? { ...m, content: m.content.length > 1800 ? `${m.content.slice(0, 1800)}…` : m.content } : m));
     while (msgs.length && msgs[0].role !== "user") msgs.shift(); // providers want the conversation to open with the person
@@ -171,7 +173,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
     if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah Chat messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
     if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos is part of Plus and higher. Phone tools (compress, convert, PDF) still work on ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`, { upgrade: billingOn() });
-    const web = !!b.web && pol.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
+    const web = !!b.web && pol.web && tier.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
     const persona = personaLine(clip(b.persona, 30)); // v2.73 the tool the person picked: Simrah answers as it
@@ -189,6 +191,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const system = [
       CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, langLine, quick ? QUICK_RESEARCH : "", persona, ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
+      ag.text,
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",
       unr ? accountContext(user, plan) : "",
@@ -205,8 +208,10 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // Speed: short everyday messages think briefly; files, long questions and documents to write think harder.
     const heavy = unr || imgs.length || texts || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
     // Everyday messages on the fast model when the administrator set one ("auto"), files and documents on the main model.
-    const fast = !unr && !!config.ai.fastModel && (quick || pol.model === "fast" || (pol.model === "auto" && !heavy));
-    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
+    const fast = !unr && !!config.ai.fastModel && tier.model !== "main" && tier.model !== "smart" && (quick || tier.model === "fast" || pol.model === "fast" || (pol.model === "auto" && !heavy));
+    const smart = !unr && tier.model === "smart"; // v2.80 a tier can ask for the stronger model
+    const lenCap = ag.text.includes("Give thorough, detailed") ? 1.5 : 1;
+    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, smart, effort: tier.effort, maxTokens: unr ? 8000 : tier.maxTokens || Math.round((heavy ? 4000 : pol.brief ? 1200 : 2500) * lenCap), generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
   };
   /** After the answer: count it, keep what she should remember, and tidy the reply for the phone. */
   const finish = (user, p, text, sources = []) => {
@@ -258,7 +263,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const p = prepare(user, b); if (p.blocked) return p.blocked;
     await withPlugins(p);
     let r;
-    try { r = await completeFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, maxSources: 6, system: p.system, messages: p.messages, reasoningEffort: p.heavy ? "" : "minimal" }); }
+    try { r = await completeFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, maxSources: 6, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.heavy ? "" : "minimal" }); }
     catch { throw new HttpError(502, "Simrah couldn't answer just now. Try again in a moment."); }
     return finish(user, p, r.text, r.sources);
   });
@@ -290,7 +295,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       if (h) { hidden = true; line({ t: "s", v: "Finishing…" }); }
     };
     try {
-      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, reasoningEffort: p.heavy ? "" : "minimal", onDelta, signal: stop.signal });
+      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.heavy ? "" : "minimal", onDelta, signal: stop.signal });
       line({ t: "end", ...finish(user, p, r.text, r.sources), streamed: r.streamed });
     } catch (e) {
       line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError ? e.message : "Simrah couldn't answer just now. Try again in a moment.", partial: all.slice(0, sent) });

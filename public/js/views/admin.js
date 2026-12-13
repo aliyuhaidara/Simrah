@@ -195,7 +195,7 @@ export async function admin({ main, setTitle, query }) {
 
   // v2.37 the admin areas, grouped and searchable (the long single list was hard to scan on a phone).
   const GROUPS = [
-    ["monitor", "Monitor & reports", "Live numbers, health, usage and cost per person", ["/admin/reports", "/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/work", "/admin/ai-live"]],
+    ["monitor", "Monitor & reports", "Live numbers, health, usage and cost per person", ["/admin/reports", "/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/agent", "/admin/work", "/admin/ai-live"]],
     ["people", "People & support", "Accounts, plans, help and messages", ["/admin/learners", "/admin/requests", "/admin/business", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/recovery"]],
     ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/next", "/admin/simrah", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
     ["content", "Content & learning", "Library, courses, Deen and certificates", ["/admin/library", "/admin/library/school-papers", "/admin/training-programs", "/admin/certificates", "/admin/deen", "/admin/games", "/admin/modules"]],
@@ -249,6 +249,7 @@ export async function admin({ main, setTitle, query }) {
       linkCard("/admin/control", "chart", "Command centre", "Live numbers, system health, what needs attention, and switches for maintenance, AI, sign-ups and messages.", d.attention?.length || null),
       linkCard("/admin/occasions", "mail", "Messages & announcements", "Email or notify chosen learners, greet everyone on special days, or announce news. Send now or schedule."),
       linkCard("/admin/settings", "sliders", "App settings", `${d.billing ? "Learners pay for plans" : "Free pilot"} · Paystack, features, sign-up, announcement, nudges, company.`),
+      linkCard("/admin/agent", "sparkle", "AI & agent control", "How the AI and the Research agent answer in each environment, and a higher agent tier for chosen people."),
       linkCard("/admin/chat", "chat", "Simrah Chat & portrait", "Chat usage, rules (tone, instructions, blocked topics, web, memory, daily limit) and Simrah's header portrait."),
       linkCard("/admin/ai-live", "activity", "Live AI usage", "Watch the AI being used right now: who is using it, for which task, what each person and each task has cost, failures, and a live feed."),
       linkCard("/admin/next", "sparkle", "Simrah Next", "Voice chat in Nigerian languages, WhatsApp, local knowledge, the trader's book, routines, bills, family accounts, passes and the new chat screen. Built in, not live: one switch makes them live."),
@@ -479,6 +480,7 @@ const AREA_LINKS = [
   ["/admin/deen", "crescent", "My Deen", "Recordings, Hijri date, Zakat prices, hadith notes."],
   ["/admin/simrah", "sparkle", "Simrah", "Her voice, house rules and features."],
   ["/admin/chat", "chat", "Simrah Chat", "Chat rules, limits and portrait."],
+  ["/admin/agent", "sparkle", "AI & agent control", "Agent tiers, answers per environment, higher agent for people."],
   ["/admin/next", "sparkle", "Simrah Next", "Voice, WhatsApp, local knowledge and more."],
   ["/admin/work", "layers", "Simrah Work", "Work and unrestricted chat."],
   ["/admin/companion", "chat", "Simrah's knowledge", "Contact details and your own Q&A."],

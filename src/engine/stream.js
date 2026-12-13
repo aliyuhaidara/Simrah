@@ -48,12 +48,12 @@ export async function streamFull(opts) {
   try { return await streamFullInner(opts); } finally { live.end(); }
 }
 async function streamFullInner(opts) {
-  const { system: sys0 = "", messages = [], maxTokens = 2500, purpose = "chat", task = "", userId, fast = false, web = false, reasoningEffort = "", onDelta = () => {}, signal } = opts;
+  const { system: sys0 = "", messages = [], maxTokens = 2500, purpose = "chat", task = "", userId, fast = false, smart = false, web = false, reasoningEffort = "", onDelta = () => {}, signal } = opts;
   const provider = config.ai.provider;
   const images = messages.some((m) => !textOnly(m));
   // Not streamable here: hand over to the ordinary call and deliver the answer in one piece.
   if (web || (purpose === "research" && researchRouted()) || !STREAMABLE.has(provider) || (images && !["anthropic", "openai", "meta", "gemini", "google", "byteplus", "alibaba"].includes(provider))) {
-    const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, web, reasoningEffort, maxSources: 6 });
+    const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, web, reasoningEffort, maxSources: 6 });
     onDelta(r.text);
     return { text: r.text, sources: r.sources || [], streamed: false };
   }
@@ -63,7 +63,7 @@ async function streamFullInner(opts) {
   let system = sys0;
   try { system += characterNote(purpose); } catch { /* answer as usual */ }
   const ledger = ledgerTask(purpose, task);
-  const model = (fast && config.ai.fastModel) || config.ai.model;
+  const model = (fast && config.ai.fastModel) || (smart && config.ai.solveModel) || config.ai.model;
   const msgs = messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", parts: parts(m) }));
   const walletHoldId = reserveUsage(userId, { model, provider, system, messages: msgs, maxTokens, web: false, reasoningEffort: reasoningEffort || config.ai.reasoningEffort || "low" });
   let text = "", input = 0, cachedInput = 0, output = 0, said = false, cut = false;
@@ -142,7 +142,7 @@ async function streamFullInner(opts) {
     if (signal?.aborted) throw new AiError("Stopped.");
     // Nothing was shown yet: answer the ordinary way, in one piece (a proxy that won't stream, a network blip).
     if (!said && !/API error (401|402|403|404)\b/.test(error.message)) {
-      const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, reasoningEffort, fresh: true });
+      const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, reasoningEffort, fresh: true });
       onDelta(r.text);
       return { text: r.text, sources: r.sources || [], streamed: false };
     }

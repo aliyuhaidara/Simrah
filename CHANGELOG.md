@@ -1,3 +1,11 @@
+## 2.80.0 — AI and agent control for administrators
+- **New admin page: AI & agent control** (Simrah → Agent). Administrators now decide how the AI and the Research agent behave.
+- **Agent tiers.** Lite, Standard (how Simrah has always worked), Enhanced and Premium, each editable: tool rounds for the Research agent (so the most AI calls per message), earlier messages remembered, longest answer, thinking depth, which model, web search, and which agent tools it may use.
+- **Each environment answers its own way.** For General, Study, Research and Business: the tier everyone there gets, tone, answer length, format, a fixed reply language, and your own rules the AI always follows. In Research the agent can be switched off so chat answers in words only.
+- **A higher agent for chosen people.** Search a person, give them a tier (for ever or until a date) and their own extra instructions. Their tier applies in every environment and falls back to the environment default when the date passes.
+- **Preview.** Pick an environment and a person to see the tier that applies, the most AI calls a message can cost, and the exact lines added to the AI's instructions.
+- Changes apply from the next message and are written to the admin audit log. Nothing changes until you change it: everyone starts on Standard.
+
 ## 2.79.1
 - **Clear layout stays cleared.** After "Clear layout for this paper" the paper no longer picked up your last layout again; new papers still start from it.
 - **Header and footer alignment buttons are always shown,** so you can pick the side before typing the text.

@@ -9,6 +9,7 @@ import { completeFull, AiError } from "../engine/ai.js";
 import { scrub } from "../engine/replyClean.js";
 import { webSearchEnabled } from "../config.js";
 import { featureOn } from "../control.js";
+import { agentFor } from "../agentSettings.js";
 import { researchSettings, researchCallsLeft, registerToolCatalogue, assertToolOn, toolOn, toolsOff } from "./researchAdmin.js";
 import { requireResearchPlan, publicResearchPlans, researchAccess } from "../researchPlans.js";
 import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../paystack.js";
@@ -1154,11 +1155,15 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     };
     const msgs = [...convo];
     const finish = (text) => ({ text: scrub(text) || (actions.length ? `Done. Here is what I did:\n${actions.map((x) => `- ${x.summary}`).join("\n")}` : "Done."), actions, exports: [...exports], links, sources: sources.slice(0, 12), found: found.length });
-    const ROUNDS = 6;
+    // v2.80 the administrator's tier for this person in Research: tool rounds, answer length, thinking, model, tools allowed
+    const ag = agentFor(user, "research"), tier = ag.tier, ROUNDS = ag.agentOn ? tier.rounds : 0;
+    const useWeb = web && tier.web, effort = tier.effort === "auto" ? "high" : tier.effort, off = new Set(tier.toolsOff);
+    if (ag.text) system += `\n\n${ag.text}`;
+    if (!ag.agentOn || off.size) system += `\n\n${!ag.agentOn ? "Tools are switched off for this person: answer from what you know and the project context above, and do not call any tool." : `These tools are switched off for this person, so do not call them: ${[...off].join(", ")}.`}`;
     for (let round = 0; round <= ROUNDS; round++) {
       const last = round === ROUNDS; // v2.49 the last round is for the final reply: no more tools
       let r;
-      try { r = await completeFull({ system: last ? `${system}\n\nYou have used all your tool turns. Do not call any tool now: give the researcher your final reply from the results above.` : system, messages: msgs, maxTokens: 6000, purpose: "research", task: "chat", userId: user.id, smart: true, reasoningEffort: "high", web: web && round === 0 }); }
+      try { r = await completeFull({ system: last ? `${system}\n\nYou have used all your tool turns. Do not call any tool now: give the researcher your final reply from the results above.` : system, messages: msgs, maxTokens: tier.maxTokens || 6000, purpose: "research", task: "chat", userId: user.id, smart: tier.model !== "main" && tier.model !== "fast", fast: tier.model === "fast", reasoningEffort: effort, web: useWeb && round === 0 }); }
       catch (e) {
         // v2.49 work already done (papers added, sections written) is reported, not lost behind an error
         if (actions.length) return finish(`I did part of this, then the research model stopped answering (${e instanceof AiError ? clip(e.message, 160) : "it was unavailable"}). Here is what is done:\n${actions.map((x) => `- ${x.summary}`).join("\n")}\n\nAsk me to carry on when you're ready.`);
@@ -1172,7 +1177,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
       const results = [];
       for (const call of calls.slice(0, 6)) {
         const gate = { critique_text: "critique", natural_voice: "humanize", plagiarism_check: "plagiarism", review_paper: "gaps", find_gaps: "gaps" }[call.tool];
-        let out; try { if (gate && user.role !== "admin" && !toolOn(gate)) throw new Error("that tool is switched off by the administrator; tell the researcher"); onAction?.(TOOL_SAYS[call.tool] || "Working…"); out = await tools[call.tool](withFiles(call.args || {})); } catch (e) { out = `Failed: ${clip(e.message, 160)}`; }
+        let out; try { if (off.has(call.tool)) throw new Error("that tool is switched off for this person; tell them and do it another way if you can"); if (gate && user.role !== "admin" && !toolOn(gate)) throw new Error("that tool is switched off by the administrator; tell the researcher"); onAction?.(TOOL_SAYS[call.tool] || "Working…"); out = await tools[call.tool](withFiles(call.args || {})); } catch (e) { out = `Failed: ${clip(e.message, 160)}`; }
         results.push(`[${call.tool}]\n${out}`);
       }
       msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (not from the researcher):\n${results.join("\n\n")}\n\nContinue: use more tools if needed, or give the researcher your final reply.` });
@@ -1311,7 +1316,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const docs = (Array.isArray(files) ? files : []).filter((f) => f && String(f.text || "").trim()).slice(0, 4).map((f) => ({ name: clip(f.name, 120) || "file", text: String(f.text).slice(0, 400000) }));
     const said = clip(message, 10000) || "Hello";
     const note = docs.length ? `\n\n[Attached: ${docs.map((f, i) => `@attachment${i + 1} = "${f.name}" (${f.text.split(/\s+/).filter(Boolean).length.toLocaleString()} words)`).join("; ")}. To use a whole file in a tool, pass "@attachment1" (etc.) as its text. Opening text:]\n${docs.map((f, i) => `<attachment${i + 1} name="${f.name}">\n${f.text.slice(0, 5000)}\n</attachment${i + 1}>`).join("\n")}` : "";
-    const hist = (Array.isArray(history) ? history : []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, 6000) })).filter((m) => m.content); // v2.47 a longer memory
+    const hist = (Array.isArray(history) ? history : []).slice(-(agentFor(user, "research").tier.history || 20)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, 6000) })).filter((m) => m.content); // v2.47 a longer memory
     const convo = [...hist, { role: "user", content: said + note }];
     const lib = libraryPassages(proj.id, said, { budget: 16000 });
     const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + chatContext(proj, brief, lib) + AGENT_GUIDE + CHAT_NOTE + (extra ? `\n\nHow this person wants answers:\n${String(extra).slice(0, 600)}` : ""), web: web === true && rset.web && webSearchEnabled(), onAction, files: docs });
