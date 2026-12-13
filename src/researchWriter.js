@@ -290,7 +290,7 @@ export function registerWriter(router, d) {
           } catch (e) { if (e instanceof Pause || e instanceof Stopped) throw e; log("Web search was skipped."); }
         }
         run.report.added = added; run.report.library = lib().length;
-        if (lib().length < Math.max(8, minLib)) run.note = `Only ${lib().length} papers are in the library. Add more under Library, then rewrite the chapters that cite them.`;
+        if (lib().length < Math.max(8, minLib)) run.note = lib().length === 0 ? "Your library is empty. Add papers under Library, then rewrite the chapters that cite them." : `Only ${lib().length} paper${lib().length === 1 ? " is" : "s are"} in the library. Add more under Library, then rewrite the chapters that cite them.`;
         commit();
       }
       const libN = lib().length; run.report.library = libN;

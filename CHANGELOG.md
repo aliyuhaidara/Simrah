@@ -1,3 +1,6 @@
+## 2.78.8
+- Whole paper: the References row no longer shows a tick with "0 words" when the library is empty (it says "Nothing to list yet. Add papers to your library."), and the library note reads "Your library is empty." or "Only 1 paper is in the library." instead of "Only 0 papers".
+
 ## 2.78.7 — Paper cleaner review
 - **Applying the clean-up no longer deletes empty sections.** Sections you had added but not written yet (References, Appendices, Declarations...) were counted as "empty headings" and removed by "Apply to my sections". They are now left alone, kept in paper order, left out of the preview and exports only, and no longer trigger the cleaner card.
 - **A longer copy is no longer lost.** When Simrah and you had two copies of a section and the second was much longer, the cleaner could drop all of it as "repeated". It now judges by how much of the new copy is already there.

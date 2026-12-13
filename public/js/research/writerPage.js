@@ -197,8 +197,8 @@ export function writerPage(proj, { reload } = {}) {
       return h("div", { class: "wr-og" }, h("h3", null, grpName[g]), rs.map((r) => {
         const o = v.outline.find((x) => x.key === r.key), now = running && run.step === r.key;
         return h("div", { class: "wr-row " + (r.status === "done" ? "ok" : now || r.status === "writing" ? "now" : "") },
-          h("span", { class: "wr-st" }, (r.status === "done" ? icon("check") : now ? icon("bolt") : h("i", { class: "wr-dot" }))),
-          h("button", { type: "button", class: "wr-t", onclick: () => (r.status === "done" || r.words) ? readSheet(r.key) : null, "aria-label": r.title }, h("b", null, r.title), h("small", null, r.status === "done" ? `${kb(r.words)} words${r.edited ? " · edited by you" : ""}${r.review?.length ? ` · ${r.review.length} examiner notes` : ""}` : now ? "writing…" : o?.sections?.length ? `${o.sections.length} sections · about ${kb(o.sections.reduce((n, s) => n + s.words, 0))} words` : o?.auto === "template" ? "filled from your details" : o?.auto === "refs" ? "built from your library" : "")),
+          h("span", { class: "wr-st" }, (r.status === "done" && r.words ? icon("check") : now ? icon("bolt") : h("i", { class: "wr-dot" }))),
+          h("button", { type: "button", class: "wr-t", onclick: () => (r.status === "done" || r.words) ? readSheet(r.key) : null, "aria-label": r.title }, h("b", null, r.title), h("small", null, r.status === "done" && !r.words ? "Nothing to list yet. Add papers to your library." : r.status === "done" ? `${kb(r.words)} words${r.edited ? " · edited by you" : ""}${r.review?.length ? ` · ${r.review.length} examiner notes` : ""}` : now ? "writing…" : o?.sections?.length ? `${o.sections.length} sections · about ${kb(o.sections.reduce((n, s) => n + s.words, 0))} words` : o?.auto === "template" ? "filled from your details" : o?.auto === "refs" ? "built from your library" : "")),
           !running && r.status === "done" && r.grp === "body" ? h("button", { class: "rs-chip", type: "button", onclick: () => start({ only: [r.key] }) }, "Rewrite") : null);
       }));
     }));
