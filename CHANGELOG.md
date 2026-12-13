@@ -1,3 +1,6 @@
+## 2.80.1
+- Research agent cost cuts (see 2.80.0 notes): 4 tool rounds with a loop guard, short tool list, shorter memory of older answers.
+
 ## 2.80.0 — AI and agent control for administrators
 - **New admin page: AI & agent control** (Simrah → Agent). Administrators now decide how the AI and the Research agent behave.
 - **Agent tiers.** Lite, Standard (how Simrah has always worked), Enhanced and Premium, each editable: tool rounds for the Research agent (so the most AI calls per message), earlier messages remembered, longest answer, thinking depth, which model, web search, and which agent tools it may use.
