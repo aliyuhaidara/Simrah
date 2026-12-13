@@ -8,6 +8,7 @@ import { researchRouted } from "../engine/researchAi.js";
 import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrialDays, setResearchTrial } from "../researchPlans.js";
 import { allTrialDays, saveTrialDays } from "../trials.js";
 import { sendEnvPlanMail } from "../notify/envPlanMail.js";
+import { writerAdmin, saveWriterAdmin, grantWriter } from "../researchWriterAccess.js";
 import { BENCH, benchRuns, benchRunning, startBench } from "../researchBench.js";
 
 const DEFAULTS = { on: true, dailyCalls: 60, autopilot: true, web: true, openAlex: true, subscriptions: true, chatUnlimited: true }; // v2.41.2 chatUnlimited: the research chat ignores the daily allowances
@@ -82,6 +83,26 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     return { tools: catalogue().map((t) => ({ ...t, on: !off.has(t.id) })) };
   });
 
+  // v2.77 the whole-paper writer: on for everyone, only for people you grant, or off; plus the ceilings
+  router.get("/api/admin/research/writer", (ctx) => { requireAdmin(ctx); return { writer: writerAdmin() }; });
+  router.put("/api/admin/research/writer", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 20_000);
+    const w = saveWriterAdmin(b); adminLog(admin, "research-writer", "", `mode ${w.mode}, depth ≤ ${w.maxDepth}, new sources ≤ ${w.maxNewSources}`);
+    return { writer: w };
+  });
+  router.get("/api/admin/research/writer/find", (ctx) => {
+    requireAdmin(ctx); const q = String(new URL(ctx.req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 80);
+    if (q.length < 2) return { users: [] };
+    const like = `%${q.replace(/[%_]/g, "")}%`;
+    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY name LIMIT 12", like, like) };
+  });
+  router.post("/api/admin/research/writer/grant", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 4_000);
+    const w = grantWriter(String(b.userId || ""), b.on !== false);
+    if (!w) throw new HttpError(404, "User not found.");
+    adminLog(admin, "research-writer-grant", String(b.userId), b.on === false ? "revoked" : "granted");
+    return { writer: w };
+  });
   router.post("/api/admin/research/test", async (ctx) => {
     const admin = requireAdmin(ctx);
     const t0 = Date.now();
@@ -200,7 +221,7 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     const admin = requireAdmin(ctx);
     const p = db.get("SELECT id, title FROM research_projects WHERE id=?", ctx.params.id);
     if (!p) throw new HttpError(404, "Project not found.");
-    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
+    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_manuscript WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
     adminLog(admin, "research-delete", p.id, p.title.slice(0, 80));
     return { ok: true };
   });

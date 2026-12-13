@@ -8,7 +8,7 @@ import { mdToHtml, htmlToMd } from "../research/editor.js";
 import { summarise } from "../research/stats.js";
 import { exportBar, mailFile, makeFile } from "../research/exportBar.js";
 import { cleanPaper, cleanBody, describeReport } from "../research/cleanPaper.js";
-import { thesisCard } from "../research/thesisCard.js";
+import { writerPage, writerPromo } from "../research/writerPage.js";
 
 const clip = (s, n) => (String(s || "").length > n ? String(s || "").slice(0, n - 1) + "…" : String(s || ""));
 const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
@@ -19,7 +19,7 @@ const plainPreview = (md) => String(md || "").split("\n").map((l) => l.trim()).f
 const ago = (at) => { const m = Math.round((Date.now() - new Date(at)) / 60000); return isNaN(m) ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-NG", { day: "numeric", month: "short" }); };
 const STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
 const TEMPLATES = ["Introduction", "Literature review", "Methodology", "Results", "Discussion", "Conclusion", "Abstract"];
-const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["analyse", "Analyse", "chart"], ["simrah", "Tools", "sparkle"]];
+const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["writer", "Whole paper", "bolt"], ["analyse", "Analyse", "chart"], ["simrah", "Tools", "sparkle"]];
 const WHO = { learner: "You", simrah: "Simrah", both: "Together" };
 // Where each Simrah tool files its answer in Write (v2.33).
 const SLOT_BY_TASK = { review: "literature", method: "methodology", abstract: "abstract", framework: "framework", results: "results", discussion: "discussion", conclusion: "conclusion", limitations: "limitations", autopilot: "whole", proposal: "plan" };
@@ -107,7 +107,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const docs = () => allDocs().filter(inPaper);
   const resources = () => allDocs().filter((i) => !inPaper(i));
   const paperItems = () => items.filter((i) => !(i.kind === "section" || i.kind === "draft") || inPaper(i));
-  let tab = ["plan", "library", "write", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = new URLSearchParams(location.search).get("tools") ? "tools" : "chat", chat = []; carry = null;
+  let tab = ["plan", "library", "write", "writer", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = new URLSearchParams(location.search).get("tools") ? "tools" : "chat", chat = []; carry = null;
   const toTab = (t, ed = null) => { carry = ed; go(t === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${t}`); };
   try { chat = JSON.parse(localStorage.getItem(`rs-chat-${proj.id}`) || "[]"); } catch { chat = []; }
   const saveChat = () => { try { localStorage.setItem(`rs-chat-${proj.id}`, JSON.stringify(chat.filter((m) => !m.err).slice(-40))); } catch { /* private mode */ } };
@@ -147,7 +147,9 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       h("a", { href: id === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${id}`, "data-link": "", class: "rs-seg-b" + (tab === id ? " on" : ""), "aria-current": tab === id ? "page" : null },
         icon(ic), h("span", null, label), id === "library" && sources().length ? h("i", { class: "rs-seg-n" }, String(sources().length)) : null)));
   }
-  function draw() { root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
+  function draw() { root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, writer: drawWriter, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
+
+  function drawWriter() { content.replaceChildren(writerPage(proj, { reload })); }
 
   /* ---------- sheets: stage, settings, export ---------- */
   function stageSheet() {
@@ -281,7 +283,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rs-plan-grid" },
       h("div", { class: "rs-stack rs-plan-main" }, q,
         h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
-        (proj.meta?.kind || "research") === "research" && !off.has("thesis") ? thesisCard(proj, { onDone: reload }) : null,
+        writerPromo(proj, {}),
         stageTools()),
       h("aside", { class: "rs-stack rs-plan-side" },
         h("div", { class: "rs-stats" }, [["Sources", sources().length, "library"], ["Sections", docs().length, "write"], ["Words", words(docs().map((d) => d.body).join(" ")), "write"]].map(([l, v, t]) => h("button", { type: "button", class: "rs-stat", onclick: () => toTab(t) }, h("b", null, v.toLocaleString("en-NG")), h("span", null, l)))),

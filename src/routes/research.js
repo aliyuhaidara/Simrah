@@ -14,7 +14,7 @@ import { requireResearchPlan, publicResearchPlans, researchAccess } from "../res
 import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../paystack.js";
 import { requestOrigin } from "../http.js";
 import { registerResearchTools } from "./researchTools.js";
-import { registerThesis } from "../thesisJob.js";
+import { registerWriter } from "../researchWriter.js";
 import { noteTarget, cleanNoteBody, mergeText, legacyNoteKey, splitSections, sectionTitle, sectionSlot, isPaperSlot, slotLabel as fileSlotLabel, slotOf as fileSlotOf, TASK_SLOT } from "../researchFiling.js";
 
 // OpenAlex free API (no key needed; we identify ourselves politely).
@@ -420,6 +420,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     db.tx(() => {
       db.run("DELETE FROM research_items WHERE project_id=?", row.id);
       db.run("DELETE FROM research_log WHERE project_id=?", row.id);
+      db.run("DELETE FROM research_manuscript WHERE project_id=?", row.id);
       db.run("DELETE FROM research_projects WHERE id=?", row.id);
     });
     return { ok: true };
@@ -579,6 +580,10 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
         if (n > 0) for (const w of db.all("SELECT id, body FROM research_items WHERE project_id=? AND kind<>'source' AND body LIKE '%[S%'", item.project_id)) {
           const next = renumberCitations(w.body, n);
           if (next !== w.body) { db.run("UPDATE research_items SET body=? WHERE id=?", next, w.id); renumbered++; }
+        }
+        if (n > 0) for (const w of db.all("SELECT key, body FROM research_manuscript WHERE project_id=? AND body LIKE '%[S%'", item.project_id)) { // v2.77 the written paper keeps its citations in step too
+          const next = renumberCitations(w.body, n);
+          if (next !== w.body) db.run("UPDATE research_manuscript SET body=? WHERE project_id=? AND key=?", next, item.project_id, w.key);
         }
         db.run("INSERT INTO research_log (project_id,at,actor,action,detail) VALUES (?,?,?,?,?)", item.project_id, now(), "learner", "Removed source", clip(item.title, 100));
       }
@@ -1304,7 +1309,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     return { ...out, project: { id: proj.id, title: proj.title } };
   };
   router.get("/api/research/off", (ctx) => { requireUser(ctx); return { off: [...toolsOff()] }; });
-  registerThesis(router, { assertToolOn, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system: RESEARCH_SYSTEM, noteAsk });
+  registerWriter(router, { libraryPassages, toolsOff, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system: RESEARCH_SYSTEM, noteAsk });
   registerResearchTools(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, noteAsk, researchSettings, researchCallsLeft, alexJson, system: RESEARCH_SYSTEM });
 }
 

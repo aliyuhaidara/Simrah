@@ -74,20 +74,22 @@ test("a whole thesis is written: five chapters from the project and the real res
   assert.equal((await res.call("POST", `/api/research/projects/${p.data.id}/thesis`, { dataset: { csv: sampleCsv(), target: "outcome" } })).status, 409, "one at a time");
   let st; for (let i = 0; i < 100; i++) { st = (await res.call("GET", `/api/research/projects/${p.data.id}/thesis`)).data; if (st.status !== "running") break; await new Promise((r) => setTimeout(r, 100)); }
   assert.equal(st.status, "done", JSON.stringify(st));
-  const secs = db.all("SELECT title, body FROM research_items WHERE project_id=? AND kind='section' ORDER BY position", p.data.id);
+  // v2.77 the written thesis lives in its own manuscript, not in the Write tab, so the paper preview is never replaced
+  const secs = db.all("SELECT key, title, body, status FROM research_manuscript WHERE project_id=? AND key NOT IN ('_state','_titles') ORDER BY ord", p.data.id);
   const titles = secs.map((x) => x.title);
-  for (const t of ["Chapter One: Introduction", "Chapter Two: Literature Review", "Chapter Three: Methodology", "Chapter Four: Results and Discussion", "Chapter Five: Summary, Conclusion and Recommendations", "Appendix A: Dataset", "Appendix B: Full Experimental Results", "Appendix C: Reproduction Script", "Appendix D: Experiment Settings"]) assert.ok(titles.includes(t), `${t} in ${titles}`);
-  assert.equal(titles.filter((t) => /^Chapter/.test(t)).length, 5, "one section per chapter, never split");
+  for (const t of ["Chapter One: Introduction", "Chapter Two: Literature Review", "Chapter Three: Research Methodology", "Chapter Four: Data Presentation, Analysis and Discussion of Findings", "Chapter Five: Summary, Conclusion and Recommendations", "References", "Appendices"]) assert.ok(titles.includes(t), `${t} missing from ${titles.join(" | ")}`);
+  assert.equal(db.get("SELECT COUNT(*) n FROM research_items WHERE project_id=? AND kind='section'", p.data.id).n, 0, "nothing was put into the Write tab");
+  assert.ok(secs.filter((x) => /^ch\d/.test(x.key)).every((x) => x.status === "done" && x.body.length > 20));
   // Chapter 4 was asked for with the computed tables and numbers
-  const ch4Prompt = mock.calls.map((c) => c.body).find((b) => b.includes("Chapter Four: Results and Discussion") && b.includes("Use ONLY these computed results"));
+  const ch4Prompt = mock.calls.map((c) => c.body).find((b) => b.includes("Chapter Four: Data Presentation") && b.includes("use ONLY these computed results"));
   assert.ok(ch4Prompt, "Chapter 4 prompt carries the numbers");
   assert.match(ch4Prompt, /Majority-class baseline/);
-  assert.match(secs.find((x) => x.title === "Appendix C: Reproduction Script").body, /```python/);
-  assert.ok(db.get("SELECT COUNT(*) n FROM ai_usage WHERE purpose LIKE 'research-thesis-%'").n >= 5);
+  assert.match(secs.find((x) => x.key === "appendices").body, /```python/);
+  assert.ok(db.get("SELECT COUNT(*) n FROM ai_usage WHERE purpose LIKE 'research-writer-%'").n >= 5);
   // writing it again replaces the chapters instead of copying them
   await res.call("POST", `/api/research/projects/${p.data.id}/thesis`, { dataset: { csv: sampleCsv(), name: "clinic.csv", target: "outcome" } });
   for (let i = 0; i < 100; i++) { st = (await res.call("GET", `/api/research/projects/${p.data.id}/thesis`)).data; if (st.status !== "running") break; await new Promise((r) => setTimeout(r, 100)); }
-  assert.equal(db.get("SELECT COUNT(*) n FROM research_items WHERE project_id=? AND kind='section' AND title LIKE 'Chapter%'", p.data.id).n, 5);
+  assert.equal(db.get("SELECT COUNT(*) n FROM research_manuscript WHERE project_id=? AND key LIKE 'ch_'", p.data.id).n, 5, "written again: replaced, not copied");
 });
 
 test("someone else cannot run a thesis on my project", async () => {
@@ -106,7 +108,7 @@ test("a whole project in Arabic: profile, instructions, chapter titles and a rig
   await res.call("POST", `/api/research/projects/${p.data.id}/thesis`, { dataset: { csv: sampleCsv(), name: "clinic.csv", target: "outcome" } });
   let st; for (let i = 0; i < 100; i++) { st = (await res.call("GET", `/api/research/projects/${p.data.id}/thesis`)).data; if (st.status !== "running") break; await new Promise((r) => setTimeout(r, 100)); }
   assert.equal(st.status, "done", JSON.stringify(st));
-  const titles = db.all("SELECT title FROM research_items WHERE project_id=? AND kind='section'", p.data.id).map((x) => x.title);
+  const titles = db.all("SELECT title FROM research_manuscript WHERE project_id=?", p.data.id).map((x) => x.title);
   assert.ok(titles.includes("الفصل الأول: المقدمة"), titles.join(" | "));
   assert.ok(mock.calls.some((c) => c.body.includes("Writing language: Arabic")));
   const blob = buildDocx({ title: "بحث", sections: [{ title: "الفصل الأول", md: "نص" }], rtl: true });
