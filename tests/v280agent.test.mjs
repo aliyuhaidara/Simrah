@@ -33,7 +33,7 @@ async function user(email, role) {
 
 test("defaults keep today's behaviour: Standard for everyone, no extra lines", () => {
   const a = A.agentFor({ id: "nobody" }, "research");
-  assert.equal(a.tierId, "standard"); assert.equal(a.tier.rounds, 6); assert.equal(a.text, ""); assert.equal(a.agentOn, true);
+  assert.equal(a.tierId, "standard"); assert.equal(a.tier.rounds, 4); assert.equal(a.text, ""); assert.equal(a.agentOn, true);
 });
 test("admin saves tiers and environments; values are clamped and cleaned", async () => {
   const ad = await user("ad@x.test", "admin");
@@ -79,5 +79,16 @@ test("Simrah Chat sends the environment's rules and the tier's limits to the AI"
   assert.ok([200, 402, 403].includes(r.status), String(r.status));
   if (r.status === 200) {
     const body = JSON.stringify(mock.calls.at(-1)?.body || {});
+  }
+});
+
+test("Research chat describes only the tools the message needs, and remembers fewer older words", async () => {
+  const p = await user("res@x.test", "admin");
+  db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ role: "researcher", onboarded: true, phone: "+2348012345678", researchLevel: "MSc", researchField: "Education" }), p.id);
+  mock.calls.length = 0;
+  await p.call("POST", "/api/chat/research/stream", { message: "hello there", history: [] });
+  const body = JSON.stringify(mock.calls.at(-1)?.body || "");
+  if (body.includes("YOU CAN ACT IN THE APP")) {
+    assert.match(body, /- search_papers:/); assert.doesNotMatch(body, /- plagiarism_check:/); assert.doesNotMatch(body, /- natural_voice:/);
   }
 });

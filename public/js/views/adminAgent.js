@@ -95,7 +95,7 @@ export async function adminAgent({ main, setTitle }) {
   });
 
   main.replaceChildren(h("div", { class: "ac" },
-    h("section", { class: "card stack" }, h("h3", null, "Agent tiers"), h("p", { class: "small muted", style: { margin: 0 } }, "A tier is how much the AI may do for one message. Standard is how Simrah worked before; a higher tier costs more per message. Each tool round is another AI call that resends the conversation."), ...tierCards),
+    h("section", { class: "card stack" }, h("h3", null, "Agent tiers"), h("p", { class: "small muted", style: { margin: 0 } }, "A tier is how much the AI may do for one message. Standard is the balanced default (4 tool rounds, 12 messages of memory, only the tools a message needs); a higher tier costs more per message. Each tool round is another AI call that resends the conversation."), ...tierCards),
     ...envCards,
     h("div", { class: "row wrap" }, save),
     h("section", { class: "card stack" }, h("h3", null, "Higher agent for chosen people"), h("p", { class: "small muted", style: { margin: 0 } }, "Give one person a different tier, for ever or until a date, with their own instructions. It applies in every environment."), q, found, peopleBox),

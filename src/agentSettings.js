@@ -28,8 +28,8 @@ export const AGENT_TOOL_IDS = ["search_papers", "add_papers", "get_project", "up
 
 export const TIER_DEFAULTS = {
   lite: { label: "Lite", about: "Cheapest: short memory, fewer tool rounds, lighter thinking.", rounds: 3, history: 8, maxTokens: 3000, effort: "medium", model: "auto", web: true, toolsOff: [] },
-  standard: { label: "Standard", about: "How Simrah has always worked.", rounds: 6, history: 0, maxTokens: 0, effort: "auto", model: "auto", web: true, toolsOff: [] },
-  enhanced: { label: "Enhanced", about: "More tool rounds and memory, longer answers, the stronger model.", rounds: 9, history: 26, maxTokens: 9000, effort: "high", model: "smart", web: true, toolsOff: [] },
+  standard: { label: "Standard", about: "Balanced: up to 4 tool rounds, the last 12 messages, only the tools a message needs.", rounds: 4, history: 0, maxTokens: 0, effort: "auto", model: "auto", web: true, toolsOff: [] },
+  enhanced: { label: "Enhanced", about: "More tool rounds and memory, longer answers, the stronger model.", rounds: 7, history: 26, maxTokens: 9000, effort: "high", model: "smart", web: true, toolsOff: [] },
   premium: { label: "Premium", about: "The most the agent can do: the deepest thinking, the longest memory and answers.", rounds: 12, history: 40, maxTokens: 14000, effort: "xhigh", model: "smart", web: true, toolsOff: [] },
 };
 export const TIER_ORDER = ["lite", "standard", "enhanced", "premium"];

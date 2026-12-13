@@ -4,7 +4,8 @@
 - **Each environment answers its own way.** For General, Study, Research and Business: the tier everyone there gets, tone, answer length, format, a fixed reply language, and your own rules the AI always follows. In Research the agent can be switched off so chat answers in words only.
 - **A higher agent for chosen people.** Search a person, give them a tier (for ever or until a date) and their own extra instructions. Their tier applies in every environment and falls back to the environment default when the date passes.
 - **Preview.** Pick an environment and a person to see the tier that applies, the most AI calls a message can cost, and the exact lines added to the AI's instructions.
-- Changes apply from the next message and are written to the admin audit log. Nothing changes until you change it: everyone starts on Standard.
+- **The Research agent now costs less by default** (Standard tier, all editable): at most 4 tool rounds instead of 6 (and it stops early if it asks for the same tools twice); only the tools a message can need are described to the AI instead of all 19 every time; and it remembers the last 12 messages instead of 20, with older answers shortened (the latest two stay whole).
+- Changes apply from the next message and are written to the admin audit log.
 
 ## 2.79.1
 - **Clear layout stays cleared.** After "Clear layout for this paper" the paper no longer picked up your last layout again; new papers still start from it.
