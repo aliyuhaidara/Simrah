@@ -1,3 +1,14 @@
+## 2.79.0 — Paper layout: institution logo, headers, footers, watermark
+- **Upload your institution's logo and Simrah places it for you.** Paper preview now has "Set up layout" (also in the Export sheet). Upload a PNG or JPG once; it is resized in the browser and placed on the title page at the position and size you choose (left, centre or right; small, medium or large), above the institution and department names, with the title, question and author below.
+- **Headers, footers, page numbers.** A header text (left, centre or right), an optional small logo in the header, a footer text, and page numbers placed left, centre or right. Title page can be left clear (the default), as in a thesis.
+- **Watermark.** Text (DRAFT, CONFIDENTIAL, anything up to 40 characters) or your logo, light or medium, behind the text on every page.
+- **A live two-page preview** (title page and a body page) follows every change in the sheet and stays pinned at the top on a phone. The Paper preview shows the same logo, header, footer and watermark.
+- **Real Word output.** The .docx has a proper title page, header and footer parts, a different first page (no header or footer on the title page), a PAGE field, and Word's own watermark shapes (text or washed-out picture), so it can still be edited in Word under Design > Watermark and Insert > Header. Checked by rendering the file in LibreOffice.
+- **PDF output.** The header, footer and page numbers are printed as page margin boxes (so they repeat on every page and stay clear of the text); the title page has none. In the print dialog turn on "Background graphics" so the header logo prints.
+- **Remembered.** The layout is saved per paper and also becomes the starting point for your next paper, so the logo and header are ready each time. "Clear layout" removes it from one paper. It is deleted with the paper. A paper with no layout exports exactly as before.
+- Safety: logos must be PNG or JPG data under about 260 KB after resizing; the header and footer words never become markup in the HTML or the PDF stylesheet.
+- Tests: `tests/v279layout.test.mjs`.
+
 ## 2.78.10
 - **Export sheet on phones.** The "Send to mail" block no longer sits between the download options: all the downloads (Word, PDF, Markdown, BibTeX, RIS) come first, then Send to mail with the format list and a full-width Send button, with proper spacing.
 

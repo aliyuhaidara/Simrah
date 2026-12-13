@@ -15,6 +15,7 @@ import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../
 import { requestOrigin } from "../http.js";
 import { registerResearchTools } from "./researchTools.js";
 import { registerWriter } from "../researchWriter.js";
+import { registerLayout } from "../researchLayout.js";
 import { noteTarget, cleanNoteBody, mergeText, legacyNoteKey, splitSections, sectionTitle, sectionSlot, isPaperSlot, slotLabel as fileSlotLabel, slotOf as fileSlotOf, TASK_SLOT } from "../researchFiling.js";
 
 // OpenAlex free API (no key needed; we identify ourselves politely).
@@ -431,6 +432,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
       db.run("DELETE FROM research_items WHERE project_id=?", row.id);
       db.run("DELETE FROM research_log WHERE project_id=?", row.id);
       db.run("DELETE FROM research_manuscript WHERE project_id=?", row.id);
+      db.run("DELETE FROM research_layout WHERE project_id=?", row.id);
       db.run("DELETE FROM research_projects WHERE id=?", row.id);
     });
     return { ok: true };
@@ -1319,6 +1321,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     return { ...out, project: { id: proj.id, title: proj.title } };
   };
   router.get("/api/research/off", (ctx) => { requireUser(ctx); return { off: [...toolsOff()] }; });
+  registerLayout(router, { requireUser, requireResearcher });
   registerWriter(router, { libraryPassages, toolsOff, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system: RESEARCH_SYSTEM, noteAsk });
   registerResearchTools(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, noteAsk, researchSettings, researchCallsLeft, alexJson, system: RESEARCH_SYSTEM });
 }

@@ -221,7 +221,7 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     const admin = requireAdmin(ctx);
     const p = db.get("SELECT id, title FROM research_projects WHERE id=?", ctx.params.id);
     if (!p) throw new HttpError(404, "Project not found.");
-    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_manuscript WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
+    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_manuscript WHERE project_id=?", p.id); db.run("DELETE FROM research_layout WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
     adminLog(admin, "research-delete", p.id, p.title.slice(0, 80));
     return { ok: true };
   });

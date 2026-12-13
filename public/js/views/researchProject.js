@@ -8,6 +8,8 @@ import { mdToHtml, htmlToMd } from "../research/editor.js";
 import { summarise } from "../research/stats.js";
 import { exportBar, mailFile, makeFile } from "../research/exportBar.js";
 import { cleanPaper, cleanBody, describeReport } from "../research/cleanPaper.js";
+import { layoutSheet, bars } from "../research/layout.js";
+import { isPlain, hasCover } from "../research/layoutModel.js";
 import { writerPage, writerPromo } from "../research/writerPage.js";
 
 const clip = (s, n) => (String(s || "").length > n ? String(s || "").slice(0, n - 1) + "…" : String(s || ""));
@@ -208,15 +210,16 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     sheet("Export your research", (close) => {
       const st = h("select", { class: "input" }, ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"].map((s) => h("option", { value: s, selected: style() === s }, s)));
       const decl = h("input", { type: "checkbox", checked: true, id: "rs-decl" });
-      const info = () => buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" });
+      const info = () => buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "", layout });
       const c = info().counts, base = fileSafe(proj.title);
       const opt = (ic, title, sub, fn) => h("button", { type: "button", class: "rs-exp", onclick: async () => { try { await fn(info()); } catch (e) { toast(e.message); } } }, h("span", { class: "rs-act-ic" }, icon(ic)), h("span", { class: "rs-act-t" }, h("b", null, title), h("small", null, sub)));
       return h("div", { class: "stack" },
         h("p", { class: "small muted" }, `${c.sections} section${c.sections === 1 ? "" : "s"} · ${c.words.toLocaleString("en-NG")} words · ${c.sources} reference${c.sources === 1 ? "" : "s"}. [S1]-style citations become real in-text citations and a reference list.`),
         h("label", { class: "field" }, h("span", null, "Citation style"), st),
         h("label", { class: "rs-check" }, decl, h("span", null, "Include a declaration of AI use")),
+        h("button", { type: "button", class: "rs-exp", onclick: () => { close(); editLayout(exportSheet); } }, h("span", { class: "rs-act-ic" }, icon("sliders")), h("span", { class: "rs-act-t" }, h("b", null, isPlain(layout) ? "Logo, header, footer, watermark" : "Paper layout: on"), h("small", null, isPlain(layout) ? "Add your institution's logo, headers, footers and a watermark" : [layout.logo ? "Logo" : "", layout.headerText ? "Header" : "", layout.footerText ? "Footer" : "", layout.watermark !== "none" ? "Watermark" : ""].filter(Boolean).join(" · ") || "Tap to change"))),
         opt("file", "Word document (.docx)", "A real Word file: opens in Word, Google Docs and phones", (e) => { download(`${base}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", e.docx()); toast("Word file saved."); }),
-        opt("download", "PDF", "Opens the print dialog; choose Save as PDF", (e) => printHtml(e.html)),
+        opt("download", "PDF", isPlain(layout) ? "Opens the print dialog; choose Save as PDF" : "Opens the print dialog; choose Save as PDF and turn on Background graphics so the header logo prints", (e) => printHtml(e.html)),
         opt("edit", "Markdown (.md)", "Plain text for notes, GitHub or Obsidian", (e) => { download(`${base}.md`, "text/markdown", e.md); toast("Markdown saved."); }),
         opt("quote", "References for Zotero or EndNote", "BibTeX (.bib) for LaTeX and Zotero", (e) => { if (!e.bib) return toast("Add sources to your library first."); download(`${base}.bib`, "application/x-bibtex", e.bib); }),
         opt("list", "References as RIS (.ris)", "For EndNote, Mendeley and RefWorks", (e) => { if (!e.ris) return toast("Add sources to your library first."); download(`${base}.ris`, "application/x-research-info-systems", e.ris); }),
@@ -697,6 +700,10 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rx-editor" }, h("div", { class: "rs-ed-top" }, back, h("span", { class: "rs-who " + it.author }, WHO[it.author] || "You"), h("span", { class: "grow" }), count, status, del), notice, h("div", { class: "rx-tools" }, fmtBar, bar), result, h("div", { class: "rx-paperwrap" }, title, doc)));
     upd();
   }
+  /* v2.79 the paper's logo, header, footer and watermark: loaded once, used by the preview and every export */
+  let layout = null, layoutInherited = false;
+  const loadLayout = async () => { try { const r = await api.get(`/api/research/projects/${proj.id}/layout`); layout = r.layout; layoutInherited = !!r.inherited; } catch { layout = null; } };
+  const editLayout = (after) => layoutSheet({ projectId: proj.id, layout: layout || undefined, inherited: layoutInherited, title: proj.title, author: state.user?.name || "", onSave: (l) => { layout = l; layoutInherited = false; if (after) after(); else if (tab === "write") draw(); } });
   function drawPaper() {
     const raw = docs(), src = sources(), st = style();
     // v2.50 Paper preview shows the paper as it will be exported: clean, without repeats, in order.
@@ -710,14 +717,21 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       h("div", { class: "rs-check-row" }, h("button", { type: "button", class: "btn small", onclick: () => tidyNow(tidy, raw) }, icon("check"), "Apply to my sections"))))
       : (raw.length ? h("div", { class: "rx-tidy ok" }, h("span", null, icon("check")), h("div", null, h("b", null, "Paper cleaner"), h("small", null, "Clean: nothing to remove, sections in order."))) : null);
     const first = list[0] && (list[0].ids?.[0] || list[0].id);
+    const lay = isPlain(layout) ? null : layout;
+    const layoutBar = h("div", { class: "rx-layoutbar" }, h("span", { class: "t" }, h("b", null, lay ? "Logo, header, footer and watermark" : "Add your institution's logo"), lay ? "Shown below and in every Word and PDF export." : "Upload it once. Simrah places and aligns it on the title page, and adds headers, footers, page numbers and a watermark."), h("button", { type: "button", class: "btn small soft", onclick: () => editLayout() }, icon("sliders"), lay ? "Edit layout" : "Set up layout"));
     const checks = raw.length ? h("div", { class: "rs-check-row" }, [["critique", "Critique", "eye"], ["humanize", "Natural voice", "user"], ["plagiarism", "Plagiarism", "shield"]].map(([k, l, ic]) => h("a", { class: "btn soft small", href: `/research/${k}?p=${proj.id}${first ? `&item=${first}` : ""}`, "data-link": "" }, icon(ic), l))) : null;
     content.replaceChildren(h("div", { class: "rx-stack" }, tidyCard, checks,
       h("div", { class: "rx-paperhead" }, h("span", null, `${KIND}${proj.meta?.venue ? " · " + proj.meta.venue : ""}`), h("b", null, `${total.toLocaleString("en-NG")} words · ${list.length} section${list.length === 1 ? "" : "s"} · ${src.length} source${src.length === 1 ? "" : "s"}`)),
+      layoutBar,
       h("article", { class: "rx-sheet" },
+        ...(lay ? [lay.watermark === "text" ? h("div", { class: "pl-wm text " + lay.watermarkStrength }, lay.watermarkText || "DRAFT") : lay.watermark === "logo" && lay.logo ? h("img", { class: "pl-wm logo " + lay.watermarkStrength, src: lay.logo, alt: "" }) : null, ...(hasCover(lay) ? [] : bars(lay).filter((b) => b.className === "pl-hd"))] : []),
+        lay && hasCover(lay) ? h("div", { class: "rx-cover" }, lay.logo && lay.titleLogo !== "off" ? h("img", { class: `pl-logo ${lay.titleLogo} ${lay.titleLogoSize}`, src: lay.logo, alt: "Logo" }) : null, lay.institution ? h("div", { class: "pl-inst" }, lay.institution) : null, lay.department ? h("div", { class: "pl-dept" }, lay.department) : null) : null,
         h("h1", null, proj.title), proj.question ? h("p", { class: "rx-q2" }, proj.question) : null,
         h("p", { class: "rx-by" }, [state.user?.name, proj.field].filter(Boolean).join(" · ")),
+        ...(lay && hasCover(lay) ? bars(lay).filter((b) => b.className === "pl-hd") : []),
         ...(sec.length ? sec : [h("div", { class: "rs-empty tight" }, icon("pen"), h("b", null, "Your paper appears here"), h("span", null, "Write or draft a section and it shows up in the paper straight away, with citations and references in place."))]),
-        refs.length ? h("section", { class: "rx-psec refs" }, h("h2", null, "References"), h("ol", { html: refs.map((r) => `<li>${r}</li>`).join("") })) : null),
+        refs.length ? h("section", { class: "rx-psec refs" }, h("h2", null, "References"), h("ol", { html: refs.map((r) => `<li>${r}</li>`).join("") })) : null,
+        ...(lay ? bars(lay).filter((b) => b.className === "pl-ft") : [])),
       h("button", { type: "button", class: "btn big", onclick: exportSheet }, icon("download"), "Export (Word, PDF…)")));
   }
 
@@ -765,7 +779,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       const base = fileSafe(scope === "answer" ? clip(m?.q || "Simrah answer", 60) : proj.title);
       const e = scope === "answer"
         ? buildExport({ project: { ...proj, title: clip(m?.q || "Simrah", 120), question: "" }, items: [{ kind: "section", title: "Simrah", body: m.content, author: "simrah", data: {} }, ...sources()], style: style(), user: state.user?.name || "", declaration: "" })
-        : buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration() });
+        : buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration(), layout });
       if (fmt === "docx") download(`${base}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", e.docx());
       else if (fmt === "pdf") printHtml(e.html);
       else if (fmt === "md") download(`${base}.md`, "text/markdown", e.md);
@@ -788,6 +802,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   }
 
   draw();
+  loadLayout().then(() => { if (tab === "write" && writeView === "paper") draw(); });
   // v2.30 a tool opened from the research journey (?tool=…) starts straight away.
   const wantTool = new URLSearchParams(location.search).get("tool");
   if (wantTool && TOOLS[wantTool]) { history.replaceState(history.state, "", location.pathname); setTimeout(() => compose(wantTool), 60); }
