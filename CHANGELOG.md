@@ -1,4 +1,4 @@
-## Unreleased — Simrah AI & agents: one simpler place to set up the AI
+## 2.65.0 — Simrah AI & agents: one simpler place to set up the AI
 
 - **Administration → Simrah is now "Simrah AI & agents"**, one page with six tabs (Overview, Personality, Engine, Agent, Features, Voice) instead of one long scroll. The open tab is kept in the address (`/admin/simrah?tab=engine`), and old links to the page's sections still land on the right tab.
 - **Overview** shows at a glance whether the AI is working (provider, the models in use, paused or not, requests and failures today, the last problem), a "Test the AI now" button, and a setup checklist: each step says whether it is done and goes straight to where it is done.
