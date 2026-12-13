@@ -1,3 +1,6 @@
+## 2.78.5
+- The "Analyse your data" card on the Simrah tab now has the same arrow as the Chat card.
+
 ## 2.78.4
 - **Paper takes Analyse's place on the phone bar.** The bar is Plan, Library, Write, Paper, Simrah again (six slots). Analyse now lives under the Simrah tab as an "Analyse your data" card, and the Simrah icon stays highlighted while you are on Analyse.
 

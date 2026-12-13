@@ -779,7 +779,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const toChat = h("button", { type: "button", class: "rs-next rs-tochat", onclick: () => { try { sessionStorage.setItem("simrah.research.chatProject", JSON.stringify({ id: proj.id, title: proj.title })); } catch { /* storage blocked */ } go("/research/chat"); } },
       h("span", { class: "rs-act-ic on" }, icon("chat")), h("span", { class: "rs-act-t" }, h("small", null, "Talk it through"), h("b", null, "Chat with Simrah about this project"), h("small", null, "Opens the Research chat, working in this project: she can read and write its sections and library.")), h("span", { class: "rs-go" }, icon("next")));
     const toAnalyse = h("a", { href: `/research/p/${proj.id}/analyse`, "data-link": "", class: "rs-next rs-tochat" },
-      h("span", { class: "rs-act-ic on" }, icon("chart")), h("span", { class: "rs-act-t" }, h("small", null, "Numbers and data"), h("b", null, "Analyse your data"), h("small", null, "Clean, describe and test your data, then write it up.")));
+      h("span", { class: "rs-act-ic on" }, icon("chart")), h("span", { class: "rs-act-t" }, h("small", null, "Numbers and data"), h("b", null, "Analyse your data"), h("small", null, "Clean, describe and test your data, then write it up.")), h("span", { class: "rs-go" }, icon("next")));
     return content.replaceChildren(h("div", { class: "rs-stack" }, toChat, toAnalyse, h("p", { class: "small muted" }, `${nTools} tools. Tap one to run it on this project.`), ...GROUPS.flatMap(([g, ks]) => { const list = ks.filter((k) => !off.has(k)); return list.length ? [h("h4", null, g), toolGrid(list)] : []; })));
   }
 
