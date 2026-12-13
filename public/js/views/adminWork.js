@@ -154,7 +154,7 @@ export async function adminWork({ main, setTitle }) {
         h("h4", { style: { margin: "6px 0 0" } }, "People with their own setting"), search, results, peopleBox),
       h("section", { class: "card stack" }, h("h3", null, "Work settings"),
         h("div", { class: "row wrap" }, h("label", { class: "field" }, h("span", null, "Most tasks in one message"), maxTasks), h("label", { class: "field" }, h("span", null, "Tasks running at once"), maxParallel),
-          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for a single job"), rounds)),
+          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for one Work job (Research uses its tier, in Agent)"), rounds)),
         switchRow(batch, "Put several AI tasks in one request", "Jobs the AI must do are sent together, so the instructions are paid for once. Cheaper than one request each."),
         switchRow(free, "Free sources first", "The encyclopedia, the dollar rate, news and saved answers are tried before the AI."),
         switchRow(plug, "Use plugins", "Off: only the built-in tools are used."),

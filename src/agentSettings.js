@@ -104,11 +104,17 @@ export function registerAgentAdmin(router, { requireAdmin, adminLog }) {
     return { ...cfg, envList: ENVS.map(([id, label, about]) => ({ id, label, about })), tierOrder: TIER_ORDER, tools: AGENT_TOOL_IDS, defaults: { tiers: TIER_DEFAULTS, env: ENV_DEFAULTS },
       peopleList: Object.entries(cfg.people).map(([id, p]) => ({ id, name: who[id]?.name || "(removed account)", email: who[id]?.email || "", ...p, expired: !!p.until && p.until < today() })).sort((a, b) => a.name.localeCompare(b.name)) };
   };
-  router.get("/api/admin/agent", (ctx) => { requireAdmin(ctx); return view(); });
+  // v2.80.3 what the tiers fall back to and must agree with: Chat rules (memory, web, model, tone) and whether a fast
+  // model is set, so the page can say "usual (8 messages)" and warn when a tier asks for something Chat rules switch off.
+  const withChat = async (v) => {
+    const { chatPolicy } = await import("./routes/chat.js"), { config } = await import("./config.js"), p = chatPolicy();
+    return { ...v, chat: { web: !!p.web, maxHistory: p.maxHistory, model: p.model, tone: p.tone, brief: !!p.brief, enabled: p.enabled !== false, instructions: !!String(p.instructions || "").trim() }, fastModel: !!config.ai.fastModel };
+  };
+  router.get("/api/admin/agent", async (ctx) => { requireAdmin(ctx); return withChat(view()); });
   router.put("/api/admin/agent", async (ctx) => {
     const admin = requireAdmin(ctx), b = await readJson(ctx.req, 200_000);
     saveAgentConfig(b); adminLog(admin, "agent-settings", "", JSON.stringify({ tiers: Object.keys(b.tiers || {}), envs: Object.keys(b.envs || {}) }));
-    return view();
+    return withChat(view());
   });
   router.get("/api/admin/agent/find", (ctx) => {
     requireAdmin(ctx); const q = String(new URL(ctx.req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 80);
@@ -125,7 +131,7 @@ export function registerAgentAdmin(router, { requireAdmin, adminLog }) {
     if (!tier && !instructions) delete people[id]; else people[id] = { tier, instructions, until, at: now() };
     putSetting("agentConfig", { ...s, people });
     adminLog(admin, "agent-assign", id, `${tier || "none"}${until ? ` until ${until}` : ""}`);
-    return view();
+    return withChat(view());
   });
   // What the AI would be told and allowed for a person in an environment: the admin sees the result before trusting it.
   router.get("/api/admin/agent/preview", (ctx) => {

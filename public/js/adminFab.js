@@ -15,7 +15,7 @@ const LINKS = [
   ["sparkle", "AI & agent control", "Tiers, per environment, per person", "/admin/agent"],
   ["user", "People", "Accounts and plans", "/admin/learners"],
   ["sliders", "App settings", "Features and look", "/admin/settings"],
-  ["sparkle", "Simrah", "Her voice and engine", "/admin/simrah"],
+  ["sparkle", "Simrah", "Her voice, rules and AI engine", "/admin/simrah"],
   ["bell", "Support", "Requests waiting", "/admin/support"],
 ];
 const hidden = () => { try { return localStorage.getItem(HIDE) === "1"; } catch { return false; } };

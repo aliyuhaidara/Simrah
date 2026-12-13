@@ -50,3 +50,12 @@
 .ag-person { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg, #f4f6fa); } .ag-person > div { min-width: 0; overflow-wrap: anywhere; }
 .ag-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; padding: 12px; border-radius: 12px; background: var(--bg, #f4f6fa); margin: 0; }
 @media (max-width: 560px) { .ag-person { flex-direction: column; align-items: stretch; } }
+/* v2.80.3 AI & agent control: section links, one-line summaries, "what applies where" and the save bar */
+.ag-jump { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ag-jump a { flex: none; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; font-size: 13px; text-decoration: none; }
+.ag-tier > summary .ag-sum { flex-basis: 100%; font-size: 12.5px; }
+.ag-tier > summary .pill { margin-left: 6px; }
+.ag-where > summary { cursor: pointer; } .ag-where-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.ag-savebar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 6; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 2px solid var(--primary); box-shadow: 0 8px 24px rgba(0,0,0,.12); font-weight: 600; }
+.ag-savebar[hidden] { display: none; }
+@media (max-width: 760px) { .ag-savebar { bottom: calc(var(--nav-h, 64px) + 12px + env(safe-area-inset-bottom)); } }

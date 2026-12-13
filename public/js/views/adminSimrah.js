@@ -105,23 +105,43 @@ export async function adminSimrah({ main, setTitle }) {
 
   function engine() {
     const e = d.engine, def = d.defaults;
-    const box = (k, label, hint) => { const i = h("input", { class: "input", maxlength: 120, value: e[k] || "", placeholder: def[k] || "not set" }); return [i, field(label, i, hint)]; };
-    const [model, mF] = box("model", "Main model", "Writes lessons and answers.");
+    const models = h("datalist", { id: "engine-models" });
+    const box = (k, label, hint) => { const i = h("input", { class: "input", maxlength: 120, value: e[k] || "", placeholder: def[k] || "not set", list: "engine-models", autocomplete: "off", spellcheck: false }); return [i, field(label, i, hint)]; };
+    const [model, mF] = box("model", "Main model", "Writes lessons and answers. After \"Try these models\", tap a box to pick from the models your key can use.");
     const [fast, fF] = box("fastModel", "Quick model", "For short jobs: helpers, names, quick replies. Empty uses the main model.");
     const [solve, sF] = box("solveModel", "Quick Solve model", "For hard questions from a photo. Empty uses the main model.");
     const [research, rF] = box("researchModel", "Research model", "For Simrah Research: literature, analysis and writing with web search. Use your strongest model. Empty uses the Quick Solve model, then the main model.");
     const effort = select(e.reasoningEffort || "", EFFORT);
     const conc = h("input", { class: "input", type: "number", min: 0, max: 6, value: e.concurrency || "", placeholder: String(def.concurrency) });
     const web = select(e.webSearch === null ? "" : e.webSearch ? "on" : "off", { "": `Server setting (${def.webSearch ? "on" : "off"})`, on: "On", off: "Off" });
-    const save = h("button", { class: "btn", type: "button" }, icon("check"), "Save engine settings");
+    // v2.80.3 every model is tried before saving, so a typo can't stop lessons for everyone; if one fails, the admin decides.
+    const out = h("div", { class: "stack", style: { marginTop: "8px" } });
+    const ROLE = { main: "Main", fast: "Quick", solve: "Quick Solve", research: "Research" };
+    const check = async (btn) => {
+      btn.disabled = true;
+      out.replaceChildren(h("p", { class: "small muted" }, "Trying each model with the provider… up to a minute."));
+      try {
+        const r = await api.post("/api/admin/simrah/engine/check", { model: model.value, fastModel: fast.value, solveModel: solve.value, researchModel: research.value });
+        if (r.available?.length) models.replaceChildren(...r.available.map((m) => h("option", { value: m })));
+        out.replaceChildren(...r.tests.map((t) => h("p", { class: "small", style: { margin: 0 } }, h("b", { style: { color: t.ok ? "var(--ok, #15803d)" : "var(--bad, #b91c1c)" } }, t.ok ? "✓ " : "✗ "), h("b", null, t.model), ` (${t.roles.map((x) => ROLE[x] || x).join(", ")}): `, t.ok ? `answered in ${(t.ms / 1000).toFixed(1)}s` : t.error)),
+          r.available ? h("small", { class: "muted" }, `${r.available.length} models on this key: tap a model box to pick one.`) : r.listError ? h("small", { class: "muted" }, `Couldn't list the key's models: ${r.listError}`) : null);
+        return r;
+      } catch (err) { out.replaceChildren(h("p", { class: "small notice" }, err.message)); return null; }
+      finally { btn.disabled = false; }
+    };
+    const tryBtn = h("button", { class: "btn soft", type: "button" }, icon("refresh"), "Try these models");
+    tryBtn.addEventListener("click", () => check(tryBtn));
+    const save = h("button", { class: "btn", type: "button" }, icon("check"), "Check and save");
     save.addEventListener("click", async () => {
-      if (!(await confirmDialog("Change the AI engine?", "A model name the provider doesn't recognise stops lessons and answers for everyone until it is fixed. After saving, run the AI check in the Command centre.", "Save"))) return;
+      const r = d.ai ? await check(save) : { ok: true };
+      if (!r) return;
+      if (!r.ok && !(await confirmDialog("Save anyway?", "At least one model didn't answer (see the results). Saving it may stop lessons and answers that use it until it is fixed.", "Save anyway", true))) return;
       saving(save, () => api.put("/api/admin/simrah/engine", { model: model.value, fastModel: fast.value, solveModel: solve.value, researchModel: research.value, reasoningEffort: effort.value, concurrency: Number(conc.value) || 0, webSearch: web.value === "" ? null : web.value === "on" }), "Engine settings saved and in use now.");
     });
     return section("engine", "bolt", "The AI engine", `Provider: ${def.provider || "none (built-in engine only)"}. Leave a box empty to keep the server's setting (shown greyed). The API key stays in the server's settings.`,
       !d.ai ? h("p", { class: "notice info small" }, "The AI isn't switched on: set AI_PROVIDER, AI_MODEL and AI_API_KEY in Setup Node.js App first.") : null,
       mF, fF, sF, rF, h("div", { class: "grid2" }, field("How hard she thinks", effort, "Meta Muse Spark, BytePlus and Alibaba Qwen only."), field("Lessons written at once", conc, "1 to 6.")),
-      field("Searching the web", web, "For past questions, Simrah Law and recent facts."), save);
+      field("Searching the web", web, "For past questions, Simrah Law and recent facts."), models, h("div", { class: "row wrap", style: { gap: "8px" } }, save, tryBtn), out);
   }
 
   // v1.22 Simrah's voice: which speech service reads lessons aloud (the phone's own voice when none is set).

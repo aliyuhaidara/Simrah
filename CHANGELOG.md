@@ -1,3 +1,16 @@
+## 2.80.3 — AI & agent control is easier to use; models are tried before saving
+
+- **AI & agent control (Simrah → Agent):**
+  - **What applies where:** a short card explaining how this page, Chat rules and Voice & rules fit together. For example, web search needs both the tier's switch and Chat rules' web switch; a memory of 0 means Chat rules' number.
+  - **Tiers and environments are folded.** Each shows its settings in one line (tool rounds and AI calls a message, memory, answer length, thinking, model, web), so you can compare them without opening each one.
+  - **Warnings** when a setting can't take effect: a tier that may search the web while web search is off in Chat rules, or a tier set to the fast model when no fast model is set.
+  - **Reset to default** on each tier, and **Use one tier everywhere** to set all four environments in one step.
+  - **A save bar** appears as soon as something changes and stays in view (Save changes or Discard). Leaving the page with unsaved changes asks first.
+  - Giving a person a tier now has quick end dates (1 week, 1 month, 3 months, no end), and it no longer throws away unsaved tier or environment edits.
+  - "0 = the app's usual" now says the real number from Chat rules.
+- **Voice & rules → AI engine:** "Check and save" tries every model with the provider before saving, so a typo can't stop lessons for everyone. If a model doesn't answer you see why and choose whether to save anyway. "Try these models" also lists the models your key can use, to pick from in each box.
+- Work: the tool-rounds setting now says it is for Work jobs only (Research uses its tier).
+
 ## 2.80.2
 - A Research or Business tool Simrah imitates in plain chat now follows that environment's tier and rules from AI & agent control (before, it used the General ones).
 

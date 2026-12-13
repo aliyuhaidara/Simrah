@@ -184,7 +184,7 @@ export function startMockAi(port = 0, { fail = () => false } = {}) {
     req.on("end", () => {
       calls.push({ url: req.url, body });
       res.setHeader("content-type", "application/json");
-      if (fail(wordsOf(body))) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
+      if (fail(wordsOf(body), req.url)) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
       // v2.41 streamed answers, in each provider's own event shape.
       if (/"stream":\s*true|streamGenerateContent/.test(body + req.url)) {
         const r = reply(wordsOf(body)), text = r.json ? JSON.stringify(r.json) : r.text, pieces = text.match(/[\s\S]{1,12}/g) || [""];
