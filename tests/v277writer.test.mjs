@@ -159,7 +159,7 @@ test("Write files Nigerian and international section titles in the right place",
   assert.ok(ids.indexOf("front") < ids.indexOf("abstract") && ids.indexOf("conclusion") < ids.indexOf("references") && ids.indexOf("references") < ids.indexOf("appendices"));
   const { sortSections } = await import("../public/js/research/cleanPaper.js");
   const order = sortSections([{ title: "References" }, { title: "Chapter Two: Literature Review" }, { title: "Declaration" }, { title: "Chapter One: Introduction" }, { title: "Appendices" }]).map((x) => x.title);
-  assert.deepEqual(order, ["Declaration", "Chapter One: Introduction", "Chapter Two: Literature Review", "Appendices", "References"]);
+  assert.deepEqual(order, ["Declaration", "Chapter One: Introduction", "Chapter Two: Literature Review", "References", "Appendices"]);
 });
 
 test("journal-article tools exist for publication projects", async () => {

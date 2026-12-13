@@ -1,3 +1,6 @@
+## 2.78.9
+- **Paper order fixed.** Paper preview and exports put Appendices before Declarations and References. The order is now Declarations, References, then Appendices, as in a Nigerian thesis and a journal article.
+
 ## 2.78.8
 - Whole paper: the References row no longer shows a tick with "0 words" when the library is empty (it says "Nothing to list yet. Add papers to your library."), and the library note reads "Your library is empty." or "Only 1 paper is in the library." instead of "Only 0 papers".
 

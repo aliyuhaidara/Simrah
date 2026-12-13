@@ -34,5 +34,11 @@ test("empty sections are not clutter: no cleaner offer, kept for applying, left 
   assert.equal(r.report.empty, 0);
   assert.equal(r.report.total, 0);
   assert.equal(describeReport(r.report), "Nothing to remove.");
-  assert.deepEqual(r.all.map((s) => s.title), ["Introduction", "Appendices", "References"]);
+  assert.deepEqual(r.all.map((s) => s.title), ["Introduction", "References", "Appendices"]);
+});
+
+test("paper order ends with declarations, references, then appendices", () => {
+  const mk = (t) => ({ id: t, title: t, body: "Some real text for " + t + " that is long enough to count as content.", author: "learner" });
+  const r = cleanPaper(["Appendices", "Declarations", "References", "Conclusion", "Introduction"].map(mk));
+  assert.deepEqual(r.sections.map((s) => s.title), ["Introduction", "Conclusion", "Declarations", "References", "Appendices"]);
 });
