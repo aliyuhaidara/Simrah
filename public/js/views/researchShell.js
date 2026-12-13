@@ -140,11 +140,11 @@ function chrome(path, root) {
   const pm = /^\/research\/p\/([^/]+)(?:\/([a-z]+))?/.exec(path);
   let projNav = null;
   if (pm) {
-    const b = `/research/p/${pm[1]}`, cur = ["library", "write", "analyse", "simrah"].includes(pm[2]) ? pm[2] : "plan";
+    const b = `/research/p/${pm[1]}`, cur = ["library", "write", "writer", "analyse", "simrah"].includes(pm[2]) ? pm[2] : "plan";
     root.classList.add("rw-inproject");
-    projNav = h("nav", { class: "bw-nav rw-projnav six", "aria-label": "Project navigation" },
+    projNav = h("nav", { class: "bw-nav rw-projnav seven", "aria-label": "Project navigation" },
       h("a", { href: "/research", "data-link": "", class: "rw-home-btn", "aria-label": "Back to Research home" }, icon("home"), h("span", null, "Research")),
-      ...[["plan", b, "Plan", "target"], ["library", `${b}/library`, "Library", "book"], ["write", `${b}/write`, "Write", "pen"], ["analyse", `${b}/analyse`, "Analyse", "chart"], ["simrah", `${b}/simrah`, "Simrah", "sparkle"]]
+      ...[["plan", b, "Plan", "target"], ["library", `${b}/library`, "Library", "book"], ["write", `${b}/write`, "Write", "pen"], ["writer", `${b}/writer`, "Paper", "bolt"], ["analyse", `${b}/analyse`, "Analyse", "chart"], ["simrah", `${b}/simrah`, "Simrah", "sparkle"]]
         .map(([k, href, label, ic]) => h("a", { href, "data-link": "", class: k === cur ? "active" : "", "aria-current": k === cur ? "page" : null }, icon(ic), h("span", null, label))));
   }
   return { header, nav, projNav, planBtn };

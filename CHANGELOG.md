@@ -1,3 +1,6 @@
+## 2.78.3
+- **Whole paper on the phone bar.** Inside a research project the bottom bar now has a "Paper" icon (between Write and Analyse) that opens the whole-paper writer, and it is highlighted while you are on that tab instead of "Plan".
+
 ## 2.78.2 — Whole-paper tab on a phone
 
 - When you open a written part, its buttons (Edit, Rewrite this part, Send to Write, Copy) now sit above the text, so a long chapter no longer pushes them off the screen.
