@@ -726,14 +726,15 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     if (!(await confirmDialog("Apply the clean-up to your sections?", "Simrah's notes, placeholders and repeated parts are removed from your sections, extra copies are deleted and the sections are put in paper order."))) return;
     try {
       const keepIds = [];
-      for (const s of tidy.sections) {
+      for (const s of tidy.all || tidy.sections) {
         const main = raw.find((d) => d.id === (s.ids || [s.id])[0]) || raw.find((d) => d.id === s.id);
         if (!main) continue;
         keepIds.push(main.id);
-        if (main.body !== s.body || main.title !== s.title) { const r = await api.patch(`/api/research/items/${main.id}`, { body: s.body, title: s.title }); Object.assign(main, { body: r.body, title: r.title ?? s.title, updated_at: r.updated_at }); }
+        // an empty section stays exactly as it is (the researcher may be about to write it)
+        if (!s.dropped && (main.body !== s.body || main.title !== s.title)) { const r = await api.patch(`/api/research/items/${main.id}`, { body: s.body, title: s.title }); Object.assign(main, { body: r.body, title: r.title ?? s.title, updated_at: r.updated_at }); }
         for (const id of (s.ids || []).slice(1)) if (id !== main.id) { try { await api.delete(`/api/research/items/${id}`); } catch {} }
       }
-      for (const d of raw) if (!keepIds.includes(d.id) && !tidy.sections.some((s) => (s.ids || []).includes(d.id))) { try { await api.delete(`/api/research/items/${d.id}`); } catch {} }
+      for (const d of raw) if (!keepIds.includes(d.id) && !(tidy.all || tidy.sections).some((s) => (s.ids || []).includes(d.id))) { try { await api.delete(`/api/research/items/${d.id}`); } catch {} }
       const rest = allDocs().filter((d) => !inPaper(d)).map((d) => d.id);
       await post(`/api/research/projects/${proj.id}/order`, { ids: [...keepIds, ...rest] });
       await reload(); draw(); toast("Paper cleaned.");

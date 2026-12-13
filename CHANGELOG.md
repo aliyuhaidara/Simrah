@@ -1,3 +1,10 @@
+## 2.78.7 — Paper cleaner review
+- **Applying the clean-up no longer deletes empty sections.** Sections you had added but not written yet (References, Appendices, Declarations...) were counted as "empty headings" and removed by "Apply to my sections". They are now left alone, kept in paper order, left out of the preview and exports only, and no longer trigger the cleaner card.
+- **A longer copy is no longer lost.** When Simrah and you had two copies of a section and the second was much longer, the cleaner could drop all of it as "repeated". It now judges by how much of the new copy is already there.
+- **Figure and table captions survive.** `[Figure 1: …]`, `[Table 2 …]` and bracketed citations such as `[Smith, 2020]` were removed as placeholders.
+- **Questionnaire items survive.** Lines such as "Your age?" or "Your gender: Male ( ) Female ( )" are no longer taken for notes to the researcher, and a real "Next steps" heading in a conclusion is kept (only "next steps for you" style notes go).
+- Tests: `tests/v2786cleaner.test.mjs`.
+
 ## 2.78.6
 - **"Other" in Write now offers the rest of the paper.** Tapping Other lists one-tap sections: for a thesis, Title page and front pages, Theoretical framework, Recommendations, Limitations, Declarations, References and Appendices; for an article, Keywords, Highlights, Limitations, Acknowledgements, References and Appendices. Sections already in the paper are left out, and you can still type your own title.
 
