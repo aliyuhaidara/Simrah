@@ -147,3 +147,28 @@ test("the administrator can switch the writer off, or grant it to named people",
   await admin.call("PUT", "/api/admin/research/tools", { tools: { thesis: true } });
   await admin.call("PUT", "/api/admin/research/writer", { maxDepth: "exhaustive" });
 });
+
+test("Write files Nigerian and international section titles in the right place", async () => {
+  const { slotOf, PAPER_SLOTS } = await import("../public/js/research/sections.js");
+  const at = (t) => slotOf({ title: t, author: "learner", body: "" });
+  assert.equal(at("Chapter Five: Summary, Conclusion and Recommendations"), "conclusion", "a Nigerian Chapter Five is not a discussion");
+  assert.equal(at("Chapter 5: Discussion"), "discussion");
+  assert.equal(at("Chapter Four: Data Presentation, Analysis and Discussion of Findings"), "results");
+  for (const [t, s] of [["Declaration", "front"], ["Certification", "front"], ["Acknowledgements", "front"], ["Declarations", "declarations"], ["References", "references"], ["Appendices", "appendices"], ["Recommendations", "recommendations"], ["Methods", "methodology"]]) assert.equal(at(t), s, t);
+  const ids = PAPER_SLOTS.map((x) => x[0]);
+  assert.ok(ids.indexOf("front") < ids.indexOf("abstract") && ids.indexOf("conclusion") < ids.indexOf("references") && ids.indexOf("references") < ids.indexOf("appendices"));
+  const { sortSections } = await import("../public/js/research/cleanPaper.js");
+  const order = sortSections([{ title: "References" }, { title: "Chapter Two: Literature Review" }, { title: "Declaration" }, { title: "Chapter One: Introduction" }, { title: "Appendices" }]).map((x) => x.title);
+  assert.deepEqual(order, ["Declaration", "Chapter One: Introduction", "Chapter Two: Literature Review", "Appendices", "References"]);
+});
+
+test("journal-article tools exist for publication projects", async () => {
+  const admin = await user("wtools@test.dev", "admin", { onboarded: true });
+  const ids = (await admin.call("GET", "/api/admin/research/tools")).data.tools.map((t) => t.id);
+  for (const id of ["fromthesis", "guideline", "vet", "submitcheck"]) assert.ok(ids.includes(id), id);
+  const res = await user("wart@test.dev", "learner", PROFILE2);
+  const p = await res.call("POST", "/api/research/projects", { title: "Journal one", question: "q", field: "Education", level: "MSc", mode: "coauthor", meta: { kind: "journal", venue: "African Journal of Education" } });
+  const r = await res.call("POST", `/api/research/projects/${p.data.id}/ai`, { task: "submitcheck", venue: "African Journal of Education", text: "Abstract. We studied pupils." });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(mock.calls.some((c) => /Check whether this manuscript is ready to submit to African Journal of Education/.test(c.body)));
+});

@@ -122,12 +122,13 @@ export const chapterOf = (title) => {
   const m = /chapter\s*(\d+|one|two|three|four|five|six|seven|i{1,3}|iv|vi{0,2}|v)\b/i.exec(String(title || ""));
   return m ? (Number(m[1]) || NUM[m[1].toLowerCase()] || null) : null;
 };
-const RANK = { abstract: 0, introduction: 1, literature: 2, framework: 2.5, methodology: 3, results: 4, discussion: 5, conclusion: 6, limitations: 6.5 };
+const RANK = { front: -1, abstract: 0, introduction: 1, literature: 2, framework: 2.5, methodology: 3, results: 4, discussion: 5, conclusion: 6, recommendations: 6.2, limitations: 6.5, declarations: 85, appendices: 80, references: 90 };
 /** A rank for placing a section: its chapter number, else its place in a paper; null when unknown (it then stays beside the section before it). */
 export function rankOf(sec) {
   const t = baseTitle(sec.title);
   if (/^(references?|bibliography|works cited)\b/i.test(t)) return 90;
   if (/^(appendi(x|ces)|annex)/i.test(t)) return 80;
+  if (/^declarations$/i.test(t)) return 85;
   if (/^(declaration|acknowledg|dedication|certification|table of contents|list of)/i.test(t)) return /list of|table of/i.test(t) ? 0.5 : -1;
   if (/^(title|cover)\b/i.test(t)) return -2;
   const ch = chapterOf(t);

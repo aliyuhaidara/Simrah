@@ -17,9 +17,26 @@ const plainPreview = (md) => String(md || "").split("\n").map((l) => l.trim()).f
   .map((l) => (/^\|.*\|$/.test(l) ? l.replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(" · ") : l))
   .join(" ").replace(/^#{1,6}\s+|(\s)#{1,6}\s+/g, "$1").replace(/(\*\*|__|\*|_|`)(.+?)\1/g, "$2").replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/\[(S?\d+)\]/g, "[$1]").replace(/\s+/g, " ").trim();
 const ago = (at) => { const m = Math.round((Date.now() - new Date(at)) / 60000); return isNaN(m) ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-NG", { day: "numeric", month: "short" }); };
-const STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
+let STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
+const BASE_STAGES = STAGES;
+// v2.77 a journal article or other publication has its own stages, sections and tools
+const ARTICLE_STAGES = [["idea", "Idea"], ["proposal", "Study design"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Drafting"], ["revision", "Check and revise"], ["done", "Submit and review"]];
+const ARTICLE_TEMPLATES = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "Declarations"];
+const ARTICLE_SKELETON = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "Declarations"];
 const TEMPLATES = ["Introduction", "Literature review", "Methodology", "Results", "Discussion", "Conclusion", "Abstract"];
 const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["writer", "Whole paper", "bolt"], ["analyse", "Analyse", "chart"], ["simrah", "Tools", "sparkle"]];
+const WRITER_LINK = { link: ["Write my whole paper", "bolt", "@writer", "Plans the study, finds real papers, writes every section with citations and checks them. Set up its engine on its own page."] };
+const ARTICLE_STAGE_TOOLS = {
+  idea: ["topics", "question", "objectives", "plan", "journal", "vet"],
+  proposal: ["framework", "strategy", "sampling", "ethics", "guideline", "dmp"],
+  literature: ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "review", { link: ["Gap Finder", "target", "/research/gaps", "Review papers and find the gap your study fills."] }],
+  data: ["instrument", "sampling", "ethics", "dmp", "method"],
+  analysis: ["analysis", "results", "discussion", { link: ["Research lab", "flask", "/research/lab", "Statistics, sample size and citation tools."] }],
+  writing: ["draft", "abstract", "conclusion", "limitations", "fromthesis", "keywords", WRITER_LINK, { link: ["Critique", "eye", "/research/critique", "Examiner-style scores and what to fix first."] }],
+  revision: ["guideline", "submitcheck", "proofread", "rewrite", "refcheck", "declaration", { link: ["Plagiarism check", "shield", "/research/plagiarism", "Check your text against papers and your library."] }],
+  done: ["vet", "journal", "cover", "response", "keywords", "submitcheck", "slides", "poster"],
+};
+const ARTICLE_BLURB = { idea: "A publishable question, and the right journal to aim at.", proposal: "Design the study and pick the reporting guideline it must follow.", literature: "Read, compare and find the gap the article fills.", data: "Collect and manage data properly.", analysis: "Analyse and report it.", writing: "Draft the article, section by section, or turn a thesis into articles.", revision: "Check it against the guideline and the journal's rules, then polish.", done: "Check the journal is genuine, submit, and reply to reviewers." };
 const WHO = { learner: "You", simrah: "Simrah", both: "Together" };
 // Where each Simrah tool files its answer in Write (v2.33).
 const SLOT_BY_TASK = { review: "literature", method: "methodology", abstract: "abstract", framework: "framework", results: "results", discussion: "discussion", conclusion: "conclusion", limitations: "limitations", autopilot: "whole", proposal: "plan" };
@@ -49,6 +66,10 @@ const TOOLS = {
   cover: { label: "Cover letter to the editor", ic: "send", desc: "A short, confident submission letter for your target journal.", fields: [["venue", "Journal or outlet", "text"], ["text", "Paste your abstract", "textarea"]], save: "note" },
   response: { label: "Reply to reviewers", ic: "quote", desc: "Point-by-point response to reviewer comments, with what changed and where.", fields: [["text", "Paste the reviewers' comments", "textarea"]], save: "note" },
   proofread: { label: "Proofread", ic: "check", desc: "Fixes grammar, spelling and punctuation without changing your style.", fields: [["text", "Paste your text", "textarea"]] },
+  fromthesis: { label: "Turn my thesis into articles", ic: "file", desc: "Shows how many articles your thesis can yield, then writes the main one in IMRaD form, condensed, not copied.", fields: [["venue", "Target journal (optional)", "text"], ["limit", "Word limit (optional)", "text"], ["text", "Paste the thesis text (leave empty to use this project's sections)", "textarea"]], save: "note" },
+  guideline: { label: "Reporting-guideline checklist", ic: "check", desc: "Picks CONSORT, STROBE, PRISMA, COREQ or the one that fits, then checks your text item by item.", fields: [["design", "Study design (optional)", "text"], ["text", "Paste the text (leave empty to use this project's sections)", "textarea"]], save: "note" },
+  vet: { label: "Check a journal is genuine", ic: "shield", desc: "Indexing, publisher, fees and waivers, predatory-journal warning signs, and whether it is likely to count at your university.", fields: [["venue", "Journal name or website", "text"]], save: "note" },
+  submitcheck: { label: "Submission readiness check", ic: "check", desc: "Structure, length, references, ethics, funding, data availability, CRediT, AI disclosure and cover letter, with a readiness score.", fields: [["venue", "Target journal (optional)", "text"], ["limit", "Word limit (optional)", "text"], ["text", "Paste the manuscript (leave empty to use this project's sections)", "textarea"]], save: "note" },
   autopilot: { label: "Run the whole pipeline", ic: "bolt", desc: "Question, plan, strategy, literature, method and Chapters 1 to 3 in one run.", save: "section", title: "Autopilot draft" },
   // v2.30 the rest of the journey, start to finish.
   topics: { label: "Find a research topic", ic: "bulb", desc: "Eight original, researchable topics in your field, each with its gap and method.", fields: [["context", "Your interests or a rough idea (optional)", "textarea"]], save: "note" },
@@ -71,19 +92,19 @@ const TOOLS = {
   paraphrase: { label: "Paraphrase with citation", ic: "edit", desc: "Fresh academic wording of a passage, with the in-text citation.", fields: [["text", "The passage", "textarea"], ["source", "Its source (optional)", "text", "e.g. Okafor (2021), p. 14"]] },
   grant: { label: "Grant or funding proposal", ic: "coins", desc: "A funder-ready proposal, and funders that support this kind of work.", fields: [["funder", "Funder or call (optional)", "text", "e.g. TETFund IBR, Wellcome, Gates"]], save: "note" },
 };
-const GROUPS = [["Start", ["topics", "question", "objectives", "plan", "proposal", "timeline", "budget"]], ["Read", ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "framework"]], ["Method", ["strategy", "method", "sampling", "instrument", "ethics", "dmp"]], ["Analyse", ["analysis", "results", "discussion"]], ["Write", ["draft", "review", "abstract", "conclusion", "limitations", "rewrite", "humanize", "paraphrase", "critique", "proofread", "refcheck"]], ["Publish and present", ["outline", "keywords", "journal", "cover", "response", "slides", "poster", "grant"]], ["Do it with me", ["defence", "autopilot"]]];
+const GROUPS = [["Start", ["topics", "question", "objectives", "plan", "proposal", "timeline", "budget"]], ["Read", ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "framework"]], ["Method", ["strategy", "method", "sampling", "instrument", "ethics", "dmp"]], ["Analyse", ["analysis", "results", "discussion"]], ["Write", ["draft", "review", "abstract", "conclusion", "limitations", "rewrite", "humanize", "paraphrase", "critique", "proofread", "refcheck"]], ["Publish and present", ["outline", "fromthesis", "keywords", "journal", "vet", "guideline", "submitcheck", "cover", "response", "slides", "poster", "grant"]], ["Do it with me", ["defence", WRITER_LINK]]];
 
 /* v2.64 each tool also sits at the stage of the research where it is needed (Simrah → Tools still lists them all).
    A link is a page of its own: [label, icon, path, description]. */
 const STAGE_TOOLS = {
-  idea: ["topics", "question", "objectives", "plan", "autopilot"],
+  idea: ["topics", "question", "objectives", "plan", WRITER_LINK],
   proposal: ["proposal", "framework", "strategy", "sampling", "ethics", "timeline", "budget"],
   literature: ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "review", { link: ["Gap Finder", "target", "/research/gaps", "Review papers and find the gap your study fills."] }],
   data: ["instrument", "sampling", "ethics", "dmp", "method"],
   analysis: ["analysis", "results", "discussion", { link: ["Research lab", "flask", "/research/lab", "Statistics, sample size and citation tools."] }],
   writing: ["draft", "abstract", "conclusion", "limitations", "humanize", { link: ["Critique", "eye", "/research/critique", "Examiner-style scores and what to fix first."] }],
   revision: ["proofread", "rewrite", "paraphrase", "refcheck", "response", { link: ["Plagiarism check", "shield", "/research/plagiarism", "Check your text against papers and your library."] }],
-  done: ["journal", "keywords", "cover", "slides", "poster", "defence", "grant"],
+  done: ["journal", "vet", "fromthesis", "keywords", "cover", "slides", "poster", "defence", "grant"],
 };
 const STAGE_BLURB = { idea: "Find and sharpen your question.", proposal: "Turn the idea into a plan your supervisor can approve.", literature: "Read, compare and find the gap.", data: "Design your instrument and collect data properly.", analysis: "Analyse your data and report it.", writing: "Write the chapters with Simrah.", revision: "Polish, check and answer feedback.", done: "Publish, present and defend." };
 
@@ -147,7 +168,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       h("a", { href: id === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${id}`, "data-link": "", class: "rs-seg-b" + (tab === id ? " on" : ""), "aria-current": tab === id ? "page" : null },
         icon(ic), h("span", null, label), id === "library" && sources().length ? h("i", { class: "rs-seg-n" }, String(sources().length)) : null)));
   }
-  function draw() { root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, writer: drawWriter, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
+  const isArticle = () => ["journal", "publication"].includes(proj.meta?.kind);
+  function draw() { STAGES = isArticle() ? ARTICLE_STAGES : BASE_STAGES; root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, writer: drawWriter, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
 
   function drawWriter() { content.replaceChildren(writerPage(proj, { reload })); }
 
@@ -241,18 +263,18 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const HUE = { humanize: 3, proofread: 3, outline: 1, keywords: 4, cover: 4, response: 4, question: 1, plan: 1, strategy: 1, evidence: 1, deepsearch: 2, matrix: 2, claimcheck: 2, draft: 3, review: 3, method: 3, abstract: 3, rewrite: 3, critique: 3, instrument: 4, analysis: 4, journal: 4, defence: 4, autopilot: 4,
     topics: 1, objectives: 1, proposal: 1, timeline: 1, budget: 1, summarise: 2, framework: 2, sampling: 3, ethics: 3, dmp: 3, results: 4, discussion: 4, conclusion: 3, limitations: 3, paraphrase: 3, refcheck: 3, slides: 4, poster: 4, grant: 4 };
   const toolTile = (task, preset) => { const t = TOOLS[task]; return h("button", { type: "button", class: `rx-tile hue${HUE[task] || 1}`, onclick: () => compose(task, preset) }, h("span", { class: "rx-tile-ic" }, icon(t.ic)), h("b", null, t.label), h("small", null, t.desc)); };
-  const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
+  const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: path === "@writer" ? `/research/p/${proj.id}/writer` : `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
   const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.filter((k) => typeof k === "object" || !off.has(k)).map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
   /** v2.64 the tools for one stage, with the other stages one tap away (the project's stage is not changed). */
   function stageTools() {
-    let at = STAGE_TOOLS[proj.stage] ? proj.stage : "idea";
+    const ST = isArticle() ? ARTICLE_STAGE_TOOLS : STAGE_TOOLS; let at = ST[proj.stage] ? proj.stage : "idea";
     const box = h("section", { class: "rs-stagetools" });
     const paint = () => {
       const label = STAGES.find(([k]) => k === at)?.[1] || at;
       box.replaceChildren(
-        h("div", { class: "rs-st-head" }, h("h4", null, at === proj.stage ? `Tools for your ${label.toLowerCase()} stage` : `Tools for the ${label.toLowerCase()} stage`), h("small", null, STAGE_BLURB[at] || "")),
+        h("div", { class: "rs-st-head" }, h("h4", null, at === proj.stage ? `Tools for your ${label.toLowerCase()} stage` : `Tools for the ${label.toLowerCase()} stage`), h("small", null, (isArticle() ? ARTICLE_BLURB : STAGE_BLURB)[at] || "")),
         h("div", { class: "rs-st-chips", role: "tablist", "aria-label": "Stages" }, ...STAGES.map(([k, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === at), class: (k === at ? "on" : "") + (k === proj.stage ? " cur" : ""), onclick: () => { at = k; paint(); } }, l))),
-        toolGrid(STAGE_TOOLS[at] || []),
+        toolGrid(ST[at] || []),
         h("a", { class: "rs-st-all", href: `/research/p/${proj.id}/simrah?tools=1`, "data-link": "" }, icon("grid"), "All research tools"));
     };
     paint();
@@ -456,7 +478,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const list = docs();
     const mk = async (title) => { try { const it = await addItem("section", title, "", "learner"); editing = it.id; draw(); } catch (e) { toast(e.message); } };
     content.replaceChildren(h("div", { class: "rs-stack" },
-      h("div", { class: "rs-chips" }, TEMPLATES.map((t) => h("button", { type: "button", class: "rs-chip", onclick: () => mk(t) }, icon("plus"), t)), h("button", { type: "button", class: "rs-chip", onclick: () => sheet("New section", (close) => { const t = h("input", { class: "input", maxlength: 200, placeholder: "Section title" }); const ok = h("button", { class: "btn big", type: "button" }, "Create"); ok.addEventListener("click", () => { close(); mk(t.value.trim() || "Untitled"); }); return h("div", { class: "stack" }, t, ok); }) }, icon("plus"), "Other"),
+      h("div", { class: "rs-chips" }, (isArticle() ? ARTICLE_TEMPLATES : TEMPLATES).map((t) => h("button", { type: "button", class: "rs-chip", onclick: () => mk(t) }, icon("plus"), t)), isArticle() ? h("button", { type: "button", class: "rs-chip", onclick: async () => { const have = new Set(docs().map((d) => d.title.toLowerCase())); for (const t of ARTICLE_SKELETON) if (!have.has(t.toLowerCase())) await addItem("section", t, "", "learner"); draw(); toast("The article layout is ready."); } }, icon("list"), "Add all article sections") : null, h("button", { type: "button", class: "rs-chip", onclick: () => sheet("New section", (close) => { const t = h("input", { class: "input", maxlength: 200, placeholder: "Section title" }); const ok = h("button", { class: "btn big", type: "button" }, "Create"); ok.addEventListener("click", () => { close(); mk(t.value.trim() || "Untitled"); }); return h("div", { class: "stack" }, t, ok); }) }, icon("plus"), "Other"),
         // v2.25 a draft already written elsewhere: its sections land here, in order, and the work carries on.
         h("button", { type: "button", class: "rs-chip rs-chip-import", onclick: async () => { const { importDraftSheet } = await import("../research/importDraft.js"); importDraftSheet({ projectId: proj.id, kind: proj.meta?.kind || "research", onDone: async () => { await reload(); writeView = "sections"; draw(); } }); } }, icon("upload"), "Import my draft (Word or PDF)")),
       // v2.22 sections can be put in order (it is the order of the paper and of every export).
