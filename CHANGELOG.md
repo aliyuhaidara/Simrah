@@ -1,3 +1,10 @@
+## 2.78.0 — Monnify bills replace VTpass
+
+- **Monnify Bills Payment** is now the bill provider for airtime, data, electricity, cable TV and JAMB and WAEC PINs in the chat. Administration → Simrah Next has a Provider choice (Monnify or VTpass), keeps the keys encrypted, and "Check my Monnify keys" confirms Monnify accepts them and lists what the account offers (it buys nothing).
+- Installs that already have VTpass keys stay on VTpass until you switch. VTpass remains available.
+- Billers and products are found by name at run time, because Monnify's codes differ by account. A purchase is never retried by Simrah: an unclear answer is asked again by reference, so nobody served is flagged for refund.
+- Not verified against Monnify's live service (their docs site could not be read from the build environment): the JSON field names for vend (`productCode`, `customerId`, `vendAmount`, `vendReference`, `validationReference`) and requery (`reference`), and amounts in naira. Run the key check and one small sandbox purchase of each kind before going live. Cable-TV "renew" is not offered with Monnify; people choose a bouquet.
+
 ## 2.77.0 — Write my whole thesis or article gets its own page; journal-article mode; Write sections for Nigeria and abroad
 
 - **A page of its own.** Projects have a new "Whole paper" tab. The written thesis or article lives there, apart from Write, so a run never replaces your sections or the paper preview. "Send to Write" copies chapters across only when you press it (a chapter with the same title is replaced, nothing else is touched).

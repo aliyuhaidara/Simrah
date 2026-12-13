@@ -159,6 +159,6 @@ export function registerNext(router, { requireUser, requireAdmin, adminLog }) {
     adminLog(admin, "next-vtpass-sandbox", "", `${r.service} ${r.ok ? "ok" : "failed"} ${r.requestId}`);
     return r;
   });
-  router.post("/api/admin/next/vtpass-check", async (ctx) => { requireAdmin(ctx); const { checkVendKeys, vendReady } = await import("../simrahNext.js"); if (!vendReady()) throw new HttpError(409, "Save your VTpass keys first."); return checkVendKeys(); });
+  router.post("/api/admin/next/vtpass-check", async (ctx) => { requireAdmin(ctx); const { checkVendKeys, vendReady } = await import("../simrahNext.js"); if (!vendReady()) throw new HttpError(409, "Save your bill-payment keys first."); return checkVendKeys(); });
   router.get("/api/admin/next/payments", (ctx) => { requireAdmin(ctx); return { list: adminPayments() }; });
 }
