@@ -92,3 +92,15 @@ test("Research chat describes only the tools the message needs, and remembers fe
     assert.match(body, /- search_papers:/); assert.doesNotMatch(body, /- plagiarism_check:/); assert.doesNotMatch(body, /- natural_voice:/);
   }
 });
+
+test("a Research tool picked in general chat follows the Research environment's rules", async () => {
+  const ad = await user("ad6@x.test", "admin");
+  db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ role: "researcher", onboarded: true, phone: "+2348012345678" }), ad.id);
+  await ad.call("PUT", "/api/admin/agent", { envs: { research: { instructions: "RESEARCH-ONLY-LINE" }, general: { instructions: "GENERAL-ONLY-LINE" } } });
+  const { PERSONAS } = await import("../public/js/chat/personas.js");
+  const persona = PERSONAS.find((x) => x.group === "Research")?.id;
+  mock.calls.length = 0;
+  const r = await ad.call("POST", "/api/chat", { env: "", fresh: true, persona, messages: [{ role: "user", content: "Help me with my work today" }] });
+  if (r.status === 200) { const body = JSON.stringify(mock.calls.at(-1)?.body || {}); assert.match(body, /RESEARCH-ONLY-LINE/); assert.doesNotMatch(body, /GENERAL-ONLY-LINE/); }
+  else assert.fail(String(r.status) + JSON.stringify(r.data).slice(0, 200));
+});

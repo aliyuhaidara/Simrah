@@ -1,3 +1,6 @@
+## 2.80.2
+- A Research or Business tool Simrah imitates in plain chat now follows that environment's tier and rules from AI & agent control (before, it used the General ones).
+
 ## 2.80.1
 - Research agent cost cuts (see 2.80.0 notes): 4 tool rounds with a loop guard, short tool list, shorter memory of older answers.
 

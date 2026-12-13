@@ -159,7 +159,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
-    const ag = agentFor(user, b.env), tier = ag.tier; // v2.80 the administrator's tier and rules for this environment and person
+    const pTool = personaById(clip(b.persona, 30)), ag = agentFor(user, b.env || (pTool && PERSONA_ENV[pTool.group]) || ""), tier = ag.tier; // a Research or Business tool picked in plain chat follows that environment's rules // v2.80 the administrator's tier and rules for this environment and person
     const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : tier.history || pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
     // Older answers are trimmed (the last one stays whole: follow-ups like "make it shorter" point at it).
     const msgs = unr ? raw : raw.map((m, i) => (m.role === "assistant" && i < raw.length - 2 ? { ...m, content: m.content.length > 1800 ? `${m.content.slice(0, 1800)}…` : m.content } : m));
