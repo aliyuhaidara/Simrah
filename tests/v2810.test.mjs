@@ -236,3 +236,14 @@ test("messages: people find each other by exact email, talk, block, report; the 
   assert.equal((await eve.call("POST", "/api/messages/start", { team: true })).status, 200);
   await boss.call("PUT", "/api/admin/chats", { people: true });
 });
+
+test("the document template: no title in the header; the footer carries the Haidar line and the slogan, not 'Learn with Simrah'", async () => {
+  const { headerBandXml, footerBandXml, SLOGAN } = await import("../public/js/docs/brand.js");
+  assert.equal(SLOGAN, "Ask. Create. Done.");
+  assert.doesNotMatch(headerBandXml("Resignation Letter - Head of IT", {}), /Resignation Letter/);
+  const f = footerBandXml();
+  assert.match(f, /A product of Haidar IT Solutions/);
+  assert.match(f, /Ask\. Create\. Done\./);
+  assert.doesNotMatch(f, /Learn with Simrah/);
+  assert.doesNotMatch(read("public/js/docs/imaging.js"), /Learn with Simrah/);
+});

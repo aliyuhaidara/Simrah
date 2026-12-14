@@ -11,6 +11,7 @@ export const today = () => new Date().toLocaleDateString("en-GB", { day: "numeri
 
 export const BADGE_URL = "/brand/haidar-badge-256.png";
 export const BADGE_TEXT = "A product of Haidar IT Solutions";
+export const SLOGAN = "Ask. Create. Done.";
 /** The badge's shape: 256 × 254 pixels. */
 export const BADGE_RATIO = 254 / 256;
 
@@ -93,8 +94,8 @@ export function drawPortrait(ctx, img, cx, cy, r) {
 /*
  * v2.81 The Simrah Word template, branding in the header and footer (not in the body):
  *  • header on every page: a full-width navy band with her portrait in its gold ring, "Simrah" in white serif, the
- *    document's title in soft teal, and the Haidar IT Solutions badge on the right, over a thin gold strip;
- *  • footer on every page: a teal hairline, then "Simrah · Learn with Simrah", "A product of Haidar IT Solutions" and
+ *    and the Haidar IT Solutions badge on the right, over a thin gold strip;
+ *  • footer on every page: a teal hairline, then "Simrah · A product of Haidar IT Solutions", the slogan "Ask. Create. Done." and
  *    "Page n of N" on one line, over a navy strip at the foot of the page;
  *  • the body opens with the title, a short gold rule and "Prepared for … · date" only.
  * Full-width bands are one-row tables pulled out to the page edges, which Word, LibreOffice, Google Docs and the
@@ -114,7 +115,7 @@ const fld = (code, o) => `<w:r><w:rPr>${o}</w:rPr><w:fldChar w:fldCharType="begi
 /** The header band. portraitRid / badgeRid are relationship ids in the header's own .rels (empty = left out). */
 export function headerBandXml(title, { portraitRid = "", badgeRid = "" } = {}) {
   const PIC = 457200; // half an inch
-  const left = p0(`${portraitRid ? drawingXml(portraitRid, PIC, 911) : ""}${tr(portraitRid ? "  Simrah" : "Simrah", `${serifR}<w:b/><w:color w:val="FFFFFF"/><w:spacing w:val="20"/><w:sz w:val="32"/><w:position w:val="${portraitRid ? 12 : 0}"/>`)}${title ? `${tr("   |   ", `<w:color w:val="${BRAND.gold}"/><w:sz w:val="20"/><w:position w:val="${portraitRid ? 14 : 0}"/>`)}${tr(String(title).slice(0, 70), `<w:color w:val="B9E3EB"/><w:sz w:val="19"/><w:position w:val="${portraitRid ? 14 : 0}"/>`)}` : ""}`);
+  const left = p0(`${portraitRid ? drawingXml(portraitRid, PIC, 911) : ""}${tr(portraitRid ? "  Simrah" : "Simrah", `${serifR}<w:b/><w:color w:val="FFFFFF"/><w:spacing w:val="20"/><w:sz w:val="32"/><w:position w:val="${portraitRid ? 12 : 0}"/>`)}`); // v2.81 no document title in the header
   const right = p0(badgeRid ? drawingXml(badgeRid, 480060, 912, BADGE_TEXT, { cy: Math.round(480060 * BADGE_RATIO), shape: "rect" }) : tr("Haidar IT Solutions", `${serifR}<w:color w:val="${BRAND.gold}"/><w:sz w:val="18"/>`), "right");
   const LW = 8906, RW = PAGE_W - LW;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NSW}>${band([LW, RW], [
@@ -125,9 +126,9 @@ export function headerBandXml(title, { portraitRid = "", badgeRid = "" } = {}) {
 
 /** The footer band: teal hairline, the three-part line, a navy strip at the page's foot. */
 export function footerBandXml() {
-  const sm = `<w:sz w:val="17"/>`, W1 = 4200, W2 = 3906, W3 = PAGE_W - W1 - W2;
-  const left = p0(`${tr("Simrah", `${serifR}<w:b/><w:color w:val="${BRAND.main}"/><w:sz w:val="19"/>`)}${tr("  ·  Learn with Simrah", `<w:color w:val="${BRAND.muted}"/>${sm}`)}`);
-  const mid = p0(tr(BADGE_TEXT, `<w:i/><w:color w:val="${BRAND.muted}"/><w:sz w:val="16"/>`), "center");
+  const sm = `<w:sz w:val="17"/>`, W1 = 5300, W2 = 3006, W3 = PAGE_W - W1 - W2;
+  const left = p0(`${tr("Simrah", `${serifR}<w:b/><w:color w:val="${BRAND.main}"/><w:sz w:val="19"/>`)}${tr(`  ·  ${BADGE_TEXT}`, `<w:color w:val="${BRAND.muted}"/>${sm}`)}`);
+  const mid = p0(tr(SLOGAN, `${serifR}<w:i/><w:b/><w:color w:val="${BRAND.gold}"/><w:sz w:val="18"/>`), "center");
   const o = `<w:color w:val="${BRAND.dark}"/><w:b/>${sm}`;
   const right = p0(`${tr("Page ", `<w:color w:val="${BRAND.muted}"/>${sm}`)}${fld("PAGE", o)}${tr(" of ", `<w:color w:val="${BRAND.muted}"/>${sm}`)}${fld("NUMPAGES", o)}`, "right");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NSW}>${p0("", "left", '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>')}${band([W1, W2, W3], [
