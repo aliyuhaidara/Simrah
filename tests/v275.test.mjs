@@ -19,7 +19,7 @@ test("the Word cover and footer carry the Haidar IT Solutions badge", async () =
   assert.doesNotMatch(coverXml("Report", { portraitRid: "rId9" }), /rId10/); // offline: no badge picture, the cover still works
   assert.match(footerXml, /A product of Haidar IT Solutions/);
   const doc = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], brand: true, portrait: png, badge: png }));
-  assert.ok(doc.includes("word/media/haidar.png")); assert.ok(doc.includes('Id="rId10"')); assert.ok(doc.includes("A product of Haidar IT Solutions"));
+  assert.ok(doc.includes("word/media/brand-haidar.png")); assert.ok(doc.includes('Id="rIdB"')); // v2.81 in the header band assert.ok(doc.includes("A product of Haidar IT Solutions"));
   const plain = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], badge: png }));
   assert.ok(!plain.includes("haidar.png")); // "No template" stays plain
 });
@@ -34,11 +34,11 @@ test("PowerPoint: the badge on the title slide and in every foot", async () => {
 
 test("PDF pages, reports and every export path pass the badge", () => {
   const img = readFileSync("public/js/docs/imaging.js", "utf8"), rep = readFileSync("public/js/reportPdf.js", "utf8"), out = readFileSync("public/js/chat/docOut.js", "utf8"), office = readFileSync("public/js/docs/office.js", "utf8"), io = readFileSync("public/js/docs/officeio.js", "utf8");
-  assert.match(img, /drawBadge\(x, badge/); assert.match(img, /drawBadge\(px, badge/);
+  assert.match(img, /drawBadge\(px, badge/); // v2.81 the badge is in the header band of every page
   assert.match(rep, /b\.finish\(portrait, badge\)/); assert.match(rep, /badgeBytes\(\)/);
   assert.match(out, /badgeImage\(\)/); assert.match(out, /badgeBytes\(\)/); assert.match(out, /\{ portrait, badge \}/);
   assert.equal((office.match(/badge: T\(\) === THEMES\.simrah \? await badgeBytes\(\)/g) || []).length, 2);
-  assert.match(io, /badgeRid: seal \? "rId6"/);
+  assert.match(io, /brandPackage\(title, \{ forWhom, portrait: await portraitBytes\(\), badge: await badgeBytes\(\) \}\)/); // v2.81 header band
 });
 
 test("every link preview card is new (v2750) and on disk", () => {

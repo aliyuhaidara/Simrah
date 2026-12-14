@@ -51,9 +51,9 @@ test("the Simrah template has her portrait and the word Simrah, and no S symbol 
 
 test("Word, PDF and PowerPoint exports are wired to the portrait template", () => {
   const docx = readFileSync("public/js/research/docx.js", "utf8"), io = readFileSync("public/js/docs/officeio.js", "utf8"), img = readFileSync("public/js/docs/imaging.js", "utf8"), out = readFileSync("public/js/chat/docOut.js", "utf8");
-  assert.match(docx, /media\/simrah\.png/); assert.match(docx, /footerXml/);
-  assert.match(io, /portraitBytes/); assert.match(io, /ppt\/media\/simrah\.png/); assert.match(io, /footer1\.xml/);
-  assert.match(img, /drawPortrait\(x, portrait/); assert.doesNotMatch(img, /"SIMRAH"/);
+  assert.match(docx, /brandPackage\(/); assert.match(readFileSync("public/js/docs/brand.js", "utf8"), /media\/brand-simrah\.png/); // v2.81 the portrait sits in the header band
+  assert.match(io, /portraitBytes/); assert.match(io, /ppt\/media\/simrah\.png/); assert.match(io, /bp\.files/);
+  assert.match(img, /drawPortrait\(px, portrait/); assert.doesNotMatch(img, /"SIMRAH"/);
   assert.match(out, /portraitImage\(\)/); assert.match(out, /deckToPptx\(flatDeck\(f\.data\), theme, \{ portrait(, badge)? \}\)/);
 });
 
