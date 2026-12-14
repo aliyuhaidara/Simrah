@@ -3,7 +3,7 @@
 Install `learn-with-simrah-2.83.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
 
 - Nothing to set up. On the first start, any private conversations between an administrator and a person (made by 2.82) are merged into that person's conversation with the Simrah team.
-- Sending money from Messages uses the wallet: it needs the wallet and "send to other users" switched on (Administration → Wallet), and the sender's wallet PIN.
+- Sending money from Messages uses the wallet: it needs the wallet and "Send to other Simrah users" switched on (Administration → Wallet), and the sender's wallet PIN.
 
 # Learn with Simrah 2.82.0 — Messages on phones, file sharing, pictures and diagrams in chat, realistic simulated data
 
