@@ -1,3 +1,11 @@
+## 2.84.1 — Notifications for messages
+
+- **Every message now notifies.** Before, a message was silent for three minutes after any earlier notification, even one already read, and nothing told a person that phone notifications were off. Now each new message reaches the other person's phone (when phone notifications are on), with one notification per conversation that the newest message replaces, and the bell keeps one unread entry per conversation showing the latest message. Stickers, files and money show as "Simrah sticker: Hello", "📷 Photo", "💸 ₦500".
+- **New message while the app is open:** every 25 seconds (while the page is showing) the app checks; a banner at the top shows who wrote and what, and opens the conversation when tapped. The bell number updates too.
+- **Opening a conversation clears its bell entry.**
+- **Turn on phone notifications from Messages:** a prompt in the conversation list, with one button, shows until notifications are on (or "Not now").
+- A message that fails to notify is now logged on the server instead of failing silently.
+
 ## 2.84.0 — Simrah stickers, and a roomier message box
 
 - **Simrah stickers:** 20 stickers made from Simrah's portrait, each with an expression badge, small touches and a word: Hello, Assalamu alaikum, Sannu, Good morning, Good night, Thank you, Na gode, Ẹ ṣeun, Daalụ, Well done, Congrats, Love it, Haha, Wow, Let me think, Okay, Study time, On fire, Sorry and Done. They are small pictures (about 32 KB each), so they load quickly on mobile data.

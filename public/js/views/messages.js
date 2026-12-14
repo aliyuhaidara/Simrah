@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { state, go } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 import { STICKERS, stickerUrl } from "../stickers.js";
+import { enablePush } from "../push.js";
 
 const when = (iso) => { const d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
 const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -26,7 +27,7 @@ async function shrink(file) {
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.1" }));
   setTitle("Messages", "/me");
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;
@@ -69,10 +70,24 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       h("a", { href: "/admin/chats", "data-link": "", class: "small", onclick: () => close() }, "Conversations people started with the Simrah team are listed here, and in Administration → People → Chats."));
   });
 
+  // v2.84 phone notifications are off until a person turns them on: say so here, with one button
+  function pushAsk() {
+    const p = list?.push;
+    if (!p || p.on || !p.key || localStorage.getItem("msgPushNo") === "1") return null;
+    const box = h("div", { class: "msg-pushask", role: "region", "aria-label": "Message notifications" }, icon("bell"),
+      h("span", { class: "grow" }, h("b", null, "Get notified of new messages"), h("small", null, "A notification on this phone, even when the app is closed.")),
+      h("button", { class: "btn small", type: "button", onclick: async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try { await enablePush(p.key); list.push.on = true; box.remove(); toast("Message notifications are on"); } catch (err) { b.disabled = false; toast(err.message); }
+      } }, "Turn on"),
+      h("button", { class: "icon-btn", type: "button", "aria-label": "Not now", onclick: () => { localStorage.setItem("msgPushNo", "1"); box.remove(); } }, icon("x")));
+    return box;
+  }
   function listEl() {
     const threads = list?.threads || [];
     return h("aside", { class: "msg-list" },
       h("div", { class: "msg-list-h" }, h("h2", null, "Messages"), h("button", { class: "btn small", type: "button", onclick: newChat }, icon("plus"), "New")),
+      pushAsk(),
       threads.length ? h("ul", null, threads.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.id === open ? " on" : ""}${t.unread ? " unread" : ""}` }, avatar(t.other),
         h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name} → Simrah team` : t.other.name), h("small", null, t.last || "No messages yet")),
         h("span", { class: "msg-meta" }, h("small", null, t.at ? when(t.at) : ""), t.unread ? h("i", { class: "msg-badge" }, String(t.unread)) : null)))))

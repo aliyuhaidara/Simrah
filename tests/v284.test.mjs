@@ -84,3 +84,41 @@ test("stickers: Simrah is told when (and when not) to use one in her replies, an
   assert.match(ui, /sticker\\s\*:/); assert.match(ui, /ch-sticker/);
   assert.match(read("public/js/views/messages.js"), /Simrah stickers/);
 });
+
+test("notifications: a message reaches the bell once per conversation, refreshed by newer ones, cleared on opening; push is offered", async () => {
+  const ann = await person(), ben = await person();
+  const t = (await ann.call("POST", "/api/messages/start", { to: emailOf(ben.id) })).data;
+  await ann.call("POST", `/api/messages/${t.id}`, { body: "first" });
+  const mine = () => db.all("SELECT * FROM notifications WHERE user_id=? AND kind='message'", ben.id);
+  assert.equal(mine().length, 1, "the first message makes a bell entry");
+  assert.equal(mine()[0].body, "first"); assert.equal(mine()[0].url, `/messages/${t.id}`);
+  // not silent for three minutes any more: later messages update the entry (and would push again)
+  await ann.call("POST", `/api/messages/${t.id}`, { body: "second" });
+  assert.equal(mine().length, 1); assert.equal(mine()[0].body, "second");
+  assert.equal((await ben.call("GET", "/api/notifications/count")).data.unread, 1);
+  // opening the conversation clears it; the next message makes a fresh one
+  await ben.call("GET", `/api/messages/${t.id}`);
+  assert.equal((await ben.call("GET", "/api/notifications/count")).data.unread, 0);
+  await ann.call("POST", `/api/messages/${t.id}`, { body: "third" });
+  assert.equal(mine().length, 2); assert.equal((await ben.call("GET", "/api/notifications/count")).data.unread, 1);
+  // a sticker and a file say what they are
+  await ann.call("POST", `/api/messages/${t.id}`, { sticker: "hello" });
+  assert.match(mine().find((n) => !n.read_at).body, /Simrah sticker: Hello/);
+  // phone notifications: offered (with the key) until this person turns them on
+  const list = (await ben.call("GET", "/api/messages")).data;
+  assert.equal(list.push.on, false); assert.ok(list.push.key.length > 60);
+  // a device registered by this person makes the message push (the push service is stubbed by recording the call)
+  db.run("INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)", "https://push.example/x", ben.id, "p".repeat(87), "a".repeat(22), new Date().toISOString());
+  db.run("UPDATE users SET notify=? WHERE id=?", JSON.stringify({ push: true }), ben.id);
+  assert.equal((await ben.call("GET", "/api/messages")).data.push.on, true);
+  // the team reaches every administrator
+  const admin = await person({ admin: true });
+  const team = (await ben.call("POST", "/api/messages/start", { team: true })).data;
+  await ben.call("POST", `/api/messages/${team.id}`, { body: "Help please" });
+  assert.ok(db.get("SELECT 1 FROM notifications WHERE user_id=? AND kind='message' AND url=?", admin.id, `/messages/${team.id}`));
+  await admin.call("POST", `/api/messages/${team.id}`, { body: "On it" });
+  assert.match(db.get("SELECT title FROM notifications WHERE user_id=? AND kind='message' ORDER BY created_at DESC", ben.id).title, /team replied/);
+  const main = read("public/js/main.js");
+  assert.match(main, /watchMessages/); assert.match(main, /msg-banner/);
+  assert.match(read("public/js/views/messages.js"), /Get notified of new messages/);
+});

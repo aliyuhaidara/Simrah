@@ -11,6 +11,7 @@ import { config } from "./config.js";
 import { db, now } from "./db.js";
 import { HttpError, saveBody, securityHeaders } from "./http.js";
 import { getSetting, putSetting } from "./settings.js";
+import { vapidKeys } from "./notify/webpush.js";
 import { STICKERS, STICKER_IDS, stickerUrl } from "../public/js/stickers.js";
 
 const clip = (s, n) => String(s ?? "").replace(/\r/g, "").trim().slice(0, n);
@@ -167,6 +168,15 @@ export function readThread(user, id, { after = "" } = {}) {
 function markRead(user, t) {
   const who = t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id;
   db.run("INSERT INTO dm_reads (thread_id, user_id, read_at) VALUES (?,?,?) ON CONFLICT(thread_id, user_id) DO UPDATE SET read_at=excluded.read_at", t.id, who, now());
+  db.run("UPDATE notifications SET read_at=? WHERE user_id=? AND kind='message' AND url=? AND read_at IS NULL", now(), user.id, `/messages/${t.id}`); // opening it clears its bell entry
+}
+
+/** v2.84 whether this person's phone is set up to be notified, and the key a device needs to sign up. */
+function pushState(user) {
+  const subs = db.get("SELECT COUNT(*) n FROM push_subs WHERE user_id=?", user.id).n;
+  let on = false; try { on = !!JSON.parse(db.get("SELECT notify FROM users WHERE id=?", user.id)?.notify || "{}").push; } catch { /* none */ }
+  let pushKey = ""; if (!(subs && on)) { try { pushKey = vapidKeys().publicKey; } catch { /* push isn't set up on this server */ } }
+  return { push: { on: !!(subs && on), key: pushKey } };
 }
 
 const recent = new Map(); // a simple flood guard: 20 messages a minute per person
@@ -192,14 +202,22 @@ export async function sendMessage(user, id, body, file = null) {
   for (const uid of to) await nudge(uid, t, title, label);
   return pubMsg(user, m);
 }
+/*
+ * v2.84 Telling the other side. Every message reaches the person's phone (when phone notifications are on, with one
+ * notification per conversation that the newest message replaces) and the bell (one unread entry per conversation,
+ * refreshed with the latest message rather than a new one each time). Earlier versions stayed silent for three minutes
+ * after a notification even when it had been read.
+ */
 async function nudge(uid, t, title, text) {
   try {
-    const r = db.get("SELECT notified_at FROM dm_reads WHERE thread_id=? AND user_id=?", t.id, uid);
-    if (r?.notified_at && Date.now() - Date.parse(r.notified_at) < 3 * 60_000) return; // one nudge every few minutes per conversation
-    db.run("INSERT INTO dm_reads (thread_id, user_id, read_at, notified_at) VALUES (?,?,?,?) ON CONFLICT(thread_id, user_id) DO UPDATE SET notified_at=excluded.notified_at", t.id, uid, "", now());
-    const { notifyUser } = await import("./inbox.js");
-    await notifyUser(uid, { kind: "message", title, body: clip(text, 160), url: `/messages/${t.id}` });
-  } catch { /* the message is saved; the nudge is a courtesy */ }
+    const url = `/messages/${t.id}`, body = clip(text, 160);
+    const open = db.get("SELECT id FROM notifications WHERE user_id=? AND kind='message' AND url=? AND read_at IS NULL", uid, url);
+    const { notifyUser, pushTo } = await import("./inbox.js");
+    if (open) {
+      db.run("UPDATE notifications SET title=?, body=?, created_at=? WHERE id=?", String(title).slice(0, 140), body, now(), open.id);
+      await pushTo(uid, { title, body, url, tag: `message-${t.id.slice(3, 11)}` });
+    } else await notifyUser(uid, { kind: "message", title, body, url, tag: `message-${t.id.slice(3, 11)}` });
+  } catch (e) { console.error("[messages] notification failed:", e.message); } // the message is saved; the notification is a courtesy
 }
 
 function dropFile(m) { const f = m && fileOf(m); if (f?.id && /^dmf_[0-9a-f-]+$/.test(f.id)) rmSync(resolve(filesDir(), f.id), { force: true }); }
@@ -315,7 +333,7 @@ export function adminReport(id, action) {
 }
 
 export function registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }) {
-  router.get("/api/messages", (ctx) => { const user = requireUser(ctx); return { on: messagesSettings().on, people: messagesSettings().people, files: messagesSettings().files, maxMb: FILE_MAX_MB, threads: listThreads(user), prefs: prefsOf(user) }; });
+  router.get("/api/messages", (ctx) => { const user = requireUser(ctx); return { on: messagesSettings().on, people: messagesSettings().people, files: messagesSettings().files, maxMb: FILE_MAX_MB, threads: listThreads(user), prefs: prefsOf(user), ...pushState(user) }; });
   router.get("/api/messages/unread", (ctx) => ({ n: unreadTotal(requireUser(ctx)) }));
   router.post("/api/messages/start", async (ctx) => { const user = requireUser(ctx); return startThread(user, await readJson(ctx.req)); });
   router.put("/api/messages/prefs", async (ctx) => { const user = requireUser(ctx); return setPrefs(user, await readJson(ctx.req)); });

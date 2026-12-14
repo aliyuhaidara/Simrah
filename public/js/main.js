@@ -546,6 +546,7 @@ async function render() {
   window.scrollTo(0, 0);
   paintStatusBar();
   refreshUnread();
+  watchMessages();
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
@@ -667,6 +668,40 @@ export async function refreshUnread(force = false) {
     state.unread = (await api.get("/api/notifications/count", { noOffline: true })).unread || 0;
   } catch { return; }
   for (const b of document.querySelectorAll(".bell-n")) { b.hidden = !state.unread; b.textContent = state.unread > 9 ? "9+" : String(state.unread); }
+}
+
+/*
+ * v2.84 New messages while the app is open: every 25 seconds (only while the page is showing) the app asks how many
+ * messages are unread. When the number goes up, the bell is refreshed and a banner at the top says who wrote and opens
+ * the conversation. Phone notifications (when turned on) cover the app being closed.
+ */
+let msgSeen = null, msgTimer = null, msgLastAt = "";
+export function watchMessages() {
+  if (msgTimer || !state.user) return;
+  const tick = async () => {
+    if (!state.user || document.hidden || !navigator.onLine) return;
+    try {
+      const r = await api.get("/api/messages/unread", { quiet: true, noOffline: true });
+      const n = r.n || 0;
+      if (msgSeen !== null && n > msgSeen && !/^\/messages\/./.test(location.pathname)) {
+        refreshUnread(true);
+        const inbox = await api.get("/api/notifications?limit=5", { quiet: true, noOffline: true }).catch(() => null);
+        const m = (inbox?.notifications || inbox?.items || []).find((x) => x.kind === "message" && !x.read);
+        if (m && m.createdAt !== msgLastAt) { msgLastAt = m.createdAt; messageBanner(m); }
+      }
+      msgSeen = n;
+    } catch { /* offline or signed out */ }
+  };
+  msgTimer = setInterval(tick, 25_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  tick();
+}
+function messageBanner(m) {
+  document.querySelector(".msg-banner")?.remove();
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.1" }));
+  const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
+  document.body.append(b);
+  setTimeout(() => b.remove(), 8000);
 }
 
 /** A slim strip under the top bar while there is no connection, or while offline work is waiting to be sent. */

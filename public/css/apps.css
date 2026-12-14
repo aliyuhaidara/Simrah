@@ -214,3 +214,15 @@
 .msg-plus-ic.face img { width: 42px; height: 42px; border-radius: 50%; }
 .msg-plus-ic.cash { background: #0f8a5f; color: #fff; font-weight: 800; font-size: 1.2rem; }
 @media (max-width: 760px) { .msg-send .msg-plus { width: 40px; height: 40px; } }
+
+/* v2.84 message notifications: the ask in the list, and the banner for a new message while the app is open */
+.msg-pushask { display: flex; align-items: center; gap: 10px; margin: 8px 12px; padding: 10px 12px; border-radius: 14px; background: #e3f1f8; color: #062a4a; }
+.msg-pushask > svg { flex: none; width: 22px; height: 22px; color: #0879b9; }
+.msg-pushask small { display: block; color: #3d5a73; }
+.msg-banner { position: fixed; z-index: 140; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); width: min(94vw, 420px); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: linear-gradient(120deg, #062a4a 0%, #0b4f86 70%, #08a6ad 130%); color: #fff; text-decoration: none; box-shadow: 0 12px 30px rgba(6, 42, 74, .4); animation: msgban .28s ease-out; }
+.msg-banner > svg { flex: none; width: 22px; height: 22px; }
+.msg-banner b, .msg-banner small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-banner small { opacity: .85; }
+.msg-banner button { flex: none; border: 0; background: rgba(255, 255, 255, .16); color: #fff; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.msg-banner button svg { width: 16px; height: 16px; }
+@keyframes msgban { from { opacity: 0; transform: translate(-50%, -14px); } }

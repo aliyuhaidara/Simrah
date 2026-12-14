@@ -1,3 +1,9 @@
+# Learn with Simrah 2.84.1 — Notifications for messages
+
+Install `learn-with-simrah-2.84.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes 2.83.0 and 2.84.0. Phone notifications need each person to turn them on once (Messages shows a button), and web push configured on the server (it is, if reminders already reach phones).
+
 # Learn with Simrah 2.84.0 — Simrah stickers, and a roomier message box
 
 Install `learn-with-simrah-2.84.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

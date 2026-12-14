@@ -8,7 +8,7 @@ const stat = (n, label) => h("div", { class: "aw-stat" }, h("b", null, Number(n 
 export async function adminWork({ main, setTitle }) {
   setTitle("Simrah Work", "/admin");
   if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=2.59.1" }));
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.1" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/work"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
   const draw = () => main.replaceChildren(view(d));
