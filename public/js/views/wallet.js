@@ -4,14 +4,15 @@ import { state } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 
 const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString("en-NG")}`;
-const field = (label, input, hint) => h("label", { class: "wl-f" }, h("b", null, label), input, hint ? h("small", { class: "muted" }, hint) : null);
+const field = (label, input, hint) => h("label", { class: "swl-f" }, h("b", null, label), input, hint ? h("small", { class: "muted" }, hint) : null);
 const inp = (o = {}) => h("input", { class: "input", ...o });
 const when = (iso) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const NETS = [["mtn", "MTN"], ["glo", "Glo"], ["airtel", "Airtel"], ["9mobile", "9mobile"]];
 
 export async function wallet({ main, setTitle }) {
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.81.0" }));
   setTitle("Simrah wallet", "/me");
-  main.className = "main wl";
+  main.className = "main swl";
   let w = null;
 
   const load = async () => { try { w = await api.get("/api/wallet"); } catch (e) { main.replaceChildren(h("div", { class: "card" }, h("p", null, e.message))); return; } draw(); };
@@ -30,7 +31,7 @@ export async function wallet({ main, setTitle }) {
     setTimeout(() => p.focus(), 50);
     const ok = () => { if (/^\d{4,6}$/.test(p.value)) close(p.value); else toast("Type your 4 to 6 digit PIN."); };
     p.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
-    return h("div", { class: "stack wl-pin" }, p, h("button", { class: "btn", type: "button", onclick: ok }, icon("lock"), "Confirm"));
+    return h("div", { class: "stack swl-pin" }, p, h("button", { class: "btn", type: "button", onclick: ok }, icon("lock"), "Confirm"));
   });
   const pinSheet = () => sheet(w.hasPin ? "Change your wallet PIN" : "Set your wallet PIN", (close) => {
     const old = w.hasPin ? inp({ type: "password", inputmode: "numeric", maxlength: 6, placeholder: "Current PIN" }) : null;
@@ -43,7 +44,7 @@ export async function wallet({ main, setTitle }) {
   /* ---------- top up ---------- */
   const topup = () => sheet("Top up your wallet", () => {
     const amt = inp({ type: "number", inputmode: "numeric", min: w.limits.minTopup, max: w.limits.maxTopup, placeholder: `${w.limits.minTopup} to ${w.limits.maxTopup}` });
-    const quick = h("div", { class: "wl-chips" }, [1000, 2000, 5000, 10000].map((n) => h("button", { class: "chip", type: "button", onclick: () => { amt.value = n; } }, naira(n))));
+    const quick = h("div", { class: "swl-chips" }, [1000, 2000, 5000, 10000].map((n) => h("button", { class: "chip", type: "button", onclick: () => { amt.value = n; } }, naira(n))));
     return h("div", { class: "stack" }, field("Amount (₦)", amt), quick, h("p", { class: "small muted" }, "You pay on Paystack's secure page (card, bank transfer or USSD). The money shows here as soon as Paystack confirms it."),
       h("button", { class: "btn", type: "button", onclick: async (e) => { e.currentTarget.disabled = true; try { const r = await api.post("/api/wallet/topup", { amount: Number(amt.value) }); location.href = r.url; } catch (err) { e.currentTarget.disabled = false; toast(err.message); } } }, icon("plus"), "Continue to Paystack"));
   });
@@ -108,22 +109,22 @@ export async function wallet({ main, setTitle }) {
   /* ---------- the page ---------- */
   function draw() {
     if (!w.on) { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Simrah wallet"), h("p", { class: "muted" }, "The wallet isn't available right now."))); return; }
-    const act = (ic, label, fn, on = true, why = "") => h("button", { class: "wl-act", type: "button", disabled: !on || w.frozen || null, title: on ? label : why, onclick: fn }, h("span", { class: "wl-ic" }, icon(ic)), h("b", null, label));
-    const card = h("section", { class: "wl-card" },
-      h("div", { class: "wl-top" }, h("span", null, h("small", null, "Wallet balance"), h("strong", { class: "wl-bal" }, naira(w.balance))), h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "", class: "wl-face" })),
-      w.frozen ? h("p", { class: "wl-warn" }, "Your wallet is on hold. Please contact support.") : w.locked ? h("p", { class: "wl-warn" }, "Too many wrong PINs: payments are locked for a while.") : null,
-      h("div", { class: "wl-acts" },
+    const act = (ic, label, fn, on = true, why = "") => h("button", { class: "swl-act", type: "button", disabled: !on || w.frozen || null, title: on ? label : why, onclick: fn }, h("span", { class: "swl-ic" }, icon(ic)), h("b", null, label));
+    const card = h("section", { class: "swl-card" },
+      h("div", { class: "swl-top" }, h("span", null, h("small", null, "Wallet balance"), h("strong", { class: "swl-bal" }, naira(w.balance))), h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "", class: "swl-face" })),
+      w.frozen ? h("p", { class: "swl-warn" }, "Your wallet is on hold. Please contact support.") : w.locked ? h("p", { class: "swl-warn" }, "Too many wrong PINs: payments are locked for a while.") : null,
+      h("div", { class: "swl-acts" },
         act("plus", "Top up", topup, w.can.topup, "Top-ups aren't set up yet"),
         act("send", "Send", send, w.can.send, "Sending is switched off"),
         act("wallet", "To bank", () => pay("transfer"), w.can.bank, "Sending to banks isn't set up yet"),
         act("lock", w.hasPin ? "PIN" : "Set PIN", pinSheet)));
-    const bills = h("section", { class: "card wl-bills" }, h("h3", null, "Pay bills"),
-      w.can.bills ? h("div", { class: "wl-grid" }, [["phone", "Airtime", "airtime"], ["wifi", "Data", "data"], ["bolt", "Electricity", "electricity"], ["tv", "TV", "tv"]].map(([ic, l, k]) => act(ic, l, () => pay(k))))
+    const bills = h("section", { class: "card swl-bills" }, h("h3", null, "Pay bills"),
+      w.can.bills ? h("div", { class: "swl-grid" }, [["phone", "Airtime", "airtime"], ["wifi", "Data", "data"], ["bolt", "Electricity", "electricity"], ["tv", "TV", "tv"]].map(([ic, l, k]) => act(ic, l, () => pay(k))))
         : h("p", { class: "muted small" }, "Bill payments will appear here once the Simrah team switches them on."));
     const hist = h("section", { class: "card" }, h("h3", null, "History"),
-      w.history.length ? h("ul", { class: "wl-hist" }, w.history.map((x) => h("li", null, h("span", { class: `wl-dot ${x.amount > 0 ? "in" : "out"}` }, icon(x.amount > 0 ? "plus" : "send")), h("span", { class: "grow" }, h("b", null, x.title), h("small", null, `${x.label} · ${when(x.at)}`)), h("span", { class: `wl-amt ${x.amount > 0 ? "in" : "out"}` }, `${x.amount > 0 ? "+" : "−"}${naira(Math.abs(x.amount))}`))))
+      w.history.length ? h("ul", { class: "swl-hist" }, w.history.map((x) => h("li", null, h("span", { class: `swl-dot ${x.amount > 0 ? "in" : "out"}` }, icon(x.amount > 0 ? "plus" : "send")), h("span", { class: "grow" }, h("b", null, x.title), h("small", null, `${x.label} · ${when(x.at)}`)), h("span", { class: `swl-amt ${x.amount > 0 ? "in" : "out"}` }, `${x.amount > 0 ? "+" : "−"}${naira(Math.abs(x.amount))}`))))
         : h("p", { class: "muted small" }, "No transactions yet. Top up to start."));
-    const lim = h("p", { class: "small muted wl-lim" }, `Daily limit ${naira(w.limits.dailyLimit)} (${naira(w.limits.spentToday)} used today) · Wallet holds up to ${naira(w.limits.maxBalance)}. Payments are protected by your PIN.`);
+    const lim = h("p", { class: "small muted swl-lim" }, `Daily limit ${naira(w.limits.dailyLimit)} (${naira(w.limits.spentToday)} used today) · Wallet holds up to ${naira(w.limits.maxBalance)}. Payments are protected by your PIN.`);
     main.replaceChildren(card, bills, hist, lim);
   }
   await load();

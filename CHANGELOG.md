@@ -1,3 +1,21 @@
+## 2.81.0 — Simrah Wallet, messages between people, real reminders, a new document template, a fuller thesis writer
+
+- **Simrah Wallet** (Me → Wallet). Top up by card or bank transfer (Paystack), pay airtime, data, electricity and TV from the balance, send money to another Simrah user by email or phone, and send to a bank account. A 4-digit PIN protects spending (five wrong tries pause spending for 30 minutes). If a bill or a bank transfer fails, the money goes back to the wallet at once. History of every top-up, payment and transfer.
+  - **Admin → Plans → Wallet:** switch the wallet, sending, bank transfers and bills on or off, set limits, see balances, hold (freeze) a wallet, and credit or debit one with a reason (written to the audit log).
+  - Needs the Paystack keys; bills also need the bill-payment keys already used by Simrah Next.
+- **Messages** (Me → Messages). People message each other by exact email or phone number, and anyone can message **the Simrah team**: every administrator sees team messages and can reply. Block a person, delete your own message, report a message, or close your inbox to new people. New messages ring the bell (and the phone, if notifications are on).
+  - **Admin → People → Chats:** switch messages between people on or off (the team inbox always works) and deal with reports.
+- **Reminders from chat really remind you.** "Remind me to call my mum at 7pm" (also "Simrah, remind me…", "tomorrow 7 a.m.", "every Monday at 8") is saved and sent as a notification at that time; "adjust the time to 7:30" moves the last one; "what are my reminders" lists them. If the phone isn't set up for notifications, the reply has a button to turn them on. Times in the past are refused. Before, such a message could be saved as a memory note and never sent.
+- **Simrah Pocket only answers when you are offline.** Online, every message goes to Simrah herself.
+- **Research chat** can open Simrah's built-in tools, and reads photos and files you attach (by Research plan, not the learner plan).
+- **Pictures with the data saver on.** Instead of refusing, Simrah finds free pictures (Wikimedia Commons, with credit) and offers to make her own instead.
+- **Administrators get alerts in the bell** as well as by email: errors, security, AI, builds and anything needing attention also go to the phone. Works even without email set up.
+- **Write my whole thesis:**
+  - **Reference style:** APA 7, Harvard, MLA, Chicago, IEEE or Vancouver, used for every citation and the reference list.
+  - **More inputs:** study area, population, theory, analysis method, and (optional) number of words for each chapter.
+  - **Simulated study data:** Simrah designs the dataset the study would collect, generates realistic values for your sample size, and runs the analysis (descriptive tables, correlation, ANOVA or chi-square with p-values), so Chapter 4 is complete. The thesis says clearly that the data are simulated; replace them with your real data before submission.
+- **New document template (Word and PDF).** The branding is in the header and footer, not the body: a navy header band with Simrah's portrait and name and the Haidar IT Solutions badge, over a gold strip; a footer with "Simrah · A product of Haidar IT Solutions", the slogan "Ask. Create. Done." and "Page n of N". The body opens with the title and who it was prepared for.
+
 ## 2.80.3 — AI & agent control is easier to use; models are tried before saving
 
 - **AI & agent control (Simrah → Agent):**

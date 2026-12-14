@@ -7,6 +7,7 @@ const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString("en-NG")}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 export async function adminWallet({ main, setTitle }) {
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.81.0" }));
   setTitle("Wallet", "/admin");
   main.className = "main";
   let d;
@@ -37,7 +38,7 @@ export async function adminWallet({ main, setTitle }) {
               h("button", { class: "btn small ghost", type: "button", onclick: async () => { if (!(await confirmDialog(w.frozen ? "Release this wallet?" : "Put this wallet on hold?", w.frozen ? "They can spend again." : "They can't spend or send until you release it. Money can still come in.", w.frozen ? "Release" : "Hold"))) return; await api.post(`/api/admin/wallet/${w.user_id}/freeze`, { frozen: !w.frozen }); load(); } }, w.frozen ? "Release" : "Hold")))))))
           : h("p", { class: "muted" }, "No wallets yet.")),
       h("section", { class: "card" }, h("h3", null, "Every movement"),
-        d.recent.length ? h("ul", { class: "wl-hist" }, d.recent.map((x) => h("li", null, h("span", { class: `wl-dot ${x.amount > 0 ? "in" : "out"}` }, icon(x.amount > 0 ? "plus" : "send")), h("span", { class: "grow" }, h("b", null, `${x.who}: ${x.title}`), h("small", null, `${x.label} · ${when(x.at)}${x.ref ? ` · ${x.ref}` : ""}`)), h("span", { class: `wl-amt ${x.amount > 0 ? "in" : "out"}` }, `${x.amount > 0 ? "+" : "−"}${naira(Math.abs(x.amount))}`))))
+        d.recent.length ? h("ul", { class: "swl-hist" }, d.recent.map((x) => h("li", null, h("span", { class: `swl-dot ${x.amount > 0 ? "in" : "out"}` }, icon(x.amount > 0 ? "plus" : "send")), h("span", { class: "grow" }, h("b", null, `${x.who}: ${x.title}`), h("small", null, `${x.label} · ${when(x.at)}${x.ref ? ` · ${x.ref}` : ""}`)), h("span", { class: `swl-amt ${x.amount > 0 ? "in" : "out"}` }, `${x.amount > 0 ? "+" : "−"}${naira(Math.abs(x.amount))}`))))
           : h("p", { class: "muted" }, "Nothing yet.")));
   }
   await load();
