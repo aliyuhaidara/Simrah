@@ -120,3 +120,69 @@ test("with the data saver on, pictures come from free sources instead of a refus
   assert.match(chat, /ch-pics/);
   assert.doesNotMatch(read("src/simrahNext.js"), /no tables or images/);
 });
+
+test("the wallet: top up once, PIN, send to a Simrah user, pay a bill with refund, limits and admin hold", async () => {
+  const W = await import("../src/wallet.js");
+  const paid = new Set();
+  W.setWalletPaystack(async (method, path, body) => {
+    if (path === "/transaction/initialize") return { authorization_url: `https://checkout.paystack.test/${body.reference}` };
+    if (path.startsWith("/transaction/verify/")) { const ref = decodeURIComponent(path.split("/").pop()); return paid.has(ref) ? { status: "success", amount: 500000, channel: "card" } : { status: "abandoned" }; }
+    if (path.startsWith("/bank")) return [{ code: "058", name: "GTBank" }];
+    throw new Error("unexpected " + path);
+  });
+  const a = await person(), b = await person(), admin = await person({ admin: true });
+  const v0 = await a.call("GET", "/api/wallet");
+  assert.equal(v0.status, 200); assert.equal(v0.data.balance, 0); assert.equal(v0.data.hasPin, false);
+  const t = await a.call("POST", "/api/wallet/topup", { amount: 5000 });
+  assert.equal(t.status, 200, JSON.stringify(t.data)); assert.match(t.data.url, /checkout\.paystack/);
+  assert.equal((await a.call("GET", `/api/wallet/topup/${t.data.reference}`)).data.status, "abandoned");
+  paid.add(t.data.reference);
+  assert.equal((await a.call("GET", `/api/wallet/topup/${t.data.reference}`)).data.balance, 5000);
+  // the webhook reporting it again credits nothing more
+  const { handleEvent } = await import("../src/paystack.js");
+  await handleEvent({ event: "charge.success", data: { reference: t.data.reference } });
+  assert.equal((await a.call("GET", "/api/wallet")).data.balance, 5000);
+  assert.equal((await b.call("GET", `/api/wallet/topup/${t.data.reference}`)).status, 404, "someone else's top-up");
+  // PIN
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: "x@y.z", amount: 100, pin: "1357" })).status, 404, "no such person first");
+  assert.equal((await a.call("POST", "/api/wallet/pin", { pin: "1234" })).status, 400, "too easy");
+  assert.equal((await a.call("POST", "/api/wallet/pin", { pin: "2580" })).status, 200);
+  const bEmail = db.get("SELECT email FROM users WHERE id=?", b.id).email;
+  const look = await a.call("GET", `/api/wallet/lookup?to=${encodeURIComponent(bEmail)}`);
+  assert.equal(look.status, 200); assert.match(look.data.email, /•/);
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 1500, pin: "0000" })).status, 403, "wrong PIN");
+  const sent = await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 1500, note: "For lunch", pin: "2580" });
+  assert.equal(sent.status, 200, JSON.stringify(sent.data)); assert.equal(sent.data.balance, 3500);
+  const bv = (await b.call("GET", "/api/wallet")).data;
+  assert.equal(bv.balance, 1500); assert.equal(bv.history[0].kind, "receive");
+  assert.ok(db.get("SELECT 1 FROM notifications WHERE user_id=? AND kind='wallet'", b.id), "the receiver is told in the bell");
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 99999, pin: "2580" })).status, 402, "not enough money");
+  // a transfer that can't be delivered is refunded straight into the wallet
+  const { config } = await import("../src/config.js");
+  const keep = config.paystack?.secretKey; config.paystack = { ...(config.paystack || {}), secretKey: "sk_test_x" };
+  const N = await import("../src/simrahNext.js");
+  N.setPaystackCall(async (method, path) => { if (path.startsWith("/bank/resolve")) return { account_name: "AMINA BELLO" }; throw new Error("Transfers are down"); });
+  const q = await a.call("POST", "/api/wallet/quote", { kind: "transfer", account: "0123456789", bank: "058", amount: 1000 });
+  assert.equal(q.status, 200, JSON.stringify(q.data)); assert.equal(q.data.quote.name, "AMINA BELLO");
+  const tr = await a.call("POST", "/api/wallet/pay", { kind: "transfer", account: "0123456789", bank: "058", amount: 1000, pin: "2580", confirm: true });
+  assert.equal(tr.status, 200, JSON.stringify(tr.data)); assert.equal(tr.data.refunded, true);
+  const hist = (await a.call("GET", "/api/wallet")).data;
+  assert.equal(hist.balance, 3500, "the money came back");
+  assert.deepEqual(hist.history.slice(0, 2).map((x) => x.kind), ["refund", "bank"]);
+  config.paystack.secretKey = keep;
+  // admin: hold, adjust
+  assert.equal((await a.call("GET", "/api/admin/wallet")).status, 403);
+  await admin.call("POST", `/api/admin/wallet/${a.id}/freeze`, { frozen: true });
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 100, pin: "2580" })).status, 423);
+  await admin.call("POST", `/api/admin/wallet/${a.id}/freeze`, { frozen: false });
+  assert.equal((await admin.call("POST", `/api/admin/wallet/${a.id}/adjust`, { amount: 200 })).status, 400, "a reason is required");
+  assert.equal((await admin.call("POST", `/api/admin/wallet/${a.id}/adjust`, { amount: 200, note: "Goodwill credit" })).status, 200);
+  const ad = (await admin.call("GET", "/api/admin/wallet")).data;
+  assert.ok(ad.totals.wallets >= 2); assert.ok(ad.recent.some((x) => x.kind === "adjust"));
+  // the limits are the administrator's
+  await admin.call("PUT", "/api/admin/wallet", { maxSend: 100 });
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 150, pin: "2580" })).status, 400);
+  // five wrong PINs lock spending
+  for (let i = 0; i < 5; i++) await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 60, pin: "9999" });
+  assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 60, pin: "2580" })).status, 423);
+});

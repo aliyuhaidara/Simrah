@@ -119,6 +119,8 @@ const routes = [
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
+  ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
+  ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/ai-live", () => import("./views/adminAiLive.js").then((m) => m.adminAiLive), { tab: "me", noCompanion: true }],
   ["/admin/signin", () => import("./views/adminSignin.js").then((m) => m.adminSignin), { tab: "me", noCompanion: true }],
   ["/start", () => import("./views/start.js").then((m) => m.start), { tab: "me", bare: true, any: true, noCompanion: true }],
@@ -310,6 +312,7 @@ const routes = [
   ["/timetable", () => import("./views/timetable.js").then((m) => m.timetable), { tab: "records" }],
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
+  ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
   ["/look", () => import("./views/look.js").then((m) => m.look), { tab: "me", noCompanion: true }],
   // v1.34 modules built in Administration → Modules, and the advanced developer tools
   ["/m/:slug", () => import("./views/module.js").then((m) => m.modulePage), { tab: "grow" }],

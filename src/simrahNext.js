@@ -90,7 +90,7 @@ export function ready(k) {
   if (k === "whatsappChat") return !!(config.whatsapp?.token && config.whatsapp?.phoneId);
   return true;
 }
-const paystackOk = () => !!config.paystack?.secretKey;
+export const paystackOk = () => !!config.paystack?.secretKey;
 
 /** Is this feature on for this person? Administrators always (to try it first); everyone else only once live. */
 export function nextOn(k, user) {
@@ -632,11 +632,14 @@ async function paystack(method, path, body) { psCall ||= (await import("./paysta
 export const setPaystackCall = (fn) => { psCall = fn; }; // tests
 
 /** Checks what someone wants to pay for and returns a quote (no money moves). */
-export async function quote(user, b = {}) {
-  const fees = nextSettings().fees, kind = String(b.kind || "");
+export async function quote(user, b = {}, { wallet = false } = {}) {
+  // v2.81 paid from the Simrah wallet: bills need only the bill provider's keys and transfers only Paystack, whether or
+  // not Simrah Next is live. The wallet charges no extra fee for bills (the money is already in the app).
+  const can = (k) => (wallet ? (k === "transfers" ? paystackOk() : k === "passes" ? false : vendReady()) : nextOn(k, user));
+  const fees = wallet ? { ...nextSettings().fees, bill: 0 } : nextSettings().fees, kind = String(b.kind || "");
   const amount = Math.round(Number(b.amount) || 0);
   if (kind === "airtime") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     if (!AIRTIME[b.network]) throw new HttpError(400, "Choose the network: MTN, Glo, Airtel or 9mobile.");
@@ -644,7 +647,7 @@ export async function quote(user, b = {}) {
     return { kind, network: b.network, phone, amount, fee: fees.bill, total: amount + fees.bill, title: `${amount.toLocaleString("en-NG")} ${b.network.toUpperCase()} airtime`, to: phone };
   }
   if (kind === "data") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     const plans = await dataPlans(b.network); const p = plans.find((x) => x.code === b.plan);
@@ -652,7 +655,7 @@ export async function quote(user, b = {}) {
     return { kind, network: b.network, phone, plan: p.code, planName: p.name, amount: p.amount, fee: fees.bill, total: p.amount + fees.bill, title: p.name, to: phone };
   }
   if (kind === "electricity") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const d = DISCOS[b.disco]; if (!d) throw new HttpError(400, "Choose your electricity company.");
     const meter = String(b.meter || "").replace(/\D/g, ""), type = b.meterType === "postpaid" ? "postpaid" : "prepaid";
     if (meter.length < 6 || meter.length > 13) throw new HttpError(400, "Type your meter number.");
@@ -663,7 +666,7 @@ export async function quote(user, b = {}) {
     return { kind, disco: b.disco, discoName: d[1], meter, meterType: type, phone, name: clip(name, 80), address: clip(v?.content?.Address, 120), amount, fee: fees.bill, total: amount + fees.bill, title: `${d[1]} · ${type}`, to: `${clip(name, 80)} (${meter})` };
   }
   if (kind === "jamb" || kind === "waec" || kind === "tv") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     if (kind === "tv") {
@@ -691,7 +694,7 @@ export async function quote(user, b = {}) {
     return { kind, plan: plan.code, planName: plan.name, phone, amount: plan.amount, fee: fees.bill, total: plan.amount + fees.bill, title: plan.name, to: phone };
   }
   if (kind === "transfer") {
-    if (!nextOn("transfers", user)) throw new HttpError(404, "Transfers aren't available yet.");
+    if (!can("transfers")) throw new HttpError(404, "Transfers aren't available yet.");
     const account = String(b.account || "").replace(/\D/g, ""), bank = String(b.bank || "").replace(/\D/g, "");
     if (!/^\d{10}$/.test(account)) throw new HttpError(400, "Type the 10-digit account number.");
     if (!bank) throw new HttpError(400, "Choose the bank.");
@@ -701,7 +704,7 @@ export async function quote(user, b = {}) {
     return { kind, account, bank, bankName: clip(b.bankName, 60), name: clip(r.account_name, 80), amount, fee: fees.transfer, total: amount + fees.transfer, title: `Send ${naira(amount)}`, to: `${clip(r.account_name, 80)} · ${account}`, reason: clip(b.reason, 80) };
   }
   if (kind === "pass") {
-    if (!nextOn("passes", user)) throw new HttpError(404, "Passes aren't available yet.");
+    if (!can("passes")) throw new HttpError(404, "Passes aren't available yet.");
     const p = nextSettings().passes[b.pass]; if (!p || p.on === false) throw new HttpError(400, "Choose a pass.");
     const fam = p.family ? familyOf(user) : null;
     if (p.family && !fam) throw new HttpError(409, "Make or join a family first (Family, in the chat's + menu).");
@@ -742,7 +745,8 @@ export async function settle(reference, { userId = null } = {}) {
   }
   return view(db.get("SELECT * FROM next_payments WHERE reference=?", reference));
 }
-async function deliverPaid(p, q) {
+/** Delivers a paid bill, transfer or pass. v2.81 exported for the wallet. */
+export async function deliverPaid(p, q) {
   if (q.kind === "pass") return { result: applyPass(p.user_id, q), status: "done" };
   if (q.kind === "transfer") {
     const rec = await paystack("POST", "/transferrecipient", { type: "nuban", name: q.name, account_number: q.account, bank_code: q.bank, currency: "NGN" });
