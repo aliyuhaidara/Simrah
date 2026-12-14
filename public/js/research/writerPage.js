@@ -114,9 +114,14 @@ export function writerPage(proj, { reload } = {}) {
       isArt ? chk("Include a literature review section", s.includeLit, (x) => save({ includeLit: x }), "Many journals fold this into the Introduction. Switch it off for those.") : null,
       label("Language", sel("language", ["", "English", "Arabic", "French", "Hausa", "Yoruba", "Igbo", "Spanish", "Portuguese"].map((x) => ({ id: x, label: x || "My profile language" })), s.language, (x) => save({ language: x }))),
       label("Your own objectives or research questions (optional)", txt(s.objectives, "Leave empty and Simrah drafts them. Paste yours and she keeps them.", (x) => save({ objectives: x }), 3)),
+      h("div", { class: "wr-two" }, label("Study area or setting (optional)", txt(s.studyArea || "", "e.g. Kano metropolis; secondary schools in Ibadan", (x) => save({ studyArea: x }))), label("Population and sample (optional)", txt(s.population || "", "e.g. 320 nurses in three teaching hospitals", (x) => save({ population: x })))),
+      h("div", { class: "wr-two" }, label("Theory or framework (optional)", txt(s.theory || "", "e.g. Technology Acceptance Model", (x) => save({ theory: x }))), label("Analysis you want (optional)", txt(s.analysis || "", "e.g. regression, chi-square, thematic analysis", (x) => save({ analysis: x })))),
       label("Notes for Simrah (optional)", txt(s.notes, "Anything she should know: your study area, theory, population, supervisor's preferences…", (x) => save({ notes: x }), 3))];
 
+    const styles = v.citeStyles || ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"];
+    const styleName = { APA7: "APA 7th edition", Harvard: "Harvard", IEEE: "IEEE (numbered)", MLA: "MLA 9th edition", Chicago: "Chicago (author-date)", Vancouver: "Vancouver (numbered)" };
     const sources = [
+      label("Reference style", sel("citeStyle", styles.map((x) => ({ id: x, label: styleName[x] || x })), s.citeStyle || proj.meta?.citeStyle || "APA7", (x) => { proj.meta = { ...(proj.meta || {}), citeStyle: x }; save({ citeStyle: x }); }), h("small", { class: "muted" }, "In-text citations and the reference list use this style in the preview, Write and the Word and PDF files.")),
       label("Where the evidence comes from", sel("mode", [{ id: "library", label: "My library only" }, { id: "library+search", label: "My library, plus real papers found in the literature database" }, ...(lim.allowWeb ? [{ id: "library+search+web", label: "Library, literature database and a web search" }] : [])], s.sources.mode, (x) => save({ sources: { mode: x } }))),
       h("p", { class: "small muted" }, `Your library has ${v.library} papers. Everything Simrah cites comes from it, so every reference is a real paper you can open. Papers she finds are added to your library.`),
       s.sources.mode === "library" ? null : label(`New papers to add (up to ${lim.maxNewSources})`, num(s.sources.maxNew, 0, lim.maxNewSources, (x) => save({ sources: { maxNew: x } }))),
@@ -127,13 +132,22 @@ export function writerPage(proj, { reload } = {}) {
 
     const data = [
       h("p", { class: "small muted" }, isArt ? "How the Results section is written." : "How Chapter Four is written."),
-      label("Your data", sel("dmode", [{ id: "shell", label: "I have no data yet: write the chapter as a shell with [Insert Table…] placeholders" }, { id: "findings", label: "I have findings: use only what I paste" }, ...(lim.allowExperiment ? [{ id: "experiment", label: "Run a real machine-learning experiment on a dataset" }] : [])], s.data.mode, (x) => save({ data: { mode: x } }))),
+      label("Your data", sel("dmode", [{ id: "shell", label: "I have no data yet: write the chapter as a shell with [Insert Table…] placeholders" }, { id: "findings", label: "I have findings: use only what I paste" }, { id: "simulate", label: "Let Simrah simulate the data for my study and analyse it (complete chapter)" }, ...(lim.allowExperiment ? [{ id: "experiment", label: "Run a machine-learning experiment on a public dataset or my CSV" }] : [])], s.data.mode, (x) => save({ data: { mode: x } }))),
+      s.data.mode === "simulate" ? h("div", { class: "stack" },
+        h("p", { class: "small muted" }, "Simrah designs the dataset your study would collect (its variables, scales, sample and the relationships your hypotheses expect), generates it with a fixed seed and analyses it for real: profile of respondents, descriptive statistics, tests of each hypothesis with p-values, and a model comparison. Every number in the chapter comes from that analysis, and the thesis says the data are simulated, so you know to replace them with your field data before you submit."),
+        h("div", { class: "wr-two" }, label("Sample size (0 = Simrah decides)", num(s.data.sampleSize || 0, 0, 1500, (x) => save({ data: { sampleSize: x } }))), v.simulated ? h("p", { class: "small" }, `Current simulated data: ${v.simulated.n} rows, ${v.simulated.variables} variables, outcome “${v.simulated.outcome}”. “Start again” designs new data.`) : null),
+        label("What the data should include (optional)", txt(s.data.design || "", "e.g. a 5-point Likert questionnaire on pay, leadership and job satisfaction; age, gender and years of service", (x) => save({ data: { design: x } }), 3))) : null,
       s.data.mode === "findings" ? label("Your findings (tables, test results, quotes, themes)", txt(s.data.findings, "Paste your results exactly as you have them. Simrah writes them up and never adds a number.", (x) => save({ data: { findings: x } }), 8)) : null,
       s.data.mode === "experiment" ? h("div", { class: "stack" },
         label("Dataset", h("select", { class: "input", disabled: locked || null, onchange: (e) => { const d = dsets.find((x) => x.id === e.target.value); save({ data: { dataset: { id: e.target.value, target: d?.target || "", csv: "" } } }); } }, [h("option", { value: "" }, "Choose a free public dataset"), ...dsets.map((d) => opt(d.id, d.title, dsel.id || v.suggested))])),
         h("label", { class: "wr-f" }, h("b", null, "Or your own CSV file"), h("input", { type: "file", accept: ".csv,text/csv,.tsv,.txt", class: "input", onchange: async (e) => { const f = e.target.files[0]; if (!f) return; const t = await f.text(); const cols = t.split(/\r?\n/, 1)[0].split(/[,;\t]/).map((c) => c.replace(/^"|"$/g, "").trim()); const tgt = prompt(`Which column should be predicted?\n${cols.join(", ")}`, cols[cols.length - 1] || ""); if (tgt) save({ data: { dataset: { csv: t, name: f.name, target: tgt.trim(), id: "" } } }); } })),
         dsel.csv ? h("p", { class: "small" }, `Your file: ${dsel.name || "data.csv"} · predicting “${dsel.target}”`) : null) : null];
 
+    const bodyOut = (v.outline || []).filter((o) => o.group === "body" && o.sections?.length);
+    const words = [
+      h("p", { class: "small muted" }, `Leave a box empty and Simrah uses the length from “How long and deep”. Type a number to set the words for that ${isArt ? "section" : "chapter"}; its sections share them in proportion.`),
+      ...bodyOut.map((o) => { const cur = (s.words || {})[o.key] || ""; const auto = o.sections.reduce((n, x) => n + (x.words || 0), 0);
+        return label(o.title, h("input", { class: "input", type: "number", min: 0, max: 40000, step: 50, value: cur, placeholder: `${auto} (automatic)`, disabled: locked || null, onchange: (e) => save({ words: { [o.key]: Number(e.target.value) || 0 } }) })); })];
     const steps = [
       chk("Plan the study first", s.steps.brief, (x) => save({ steps: { brief: x } }), "Drafts the aim, objectives, questions, hypotheses and search queries."),
       chk("Find papers", s.steps.harvest, (x) => save({ steps: { harvest: x } })),
@@ -156,8 +170,9 @@ export function writerPage(proj, { reload } = {}) {
 
     return h("div", { class: "wr-settings" },
       group("what", "What to write", `${(cat.structures.find((x) => x.id === s.structure)?.label || "").split("(")[0]} · ${cat.depths.find((d) => d.id === s.depth)?.label}`, what),
-      group("sources", "Sources and references", s.sources.mode === "library" ? "library only" : `library + ${s.sources.maxNew} new papers`, sources),
-      group("data", isArt ? "Results and data" : "Chapter Four and data", { shell: "no data yet (shell)", findings: "your findings", experiment: "experiment" }[s.data.mode], data),
+      group("sources", "Sources and references", `${s.citeStyle || proj.meta?.citeStyle || "APA7"} · ${s.sources.mode === "library" ? "library only" : `library + ${s.sources.maxNew} new papers`}`, sources),
+      group("data", isArt ? "Results and data" : "Chapter Four and data", { shell: "no data yet (shell)", findings: "your findings", experiment: "experiment", simulate: "simulated by Simrah" }[s.data.mode], data),
+      group("words", isArt ? "Words per section" : "Words per chapter", Object.keys(s.words || {}).length ? `${Object.keys(s.words).length} set by you` : "automatic", words),
       group("steps", "Steps and quality", cat.qualities.find((q) => q.id === s.quality)?.label.split(":")[0], steps),
       group("me", isArt ? "Authors and declarations" : "Front pages", "name, school, supervisor", me));
   }

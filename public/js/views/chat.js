@@ -11,6 +11,7 @@
 //   4. everything else: Simrah's AI, streamed, able to hand back a deck, document or sheet that the phone builds.
 import { THINK_WORDS } from "../simrahBusy.js";
 import { api } from "../api.js";
+import { lowData } from "../datameter.js";
 import { go, state, learnerType } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog, mdEl, speak, stopSpeaking, companionFace, productOf } from "../ui.js";
 import { route, wantsWeb } from "../chat/intents.js";
@@ -21,7 +22,7 @@ import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
 import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/offline.js";
 import { workStrip } from "../work/cards.js";
-import { pocketAsk, pocketFirst, pocketFits, pocketInstalled, pocketPossible } from "../pocket/engine.js";
+import { pocketAsk, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
 import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
@@ -139,7 +140,7 @@ async function askAi(c, pending) {
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
-  if (research) Object.assign(body, { projectId: c.projectId || "", attachments: (userMsg?.aiAttach || []).filter((a) => a.text), messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
+  if (research) Object.assign(body, { projectId: c.projectId || "", attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image), /* v2.81 photos too: the server reads them */ messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   try {
     const r = await streamAsk(body, pending, research ? "/api/chat/research/stream" : work ? "/api/chat/work/stream" : "/api/chat/stream");
     if (r.work) pending.work = r.work;
@@ -192,6 +193,15 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
   } finally { live = null; }
 }
 /** The interpreter: tool or AI? (a tiny call; its answer is kept on the phone for next time) */
+/** v2.81 "draw the diagram", "show me a picture of the heart", "image of a plant cell" */
+export const wantsPicture = (t) => /\b(draw|sketch|illustrate|show me (?:a |an |the )?(?:picture|image|photo|diagram|drawing)|(?:a |an |the )?(?:picture|image|photo|diagram|drawing|illustration) (?:of|for|showing))\b/i.test(String(t || "")) && String(t).length < 200;
+/** The subject of a picture request, or the conversation's subject when the request has none ("draw the diagram"). */
+export function pictureTopic(text, before = "") {
+  const strip = (s) => String(s || "").replace(/^(?:(?:hey|hi)\s+)?(?:simrah|simba)[,!\s]*/i, "").replace(/\b(?:please|can you|could you|for me|kindly|now|it|this|that|the|a|an|me|show|draw|sketch|illustrate|make|create|generate|give|labell?ed|simple|picture|image|photo|diagram|drawing|illustration|of|for|showing|with|label|labels|its|parts)\b/gi, " ").replace(/[^\p{L}\p{N}\s'-]/gu, " ").replace(/\s+/g, " ").trim();
+  const own = strip(text);
+  if (own.split(" ").filter((w) => w.length > 2).length >= 1) return own.slice(0, 80);
+  return strip(String(before).replace(/^#+\s*/, "")).split(" ").slice(0, 8).join(" ").slice(0, 80);
+}
 async function interpret(text, { env, files, last }) {
   const known = learnedRoute.get(text); if (known) return known;
   try {
@@ -418,9 +428,10 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
+        m.pics?.length ? h("div", { class: "ch-pics" }, m.pics.slice(0, 4).map((p) => h("figure", null, h("a", { href: p.full || p.url, target: "_blank", rel: "noopener" }, h("img", { src: p.url, alt: p.title || "", loading: "lazy", decoding: "async" })), h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit) : p.credit)))) : null,
         m.note ? h("small", { class: "ch-note-in" }, m.note) : null,
         m.deeper && isLast ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => deeper(m) }, icon("sparkle"), "Deeper review")) : null,
-        m.actions?.length ? h("div", { class: "ch-acts" }, m.actions.map((a) => m.ai && /^\/docs\/write/.test(a.path) ? h("button", { class: "btn small soft", type: "button", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit in Writer") : h("a", { class: "btn small soft", href: a.path, "data-link": "" }, a.label, icon("next")))) : null,
+        m.actions?.length ? h("div", { class: "ch-acts" }, m.actions.map((a) => a.push ? h("button", { class: "btn small soft", type: "button", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const { enablePush } = await import("../push.js"); await enablePush(a.push); toast("Notifications are on for this phone"); b.textContent = "Notifications on ✓"; } catch (err) { b.disabled = false; toast(err.message); } } }, icon("bell"), a.label) : m.ai && /^\/docs\/write/.test(a.path) ? h("button", { class: "btn small soft", type: "button", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit in Writer") : h("a", { class: "btn small soft", href: a.path, "data-link": "" }, a.label, icon("next")))) : null,
         m.did?.length ? h("details", { class: "ch-did", open: m.did.length <= 3 }, h("summary", null, icon("check"), ` What I did (${m.did.length})`), h("ul", null, m.did.map((d) => h("li", null, d)))) : null,
         m.links?.length || m.exports?.length ? h("div", { class: "ch-acts" },
           ...(m.links || []).map((l) => h("a", { class: "btn small soft", href: l.href, "data-link": "" }, l.label, icon("next"))),
@@ -607,6 +618,28 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       if (mm) return done0({ content: mm, id: "sums" });
       // v2.42.6 equations, derivatives, units, matrices, statistics: Simrah's maths engine (math.js) on the phone
       // v2.42.6 reminders and date questions (chrono-node): a calendar file with its own alarm, or the date worked out
+      // v2.81 data saver on and a picture asked for: small, free pictures from Wikimedia Commons (with credit) instead
+      // of a generated image or a refusal. "Draw the diagram" takes its subject from the conversation.
+      if (navigator.onLine !== false && state.user && wantsPicture(text) && (lowData() || N.prefs?.().lite)) {
+        try {
+          const q = pictureTopic(text, [...convo.messages].reverse().find((m) => m.role === "user" && m.content && m.content !== text && !wantsPicture(m.content))?.content || prevAnswer()?.content?.split("\n")[0] || "");
+          if (q) {
+            bot.say = "Finding free pictures…"; paint(bot);
+            const { items = [] } = await api.get(`/api/chat/free-pictures?q=${encodeURIComponent(q)}`);
+            bot.say = "";
+            if (items.length) return done0({ content: `Data saver is on, so instead of drawing a new image I found **free pictures of ${q}** (small, from Wikimedia Commons). Tap one to open it full size.`, pics: items, id: "free-pictures", actions: [{ label: "Make my own image instead", path: `/image-studio?prompt=${encodeURIComponent(q)}` }] });
+          }
+        } catch { bot.say = ""; /* the AI answers */ }
+      }
+      // v2.81 reminders that really arrive: kept on the server and sent as a notification at the time. "Adjust the time
+      // to 7:30" moves the last one. Offline (or signed out) the phone's calendar file below is the fallback.
+      if (navigator.onLine !== false && state.user) {
+        try {
+          const R = await import("../chat/remind.js");
+          const got = R.listAsk(text) ? await R.listReminders(api) : R.adjustAsk(text) && R.lastReminder() ? await R.moveReminder(api, text) : R.isReminder(text) ? await R.setReminder(api, text) : null;
+          if (got) return done0({ content: got.md, id: "reminder", actions: got.pushKey && !got.push ? [{ label: "Turn on notifications", push: got.pushKey }] : [] });
+        } catch (e) { if (e?.status && e.status < 500) return done0({ content: e.message, id: "reminder" }); }
+      }
       try { const W = await import("../chat/when.js"); if (W.mayBeWhen(text) && !(await N.claimsRoutine(text))) { const w = await W.whenAnswer(text); if (w) return done0({ content: w.md, id: w.kind === "remind" ? "reminder" : "dates", files: w.ics ? [{ name: w.file, blob: new Blob([w.ics], { type: "text/calendar" }) }] : [] }); } } catch { /* the AI answers */ }
       try { const MS = await import("../chat/mathsolve.js"); if (MS.looksMath(text)) { const ms = await MS.solveMath(text); if (ms) return done0({ content: ms.md, id: "maths", followups: ms.kind === "equation" ? ["Explain each step", "Give me a similar one to practise"] : [] }); } } catch { /* the AI answers */ }
       // Research writing, slides and paper work go to the research agent (it has the research tools and the project).
@@ -676,7 +709,9 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     if (r && r.kind === "open" && r.id === "letter") r = null; // letters are written by Simrah in the chat (then saved as Word)
     // v2.74 tools stay in their workspace: paper search (Research) and invoices (Business) need that workspace or its plan
     if (r && ((r.kind === "papers" && !envOk("research")) || (r.kind === "make" && !envOk("business")))) r = null;
-    if (r && env.env === "research" && (r.kind === "papers" || (r.kind === "open" && !BG.has(r.id) && r.id !== "scan"))) r = null; // the research agent searches, adds and opens things itself
+    // The research agent searches and adds papers and opens Research pages itself. v2.81 every other built-in tool
+    // (calculator, converters, CV Studio, flashcards, Image Studio…) opens from Research chat as it does in Simrah Chat.
+    if (r && env.env === "research" && (r.kind === "papers" || (r.kind === "open" && String(r.path || "").startsWith("/research")))) r = null;
     // 3. the interpreter, only for jobs the phone didn't recognise
     if (!r && !asked && !opts.ai && env.env !== "research" && !files.length && navigator.onLine !== false && server.ai !== false && looksLikeTask(text)) {
       bot.say = "Working out the best way to do this…"; paint(bot);
@@ -760,8 +795,9 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     const fromPocket = async () => {
       if (opts.ai || files.length || asked || workOn() || unrOn() || !pocketInstalled()) return false;
       if (needsFacts(text)) return false; // names, dates and numbers wait for the AI (or a connection); the small model invents them
-      const offline = navigator.onLine === false, aiOff = server.ai === false, first = pocketFirst() && pocketFits(text, { web: wantsWeb(text) });
-      if (!offline && !aiOff && !first) return false;
+      // v2.81 Pocket Simrah answers only when the phone is offline. Online, the tools and the AI answer (they are better).
+      const offline = navigator.onLine === false, aiOff = server.ai === false;
+      if (!offline) return false;
       try {
         bot.say = "Thinking on your phone…"; paint(bot);
         const hist = convo.messages.filter((m) => m !== bot && m !== userMsg && m.status === "done" && m.content).slice(-4).map((m) => ({ role: m.role, content: m.content }));
@@ -844,6 +880,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       case "invoice": { if (!envOk("business")) return false; const items = (Array.isArray(a.items) ? a.items : []).map((i) => ({ name: String(i?.name || "").slice(0, 80), qty: Number(i?.qty) || 1, price: Number(String(i?.price ?? "").replace(/[^\d.]/g, "")) })).filter((i) => i.name && Number.isFinite(i.price)); bot.route = "tool"; await makeInvoice({ kind: /receipt/i.test(text) ? "Receipt" : /quot/i.test(text) ? "Quotation" : "Invoice", customer: String(a.customer || "Customer").slice(0, 80), items }, bot); return true; }
       case "open": { const path = String(a.path || ""); if (!/^\/[a-z0-9/-]*$/i.test(path)) return false; Object.assign(bot, { status: "done", tool: true, content: "Opening it for you.", actions: [{ label: "Open", path }] }); setTimeout(() => go(path), 450); return true; }
       case "papers": if (!a.q || !envOk("research")) return false; bot.route = "tool"; await findPapers(String(a.q), bot); return true;
+      case "remind": { try { const R = await import("../chat/remind.js"); const got = await R.setReminder(api, /\bremind|wake|alert/i.test(text) ? text : `remind me ${a.when || ""} to ${a.text || text}`); if (!got) return false; bot.route = "tool"; Object.assign(bot, { status: "done", tool: true, content: got.md, actions: got.pushKey && !got.push ? [{ label: "Turn on notifications", push: got.pushKey }] : [] }); return true; } catch (e) { if (e?.status && e.status < 500) { Object.assign(bot, { status: "done", tool: true, content: e.message }); return true; } return false; } }
       case "remember": { const fact = String(a.fact || "").trim(); if (fact.length < 3) return false; await api.post("/api/chat/memory", { text: fact }); Object.assign(bot, { status: "done", tool: true, content: "Got it, I'll remember that.", remembered: [fact] }); return true; }
       case "image": Object.assign(bot, { status: "done", tool: true, content: "Image Studio will create it. Each picture shows its price before it's made.", actions: [{ label: "Open Image Studio", path: `/image-studio?prompt=${encodeURIComponent(String(a.prompt || text).slice(0, 300))}` }] }); return true;
       case "compress": case "pdf": case "word": case "convert": {

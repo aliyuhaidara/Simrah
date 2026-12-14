@@ -287,7 +287,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
 
   // Which emails Simrah sends the administrators. Loaded when opened, saved on every tick.
   function alertsBox() {
-    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Email alerts to administrators"));
+    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Alerts to administrators (email and the bell in the app)"));
     let loaded = false;
     box.addEventListener("toggle", async () => {
       if (!box.open || loaded) return;

@@ -1,7 +1,7 @@
 // v2.62 Pocket Simrah: the sheet where a learner downloads the model to this phone, turns "answer short questions on my
 // phone first" on, or removes it. The download is about 390 MB, so on mobile data it asks first.
 import { h, icon, sheet, toast, confirmDialog } from "../ui.js";
-import { POCKET_SIZES, pocketAdvice, pocketChosen, pocketTest, pocketDownload, pocketFirst, pocketInstalled, pocketPossible, pocketRemove, pocketStatus, setPocketFirst } from "./engine.js";
+import { POCKET_SIZES, pocketAdvice, pocketChosen, pocketTest, pocketDownload, pocketInstalled, pocketPossible, pocketRemove, pocketStatus } from "./engine.js";
 
 export function openPocketSheet({ onChange = () => {} } = {}) {
   return sheet("Pocket Simrah", (close) => {
@@ -40,8 +40,6 @@ export function openPocketSheet({ onChange = () => {} } = {}) {
           h("p", { class: "small muted" }, "Choose a size. It is a small model, so it can be wrong or too brief. Under each answer you can tap “Ask the AI instead”."),
           ...picker(["small", "big"], "Which one suits your phone?"));
       }
-      const first = h("input", { type: "checkbox", checked: pocketFirst() });
-      first.addEventListener("change", () => { setPocketFirst(first.checked); onChange(); });
       const del = h("button", { class: "btn ghost", type: "button" }, icon("trash"), "Remove from this phone");
       del.addEventListener("click", async () => { if (await confirmDialog("Remove Pocket Simrah?", `It frees about ${POCKET_SIZES[pocketChosen()].mb} MB. You can download it again.`, "Remove", true)) { await pocketRemove(); toast("Removed."); onChange(); draw(); } });
       const out = h("p", { class: "small", role: "status" });
@@ -55,8 +53,7 @@ export function openPocketSheet({ onChange = () => {} } = {}) {
           : [h("b", null, `It stopped while ${r.stage}. `), r.error, h("br"), h("span", { class: "muted" }, `Details for your administrator: secure page ${r.secure ? "yes" : "no"}, workers ${r.worker ? "yes" : "no"}, memory ${r.memory ? r.memory + " GB" : "unknown"}. Removing and downloading again often fixes a damaged copy.`)]));
       });
       body.replaceChildren(
-        h("p", null, icon("check"), ` Pocket Simrah (${POCKET_SIZES[pocketChosen()].name.toLowerCase()}, ${POCKET_SIZES[pocketChosen()].mb} MB) is on this phone. When you're offline, or the AI is switched off, short questions are answered here.`),
-        h("label", { class: "check" }, first, " Answer short questions on my phone first (saves the AI for harder jobs)"),
+        h("p", null, icon("check"), ` Pocket Simrah (${POCKET_SIZES[pocketChosen()].name.toLowerCase()}, ${POCKET_SIZES[pocketChosen()].mb} MB) is on this phone. It answers only when you're offline. With a connection, Simrah's tools and the AI answer as usual.`),
         test, out,
         ...(avail(pocketChosen() === "big" ? "small" : "big") ? [h("details", null, h("summary", null, "Switch to the other size"), ...picker([pocketChosen() === "big" ? "small" : "big"], "This replaces the one on your phone."))] : []),
         del);

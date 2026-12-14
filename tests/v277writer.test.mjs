@@ -172,3 +172,37 @@ test("journal-article tools exist for publication projects", async () => {
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.ok(mock.calls.some((c) => /Check whether this manuscript is ready to submit to African Journal of Education/.test(c.body)));
 });
+
+test("v2.81 Simrah can simulate the study's data and analyse it; the reference style and words per chapter are the researcher's", async () => {
+  const res = await user("w281@test.dev", "learner", PROFILE2);
+  const p = await res.call("POST", "/api/research/projects", { title: "Mobile learning and pupils' results in Kano", question: "Does mobile learning raise pupils' results?", field: "Education", level: "MSc", mode: "coauthor" });
+  const id = p.data.id;
+  const set = await res.call("PUT", `/api/research/projects/${id}/writer/settings`, { depth: "concise", quality: "standard", sources: { mode: "library" }, citeStyle: "Harvard", words: { ch1: 2000, ch9: 5 }, studyArea: "Kano metropolis", population: "JSS pupils", data: { mode: "simulate", sampleSize: 180, design: "Likert questionnaire" } });
+  assert.equal(set.status, 200, JSON.stringify(set.data));
+  assert.equal(set.data.settings.citeStyle, "Harvard");
+  assert.equal(set.data.settings.data.mode, "simulate");
+  assert.equal(set.data.settings.data.sampleSize, 180);
+  const ch1 = set.data.outline.find((o) => o.key === "ch1");
+  assert.ok(Math.abs(ch1.sections.reduce((n, x) => n + x.words, 0) - 2000) < ch1.sections.length * 2, "the chapter takes the words asked for");
+  assert.equal(JSON.parse(db.get("SELECT meta FROM research_projects WHERE id=?", id).meta).citeStyle, "Harvard", "the project uses the same style");
+  assert.equal((await res.call("PUT", `/api/research/projects/${id}/writer/settings`, { citeStyle: "Made-up" })).data.settings.citeStyle, "Harvard");
+  await res.call("POST", `/api/research/projects/${id}/writer/start`, {});
+  const v = await wait(res, id); assert.equal(v.run.status, "done", JSON.stringify(v.run));
+  assert.equal(v.simulated.n, 180);
+  const results = mock.calls.find((c) => /computed results from the simulated data/.test(c.body));
+  assert.ok(results, "Chapter Four is written from the simulated analysis");
+  assert.match(results.body, /Profile of the pupils \(n = 180\)/);
+  assert.match(results.body, /p-value/);
+  assert.match(results.body, /SIMULATED dataset of 180 pupils/);
+  assert.ok(mock.calls.some((c) => /Study area \/ setting: Kano metropolis/.test(c.body)));
+  const m = (await res.call("GET", `/api/research/projects/${id}/writer/manuscript`)).data;
+  assert.equal(m.citeStyle, "Harvard");
+  assert.match(m.rows.find((r) => r.key === "appendices").body, /Simulated dataset/);
+  assert.match(m.rows.find((r) => r.key === "appendices").body, /```csv\nage,gender,mobile_use,exam_score/);
+  // the same data are kept when one chapter is rewritten
+  const before = db.get("SELECT data FROM research_manuscript WHERE project_id=? AND key='_state'", id).data;
+  await res.call("POST", `/api/research/projects/${id}/writer/start`, { only: ["ch4"] });
+  await wait(res, id);
+  const after = db.get("SELECT data FROM research_manuscript WHERE project_id=? AND key='_state'", id).data;
+  assert.deepEqual(JSON.parse(after).run.simulation.spec, JSON.parse(before).run.simulation.spec);
+});

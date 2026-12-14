@@ -11,8 +11,9 @@ import { HttpError, readJson } from "../http.js";
 import { featureOn } from "../control.js";
 import { aiEnabled, config } from "../config.js";
 import { getSetting, putSetting } from "../settings.js";
-import { completeFull, completeJsonFull } from "../engine/ai.js";
+import { completeFull, completeJsonFull, readImage } from "../engine/ai.js";
 import { agentFor } from "../agentSettings.js";
+import { researchAccess } from "../researchPlans.js";
 import { streamFull } from "../engine/stream.js";
 import { splitReply, scrub, safeRange } from "../engine/replyClean.js";
 import { planOf } from "../plans.js";
@@ -145,6 +146,36 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.delete("/api/chat/memory/:id", (ctx) => { const user = requireUser(ctx); forget(user.id, ctx.params.id); return { ok: true, items: memoryItems(user.id) }; });
   router.delete("/api/chat/memory", (ctx) => { const user = requireUser(ctx); forgetAll(user.id); return { ok: true }; });
   /** The phone tells us when it answered with a tool (no AI): it only adds to the daily count for administrators. */
+  // v2.81 real reminders from any chat: kept on the server and sent as a notification (push, the bell, WhatsApp if
+  // connected) at the person's local time, whether or not the Simrah Next routines switch is on.
+  router.get("/api/chat/reminders", async (ctx) => { const user = requireUser(ctx); const N = await import("../simrahNext.js"); return { list: N.routineList(user) }; });
+  router.post("/api/chat/reminders", async (ctx) => {
+    const user = requireUser(ctx), b = await readJson(ctx.req), N = await import("../simrahNext.js");
+    const text = clip(String(b.text || ""), 140).trim();
+    if (text.length < 2) throw new HttpError(400, "Tell me what to remind you about.");
+    const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter((d) => d >= 0 && d <= 6))] : null;
+    const r = days?.length ? { text, time: /^\d{2}:\d{2}$/.test(b.time) ? b.time : "", days, source: "chat" } : { text, at: b.at, source: "chat" };
+    if (r.days && !r.time) throw new HttpError(400, "Tell me the time, like 7:30am.");
+    if (!r.days && (!b.at || Number.isNaN(Date.parse(b.at)))) throw new HttpError(400, "I couldn't work out when to remind you.");
+    const out = N.routineAdd(user, r, { tz: String(b.tz || "Africa/Lagos") });
+    const row = db.get("SELECT next_at FROM next_routines WHERE id=?", out.id);
+    const push = !!db.get("SELECT 1 FROM push_subs WHERE user_id=? LIMIT 1", user.id);
+    let pushKey = ""; if (!push) { try { pushKey = (await import("../notify/webpush.js")).vapidKeys().publicKey; } catch { /* push not set up */ } }
+    return { ...out, next_at: row?.next_at, push, pushKey };
+  });
+  router.put("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req), N = await import("../simrahNext.js"); return N.routineMove(user, ctx.params.id, { time: String(b.time || ""), at: b.at || null }); });
+  router.delete("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), N = await import("../simrahNext.js"); return N.routineStop(user, ctx.params.id); });
+  // v2.81 with the data saver on, a picture or diagram asked for in chat comes from free, openly licensed sources
+  // (Wikimedia Commons) at a small size, with credit, instead of a generated image or a refusal.
+  router.get("/api/chat/free-pictures", async (ctx) => {
+    requireUser(ctx);
+    const q = clip(String(ctx.query?.q || ctx.url?.searchParams?.get("q") || ""), 100).trim();
+    if (q.length < 2) throw new HttpError(400, "Tell me what the picture should show.");
+    const { commonsImages } = await import("../visualLab.js");
+    const items = (await commonsImages([q, `${q} diagram`], 4)).filter((i) => i.imageUrl && !i.videoUrl)
+      .map((i) => ({ title: i.title, caption: clip(i.caption || "", 160), url: i.imageUrl.replace(/\/\d{3,4}px-/, "/480px-"), full: i.imageUrl, source: i.sourceUrl, credit: i.attribution || `${i.creator} · ${i.license} · Wikimedia Commons`, licenseUrl: i.licenseUrl || "" }));
+    return { q, items };
+  });
   router.post("/api/chat/tool", async (ctx) => { const user = requireUser(ctx); const b = await readJson(ctx.req).catch(() => ({})); bump(user.id, "tools"); if (chatPolicy().memory && prefsOf(user.id).memory) { try { noteUse(user.id, { tool: clip(b.id, 30) }); } catch { /* optional */ } } return { ok: true }; });
 
   /* ---------- v2.41 the AI step: one preparation shared by the streamed and the plain answer ---------- */
@@ -169,7 +200,12 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     if (!unr && pol.blocked.some((w) => w && lower.includes(w))) { bump(user.id, "blocked"); return { blocked: { reply: "I can't help with that here. Is there something else I can do for you?", actions: [], blocked: true } }; }
     if (!unr && pol.dailyLimit > 0) { const n = db.get("SELECT asks FROM chat_daily WHERE day=? AND user_id=?", today(), user.id)?.asks || 0; if (n >= pol.dailyLimit) throw new HttpError(429, `You've reached today's ${pol.dailyLimit} chat messages. Tools still work; chat resets tomorrow.`); }
     // v2.38 Simrah Chat follows the person's plan: AI messages a day, web searches a day, and reading files and photos.
-    const plan = planOf(user), allow = plan.allow || {}, unl = plan.unlimited || plan.organizationWallet;
+    const plan0 = planOf(user), unl = plan0.unlimited || plan0.organizationWallet;
+    // v2.81 in the Research workspace a Research plan (or the free trial) counts, not the learner plan: researchers read
+    // their photos and files, search the web and get the Research plan's daily requests.
+    const rs = b.env === "research" && !unl ? researchAccess(user, { start: false }) : null;
+    const plan = rs?.allowed ? { ...plan0, name: rs.subscription?.active ? rs.subscription.name : "your Research trial", allow: { ...(plan0.allow || {}), chatFiles: true, chatDay: Math.max(plan0.allow?.chatDay ?? 15, rs.dailyCalls ?? 120), chatWebDay: Math.max(plan0.allow?.chatWebDay ?? 0, 30), chatTools: Math.max(plan0.allow?.chatTools ?? 1, 3) } } : plan0;
+    const allow = plan.allow || {};
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
     if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah Chat messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
     if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos is part of Plus and higher. Phone tools (compress, convert, PDF) still work on ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`, { upgrade: billingOn() });
@@ -321,6 +357,17 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const beat = setInterval(() => line({ t: "k" }), 15_000); res.once("close", () => clearInterval(beat)); res.once("finish", () => clearInterval(beat));
     line({ t: "s", v: "Thinking like a researcher…" });
     try {
+      // v2.81 photos sent to Research chat were dropped (only text files reached the agent), so a photographed question
+      // arrived as an empty message. Each photo is now read first and its text goes to the agent like a file.
+      const pics = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && !a.text && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a.image || "") && a.image.length < 6_000_000).slice(0, 4);
+      for (const [i, a] of pics.entries()) {
+        line({ t: "s", v: pics.length > 1 ? `Reading photo ${i + 1} of ${pics.length}…` : "Reading your photo…" });
+        const m = /^data:([^;]+);base64,(.*)$/.exec(a.image);
+        try {
+          const read = String(await readImage(Buffer.from(m[2], "base64"), m[1], user.id) || "").trim();
+          if (read) files.push({ name: clip(a.name, 120) || `photo-${i + 1}.jpg`, text: `[Text and diagrams read from the photo the person sent]\n${read}` });
+        } catch (e) { line({ t: "s", v: `Couldn't read ${clip(a.name, 60) || "the photo"}: ${String(e.message || e).slice(0, 120)}` }); }
+      }
       const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }), extra: [personaLine(clip(b.persona, 30)), styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n") });
       bump(user.id, "asks");
       const text = scrub(out.text || "");
@@ -407,7 +454,7 @@ export function localFacts(text) {
   return out.filter((f) => !/password|pin\b|card number|account number|bvn|nin\b|otp/i.test(f)).slice(0, 3);
 }
 
-const ROUTER_TOOLS = ["ai", "deck", "doc", "sheet", "budget", "sales_sheet", "build_previous", "compress", "pdf", "word", "convert", "scan", "invoice", "calc", "open", "papers", "remember", "image"];
+const ROUTER_TOOLS = ["ai", "deck", "doc", "sheet", "budget", "sales_sheet", "build_previous", "compress", "pdf", "word", "convert", "scan", "invoice", "calc", "open", "papers", "remember", "remind", "image"];
 const ROUTER_SYSTEM = `You route messages in the Simrah phone app. Decide if the message is a job for one of the phone's tools, or needs the AI to answer. Reply ONLY with JSON {"tool": one of ${ROUTER_TOOLS.join("|")}, "args": {...}, "web": true if it needs current information from the internet, "confidence": 0-1}.
 Tools and their args:
 - deck {topic, slides: number or 0} — make a new presentation/slides/PowerPoint about a topic
@@ -421,7 +468,8 @@ Tools and their args:
 - calc {expression} — pure arithmetic written in words
 - open {path} — open a screen: /docs /docs/image /cv /recall /translate /health /law /chef /image-studio /code-studio /deen /library/news /identify /plans /support /me
 - papers {q} — find academic papers (research)
-- remember {fact} — the person asks Simrah to remember something about them
+- remember {fact} — the person asks Simrah to remember something about them (a lasting fact, never a reminder)
+- remind {text, when} — the person wants to be reminded or notified at a time ("remind me tomorrow at 8 to …", "wake me at 6", "alert me in 2 hours"); text is what to remind them about, when is the time in their words
 - image {prompt} — generate a picture, logo or flyer
 - ai {} — everything else: questions, explanations, advice, conversation, translation, writing short replies.
 Prefer "ai" when unsure.`;

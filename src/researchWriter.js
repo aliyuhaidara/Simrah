@@ -11,6 +11,7 @@ import { buildStructure, batchesOf, estimateCalls, STRUCTURES, DEPTHS, LEVELS, Q
 import { writerAdmin, writerAllowed } from "./researchWriterAccess.js";
 import { loadDataset, TITLES } from "./thesisJob.js";
 import { DATASETS, suggestDataset, runExperiment, resultTables, datasetTable, pythonScript } from "./experiment.js";
+import { SPEC_GUIDE, cleanSpec, simulateData, statsTables, designTable, csvOf } from "./simulate.js";
 
 const jobs = new Map(); // projectId -> { stop, state }
 const clip = (v, n) => String(v || "").trim().slice(0, n);
@@ -22,8 +23,11 @@ class Stopped extends Error {}
 export const defaultSettings = (kind = "research") => ({
   structure: defaultStructure(kind), level: "masters", depth: "standard", quality: "high", language: "",
   wordLimit: 0, includeLit: true, notes: "", objectives: "",
+  // v2.81 more of the study, all optional: where and with whom, the theory, the analysis, the reference style, and the
+  // words wanted for any chapter or section (0 = Simrah decides from "How long and deep")
+  studyArea: "", population: "", theory: "", analysis: "", citeStyle: "", words: {},
   sources: { mode: "library+search", minLibrary: 0, perSection: 6, maxNew: 40, fromYear: 0, nigeria: true, openOnly: false },
-  data: { mode: "shell", dataset: { id: "" }, findings: "" },
+  data: { mode: "shell", dataset: { id: "" }, findings: "", sampleSize: 0, design: "" },
   steps: { brief: true, harvest: true, themes: true, front: true, abstract: true, review: false, citecheck: true },
   front: { author: "", regNo: "", department: "", faculty: "", institution: "", degree: "", supervisor: "", month: "", year: "", dedication: "", acknowledgements: "", funding: "", ethics: "", competing: "", dataAvailability: "", aiUse: "", affiliation: "", corresponding: "", orcid: "" },
 });
@@ -57,6 +61,9 @@ export function cleanSettings(b, cur, user) {
   if (x.includeLit !== undefined) s.includeLit = bool(x.includeLit, true);
   if (x.notes !== undefined) s.notes = clip(x.notes, 3000);
   if (x.objectives !== undefined) s.objectives = clip(x.objectives, 3000);
+  for (const k of ["studyArea", "population", "theory", "analysis"]) if (x[k] !== undefined) s[k] = clip(x[k], 600);
+  if (x.citeStyle !== undefined) s.citeStyle = CITE_STYLES.includes(x.citeStyle) ? x.citeStyle : "";
+  if (x.words && typeof x.words === "object") { const w = { ...(cur.words || {}) }; for (const [k, v] of Object.entries(x.words).slice(0, 60)) { const n = num(v, 0, 40000, 0); if (n) w[clip(k, 40)] = n; else delete w[clip(k, 40)]; } s.words = w; }
   if (x.sources) {
     const o = x.sources, c = cur.sources, t = { ...c };
     if (o.mode !== undefined) t.mode = pick(o.mode, ["library", "library+search", "library+search+web"], c.mode);
@@ -71,7 +78,9 @@ export function cleanSettings(b, cur, user) {
   }
   if (x.data) {
     const o = x.data, t = { ...cur.data };
-    if (o.mode !== undefined) t.mode = pick(o.mode, ["shell", "findings", "experiment"], cur.data.mode);
+    if (o.mode !== undefined) t.mode = pick(o.mode, ["shell", "findings", "experiment", "simulate"], cur.data.mode);
+    if (o.sampleSize !== undefined) t.sampleSize = num(o.sampleSize, 0, 1500, 0);
+    if (o.design !== undefined) t.design = clip(o.design, 2000);
     if (t.mode === "experiment" && !adm.allowExperiment && user?.role !== "admin") t.mode = "shell";
     if (o.findings !== undefined) t.findings = clip(o.findings, 12000);
     if (o.dataset && typeof o.dataset === "object") t.dataset = { id: clip(o.dataset.id, 40), url: clip(o.dataset.url, 600), target: clip(o.dataset.target, 120), name: clip(o.dataset.name, 120), csv: typeof o.dataset.csv === "string" ? o.dataset.csv.slice(0, 15_000_000) : cur.data.dataset?.csv, drop: Array.isArray(o.dataset.drop) ? o.dataset.drop.map(String).slice(0, 60) : cur.data.dataset?.drop };
@@ -82,16 +91,40 @@ export function cleanSettings(b, cur, user) {
   return s;
 }
 
-const structureOf = (settings, titles) => buildStructure({ structure: settings.structure, level: settings.level, depth: settings.depth, wordLimit: settings.wordLimit, includeLit: settings.includeLit, titles });
+/** The reference styles the export knows (the same list as the project settings). */
+export const CITE_STYLES = ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"];
+/** The outline; v2.81 a chapter or section the researcher gave a word count takes it (its sections share it in proportion). */
+const structureOf = (settings, titles) => {
+  const st = buildStructure({ structure: settings.structure, level: settings.level, depth: settings.depth, wordLimit: settings.wordLimit, includeLit: settings.includeLit, titles });
+  const want = settings.words || {};
+  for (const it of st.items) {
+    const w = Number(want[it.key]) || 0;
+    if (!w || !it.sections?.length) continue;
+    const had = it.sections.reduce((n, x) => n + (x.words || 0), 0) || it.sections.length;
+    it.sections = it.sections.map((x) => ({ ...x, words: Math.max(60, Math.round(((x.words || had / it.sections.length) / had) * w)) }));
+  }
+  return st;
+};
 const isArticle = (settings) => STRUCTURES[settings.structure]?.kind === "article";
 
 /* ---------- the library as the writer sees it ---------- */
 const sourcesOf = (pid) => db.all("SELECT id,title,body,data FROM research_items WHERE project_id=? AND kind='source' ORDER BY position, created_at", pid).map((r, i) => ({ n: i + 1, id: r.id, title: r.title, d: parse(r.data, {}), body: r.body }));
 const shortRef = (s) => `[S${s.n}] ${(s.d.authors || []).slice(0, 3).join(", ") || "Unknown"}${(s.d.authors || []).length > 3 ? " et al." : ""} (${s.d.year || "n.d."}). ${s.title}.${s.d.venue ? ` ${s.d.venue}.` : ""}`;
-const refLine = (s) => { // APA-style entry for the preview and the Send step (the export builds the user's chosen style)
-  const a = s.d.authors || [], au = a.length ? a.slice(0, 6).join(", ") + (a.length > 6 ? ", et al." : "") : "Unknown author";
-  return `${au} (${s.d.year || "n.d."}). ${String(s.title).replace(/\.$/, "")}.${s.d.venue ? ` *${s.d.venue}*.` : ""}${s.d.doi ? ` https://doi.org/${s.d.doi}` : ""}`;
+/** One reference in the chosen style, for the preview and the Send step (the Word/PDF export builds the same styles). */
+const refLine = (s, style = "APA7") => {
+  const a = s.d.authors || [], y = s.d.year || "n.d.", t = String(s.title).replace(/\.$/, ""), j = s.d.venue || "", doi = s.d.doi ? `https://doi.org/${s.d.doi}` : "";
+  const fam = (n) => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? `${p[p.length - 1]}, ${p.slice(0, -1).map((x) => `${x[0]}.`).join(" ")}` : String(n); };
+  const list = (max) => (a.length ? a.slice(0, max).map(fam).join(", ") + (a.length > max ? ", et al." : "") : "Unknown author");
+  switch (style) {
+    case "Harvard": return `${list(3)} (${y}) '${t}', *${j}*.${doi ? ` Available at: ${doi}.` : ""}`.replace(", **.", ".");
+    case "MLA": return `${a.length ? fam(a[0]) + (a.length > 2 ? ", et al." : a.length === 2 ? `, and ${a[1]}` : "") : "Unknown author"}. "${t}." ${j ? `*${j}*, ` : ""}${y}${doi ? `, ${doi}` : ""}.`;
+    case "Chicago": return `${list(10)}. "${t}." ${j ? `*${j}* ` : ""}(${y}).${doi ? ` ${doi}.` : ""}`;
+    case "IEEE": return `[${s.n}] ${a.length ? a.slice(0, 6).join(", ") + (a.length > 6 ? ", et al." : "") : "Unknown author"}, "${t}," ${j ? `*${j}*, ` : ""}${y}.${s.d.doi ? ` doi: ${s.d.doi}.` : ""}`;
+    case "Vancouver": return `${s.n}. ${a.length ? a.slice(0, 6).map((n) => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? `${p[p.length - 1]} ${p.slice(0, -1).map((x) => x[0]).join("")}` : n; }).join(", ") + (a.length > 6 ? ", et al" : "") : "Unknown author"}. ${t}. ${j ? `${j}. ` : ""}${y}.${s.d.doi ? ` doi:${s.d.doi}` : ""}`;
+    default: return `${a.length ? a.slice(0, 20).map(fam).join(", ") : "Unknown author"} (${y}). ${t}.${j ? ` *${j}*.` : ""}${doi ? ` ${doi}` : ""}`;
+  }
 };
+const styleOf = (proj, st) => st.settings.citeStyle || parse(proj.meta, {}).citeStyle || "APA7";
 
 export function registerWriter(router, d) {
   const { libraryPassages, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system, noteAsk, toolsOff } = d;
@@ -114,7 +147,7 @@ export function registerWriter(router, d) {
     const rows = rowsOf(proj.id).map((r) => ({ key: r.key, grp: r.grp, ord: r.ord, title: r.title, status: r.status, words: words(r.body), edited: !!r.data.edited, review: r.data.review || null, auto: r.data.auto || "" }));
     const lib = Number(db.get("SELECT COUNT(*) n FROM research_items WHERE project_id=? AND kind='source'", proj.id)?.n || 0);
     const a = writerAdmin();
-    return { settings: st.settings, run, rows, library: lib, kind, article: isArticle(st.settings), limits: { maxNewSources: a.maxNewSources, maxDepth: a.maxDepth, allowWeb: a.allowWeb && webSearchEnabled(), allowExperiment: a.allowExperiment },
+    return { settings: { ...st.settings, citeStyle: styleOf(proj, st) }, citeStyles: CITE_STYLES, simulated: st.run?.simulation ? { n: st.run.simulation.n, outcome: st.run.simulation.spec?.outcome, variables: st.run.simulation.spec?.variables?.length } : null, run, rows, library: lib, kind, article: isArticle(st.settings), limits: { maxNewSources: a.maxNewSources, maxDepth: a.maxDepth, allowWeb: a.allowWeb && webSearchEnabled(), allowExperiment: a.allowExperiment },
       outline: struct.items.map((i) => ({ key: i.key, group: i.group, title: i.title, auto: i.auto || "", sections: (i.sections || []).map((s) => ({ n: s.n, title: s.title, words: s.words })) })), targetWords: struct.words,
       estimate: estimateCalls(struct, { quality: st.settings.quality, web: st.settings.sources.mode.includes("web"), themes: st.settings.steps.themes }),
       callsLeft: researchCallsLeft(proj.user_id), suggested: suggestDataset(`${proj.title} ${proj.question} ${proj.field}`)?.id || "" };
@@ -131,13 +164,15 @@ export function registerWriter(router, d) {
     const { user, proj, kind } = own(ctx); const b = await readJson(ctx.req, 20_000_000);
     if (jobs.has(proj.id)) throw new HttpError(409, "Wait for the run to finish (or stop it) before changing its settings.");
     const st = stateOf(proj.id, kind); st.settings = cleanSettings(b, st.settings, user); saveState(proj.id, st);
+    // v2.81 the reference style chosen here is the project's style too, so the export, Write and the preview agree
+    if (b.citeStyle !== undefined && st.settings.citeStyle) { const m = parse(proj.meta, {}); m.citeStyle = st.settings.citeStyle; db.run("UPDATE research_projects SET meta=? WHERE id=?", JSON.stringify(m), proj.id); }
     return view(proj, kind);
   });
 
   router.get("/api/research/projects/:id/writer/manuscript", (ctx) => {
     const { proj, kind } = own(ctx); const st = stateOf(proj.id, kind), src = sourcesOf(proj.id);
     const rows = rowsOf(proj.id).map((r) => ({ key: r.key, grp: r.grp, ord: r.ord, title: r.title, status: r.status, body: r.body, review: r.data.review || null, auto: r.data.auto || "" }));
-    return { rows, sources: src.map((s) => ({ n: s.n, id: s.id, title: s.title, data: s.d })), references: src.map(refLine), settings: st.settings, project: { title: proj.title, field: proj.field, level: proj.level }, run: view(proj, kind).run };
+    return { rows, sources: src.map((s) => ({ n: s.n, id: s.id, title: s.title, data: s.d })), references: src.map((x) => refLine(x, styleOf(proj, st))), citeStyle: styleOf(proj, st), settings: st.settings, project: { title: proj.title, field: proj.field, level: proj.level }, run: view(proj, kind).run };
   });
 
   router.put("/api/research/projects/:id/writer/section/:key", async (ctx) => {
@@ -223,7 +258,7 @@ export function registerWriter(router, d) {
       if (!json && !String(out?.text || "").trim()) throw new Error("The research AI returned nothing for this part.");
       return json ? out : String(out.text).trim();
     };
-    const blocks = [], ctxLine = () => `Title: ${proj.title}\nResearch question: ${run.brief?.question || proj.question || "(derive it from the title)"}\nField: ${proj.field || "(not set)"}\nLevel: ${LEVELS[S.level]?.label || ""}`;
+    const blocks = [], ctxLine = () => `Title: ${proj.title}\nResearch question: ${run.brief?.question || proj.question || "(derive it from the title)"}\nField: ${proj.field || "(not set)"}\nLevel: ${LEVELS[S.level]?.label || ""}${S.studyArea ? `\nStudy area / setting: ${S.studyArea}` : ""}${S.population ? `\nPopulation and sample: ${S.population}` : ""}${S.theory ? `\nTheory or framework to use: ${S.theory}` : ""}${S.analysis ? `\nAnalysis the researcher wants: ${S.analysis}` : ""}${S.data.sampleSize ? `\nSample size: ${S.data.sampleSize}` : ""}`;
 
     try {
       /* 0. the outline, and rows for every part */
@@ -312,6 +347,35 @@ export function registerWriter(router, d) {
           `### ${T.d}\n\n\`\`\`json\n${JSON.stringify({ dataset: ds.name, source: ds.source, target: R.target, task: R.task, seed: R.seed, folds: R.folds, testShare: 0.2, models: R.models.map((m) => m.name), rows: R.rows, trainRows: R.trainRows, testRows: R.testRows }, null, 2)}\n\`\`\``];
         const ap = getRow(proj.id, "appendices"); if (ap) putRow(proj.id, { ...ap, body: apps.join("\n\n"), status: "done", data: { ...ap.data, auto: "appendix" } });
       } else if (S.data.mode === "experiment" && run.experiment) { /* an earlier run's numbers are kept in the chapter already written */ }
+      // v2.81 simulated data: Simrah designs the dataset from the study (its variables, scales, sample and the effects the
+      // hypotheses expect), generates it with a fixed seed and analyses it for real. The same design is kept for later
+      // runs, so rewriting one chapter never changes the numbers in another.
+      let simNote = "";
+      if (hasData && S.data.mode === "simulate" && (!only || only.some((k) => struct.items.find((i) => i.key === k)?.data))) {
+        step("simulate", "Designing and simulating the study's data");
+        let spec = run.simulation?.spec && !force ? run.simulation.spec : null;
+        if (!spec) {
+          const raw = await ai("design", `${ctxLine()}\n${run.brief ? `Objectives:\n${(run.brief.objectives || []).join("\n")}\nHypotheses:\n${(run.brief.hypotheses || []).join("\n") || "(none)"}\nDesign: ${run.brief.design || ""}` : ""}${S.data.design ? `\nThe researcher's wishes for the data: ${S.data.design}` : ""}${S.data.sampleSize ? `\nUse exactly n = ${S.data.sampleSize}.` : ""}\n\nDesign the dataset this study would collect, so it can be simulated and analysed. ${SPEC_GUIDE}`, { json: true, maxTokens: 3000, effort: "low" });
+          try { spec = cleanSpec(raw); } catch (e) { throw new HttpError(400, `Simrah couldn't design the simulated data (${e.message}). Try again, or choose "I have no data yet".`); }
+          if (S.data.sampleSize) spec.n = S.data.sampleSize;
+        }
+        const seed = run.simulation?.seed || 2081, data = simulateData(spec, seed), st2 = statsTables(spec, data);
+        try { R = runExperiment(data, { target: spec.outcome }); } catch { R = null; }
+        tables = `${st2.md}${R ? `\n\n**Table 4.4: Predicting ${spec.variables.find((v) => v.name === spec.outcome)?.label} (models compared on a held-out test set)**\n\n${resultTables(R)}` : ""}`;
+        varTable = designTable(spec);
+        numbers = JSON.stringify({ n: data.rows.length, unit: spec.unit, tests: st2.tests, ...(R ? { task: R.task, best: R.bestName, models: R.models.map((m) => ({ name: m.name, test: m.test })), importance: R.importance } : {}) });
+        run.simulation = { spec, seed, n: data.rows.length };
+        run.experiment = { dataset: "Simulated by Simrah", task: R?.task || "statistics", rows: data.rows.length, best: R?.bestName || "", models: R?.models.length || 0, target: spec.outcome, simulated: true };
+        commit();
+        simNote = `\nDATA NOTE: this study uses a SIMULATED dataset of ${data.rows.length} ${spec.unit} that Simrah generated from the study design (a fixed seed, so it can be reproduced). Where the chapter describes data collection or the data, say clearly and once that the data were simulated to demonstrate the analysis and must be replaced with field data; never present them as collected from real people.${spec.instrument ? ` The instrument it stands for: ${spec.instrument}.` : ""}\nThe variables (copy this table where the variables are described):\n${varTable}`;
+        const apps = [`### ${T.a}\n\n**Simulated dataset** (generated by Simrah from the study design, seed ${seed}; replace with field data before submission)\n\n**${spec.unit[0].toUpperCase() + spec.unit.slice(1)}:** ${data.rows.length}${spec.instrument ? ` · **Instrument it stands for:** ${spec.instrument}` : ""}\n\n${varTable}\n\n**Hypothesised effects used in the simulation:** ${spec.effects.map((e) => `${e.from} → ${spec.outcome} (${e.strength})${e.why ? `: ${e.why}` : ""}`).join("; ") || "none"}.`,
+          `### ${T.b}\n\n${tables}`,
+          `### ${T.c}\n\nThe first 40 rows of the simulated data (CSV):\n\n\`\`\`csv\n${csvOf(data, 40)}\n\`\`\``,
+          ...(R ? [`### ${T.d}\n\n\`\`\`python\n${pythonScript(R, { source: "simulated_data.csv" })}\`\`\``] : [])];
+        const ap = getRow(proj.id, "appendices"); if (ap) putRow(proj.id, { ...ap, body: apps.join("\n\n"), status: "done", data: { ...ap.data, auto: "appendix" } });
+      } else if (S.data.mode === "simulate" && run.simulation?.spec) {
+        const sp = run.simulation.spec; simNote = `\nDATA NOTE: this study uses a SIMULATED dataset of ${run.simulation.n} ${sp.unit} that Simrah generated from the study design. Say so clearly wherever the data are described, and never present them as collected from real people.\nThe variables:\n${designTable(sp)}`;
+      }
 
       /* 4. themes for the literature review */
       if (S.steps.themes && struct.items.some((i) => i.themed && wanted(i.key)) && libN >= 3 && (!run.themes || force)) {
@@ -324,7 +388,9 @@ export function registerWriter(router, d) {
       /* 5. the body, batch by batch */
       const bodyItems = struct.items.filter((i) => i.group === "body" && wanted(i.key));
       const digest = () => rowsOf(proj.id).filter((r) => r.grp === "body" && r.status === "done" && r.body).map((r) => `--- ${r.title} (what is already written) ---\n${clip(r.body, 700)}`).join("\n\n");
-      const dataRule = (item) => !item.data ? "" : S.data.mode === "experiment" && R
+      const dataRule = (item) => !item.data ? (/^(ch3|methods|abstract|ch5|conclusion|discussion)$/.test(item.key) ? simNote : "") : S.data.mode === "simulate" && tables
+        ? `${simNote}\nCHAPTER DATA RULE: use ONLY these computed results from the simulated data; never change, round differently or add a number.\n${numbers}\nPresent the results with these tables exactly as given, each followed by its interpretation:\n\n${tables}\n\nThen test each hypothesis with the p-values above (reject or fail to reject at α = .05), discuss each finding against the library studies, and state the limits honestly, including that the data are simulated.`
+        : S.data.mode === "experiment" && R
         ? `\nCHAPTER DATA RULE: use ONLY these computed results; never change, round differently or add a number.\n${numbers}\nStart the results with these tables exactly as given:\n\n${tables}\n\nThe variables table (copy exactly): \n${varTable}\nDescribe the results, compare the models with the baseline and each other, name the best model and the most important features, and state the limits of the experiment honestly.`
         : S.data.mode === "findings" && S.data.findings
           ? `\nCHAPTER DATA RULE: the researcher supplied these findings. Present and discuss ONLY what they contain; never add a figure, table of numbers, percentage or p-value that is not in them. Where something needed is missing, write a bracketed note such as [Insert Table 4.2: …] instead of inventing it.\n--- THE RESEARCHER'S FINDINGS ---\n${clip(S.data.findings, 12000)}`

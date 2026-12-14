@@ -178,6 +178,9 @@ export function tables() {
     CREATE TABLE IF NOT EXISTS next_payments (reference TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL, amount INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL, paid_at TEXT, done_at TEXT);
     CREATE INDEX IF NOT EXISTS next_payments_user ON next_payments(user_id, created_at);
     CREATE TABLE IF NOT EXISTS next_prefs (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);`);
+  // v2.81 reminders set from any chat ("remind me tomorrow at 8 to …") are kept here too and are sent even when the
+  // Simrah Next routines switch is off: source 'chat' marks them.
+  try { db.exec("ALTER TABLE next_routines ADD COLUMN source TEXT"); } catch { /* already there */ }
 }
 function stats() {
   tables();
@@ -225,7 +228,7 @@ export function chatLines(user, b = {}) {
   if (nextOn("personas", user) && PERSONAS[persona]?.prompt) out.push(PERSONAS[persona].prompt);
   const lang = typeof b.lang === "string" && LANG_NAMES[b.lang] ? b.lang : p.lang;
   if (nextOn("replyLanguage", user) && lang && lang !== "en") out.push(`Reply in ${LANG_NAMES[lang]}, written the way native speakers write it today (keep names, numbers and technical terms exact; add the English for any hard term in brackets).`);
-  if (nextOn("lowData", user) && (b.lite === true || p.lite)) out.push("Data saver is on: answer in under 90 words, plain text, no tables or images, unless the person asks for more.");
+  if (nextOn("lowData", user) && (b.lite === true || p.lite)) out.push("Data saver is on: answer in under 90 words, plain text, no tables, unless the person asks for more. Never refuse a picture or diagram because of the data saver: the app shows free, small pictures from Wikimedia Commons for those, so just explain the topic briefly.");
   return out;
 }
 
@@ -393,13 +396,33 @@ export function routineAdd(user, r, { tz = "Africa/Lagos" } = {}) {
   const id = randomUUID();
   const at = r.at ? new Date(r.at) : nextRun(r.time, r.days, tz);
   if (!at || Number.isNaN(at.getTime())) throw new HttpError(400, "I couldn't work out when to remind you.");
-  db.run("INSERT INTO next_routines (id, user_id, text, time, days, once_at, tz, next_at, active, created_at) VALUES (?,?,?,?,?,?,?,?,1,?)", id, user.id, clip(r.text, 140), r.time || null, r.days ? json(r.days) : null, r.at ? at.toISOString() : null, tz, at.toISOString(), now());
+  if (at.getTime() < Date.now() - 60_000) throw new HttpError(400, "That time has already passed. Tell me a time that's still ahead.");
+  db.run("INSERT INTO next_routines (id, user_id, text, time, days, once_at, tz, next_at, active, created_at, source) VALUES (?,?,?,?,?,?,?,?,1,?,?)", id, user.id, clip(r.text, 140), r.time || null, r.days ? json(r.days) : null, r.at ? at.toISOString() : null, tz, at.toISOString(), now(), r.source || null);
   const when = r.days ? `${describeDays(r.days)} at ${r.time}` : new Intl.DateTimeFormat("en-NG", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
   return { ...card("routine", r.days ? "Routine set" : "Reminder set", [["What", clip(r.text, 140)], ["When", when], ["Next", new Intl.DateTimeFormat("en-NG", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at)]], "Simrah sends it as a notification (and on WhatsApp if it is connected). Say \"my routines\" to see or stop them."), id };
 }
 export function routineList(user) {
   tables();
   return db.all("SELECT id, text, time, days, once_at, tz, next_at, last_at FROM next_routines WHERE user_id=? AND active=1 ORDER BY next_at", user.id).map((r) => ({ ...r, days: parse(r.days, null), when: r.days ? `${describeDays(parse(r.days, []))} at ${r.time}` : r.once_at }));
+}
+/**
+ * v2.81 "Adjust the time to 7:30" / "make it Friday instead": moves a reminder the person owns. A one-off keeps its day
+ * (in its own time zone) and takes the new clock time; a routine keeps its days and takes the new time.
+ */
+export function routineMove(user, id, { time = "", at = null } = {}) {
+  tables();
+  const r = db.get("SELECT * FROM next_routines WHERE id=? AND user_id=? AND active=1", id, user.id);
+  if (!r) throw new HttpError(404, "I can't find that reminder any more. It may have been sent already.");
+  const tz = safeTz(r.tz || "Africa/Lagos");
+  let next;
+  if (at) next = new Date(at);
+  else if (!/^\d{2}:\d{2}$/.test(time)) throw new HttpError(400, "Tell me the new time, like 7:30am.");
+  else if (r.days) next = nextRun(time, parse(r.days, []), tz);
+  else { const [H, M] = time.split(":").map(Number); next = zoned(localDay(new Date(r.next_at), tz), H, M, tz); }
+  if (!next || Number.isNaN(next.getTime())) throw new HttpError(400, "I couldn't work out the new time.");
+  if (next.getTime() < Date.now() - 60_000) throw new HttpError(400, "That new time has already passed. Tell me a time that's still ahead.");
+  db.run("UPDATE next_routines SET next_at=?, time=?, once_at=? WHERE id=?", next.toISOString(), r.days ? time : r.time, r.days ? null : next.toISOString(), id);
+  return { id, text: r.text, next_at: next.toISOString(), tz, days: parse(r.days, null), time: r.days ? time : null };
 }
 export function routineStop(user, id) { tables(); return { ok: db.run("UPDATE next_routines SET active=0 WHERE id=? AND user_id=?", id, user.id).changes > 0 }; }
 
@@ -425,7 +448,7 @@ export async function runRoutines(at = new Date(), { deliver = defaultDeliver } 
       // A reminder more than six hours late (the server was asleep) is skipped, not sent at the wrong time.
       if (at.getTime() - Date.parse(r.next_at) > 6 * 3600_000) continue;
       const user = db.get("SELECT * FROM users WHERE id=? AND COALESCE(suspended,0)=0", r.user_id);
-      if (!user || !nextOn("routines", user)) continue;
+      if (!user || (r.source !== "chat" && !nextOn("routines", user))) continue;
       try { await deliver(user, r); sent++; } catch (e) { console.warn("[next] routine", e.message); }
     }
   } finally { routinesBusy = false; }
