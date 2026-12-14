@@ -186,3 +186,53 @@ test("the wallet: top up once, PIN, send to a Simrah user, pay a bill with refun
   for (let i = 0; i < 5; i++) await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 60, pin: "9999" });
   assert.equal((await a.call("POST", "/api/wallet/send", { to: bEmail, amount: 60, pin: "2580" })).status, 423);
 });
+
+test("messages: people find each other by exact email, talk, block, report; the Simrah team answers; admins see reports", async () => {
+  const ann = await person(), ben = await person(), boss = await person({ admin: true });
+  const benEmail = db.get("SELECT email FROM users WHERE id=?", ben.id).email;
+  const missing = await ann.call("POST", "/api/messages/start", { to: "nobody-here@example.com" });
+  assert.equal(missing.status, 404);
+  const t = await ann.call("POST", "/api/messages/start", { to: benEmail.toUpperCase() });
+  assert.equal(t.status, 200, JSON.stringify(t.data));
+  const again = await ben.call("POST", "/api/messages/start", { to: db.get("SELECT email FROM users WHERE id=?", ann.id).email });
+  assert.equal(again.data.id, t.data.id, "one conversation per pair");
+  const sent = await ann.call("POST", `/api/messages/${t.data.id}`, { body: "Hello Ben" });
+  assert.equal(sent.status, 200, JSON.stringify(sent.data));
+  assert.equal((await ann.call("POST", `/api/messages/${t.data.id}`, { body: "   " })).status, 400);
+  assert.equal((await ben.call("GET", "/api/messages/unread")).data.n, 1);
+  assert.ok(db.get("SELECT 1 FROM notifications WHERE user_id=? AND kind='message'", ben.id), "Ben gets a bell notification");
+  const read = await ben.call("GET", `/api/messages/${t.data.id}`);
+  assert.equal(read.data.messages[0].body, "Hello Ben");
+  assert.equal((await ben.call("GET", "/api/messages/unread")).data.n, 0);
+  // strangers can't read it
+  const eve = await person();
+  assert.equal((await eve.call("GET", `/api/messages/${t.data.id}`)).status, 404);
+  // report reaches the administrators
+  const rep = await ben.call("POST", `/api/messages/m/${sent.data.message.id}/report`, { reason: "spam" });
+  assert.equal(rep.status, 200, JSON.stringify(rep.data));
+  const chats = await boss.call("GET", "/api/admin/chats");
+  assert.equal(chats.status, 200);
+  assert.ok(chats.data.reports?.length >= 1);
+  // block stops new messages
+  await ben.call("POST", "/api/messages/block", { userId: ann.id, blocked: true });
+  assert.equal((await ann.call("POST", `/api/messages/${t.data.id}`, { body: "hi again" })).status, 403);
+  // closed inbox
+  await eve.call("PUT", "/api/messages/prefs", { open: false });
+  assert.equal((await ann.call("POST", "/api/messages/start", { to: db.get("SELECT email FROM users WHERE id=?", eve.id).email })).status, 403);
+  // the Simrah team
+  const team = await ann.call("POST", "/api/messages/start", { team: true });
+  assert.equal(team.data.other.team, true);
+  await ann.call("POST", `/api/messages/${team.data.id}`, { body: "I need help with my wallet" });
+  const inbox = await boss.call("GET", "/api/messages");
+  const seen = inbox.data.threads.find((x) => x.id === team.data.id);
+  assert.ok(seen && seen.unread === 1, "every administrator sees the team conversation");
+  const reply = await boss.call("POST", `/api/messages/${team.data.id}`, { body: "On it" });
+  assert.equal(reply.status, 200);
+  const back = await ann.call("GET", `/api/messages/${team.data.id}`);
+  assert.equal(back.data.messages.at(-1).team, true);
+  // people-to-people off: the team still works
+  await boss.call("PUT", "/api/admin/chats", { people: false });
+  assert.equal((await eve.call("POST", "/api/messages/start", { to: benEmail })).status, 403);
+  assert.equal((await eve.call("POST", "/api/messages/start", { team: true })).status, 200);
+  await boss.call("PUT", "/api/admin/chats", { people: true });
+});

@@ -313,6 +313,8 @@ const routes = [
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
   ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
+  ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
+  ["/messages/:id", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }],
   ["/look", () => import("./views/look.js").then((m) => m.look), { tab: "me", noCompanion: true }],
   // v1.34 modules built in Administration → Modules, and the advanced developer tools
   ["/m/:slug", () => import("./views/module.js").then((m) => m.modulePage), { tab: "grow" }],
