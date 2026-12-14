@@ -11,7 +11,7 @@ import { buildStructure, batchesOf, estimateCalls, STRUCTURES, DEPTHS, LEVELS, Q
 import { writerAdmin, writerAllowed } from "./researchWriterAccess.js";
 import { loadDataset, TITLES } from "./thesisJob.js";
 import { DATASETS, suggestDataset, runExperiment, resultTables, datasetTable, pythonScript } from "./experiment.js";
-import { SPEC_GUIDE, cleanSpec, simulateData, statsTables, designTable, csvOf } from "./simulate.js";
+import { SPEC_GUIDE, cleanSpec, simulateData, statsTables, designTable, csvOf, instrumentTables } from "./simulate.js";
 
 const jobs = new Map(); // projectId -> { stop, state }
 const clip = (v, n) => String(v || "").trim().slice(0, n);
@@ -355,20 +355,27 @@ export function registerWriter(router, d) {
         step("simulate", "Designing and simulating the study's data");
         let spec = run.simulation?.spec && !force ? run.simulation.spec : null;
         if (!spec) {
-          const raw = await ai("design", `${ctxLine()}\n${run.brief ? `Objectives:\n${(run.brief.objectives || []).join("\n")}\nHypotheses:\n${(run.brief.hypotheses || []).join("\n") || "(none)"}\nDesign: ${run.brief.design || ""}` : ""}${S.data.design ? `\nThe researcher's wishes for the data: ${S.data.design}` : ""}${S.data.sampleSize ? `\nUse exactly n = ${S.data.sampleSize}.` : ""}\n\nDesign the dataset this study would collect, so it can be simulated and analysed. ${SPEC_GUIDE}`, { json: true, maxTokens: 3000, effort: "low" });
+          const study = `${ctxLine()}\n${run.brief ? `Objectives:\n${(run.brief.objectives || []).join("\n")}\nHypotheses:\n${(run.brief.hypotheses || []).join("\n") || "(none)"}\nDesign: ${run.brief.design || ""}` : ""}${S.data.design ? `\nThe researcher's wishes for the data: ${S.data.design}` : ""}${S.data.sampleSize ? `\nUse exactly n = ${S.data.sampleSize}.` : ""}`;
+          // v2.82 think first: what this population really looks like, and where each figure comes from, before any number is made
+          step("simulate", "Thinking through the study before simulating its data");
+          const webOk = S.sources.mode.includes("web") && webSearchEnabled();
+          const thinking = await ai("data-think", `${study}\n\nNo data exist yet. Before any are simulated, think this study through as an experienced researcher in this field and country would, and write your working notes (plain text, at most 450 words):\n1. The population, setting and year, and what is realistic for them.\n2. The instrument, and how each variable would be measured (units, scale, number of items).\n3. A realistic sample size for this design and level (show the formula you would use, e.g. Yamane or Cochran) and the response rate to expect.\n4. For each variable: realistic mean and SD, or shares, for THIS population, and the source they come from (national surveys such as NDHS, MICS, NBS or DHS, WHO, World Bank, UNICEF, or published studies in this field${webOk ? "; look up current figures on the web" : ""}). If you are not sure of a figure, give a cautious value and say it is an estimate. Never invent a precise citation.\n5. The relationships theory and earlier studies predict, with realistic strengths, and which hypotheses would probably NOT be supported.`, { maxTokens: 2200, effort: "high", web: webOk }).catch((e) => { if (e instanceof Stopped || e instanceof Pause) throw e; return ""; });
+          step("simulate", "Designing and simulating the study's data");
+          const raw = await ai("design", `${study}${thinking ? `\n\nYour working notes on this study (use these figures and reasons):\n${thinking}` : ""}\n\nDesign the dataset this study would collect, so it can be simulated and analysed. ${SPEC_GUIDE}`, { json: true, maxTokens: 3200, effort: "low" });
+          if (thinking && raw && typeof raw === "object") raw.thinking = thinking;
           try { spec = cleanSpec(raw); } catch (e) { throw new HttpError(400, `Simrah couldn't design the simulated data (${e.message}). Try again, or choose "I have no data yet".`); }
-          if (S.data.sampleSize) spec.n = S.data.sampleSize;
+          if (S.data.sampleSize) { spec.distributed = Math.max(spec.n, Math.round(S.data.sampleSize * (spec.distributed / spec.n || 1))); spec.n = S.data.sampleSize; } // the same response rate at the size asked for
         }
-        const seed = run.simulation?.seed || 2081, data = simulateData(spec, seed), st2 = statsTables(spec, data);
+        const seed = run.simulation?.seed || 2081, data = simulateData(spec, seed), st2 = statsTables(spec, data), inst = instrumentTables(spec, data);
         try { R = runExperiment(data, { target: spec.outcome }); } catch { R = null; }
-        tables = `${st2.md}${R ? `\n\n**Table 4.4: Predicting ${spec.variables.find((v) => v.name === spec.outcome)?.label} (models compared on a held-out test set)**\n\n${resultTables(R)}` : ""}`;
-        varTable = designTable(spec);
-        numbers = JSON.stringify({ n: data.rows.length, unit: spec.unit, tests: st2.tests, ...(R ? { task: R.task, best: R.bestName, models: R.models.map((m) => ({ name: m.name, test: m.test })), importance: R.importance } : {}) });
+        tables = `${inst.response}\n\n${st2.md}${R ? `\n\n**Table 4.4: Predicting ${spec.variables.find((v) => v.name === spec.outcome)?.label} (models compared on a held-out test set)**\n\n${resultTables(R)}` : ""}`;
+        varTable = `${designTable(spec)}${inst.reliability ? `\n\n${inst.reliability}` : ""}`;
+        numbers = JSON.stringify({ n: data.rows.length, distributed: data.distributed, responseRate: inst.rate, unit: spec.unit, alphas: inst.alphas, tests: st2.tests, ...(R ? { task: R.task, best: R.bestName, models: R.models.map((m) => ({ name: m.name, test: m.test })), importance: R.importance } : {}) });
         run.simulation = { spec, seed, n: data.rows.length };
         run.experiment = { dataset: "Simulated by Simrah", task: R?.task || "statistics", rows: data.rows.length, best: R?.bestName || "", models: R?.models.length || 0, target: spec.outcome, simulated: true };
         commit();
-        simNote = `\nDATA NOTE: this study uses a SIMULATED dataset of ${data.rows.length} ${spec.unit} that Simrah generated from the study design (a fixed seed, so it can be reproduced). Where the chapter describes data collection or the data, say clearly and once that the data were simulated to demonstrate the analysis and must be replaced with field data; never present them as collected from real people.${spec.instrument ? ` The instrument it stands for: ${spec.instrument}.` : ""}\nThe variables (copy this table where the variables are described):\n${varTable}`;
-        const apps = [`### ${T.a}\n\n**Simulated dataset** (generated by Simrah from the study design, seed ${seed}; replace with field data before submission)\n\n**${spec.unit[0].toUpperCase() + spec.unit.slice(1)}:** ${data.rows.length}${spec.instrument ? ` · **Instrument it stands for:** ${spec.instrument}` : ""}\n\n${varTable}\n\n**Hypothesised effects used in the simulation:** ${spec.effects.map((e) => `${e.from} → ${spec.outcome} (${e.strength})${e.why ? `: ${e.why}` : ""}`).join("; ") || "none"}.`,
+        simNote = `\nDATA NOTE: this study uses a SIMULATED dataset of ${data.rows.length} ${spec.unit} that Simrah generated from the study design (a fixed seed, so it can be reproduced). Where the chapter describes data collection or the data, say clearly and once that the data were simulated to demonstrate the analysis and must be replaced with field data; never present them as collected from real people.${spec.instrument ? ` The instrument it stands for: ${spec.instrument}.` : ""}\n${inst.response} Use this response rate in Chapter Three's sample section and at the start of Chapter Four.\nThe variables and the reliability of the instrument (copy these tables where the variables and the instrument's reliability are described):\n${varTable}`;
+        const apps = [`### ${T.a}\n\n**Simulated dataset** (generated by Simrah from the study design, seed ${seed}; replace with field data before submission)\n\n**${spec.unit[0].toUpperCase() + spec.unit.slice(1)}:** ${data.rows.length}${spec.instrument ? ` · **Instrument it stands for:** ${spec.instrument}` : ""}\n\n${varTable}\n\n**Hypothesised effects used in the simulation:** ${spec.effects.map((e) => `${e.from} → ${spec.outcome} (${e.strength})${e.why ? `: ${e.why}` : ""}`).join("; ") || "none"}.${spec.thinking ? `\n\n**How Simrah reasoned about realistic values before simulating:**\n\n${spec.thinking}` : ""}`,
           `### ${T.b}\n\n${tables}`,
           `### ${T.c}\n\nThe first 40 rows of the simulated data (CSV):\n\n\`\`\`csv\n${csvOf(data, 40)}\n\`\`\``,
           ...(R ? [`### ${T.d}\n\n\`\`\`python\n${pythonScript(R, { source: "simulated_data.csv" })}\`\`\``] : [])];

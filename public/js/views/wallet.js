@@ -10,7 +10,7 @@ const when = (iso) => new Date(iso).toLocaleString([], { day: "numeric", month: 
 const NETS = [["mtn", "MTN"], ["glo", "Glo"], ["airtel", "Airtel"], ["9mobile", "9mobile"]];
 
 export async function wallet({ main, setTitle }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.81.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.82.0" }));
   setTitle("Simrah wallet", "/me");
   main.className = "main swl";
   let w = null;

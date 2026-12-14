@@ -7,6 +7,7 @@ import { db, json, now, parse } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { completeFull, AiError } from "../engine/ai.js";
 import { scrub } from "../engine/replyClean.js";
+import { VISUALS } from "../chatVisuals.js";
 import { webSearchEnabled } from "../config.js";
 import { featureOn } from "../control.js";
 import { agentFor } from "../agentSettings.js";
@@ -890,7 +891,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     }
     // v2.31 the chat is an agent: Simrah can search the literature, change the project and run every tool herself.
     if (task === "converse") {
-      const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + sysExtra + AGENT_GUIDE, web: b.web === true && rset.web && webSearchEnabled() });
+      const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + sysExtra + AGENT_GUIDE + "\n\n" + VISUALS, web: b.web === true && rset.web && webSearchEnabled() });
       if (!String(out.text || "").trim()) throw new HttpError(502, "Simrah's research model returned an empty answer. Try again.");
       noteAsk(user.id);
       db.run("INSERT INTO research_log (project_id,at,actor,action,detail) VALUES (?,?,?,?,?)", proj.id, now(), "simrah", "Chat with Simrah", out.actions.map((a) => a.summary).join("; ").slice(0, 300) || "converse");
@@ -1328,7 +1329,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const hist = (Array.isArray(history) ? history : []).slice(-(agentFor(user, "research").tier.history || 12)).map((m, i, a) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, i >= a.length - 2 ? 6000 : m.role === "assistant" ? 1500 : 3000) })).filter((m) => m.content); // v2.47 a longer memory
     const convo = [...hist, { role: "user", content: said + note }];
     const lib = libraryPassages(proj.id, said, { budget: 16000 });
-    const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + chatContext(proj, brief, lib) + AGENT_GUIDE + CHAT_NOTE + (extra ? `\n\nHow this person wants answers:\n${String(extra).slice(0, 600)}` : ""), web: web === true && rset.web && webSearchEnabled(), onAction, files: docs });
+    const out = await runAgent({ user, proj, convo, system: RESEARCH_SYSTEM(user.profile) + chatContext(proj, brief, lib) + AGENT_GUIDE + "\n\n" + VISUALS + CHAT_NOTE + (extra ? `\n\nHow this person wants answers:\n${String(extra).slice(0, 600)}` : ""), web: web === true && rset.web && webSearchEnabled(), onAction, files: docs });
     if (!String(out.text || "").trim()) throw new HttpError(502, "Simrah's research model returned an empty answer. Try again.");
     noteAsk(user.id);
     db.run("INSERT INTO research_log (project_id,at,actor,action,detail) VALUES (?,?,?,?,?)", proj.id, now(), "simrah", "Chat with Simrah", out.actions.map((a) => a.summary).join("; ").slice(0, 300) || "converse");

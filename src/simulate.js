@@ -3,6 +3,10 @@
 // it with a fixed random seed, and analyse it for real: descriptive statistics, frequencies, correlations with p-values
 // and the model comparison of the experiment bench. The chapter is then complete and internally consistent, and it says
 // plainly that the data are simulated, so the researcher knows to replace them with field data before submission.
+// v2.82 more like real field data: Simrah first thinks the study through (population, instrument, published figures
+// for each variable, expected effects) and then designs the data from that; incomes and costs are skewed, counts are
+// whole numbers, questionnaire scales are built from item responses (so the instrument has a Cronbach's alpha), the
+// main predictors are correlated with each other as they are in life, and some questionnaires are never returned.
 
 import { rng } from "./experiment.js";
 
@@ -12,7 +16,7 @@ const fin = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** What the AI is asked for (JSON only). */
-export const SPEC_GUIDE = `Return JSON { "n": sample size (30 to 1500, typical for this kind of study and level), "unit": "respondents|patients|households|firms|students|plots|samples…", "instrument": "how the data would be collected, one sentence", "outcome": "name of the dependent variable", "variables": [ { "name": "short_snake_case", "label": "what it measures", "kind": "numeric|likert|category", "mean": number (numeric and likert), "sd": number, "min": number, "max": number, "decimals": 0-2, "levels": ["for category"], "probs": [shares that add to 1, for category], "items": number of questionnaire items (likert only) } ], "effects": [ { "from": "predictor name", "strength": -0.8 to 0.8, "why": "the hypothesis or theory it follows" } ] }. Use 4 to 12 variables including the outcome and 2 to 4 demographic ones (age, gender, education…). Likert scales are mean scores from 1 to 5. Make the values realistic for the study's setting and population, and the effects modest and plausible (most between 0.1 and 0.5; at least one weak or non-significant).`;
+export const SPEC_GUIDE = `Return JSON { "n": usable sample size (30 to 1500, what a study like this at this level really achieves; follow the sample-size reasoning), "distributed": how many were approached or questionnaires given out (n or more; realistic response rate), "unit": "respondents|patients|households|firms|students|plots|samples…", "instrument": "how the data would be collected, one sentence", "outcome": "name of the dependent variable", "inter": 0 to 0.4 (how strongly the main predictors move together in real life), "variables": [ { "name": "short_snake_case", "label": "what it measures, with its unit", "kind": "numeric|likert|category", "dist": "normal|skewed|count" (numeric only: skewed for income, cost, price, time, size, distance; count for numbers of children, visits, episodes, employees), "mean": number (numeric and likert), "sd": number, "min": number, "max": number, "decimals": 0-2, "levels": ["for category"], "probs": [shares that add to 1, for category], "items": number of questionnaire items (likert only, 3 to 8), "basis": "where these values come from: a named survey, report or typical published finding for this population (one short phrase)" } ], "effects": [ { "from": "predictor name", "strength": -0.8 to 0.8, "why": "the hypothesis, theory or prior finding it follows" } ] }. Use 4 to 12 variables including the outcome and 2 to 4 demographic ones (age, gender, education…). Likert scales are mean scores from 1 to 5. Every mean, SD, share and range must be realistic for this population, setting and year (use the figures from your thinking), never round placeholder numbers. Effects are modest and plausible (most between 0.1 and 0.5; at least one weak or not significant, as real studies find).`;
 
 /** Keeps only what the generator understands, with safe limits. */
 export function cleanSpec(raw) {
@@ -28,11 +32,15 @@ export function cleanSpec(raw) {
       let probs = levels.map((_, i) => Math.max(0.01, fin(v.probs?.[i], 1 / levels.length)));
       const s = probs.reduce((a, b) => a + b, 0); probs = probs.map((p) => p / s);
       Object.assign(out, { levels, probs });
+      out.basis = clip(v.basis, 160);
     } else if (kind === "likert") {
-      Object.assign(out, { mean: clamp(fin(v.mean, 3.4), 1.2, 4.8), sd: clamp(fin(v.sd, 0.7), 0.2, 1.5), min: 1, max: 5, decimals: 2, items: clamp(Math.round(fin(v.items, 5)), 2, 20) });
+      Object.assign(out, { mean: clamp(fin(v.mean, 3.4), 1.2, 4.8), sd: clamp(fin(v.sd, 0.7), 0.2, 1.5), min: 1, max: 5, decimals: 2, items: clamp(Math.round(fin(v.items, 5)), 2, 20), basis: clip(v.basis, 160) });
     } else {
       const min = fin(v.min, -Infinity), max = fin(v.max, Infinity), mean = fin(v.mean, 50);
-      Object.assign(out, { mean, sd: Math.max(1e-6, Math.abs(fin(v.sd, Math.abs(mean) * 0.25 || 1))), min: Number.isFinite(min) ? min : null, max: Number.isFinite(max) ? max : null, decimals: clamp(Math.round(fin(v.decimals, 0)), 0, 3) });
+      let dist = ["normal", "skewed", "count"].includes(v.dist) ? v.dist : "normal";
+      if (dist === "skewed" && !(mean > 0)) dist = "normal"; // a skewed (log-normal) value needs a positive mean
+      if (dist === "count" && !(mean >= 0)) dist = "normal";
+      Object.assign(out, { mean, sd: Math.max(1e-6, Math.abs(fin(v.sd, Math.abs(mean) * 0.25 || 1))), min: Number.isFinite(min) ? min : dist === "count" ? 0 : null, max: Number.isFinite(max) ? max : null, decimals: dist === "count" ? 0 : clamp(Math.round(fin(v.decimals, 0)), 0, 3), dist, basis: clip(v.basis, 160) });
     }
     return out;
   }).filter(Boolean);
@@ -43,7 +51,9 @@ export function cleanSpec(raw) {
   // the effects together must leave room for noise
   const total = effects.reduce((a, e) => a + e.strength ** 2, 0);
   if (total > 0.8) { const k = Math.sqrt(0.8 / total); effects.forEach((e) => { e.strength = Math.round(e.strength * k * 1000) / 1000; }); }
-  return { n: clamp(Math.round(fin(r.n, 250)), 30, 1500), unit: clip(r.unit || "respondents", 30), instrument: clip(r.instrument, 240), outcome, variables, effects };
+  const n = clamp(Math.round(fin(r.n, 250)), 30, 1500);
+  const distributed = clamp(Math.round(fin(r.distributed, n)), n, Math.round(n * 2.5));
+  return { n, distributed, unit: clip(r.unit || "respondents", 30), instrument: clip(r.instrument, 240), outcome, inter: clamp(fin(r.inter, 0.15), 0, 0.5), variables, effects, ...(r.thinking ? { thinking: clip(r.thinking, 4000) } : {}) };
 }
 
 /* ---------- normal distribution helpers ---------- */
@@ -54,12 +64,35 @@ export function phi(z) { // standard normal CDF (Abramowitz & Stegun 7.1.26)
 }
 const valueOf = (v, z) => {
   if (v.kind === "category") { const p = phi(z); let acc = 0; for (let i = 0; i < v.levels.length; i++) { acc += v.probs[i]; if (p <= acc) return v.levels[i]; } return v.levels[v.levels.length - 1]; }
-  let x = v.mean + v.sd * z;
+  let x;
+  if (v.dist === "skewed") { const s2 = Math.log(1 + (v.sd / v.mean) ** 2); x = Math.exp(Math.log(v.mean) - s2 / 2 + Math.sqrt(s2) * z); } // log-normal with this mean and SD
+  else if (v.dist === "count") x = countAt(v.mean, v.sd, phi(z));
+  else x = v.mean + v.sd * z;
   if (v.min !== null && v.min !== undefined) x = Math.max(v.min, x);
   if (v.max !== null && v.max !== undefined) x = Math.min(v.max, x);
   const f = 10 ** (v.decimals || 0);
   return String(Math.round(x * f) / f);
 };
+
+/** The whole number at probability p of a count with this mean (Poisson; negative binomial when the SD is larger). */
+function countAt(mean, sd, p) {
+  if (mean > 60) return Math.max(0, Math.round(mean + sd * Math.SQRT2 * inverfc(p)));
+  const varr = Math.max(mean, sd * sd), over = varr > mean * 1.05;
+  const r = over ? (mean * mean) / (varr - mean) : 0, q = over ? r / (r + mean) : 0;
+  let k = 0, pk = over ? q ** r : Math.exp(-mean), acc = pk;
+  while (acc < p && k < mean * 20 + 50) { k++; pk = over ? pk * ((k - 1 + r) / k) * (1 - q) : (pk * mean) / k; acc += pk; }
+  return k;
+}
+function inverfc(p) { // z for a normal probability p, by bisection (only for large counts)
+  let lo = -8, hi = 8; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (phi(m) < p) lo = m; else hi = m; } return (lo + hi) / 2 / Math.SQRT2;
+}
+/** A questionnaire scale: each person's answers to its items (1–5) follow the same underlying attitude, so the scale
+ * score is their mean and the items agree with each other the way a good instrument does (Cronbach's alpha ≈ .7–.9). */
+function likertItems(v, z, r) {
+  const lam = 0.78, k = v.items, sdItem = Math.min(1.6, v.sd / Math.sqrt(lam * lam + (1 - lam * lam) / k));
+  const items = []; for (let j = 0; j < k; j++) { const shift = (j % 3 - 1) * 0.12; items.push(clamp(Math.round(v.mean + shift + sdItem * (lam * z + Math.sqrt(1 - lam * lam) * gauss(r))), 1, 5)); }
+  return items;
+}
 
 /** Generates the dataset: { header, rows } (strings, as parseCsv gives), the same every time for the same seed. */
 export function simulateData(spec, seed = 2081) {
@@ -67,13 +100,43 @@ export function simulateData(spec, seed = 2081) {
   const preds = spec.variables.filter((v) => v.name !== spec.outcome);
   const eff = Object.fromEntries(spec.effects.map((e) => [e.from, e.strength]));
   const noise = Math.sqrt(Math.max(0.15, 1 - Object.values(eff).reduce((a, s) => a + s * s, 0)));
-  const header = spec.variables.map((v) => v.name), rows = [];
+  const rho = Math.min(0.5, Math.max(0, spec.inter ?? 0)); // the hypothesised predictors share a little in common, as in life
+  const header = spec.variables.map((v) => v.name), rows = [], items = {};
+  for (const v of spec.variables) if (v.kind === "likert") items[v.name] = [];
   for (let i = 0; i < spec.n; i++) {
-    const z = Object.fromEntries(preds.map((v) => [v.name, gauss(r)]));
-    const zy = preds.reduce((a, v) => a + (eff[v.name] || 0) * z[v.name], 0) + noise * gauss(r);
-    rows.push(spec.variables.map((v) => valueOf(v, v.name === spec.outcome ? zy : z[v.name])));
+    const f = gauss(r);
+    // a predictor that lowers the outcome moves against the ones that raise it (e.g. household size against income)
+    const z = Object.fromEntries(preds.map((v) => [v.name, eff[v.name] ? Math.sign(eff[v.name]) * Math.sqrt(rho) * f + Math.sqrt(1 - rho) * gauss(r) : gauss(r)]));
+    // the outcome: the effects as standardised weights on the predictors (accounting for their shared part) plus noise
+    let zy = preds.reduce((a, v) => a + (eff[v.name] || 0) * z[v.name], 0);
+    const lin = preds.reduce((a, v) => a + (eff[v.name] || 0) ** 2, 0) + rho * (Object.values(eff).reduce((a, s) => a + Math.abs(s), 0) ** 2 - Object.values(eff).reduce((a, s) => a + s * s, 0));
+    const scale = Math.sqrt(Math.max(1, lin + noise * noise)); // keeps the outcome on its stated mean and SD
+    zy = (zy + noise * gauss(r)) / scale;
+    const zs = { ...z, [spec.outcome]: zy };
+    rows.push(spec.variables.map((v) => {
+      if (v.kind !== "likert") return valueOf(v, zs[v.name]);
+      const its = likertItems(v, zs[v.name], r); items[v.name].push(its);
+      return (its.reduce((a, b) => a + b, 0) / its.length).toFixed(2);
+    }));
   }
-  return { header, rows, outcome: out };
+  return { header, rows, outcome: out, items, distributed: spec.distributed || spec.n };
+}
+
+/** Cronbach's alpha of a scale from its item responses. */
+export function cronbach(itemRows) {
+  if (!itemRows?.length || itemRows[0].length < 2) return null;
+  const k = itemRows[0].length, varOf = (a) => { const m = a.reduce((x, y) => x + y, 0) / a.length; return a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1); };
+  const itemVar = Array.from({ length: k }, (_, j) => varOf(itemRows.map((r) => r[j]))).reduce((a, b) => a + b, 0);
+  const totVar = varOf(itemRows.map((r) => r.reduce((a, b) => a + b, 0)));
+  return totVar ? (k / (k - 1)) * (1 - itemVar / totVar) : null;
+}
+/** Chapter Three's reliability table and Chapter Four's opening response-rate line, from the simulated answers. */
+export function instrumentTables(spec, data) {
+  const scales = spec.variables.filter((v) => v.kind === "likert" && data.items?.[v.name]?.length);
+  const rate = data.distributed ? (data.rows.length / data.distributed) * 100 : 100;
+  const response = `Of ${data.distributed} ${spec.unit} approached, ${data.rows.length} gave usable responses (a response rate of ${rate.toFixed(1)}%).`;
+  const reliability = scales.length ? `**Table 3.1: Reliability of the instrument (Cronbach's alpha)**\n\n| Scale | Items | Cronbach's alpha | Judgement |\n|---|---|---|---|\n${scales.map((v) => { const a = cronbach(data.items[v.name]); return `| ${v.label} | ${v.items} | ${a === null ? "–" : a.toFixed(3)} | ${a === null ? "–" : a >= 0.9 ? "Excellent" : a >= 0.8 ? "Good" : a >= 0.7 ? "Acceptable" : a >= 0.6 ? "Questionable" : "Poor"} |`; }).join("\n")}` : "";
+  return { response, rate: Math.round(rate * 10) / 10, reliability, alphas: Object.fromEntries(scales.map((v) => [v.name, Math.round((cronbach(data.items[v.name]) ?? 0) * 1000) / 1000])) };
 }
 
 /* ---------- statistics for the chapter ---------- */
@@ -129,7 +192,8 @@ export function statsTables(spec, data) {
 /** The design as a table, for Chapter Three and the appendix. */
 export function designTable(spec) {
   const eff = Object.fromEntries(spec.effects.map((e) => [e.from, e]));
-  return `| Variable | Measures | Type | Scale or levels | Role |\n|---|---|---|---|---|\n${spec.variables.map((v) => `| ${v.name} | ${v.label} | ${v.kind === "likert" ? `Likert mean score (${v.items} items)` : v.kind} | ${v.kind === "category" ? v.levels.join(", ") : `${v.min ?? "–"} to ${v.max ?? "–"}`} | ${v.name === spec.outcome ? "Dependent (outcome)" : eff[v.name] ? "Independent (hypothesised)" : "Control / demographic"} |`).join("\n")}`;
+  const kindOf = (v) => (v.kind === "likert" ? `Likert mean score (${v.items} items)` : v.kind === "numeric" ? ({ skewed: "numeric (skewed)", count: "count" }[v.dist] || "numeric") : v.kind);
+  return `| Variable | Measures | Type | Scale or levels | Role | Values based on |\n|---|---|---|---|---|---|\n${spec.variables.map((v) => `| ${v.name} | ${v.label} | ${kindOf(v)} | ${v.kind === "category" ? v.levels.join(", ") : `${v.min ?? "–"} to ${v.max ?? "–"}`} | ${v.name === spec.outcome ? "Dependent (outcome)" : eff[v.name] ? "Independent (hypothesised)" : "Control / demographic"} | ${(v.basis || "typical values for this population").replace(/\|/g, "/")} |`).join("\n")}`;
 }
 
 /** The first rows as CSV, for the appendix. */

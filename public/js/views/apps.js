@@ -117,7 +117,7 @@ export function visibleApps() {
 
 export async function apps({ main, setTitle }) {
   setTitle("Apps");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.81.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.82.0" }));
   main.className = "main ap-main";
   const groups = visibleApps(), all = groups.flatMap(([, , items]) => items), byId = new Map(all.map((a) => [a[0], a]));
   const q = h("input", { class: "input ap-search", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off" });

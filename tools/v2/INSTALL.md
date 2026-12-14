@@ -1,5 +1,5 @@
-# Learn with Simrah 2.81.0 — Wallet, Messages, real reminders, new document template
+# Learn with Simrah 2.82.0 — Messages on phones, file sharing, pictures and diagrams in chat, realistic simulated data
 
-Install `learn-with-simrah-2.81.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+Install `learn-with-simrah-2.82.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
 
-New: Simrah Wallet (top up, pay bills, send money; needs the Paystack keys, and bill-payment keys for bills), Messages between people and with the Simrah team, reminders from chat that arrive as notifications, admin alerts in the bell, a reference style and simulated data in the thesis writer, and the new header/footer document template. New tables are created on first use; nothing you have saved is changed. See CHANGELOG.md for the full list.
+Messages works full screen on phones (also inside Simrah Research), people can share photos and files, and administrators can find and message anyone. Simrah shows pictures and draws labelled diagrams in her chat answers. The thesis writer thinks a study through before simulating its data, and the data now look like field data (skewed money, whole-number counts, questionnaire items with Cronbach's alpha, a response rate). Includes everything in 2.81.0. New columns and folders are created on first use; nothing you have saved is changed.

@@ -194,10 +194,16 @@ test("v2.81 Simrah can simulate the study's data and analyse it; the reference s
   assert.match(results.body, /Profile of the pupils \(n = 180\)/);
   assert.match(results.body, /p-value/);
   assert.match(results.body, /SIMULATED dataset of 180 pupils/);
+  // v2.82 she thinks the study through first, and the design uses those notes
+  const think = mock.calls.findIndex((c) => /No data exist yet\. Before any are simulated/.test(c.body)), design = mock.calls.findIndex((c) => /Design the dataset this study would collect/.test(c.body));
+  assert.ok(think >= 0 && design > think, "the thinking comes before the design");
+  assert.match(mock.calls[design].body, /working notes on this study/);
+  assert.match(results.body, /response rate of \d+(\.\d)?%/);
   assert.ok(mock.calls.some((c) => /Study area \/ setting: Kano metropolis/.test(c.body)));
   const m = (await res.call("GET", `/api/research/projects/${id}/writer/manuscript`)).data;
   assert.equal(m.citeStyle, "Harvard");
   assert.match(m.rows.find((r) => r.key === "appendices").body, /Simulated dataset/);
+  assert.match(m.rows.find((r) => r.key === "appendices").body, /How Simrah reasoned about realistic values/);
   assert.match(m.rows.find((r) => r.key === "appendices").body, /```csv\nage,gender,mobile_use,exam_score/);
   // the same data are kept when one chapter is rewritten
   const before = db.get("SELECT data FROM research_manuscript WHERE project_id=? AND key='_state'", id).data;

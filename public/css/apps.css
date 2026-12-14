@@ -134,3 +134,34 @@
   .msg-acts button { width: 24px; height: 24px; box-shadow: none; background: transparent; color: inherit; opacity: .7; }
 }
 .msg-adm { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* v2.82 Messages: files and media, the people directory, a full-screen conversation on phones */
+.msg-attach { flex: none; width: 42px; height: 42px; color: #0b7a8f; }
+.msg-attach svg { width: 22px; height: 22px; }
+.msg-img { display: block; margin: 2px 0 4px; } .msg-img img { display: block; max-width: 100%; max-height: 320px; border-radius: 12px; background: #e6f3f6; }
+.msg-media { display: block; max-width: 100%; margin: 2px 0 4px; border-radius: 12px; } audio.msg-media { width: 260px; }
+.msg-file { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(11, 42, 69, .06); color: inherit; text-decoration: none; margin: 2px 0 4px; min-width: 200px; }
+.msg-b.me .msg-file { background: rgba(255, 255, 255, .16); }
+.msg-file .grow { display: grid; min-width: 0; } .msg-file b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .msg-file small { opacity: .75; font-size: 11px; }
+.msg-file svg { width: 20px; height: 20px; flex: none; }
+.msg-b.sending { opacity: .7; }
+.msg-to { display: flex; gap: 8px; } .msg-to .input { flex: 1; min-width: 0; }
+.msg-teambtn img { width: 22px; height: 22px; border-radius: 50%; }
+.msg-people { list-style: none; margin: 0; padding: 0; max-height: min(52vh, 460px); overflow: auto; display: grid; gap: 2px; }
+.msg-people button.msg-row { width: 100%; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.msg-people button.msg-row > svg { width: 18px; height: 18px; color: #0b7a8f; flex: none; }
+.msg-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #fbf3e0; color: #8a6a1f; font-size: 10px; font-weight: 700; vertical-align: middle; }
+@media (max-width: 760px) {
+  .msg-wrap { height: auto; min-height: 0; display: block; }
+  .msg-wrap:not(.has-open) .msg-list { min-height: 50dvh; }
+  .msg-wrap.has-open .msg-conv { position: fixed; left: 0; right: 0; top: 0; height: 100dvh; z-index: 110; border: 0; border-radius: 0; background: #f6fafb; }
+  .msg-wrap.has-open .msg-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .msg-wrap.has-open .msg-send { padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: #fff; }
+  .msg-wrap.has-open .msg-box { overscroll-behavior: contain; }
+  html.msg-full, html.msg-full body { overflow: hidden; }
+  html.msg-full .chat-fab, html.msg-full .companion { display: none !important; }
+  html.msg-full .modal-back { z-index: 120; } html.msg-full #toast { z-index: 130; }
+  .msg-b { padding-bottom: 6px; min-width: 120px; }
+  .msg-acts { position: absolute; top: auto; right: auto; left: 8px; bottom: 3px; margin: 0; gap: 4px; }
+  .msg-list-h h2 { font-size: 0; } .msg-list-h h2::before { content: "Conversations"; font-size: 15px; color: var(--muted, #64748b); }
+  .msg-acts button { min-height: 0 !important; min-width: 0 !important; padding: 0 !important; width: 22px !important; height: 22px !important; }
+}

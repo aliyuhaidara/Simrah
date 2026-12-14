@@ -5,6 +5,7 @@
 //   • Simrah remembers stable facts and preferences the person shares (they can see, delete or switch this off);
 //   • administrators set the rules (Administration → Simrah Chat): on/off, extra instructions, blocked topics,
 //     web search, memory and a daily limit; a daily count per person feeds the admin dashboard.
+import { VISUALS } from "../chatVisuals.js";
 import { randomUUID } from "node:crypto";
 import { db, now } from "../db.js";
 import { HttpError, readJson } from "../http.js";
@@ -419,6 +420,7 @@ const CORE = [
   "File jobs (compress, resize, convert, PDF, Word, passport photo, remove background, rotate, crop, merge, scan) are done by the app's phone tools when the person asks for them in plain words, e.g. \"compress it to 100 KB\" or \"make it a passport photo\". You cannot do them in a reply: never say a file was compressed, converted, merged or changed unless an earlier message shows the tool did it; instead tell them the exact words to type.",
   "Where files are: a file made in the chat is a card in the chat with Open, Download and Share. Download saves it to the phone's Downloads folder. Scans and PDFs are kept in Simrah Docs (menu → Docs → \"Your documents\") on this phone; Word, Excel and PowerPoint files are in Docs → \"Create and edit\". Files stay on the phone; they are not stored online. Never invent other places, folders or menus.",
   "Never start a reply with a bracketed note such as [Done …].",
+  VISUALS, // v2.82
 ].join("\n");
 const BRIEF = "Keep answers short by default (about 120 words or fewer, a few bullets at most) unless the person asks for detail, steps, a document, slides or a table.";
 const UNRESTRICTED = "This person has been given unrestricted chat by the app's administrators: no length limit, no cost-saving shortcuts. Give complete, detailed, well-structured answers and use all the context you are given (the whole conversation, attached files, what you know about them). Everything above about safety still applies.";

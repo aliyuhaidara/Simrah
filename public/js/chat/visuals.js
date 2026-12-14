@@ -1,0 +1,66 @@
+// v2.82 Pictures and diagrams inside Simrah's chat replies (see src/chatVisuals.js for what she is told):
+//   [[picture: words]]  → openly licensed pictures from Wikimedia Commons, found by the server (/api/chat/free-pictures);
+//   ```svg … ```        → a diagram she drew, shown as a picture. An SVG shown through <img> can't run scripts or load
+//                          anything, and it is checked first, so a reply can never put live code on the page.
+import { h } from "../ui.js";
+
+const PIC = /^[ \t]*\[\[\s*(?:picture|diagram|image|photo)\s*:\s*([^\]\n]{2,140})\]\][ \t]*$/gim;
+const SVG = /```[ \t]*svg[^\n]*\n([\s\S]*?)```/gi;
+const OPEN_SVG = /```[ \t]*svg[^\n]*\n[\s\S]*$/i; // still being written (streaming)
+const mark = (i) => `\n\nSIMRAHVISUAL${i}X\n\n`;
+
+/** Takes the visuals out of a reply's text and leaves a marker paragraph where each one goes. */
+export function takeVisuals(text) {
+  const figs = [];
+  let s = String(text || "").replace(SVG, (_, code) => { figs.push({ svg: code.trim() }); return mark(figs.length - 1); });
+  s = s.replace(OPEN_SVG, () => { figs.push({ drawing: true }); return mark(figs.length - 1); });
+  s = s.replace(PIC, (_, q) => { figs.push({ q: q.trim() }); return mark(figs.length - 1); });
+  return { text: s, figs };
+}
+
+/** A drawn diagram, or null when it isn't a clean, self-contained SVG. */
+export function safeSvg(code) {
+  const s = String(code || "").trim();
+  if (!/^<svg[\s>]/i.test(s) || !/<\/svg>\s*$/i.test(s) || s.length > 60000) return null;
+  if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<iframe|<object|<embed|(?:href|src)\s*=\s*["'](?!#)|@import|url\(\s*["']?(?!#)/i.test(s)) return null;
+  const withNs = /xmlns=/.test(s) ? s : s.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs)}`;
+}
+
+const found = new Map(); // search words → pictures, so a reply that is drawn again doesn't search again
+function pictures(api, q) {
+  if (!found.has(q)) found.set(q, api.get(`/api/chat/free-pictures?q=${encodeURIComponent(q)}`, { quiet: true, noOffline: true }).then((r) => r.items || r.pics || []).catch(() => []));
+  return found.get(q);
+}
+
+function figureFor(f, api) {
+  if (f.drawing) return h("div", { class: "ch-vis ch-vis-wait" }, "Drawing the diagram…");
+  if (f.svg !== undefined) {
+    const url = safeSvg(f.svg);
+    if (!url) return h("div", { class: "ch-vis ch-vis-wait" }, "This diagram couldn't be shown.");
+    return h("figure", { class: "ch-vis" }, h("img", { src: url, alt: "Diagram drawn by Simrah", loading: "lazy" }),
+      h("figcaption", null, h("a", { href: url, download: "simrah-diagram.svg" }, "Save the diagram")));
+  }
+  const box = h("div", { class: "ch-vis ch-vis-wait" }, `Finding a picture: ${f.q}…`);
+  pictures(api, f.q).then((items) => {
+    const list = items.filter((p) => p.url).slice(0, 2);
+    if (!list.length) { box.replaceWith(h("p", { class: "ch-vis-none muted small" }, `No free picture found for “${f.q}”.`)); return; }
+    box.replaceWith(h("div", { class: "ch-pics ch-vis-pics" }, list.map((p) => h("figure", null,
+      h("a", { href: p.full || p.url, target: "_blank", rel: "noopener" }, h("img", { src: p.url, alt: p.title || f.q, loading: "lazy", decoding: "async" })),
+      h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit || "Wikimedia Commons") : p.credit || "Wikimedia Commons")))));
+  });
+  return box;
+}
+
+/** Puts each visual where its marker paragraph is. */
+export function placeVisuals(el, figs, api) {
+  if (!figs.length) return el;
+  for (const p of [...el.querySelectorAll("p")]) {
+    const m = /^\s*SIMRAHVISUAL(\d+)X\s*$/.exec(p.textContent || "");
+    if (m && figs[+m[1]]) p.replaceWith(figureFor(figs[+m[1]], api));
+  }
+  return el;
+}
+
+/** The reply as plain text for copying, reading aloud or a document: a picture line becomes its words. */
+export const visualsAsText = (text) => String(text || "").replace(SVG, "").replace(PIC, (_, q) => `(Picture: ${q.trim()})`);

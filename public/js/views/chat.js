@@ -12,6 +12,7 @@
 import { THINK_WORDS } from "../simrahBusy.js";
 import { api } from "../api.js";
 import { lowData } from "../datameter.js";
+import { takeVisuals, placeVisuals, visualsAsText } from "../chat/visuals.js";
 import { go, state, learnerType } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog, mdEl, speak, stopSpeaking, companionFace, productOf } from "../ui.js";
 import { route, wantsWeb } from "../chat/intents.js";
@@ -395,9 +396,11 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   /** Markdown with a copy button on every code block. */
   const rich = (text) => {
     // v2.45 never show an agent's raw tool calls (older answers saved before the server removed them)
-    const el = mdEl(String(text).replace(/<(tool|tool_call|function_call)>[\s\S]*?<\/\1>/gi, "").replace(/^\s*ACTION\s*\{.*\}\s*$/gm, ""));
+    const vis = takeVisuals(String(text).replace(/<(tool|tool_call|function_call)>[\s\S]*?<\/\1>/gi, "").replace(/^\s*ACTION\s*\{.*\}\s*$/gm, "")); // v2.82 pictures and diagrams
+    const el = mdEl(vis.text);
     el.setAttribute?.("dir", "auto");
     for (const pre of el.querySelectorAll("pre")) pre.append(h("button", { class: "ch-copycode", type: "button", "aria-label": "Copy code", onclick: async (e) => { await navigator.clipboard.writeText(pre.querySelector("code")?.textContent || pre.textContent); e.currentTarget.replaceChildren(icon("check")); toast("Copied."); } }, icon("copy")));
+    placeVisuals(el, vis.figs, api);
     return el;
   };
   const lastIndex = () => convo.messages.length - 1;
@@ -409,8 +412,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         h("button", { type: "button", "aria-label": "Edit and send again", title: "Edit", onclick: () => editMsg(m) }, icon("pencil"))) : null);
     const isLast = idx === lastIndex();
     const tools = h("div", { class: "ch-tools" },
-      m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy")) : null,
-      m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(m.content.replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
+      m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(visualsAsText(m.content)); toast("Copied."); } }, icon("copy")) : null,
+      m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(visualsAsText(m.content).replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Share", title: "Share or send to my email", onclick: () => shareSheet(m) }, icon("share")) : null,
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
@@ -995,13 +998,13 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   };
   /** v2.55 download, share or email an answer as Word or PDF, in the Simrah template or without one. */
   const answerOut = async (m, title = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80)) => { const D = await import("../chat/docOut.js"); D.docOut({ title: "Download or send", formats: [
-    { id: "docx", label: "Word", sub: "Editable, opens in Word, WPS and Google Docs", make: (tpl) => D.answerDocx(m.content, title, tpl) },
-    { id: "pdf", label: "PDF", sub: "Text and tables on A4 pages", make: (tpl) => D.answerPdf(m.content, title, tpl) }] }); };
+    { id: "docx", label: "Word", sub: "Editable, opens in Word, WPS and Google Docs", make: (tpl) => D.answerDocx(visualsAsText(m.content), title, tpl) },
+    { id: "pdf", label: "PDF", sub: "Text and tables on A4 pages", make: (tpl) => D.answerPdf(visualsAsText(m.content), title, tpl) }] }); };
   const shareSheet = (m) => sheet("Share", (close) => h("div", { class: "dc-menu" },
-    h("button", { class: "row-link", type: "button", onclick: async () => { close(); const D = await import("../chat/docOut.js"), { mailBlob } = await import("../mailOffer.js"); const ttl = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80), f = await D.answerDocx(m.content, ttl); await mailBlob(f.blob, f.name, ttl); } }, icon("mail"), h("span", { class: "grow" }, h("b", null, "Send to my email"), h("small", null, "As a Word document, in your chosen template"))),
+    h("button", { class: "row-link", type: "button", onclick: async () => { close(); const D = await import("../chat/docOut.js"), { mailBlob } = await import("../mailOffer.js"); const ttl = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80), f = await D.answerDocx(visualsAsText(m.content), ttl); await mailBlob(f.blob, f.name, ttl); } }, icon("mail"), h("span", { class: "grow" }, h("b", null, "Send to my email"), h("small", null, "As a Word document, in your chosen template"))),
     h("button", { class: "row-link", type: "button", onclick: () => { close(); answerOut(m); } }, icon("download"), h("span", { class: "grow" }, h("b", null, "Download or send as a file"), h("small", null, "Word or PDF, with or without the Simrah template"))),
-    navigator.share ? h("button", { class: "row-link", type: "button", onclick: () => { close(); navigator.share({ text: m.content }).catch(() => {}); } }, icon("share"), h("span", { class: "grow" }, h("b", null, "Share the text"), h("small", null, "Messages, WhatsApp and other apps"))) : null,
-    h("button", { class: "row-link", type: "button", onclick: async () => { close(); await navigator.clipboard.writeText(m.content); toast("Copied."); } }, icon("copy"), h("span", { class: "grow" }, h("b", null, "Copy the text")))));
+    navigator.share ? h("button", { class: "row-link", type: "button", onclick: () => { close(); navigator.share({ text: visualsAsText(m.content) }).catch(() => {}); } }, icon("share"), h("span", { class: "grow" }, h("b", null, "Share the text"), h("small", null, "Messages, WhatsApp and other apps"))) : null,
+    h("button", { class: "row-link", type: "button", onclick: async () => { close(); await navigator.clipboard.writeText(visualsAsText(m.content)); toast("Copied."); } }, icon("copy"), h("span", { class: "grow" }, h("b", null, "Copy the text")))));
   const saveAnswer = async (m, how, said = "It's in Writer now, ready to edit.") => {
     const { mdToHtml } = await import("../docs/officeio.js");
     const title = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80);

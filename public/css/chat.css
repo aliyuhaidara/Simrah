@@ -281,3 +281,12 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch-pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #f1f5f9; }
 .ch-pics figcaption { padding: 6px 8px; font-size: 11px; line-height: 1.3; color: var(--muted, #64748b); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ch-pics figcaption a { color: inherit; }
+/* v2.82 pictures and diagrams inside a reply */
+.ch-vis { margin: 10px 0; }
+figure.ch-vis { background: #fff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 10px; }
+figure.ch-vis img { display: block; width: 100%; height: auto; max-height: 520px; object-fit: contain; }
+figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; }
+.ch-vis-wait { padding: 14px; border-radius: 14px; background: var(--primary-soft, #e6f3f6); color: var(--muted, #64748b); font-size: 13px; animation: chVisPulse 1.4s ease-in-out infinite; }
+@keyframes chVisPulse { 50% { opacity: .55; } }
+.ch-vis-pics { margin: 10px 0; }
+.ch-vis-pics { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .ch-vis-pics img { object-fit: contain; aspect-ratio: auto; max-height: 360px; background: #fff; }
