@@ -1,3 +1,9 @@
+# Learn with Simrah 2.85.0 — Anchor papers for Master's and PhD research
+
+Install `learn-with-simrah-2.85.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes 2.83.0 to 2.84.1. Anchor papers need the literature database (OpenAlex) to be reachable and the Paper search switch on; a project must have its level set to a Master's or PhD.
+
 # Learn with Simrah 2.84.1 — Notifications for messages
 
 Install `learn-with-simrah-2.84.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

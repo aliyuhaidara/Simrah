@@ -27,7 +27,7 @@ async function shrink(file) {
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.84.1" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.85.0" }));
   setTitle("Messages", "/me");
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;

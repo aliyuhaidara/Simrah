@@ -11,6 +11,7 @@ import { cleanPaper, cleanBody, describeReport } from "../research/cleanPaper.js
 import { layoutSheet, bars } from "../research/layout.js";
 import { isPlain, hasCover } from "../research/layoutModel.js";
 import { writerPage, writerPromo } from "../research/writerPage.js";
+import { anchorCard, anchorItems } from "../research/anchors.js";
 
 const clip = (s, n) => (String(s || "").length > n ? String(s || "").slice(0, n - 1) + "…" : String(s || ""));
 const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
@@ -176,7 +177,9 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const isArticle = () => ["journal", "publication"].includes(proj.meta?.kind);
   function draw() { STAGES = isArticle() ? ARTICLE_STAGES : BASE_STAGES; root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, writer: drawWriter, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
 
-  function drawWriter() { content.replaceChildren(writerPage(proj, { reload })); }
+  // v2.85 the anchor papers (Master's and PhD): the same card on the Plan page, the Library and the Whole paper tab
+  const anchors = (opts) => anchorCard({ proj, items: () => items, reload, redraw: () => draw() }, opts);
+  function drawWriter() { content.replaceChildren(...[anchors({ compact: true }), writerPage(proj, { reload })].filter(Boolean)); }
 
   /* ---------- sheets: stage, settings, export ---------- */
   function stageSheet() {
@@ -311,6 +314,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rs-plan-grid" },
       h("div", { class: "rs-stack rs-plan-main" }, q,
         h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
+        anchors(),
         writerPromo(proj, {}),
         stageTools()),
       h("aside", { class: "rs-stack rs-plan-side" },
@@ -436,8 +440,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       catch (er) { box.replaceChildren(h("p", { class: "rs-ai-err" }, er.message)); } finally { b.disabled = false; } };
     const saved = h("div", { class: "rs-saved" });
     function drawSaved() { const s = sources();
-      saved.replaceChildren(h("h4", null, `Your library · ${s.length}`), ...(s.length ? s.map((it, i) => h("article", { class: "rs-src-card" }, h("span", { class: "rs-sn" }, `S${i + 1}`),
-        h("div", { class: "grow" }, h("b", null, it.title), h("small", null, [it.data?.authors?.slice(0, 2).join(", "), it.data?.year, it.data?.venue].filter(Boolean).join(" · ") || "Added by you")),
+      saved.replaceChildren(h("h4", null, `Your library · ${s.length}`), ...(s.length ? s.map((it, i) => h("article", { class: `rs-src-card${it.data?.anchor ? " is-anchor" : ""}` }, h("span", { class: "rs-sn" }, `S${i + 1}`),
+        h("div", { class: "grow" }, h("b", null, it.title), it.data?.anchor ? h("span", { class: "rs-anchor-tag" }, icon("award"), `Anchor ${it.data.anchor.rank}`) : null, h("small", null, [it.data?.authors?.slice(0, 2).join(", "), it.data?.year, it.data?.venue].filter(Boolean).join(" · ") || "Added by you")),
         h("button", { class: "rs-icon-btn sm", type: "button", "aria-label": `Open source S${i + 1}`, onclick: () => sheet(`S${i + 1} · ${clip(it.title, 40)}`, (close) => { const rel = h("div", { class: "rs-related" });
           return h("div", { class: "stack" }, h("p", { class: "small muted" }, [it.data?.authors?.join(", "), it.data?.year, it.data?.venue, it.data?.doi ? `doi:${it.data.doi}` : ""].filter(Boolean).join(" · ")), mdEl(it.body || "No abstract saved."),
             h("div", { class: "rs-acts-row" }, it.data?.doi ? h("a", { class: "btn soft small", href: `https://doi.org/${it.data.doi}`, target: "_blank", rel: "noopener" }, icon("eye"), "Open paper") : null,
@@ -458,7 +462,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const power = h("div", { class: "rs-lib-power" },
       h("button", { type: "button", class: "rs-power ask", onclick: () => askSheet() }, h("span", { class: "rs-power-ic" }, icon("sparkle")), h("span", null, h("b", null, "Ask your library"), h("small", null, "Questions answered from your papers, with [S#] citations"))),
       h("a", { class: "rs-power gap", href: `/research/gaps?p=${proj.id}`, "data-link": "" }, h("span", { class: "rs-power-ic" }, icon("target")), h("span", null, h("b", null, "Find the gaps"), h("small", null, "Review papers, compare with published work, build your study"))));
-    content.replaceChildren(h("div", { class: "rs-stack" }, power, h("div", { class: "rs-searchbar" }, q, go2),
+    content.replaceChildren(h("div", { class: "rs-stack" }, anchors(), power, h("div", { class: "rs-searchbar" }, q, go2),
       h("div", { class: "rs-filters" }, sortSel, h("label", { class: "rs-check" }, oaBox, h("span", null, "Open access only"))),
       h("p", { class: "small muted" }, "Search by topic, or paste a DOI. Results come from OpenAlex, with millions of papers. Or upload papers you already have."), found, saved, h("div", { class: "rs-acts-row" }, uploadBtn, manual),
       h("h4", null, "Work with your library"), toolGrid(["summarise", "matrix", "evidence", "deepsearch", "claimcheck", "refcheck", "paraphrase"])));

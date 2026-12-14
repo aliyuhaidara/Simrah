@@ -4,6 +4,7 @@
 //   brief → harvest sources → (themes) → chapters in small batches → front matter → abstract → examiner's read → citation check
 // Every step is saved as it finishes, so a run can be stopped, paused (daily allowance) or interrupted and then resumed.
 import { db, now, parse } from "./db.js";
+import { pickAnchors, anchorBrief } from "./researchAnchors.js";
 import { HttpError, readJson } from "./http.js";
 import { completeFull, completeJson } from "./engine/ai.js";
 import { webSearchEnabled } from "./config.js";
@@ -258,7 +259,12 @@ export function registerWriter(router, d) {
       if (!json && !String(out?.text || "").trim()) throw new Error("The research AI returned nothing for this part.");
       return json ? out : String(out.text).trim();
     };
-    const blocks = [], ctxLine = () => `Title: ${proj.title}\nResearch question: ${run.brief?.question || proj.question || "(derive it from the title)"}\nField: ${proj.field || "(not set)"}\nLevel: ${LEVELS[S.level]?.label || ""}${S.studyArea ? `\nStudy area / setting: ${S.studyArea}` : ""}${S.population ? `\nPopulation and sample: ${S.population}` : ""}${S.theory ? `\nTheory or framework to use: ${S.theory}` : ""}${S.analysis ? `\nAnalysis the researcher wants: ${S.analysis}` : ""}${S.data.sampleSize ? `\nSample size: ${S.data.sampleSize}` : ""}`;
+    // v2.85 a Master's or PhD study is built around three recent anchor papers (chosen below, or earlier in Research)
+    const anchorLine = () => {
+      const a = anchorBrief(proj.id); if (!a.length) return "";
+      return `\nANCHOR PAPERS (three recent journal articles, published in the last three years, that this study is built around). Cite them wherever they bear on the point: use them in the literature review as the core of the current evidence, in the methodology as models of design and measures, and in the discussion as the main comparison for the findings:\n${a.map((x) => `${shortRef({ n: x.n, title: x.title, d: x.d })}${x.d.anchor.why ? ` Why it anchors this study: ${x.d.anchor.why}` : ""}`).join("\n")}`;
+    };
+    const blocks = [], ctxLine = () => `Title: ${proj.title}\nResearch question: ${run.brief?.question || proj.question || "(derive it from the title)"}\nField: ${proj.field || "(not set)"}\nLevel: ${LEVELS[S.level]?.label || ""}${S.studyArea ? `\nStudy area / setting: ${S.studyArea}` : ""}${S.population ? `\nPopulation and sample: ${S.population}` : ""}${S.theory ? `\nTheory or framework to use: ${S.theory}` : ""}${S.analysis ? `\nAnalysis the researcher wants: ${S.analysis}` : ""}${S.data.sampleSize ? `\nSample size: ${S.data.sampleSize}` : ""}${anchorLine()}`;
 
     try {
       /* 0. the outline, and rows for every part */
@@ -326,6 +332,20 @@ export function registerWriter(router, d) {
         }
         run.report.added = added; run.report.library = lib().length;
         if (lib().length < Math.max(8, minLib)) run.note = lib().length === 0 ? "Your library is empty. Add papers under Library, then rewrite the chapters that cite them." : `Only ${lib().length} paper${lib().length === 1 ? " is" : "s are"} in the library. Add more under Library, then rewrite the chapters that cite them.`;
+        commit();
+      }
+      /* 2b. anchor papers: for a Master's or PhD, the three best recent journal articles (kept if already chosen) */
+      if (["masters", "phd"].includes(S.level) && !only && !job.stop) {
+        let have = anchorBrief(proj.id);
+        if (!have.length && S.sources.mode !== "library") {
+          step("anchors", "Choosing three recent anchor papers");
+          try {
+            await pickAnchors({ alexJson, mapWork, SELECT, insertItem }, { ...proj, level: proj.level || S.level }, user, { question: run.brief?.question, keywords: run.brief?.keywords || [], askJson: (prompt) => ai("anchors", prompt, { json: true, maxTokens: 900, effort: "low" }) });
+            have = anchorBrief(proj.id);
+          } catch (e) { if (e instanceof Pause || e instanceof Stopped) throw e; log("Anchor papers couldn't be chosen just now; carrying on without them."); }
+        }
+        run.report.anchors = have.map((x) => ({ n: x.n, title: x.title, year: x.d.year, venue: x.d.venue, doi: x.d.doi || null, role: x.d.anchor.role }));
+        if (have.length) log(`Anchor papers: ${have.map((x) => `S${x.n}`).join(", ")}`);
         commit();
       }
       const libN = lib().length; run.report.library = libN;

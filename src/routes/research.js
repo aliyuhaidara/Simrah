@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { db, json, now, parse } from "../db.js";
 import { HttpError, readJson } from "../http.js";
-import { completeFull, AiError } from "../engine/ai.js";
+import { completeFull, completeJson, AiError } from "../engine/ai.js";
 import { scrub } from "../engine/replyClean.js";
 import { VISUALS } from "../chatVisuals.js";
 import { webSearchEnabled } from "../config.js";
@@ -17,6 +17,7 @@ import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../
 import { requestOrigin } from "../http.js";
 import { registerResearchTools } from "./researchTools.js";
 import { registerWriter } from "../researchWriter.js";
+import { registerAnchors } from "../researchAnchors.js";
 import { registerLayout } from "../researchLayout.js";
 import { noteTarget, cleanNoteBody, mergeText, legacyNoteKey, splitSections, sectionTitle, sectionSlot, isPaperSlot, slotLabel as fileSlotLabel, slotOf as fileSlotOf, TASK_SLOT } from "../researchFiling.js";
 
@@ -29,7 +30,7 @@ const ALEX_CACHE = new Map();
 const ALEX_TTL = 10 * 60_000, ALEX_MAX = 300;
 async function alexJson(path) {
   const hit = ALEX_CACHE.get(path);
-  if (hit && Date.now() - hit.at < ALEX_TTL) return hit.data;
+  if (hit && Date.now() - hit.at < ALEX_TTL) return { data: hit.data }; // v2.85 the same shape as a fresh answer (a repeated search used to come back empty)
   let res = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     res = await fetch(`${ALEX_BASE}${path}`, { headers: ALEX_HEADERS, signal: AbortSignal.timeout(12_000) }).catch(() => null);
@@ -501,7 +502,9 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const at = now();
     const title = b.title !== undefined ? clip(b.title, 300) : item.title;
     const body = b.body !== undefined ? String(b.body) : item.body;
-    const data = typeof b.data === "object" && b.data ? JSON.stringify(b.data) : item.data;
+    // v2.85 an anchor paper stays an anchor when its details are edited (the choice is Simrah's, kept on the entry)
+    const keepAnchor = item.kind === "source" ? parse(item.data, {}).anchor : null;
+    const data = typeof b.data === "object" && b.data ? JSON.stringify(keepAnchor ? { ...b.data, anchor: keepAnchor } : b.data) : item.data;
     const author = ITEM_AUTHORS.includes(b.author) ? b.author : item.author;
     db.run("UPDATE research_items SET title=?,body=?,data=?,author=?,updated_at=? WHERE id=?", title, body, data, author, at, item.id);
     if (author !== item.author) db.run("INSERT INTO research_log (project_id,at,actor,action,detail) VALUES (?,?,?,?,?)", item.project_id, at, author === "simrah" ? "simrah" : "learner", author === "both" ? "Wrote together" : "Updated", clip(title, 100));
@@ -608,7 +611,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   });
 
   // --- OpenAlex proxy ---
-  const SELECT = "id,title,display_name,authorships,publication_year,doi,open_access,primary_location,abstract_inverted_index,cited_by_count,type";
+  const SELECT = "id,title,display_name,authorships,publication_year,doi,open_access,primary_location,abstract_inverted_index,cited_by_count,type,publication_date";
   const alexOn = (user) => { requireResearcher(user); if (researchSettings().openAlex === false && user.role !== "admin") throw new HttpError(403, "Paper search is switched off by the administrator."); };
   const alexFail = (status, what) => new HttpError(status === 429 ? 503 : 502, status === 429 ? "The literature database is busy. Try again in a minute." : `Could not reach the literature database${what ? ` to ${what}` : ""}. Check your connection and try again.`);
 
@@ -1337,6 +1340,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   };
   router.get("/api/research/off", (ctx) => { requireUser(ctx); return { off: [...toolsOff()] }; });
   registerLayout(router, { requireUser, requireResearcher });
+  registerAnchors(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, noteAsk, alexJson, mapWork, SELECT, insertItem, system: RESEARCH_SYSTEM, completeJson, alexOn });
   registerWriter(router, { libraryPassages, toolsOff, requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, researchCallsLeft, insertItem, sourceExists, alexJson, mapWork, SELECT, system: RESEARCH_SYSTEM, noteAsk });
   registerResearchTools(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, noteAsk, researchSettings, researchCallsLeft, alexJson, system: RESEARCH_SYSTEM });
 }
@@ -1357,6 +1361,7 @@ function mapWork(w) {
     title: w.title || w.display_name || "",
     authors,
     year: w.publication_year || null,
+    date: w.publication_date || null,
     doi: w.doi ? w.doi.replace("https://doi.org/", "") : null,
     abstract: invertedAbstract(w.abstract_inverted_index),
     cited: w.cited_by_count || 0,

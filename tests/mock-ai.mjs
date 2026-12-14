@@ -90,6 +90,7 @@ const sources = [{ uri: "https://icanig.org/students/pathfinder", title: "icanig
 
 /** Decides what the "model" says from the words of the request. */
 export function reply(text) {
+  if (/Choose the 3 best ANCHOR papers/.test(text)) return /ANCHOR-JUNK/.test(text) ? { text: "I could not decide." } : { json: { picks: [{ n: 2, role: "Closest to your question", why: "It studies the same intervention in a comparable setting." }, { n: 1, role: "Methodological model", why: "A rigorous quasi-experimental design you can follow." }, { n: 3, role: "Latest evidence", why: "The newest findings in the field." }, { n: 2, role: "dup", why: "duplicate pick that must be ignored" }] } }; // v2.85
   if (/STICKER-TEST thank you/i.test(text) && /\[\[sticker: id\]\]/.test(text)) return { text: "You're very welcome! You worked hard on that.\n\n[[sticker: welldone]]" }; // v2.84
   if (/WRITER-CITE-TEST/.test(text) && /Write exactly these sections/.test(text)) return { text: "## 1.1 Background to the study\n\nAs shown [S1] and [S7], learning improves [S1, S9]." }; // v2.77 a reply with citations that are not in the library
   // v2.59 Simrah Work: several tasks in one request, a single task that calls a tool, and the answer after the tool ran

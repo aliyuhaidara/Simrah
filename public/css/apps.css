@@ -226,3 +226,26 @@
 .msg-banner button { flex: none; border: 0; background: rgba(255, 255, 255, .16); color: #fff; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .msg-banner button svg { width: 16px; height: 16px; }
 @keyframes msgban { from { opacity: 0; transform: translate(-50%, -14px); } }
+
+/* v2.85 anchor papers: three recent journal articles, highlighted in gold */
+.rs-anchors { border: 1.5px solid #c9a227; border-radius: 16px; padding: 12px 14px; background: linear-gradient(135deg, #fffaf0 0%, #fff6dc 100%); color: #3a2f0b; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px rgba(201, 162, 39, .14); }
+.rs-anchors-h { display: flex; align-items: center; gap: 10px; }
+.rs-anchors-h b { display: block; font-size: 1.02rem; }
+.rs-anchors-h small, .rs-anchors small { color: #6b5a22; display: block; }
+.rs-anchors-star { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #c9a227; color: #fff; }
+.rs-anchors-star svg { width: 20px; height: 20px; }
+.rs-anchor-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rs-anchor { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid #ecd98c; }
+.rs-anchor-rank { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #c9a227; color: #fff; font-weight: 800; display: grid; place-items: center; }
+.rs-anchor b { display: block; line-height: 1.3; }
+.rs-anchor p { margin: 4px 0 0; color: #3a2f0b; }
+.rs-anchor-role { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #f5e7b0; color: #5b4708; font-size: .74rem; font-weight: 700; }
+.rs-anchor-acts { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.rs-anchor-s { font-style: normal; font-weight: 800; color: #8a6d0a; font-size: .8rem; }
+.rs-anchor-acts a { color: #7a5c00; font-weight: 700; }
+.rs-anchors.compact .rs-anchor { padding: 8px 10px; }
+.rs-anchors .btn { align-self: flex-start; }
+.rs-src-card.is-anchor { border-color: #c9a227 !important; background: #fffaf0; box-shadow: inset 4px 0 0 #c9a227; }
+.rs-src-card.is-anchor .rs-sn { background: #c9a227; color: #fff; }
+.rs-anchor-tag { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0; padding: 1px 8px; border-radius: 999px; background: #c9a227; color: #fff; font-size: .72rem; font-weight: 800; }
+.rs-anchor-tag svg { width: 12px; height: 12px; }
