@@ -9,6 +9,7 @@ import { state, go } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 import { STICKERS, stickerUrl } from "../stickers.js";
 import { enablePush } from "../push.js";
+import { callsOn, callsReady, startCall, callFromLink } from "../calls.js";
 
 const when = (iso) => { const d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
 const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -27,7 +28,7 @@ async function shrink(file) {
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.85.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" }));
   setTitle("Messages", "/me");
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;
@@ -122,7 +123,11 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       canBlock ? h("button", { class: "btn ghost", type: "button", onclick: () => { close(); block(); } }, icon(t.blocked ? "check" : "block"), t.blocked ? `Unblock ${other.name}` : `Block ${other.name}`) : null,
       h("button", { class: "btn ghost danger", type: "button", onclick: () => { close(); remove(); } }, icon("trash"), "Delete conversation"))) }, icon("more"));
     const head = h("header", { class: "msg-head" }, h("a", { href: "/messages", "data-link": "", class: "icon-btn msg-back", "aria-label": "All conversations" }, icon("back")), avatar(other),
-      h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simrah")), menu);
+      h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simrah")),
+      ...(callsOn() && !t.blocked ? [
+        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => startCall({ threadId: t.id, media: "audio", name: t.person ? t.person.name : other.name }) }, icon("call")),
+        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Video call", title: "Video call", onclick: () => startCall({ threadId: t.id, media: "video", name: t.person ? t.person.name : other.name }) }, icon("videocam"))] : []),
+      menu);
     const picker = h("input", { type: "file", hidden: true, accept: "image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" });
     const placeIn = (m) => { conv.messages.push(m); box.append(bubble(m)); box.scrollTop = box.scrollHeight; };
     const upload = async (f, name = f.name) => {
@@ -211,6 +216,13 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   }
   function fileEl(f, m) {
     if (f.kind === "sticker") return h("img", { class: "msg-stk", src: f.url, alt: `Sticker: ${f.name}`, title: f.name, width: 150, height: 150, loading: "lazy" });
+    if (f.kind === "call") {
+      const ok = f.outcome === "done", vid = f.media === "video";
+      const what = `${vid ? "Video" : "Voice"} call`;
+      const label = ok ? `${what} · ${Math.floor(f.secs / 60)}:${String(f.secs % 60).padStart(2, "0")}` : f.outcome === "declined" ? `${what} declined` : f.outcome === "failed" ? `${what} couldn't connect` : m?.mine ? `${what} · no answer` : `Missed ${what.toLowerCase()}`;
+      return h("div", { class: `msg-callrec${ok ? "" : " miss"}` }, h("span", { class: "msg-callrec-ic" }, icon(vid ? "videocam" : "call")), h("b", { class: "grow" }, label),
+        callsOn() && conv && !conv.thread.blocked ? h("button", { type: "button", class: "msg-callrec-go", onclick: () => startCall({ threadId: conv.thread.id, media: f.media, name: conv.thread.person ? conv.thread.person.name : conv.thread.other.name }) }, "Call back") : null);
+    }
     if (f.kind === "money") return h("div", { class: "msg-cash" }, h("span", { class: "msg-cash-ic" }, "₦"), h("span", { class: "grow" }, h("b", null, `₦${Number(f.amount).toLocaleString("en-NG")}`), h("small", null, m?.mine ? "Sent from your wallet" : "Received in your wallet")), m?.mine ? null : h("a", { href: "/wallet", "data-link": "", class: "msg-cash-go" }, "Wallet"));
     if (f.kind === "image") return h("a", { class: "msg-img", href: f.url, target: "_blank", rel: "noopener" }, h("img", { src: f.url, alt: f.name, loading: "lazy", onload: (e) => { const b = e.target.closest(".msg-box"); if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; } }));
     if (f.kind === "audio") return h("audio", { class: "msg-media", controls: true, preload: "metadata", src: f.url });
@@ -218,10 +230,10 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     return h("a", { class: "msg-file", href: f.url, target: "_blank", rel: "noopener", download: f.type === "application/pdf" ? null : f.name }, icon("file"), h("span", { class: "grow" }, h("b", null, f.name), h("small", null, kb(f.size))), icon("download"));
   }
   function bubble(m) {
-    const acts = m.deleted ? null : h("span", { class: "msg-acts" },
+    const acts = m.deleted || m.file?.kind === "call" ? null : h("span", { class: "msg-acts" },
       m.mine || admin ? h("button", { type: "button", title: "Delete", "aria-label": "Delete", onclick: async (e) => { if (!(await confirmDialog("Delete this message?", "It is removed for everyone.", "Delete"))) return; try { await api.del(`/api/messages/m/${m.id}`); m.deleted = true; e.target.closest(".msg-b").replaceWith(bubble(m)); } catch (err) { toast(err.message); } } }, icon("trash")) : null,
       !m.mine ? h("button", { type: "button", title: "Report", "aria-label": "Report", onclick: async () => { const reason = prompt("What's wrong with this message? (optional)"); if (reason === null) return; try { await api.post(`/api/messages/m/${m.id}/report`, { reason }); toast("Reported to the Simrah team. Thank you."); } catch (err) { toast(err.message); } } }, icon("flag")) : null);
-    return h("div", { class: `msg-b ${m.mine ? "me" : "them"}${m.deleted ? " gone" : ""}${m.file?.kind === "sticker" && !m.deleted && !m.body ? " stk" : ""}` }, !m.mine && m.team ? h("small", { class: "msg-from" }, "Simrah team") : null,
+    return h("div", { class: `msg-b ${m.mine ? "me" : "them"}${m.deleted ? " gone" : ""}${m.file?.kind === "sticker" && !m.deleted && !m.body ? " stk" : ""}${m.file?.kind === "call" ? " call" : ""}` }, !m.mine && m.team ? h("small", { class: "msg-from" }, "Simrah team") : null,
       m.file ? fileEl(m.file, m) : null, m.deleted || m.body || !m.file ? h("p", null, m.deleted ? "Message deleted" : m.body) : null, h("small", { class: "msg-at" }, when(m.at)), acts);
   }
 
@@ -248,7 +260,9 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   const listPoll = () => { listTimer = setTimeout(async () => { if (document.body.contains(main) && !document.hidden && await loadList()) { const old = main.querySelector(".msg-list"); if (old) old.replaceWith(listEl()); } listPoll(); }, 20000); };
 
   if (!(await loadList())) return;
+  await callsReady();
   if (list.on === false) { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Messages"), h("p", { class: "muted" }, "Messages aren't available right now."))); return; }
   if (open) await openConv(open); else draw();
+  callFromLink();
   listPoll();
 }

@@ -191,7 +191,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/api/")) {
     // The learner's own data: keep a copy so courses open offline. Admin pages, downloads and one-off calls are never kept.
-    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
+    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket|calls)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
     const kind = kindOf(url);
     // JSON and pictures; and (v1.28) the administrator's My Deen recordings, so azkar play offline.
     const ok = (res) => /json|image\//.test(res.headers.get("content-type") || "") || (/^\/api\/deen\/audio\//.test(url.pathname) && /audio\//.test(res.headers.get("content-type") || ""));

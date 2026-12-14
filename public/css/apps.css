@@ -249,3 +249,50 @@
 .rs-src-card.is-anchor .rs-sn { background: #c9a227; color: #fff; }
 .rs-anchor-tag { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0; padding: 1px 8px; border-radius: 999px; background: #c9a227; color: #fff; font-size: .72rem; font-weight: 800; }
 .rs-anchor-tag svg { width: 12px; height: 12px; }
+
+/* v2.86 Voice and video calls */
+.msg-call { color: var(--brand, #6d28d9); }
+.msg-callrec { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.msg-callrec-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(22, 163, 74, .14); color: #15803d; flex: none; }
+.msg-callrec.miss .msg-callrec-ic { background: rgba(220, 38, 38, .12); color: #dc2626; }
+.msg-callrec-ic svg { width: 18px; height: 18px; }
+.msg-callrec-go { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 4px; }
+.msg-b.me .msg-callrec-ic { background: rgba(255, 255, 255, .2); color: inherit; }
+
+.call-ring { position: fixed; z-index: 210; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); width: min(420px, calc(100vw - 20px));
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: #1f1335; color: #fff; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); animation: call-in .25s ease-out; }
+.call-ring .grow { display: flex; flex-direction: column; min-width: 0; }
+.call-ring b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-ring small { opacity: .8; }
+.call-ring-av, .call-av { display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #db2777); color: #fff; font-weight: 700; flex: none; }
+.call-ring-av { width: 44px; height: 44px; font-size: 1.2rem; animation: call-pulse 1.4s infinite; }
+@keyframes call-in { from { opacity: 0; transform: translate(-50%, -16px); } }
+@keyframes call-pulse { 0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, .6); } 100% { box-shadow: 0 0 0 16px rgba(124, 58, 237, 0); } }
+
+.call-btn { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer; background: rgba(255, 255, 255, .16); color: #fff; flex: none; transition: transform .1s; }
+.call-btn:active { transform: scale(.93); }
+.call-btn svg { width: 24px; height: 24px; }
+.call-btn.ok { background: #16a34a; }
+.call-btn.end { background: #dc2626; }
+.call-btn.off { background: #fff; color: #1f1335; }
+.call-btn:disabled { opacity: .5; }
+.call-ring .call-btn { width: 46px; height: 46px; }
+
+.call-ui { position: fixed; inset: 0; z-index: 200; background: radial-gradient(circle at 50% 30%, #3b1d6e, #120a22 70%); color: #fff; display: flex; flex-direction: column; overflow: hidden; }
+.call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; opacity: 0; transition: opacity .3s; }
+.call-ui.video.live .call-remote { opacity: 1; }
+.call-ui.audio .call-remote { display: none; }
+.call-local { position: absolute; z-index: 2; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 14px); width: 28vw; max-width: 180px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; background: #222; transform: scaleX(-1); box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
+.call-local.back { transform: none; }
+.call-ui.video:not(.live) .call-local { inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 0; aspect-ratio: auto; opacity: .55; }
+.call-top { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 18vh; text-align: center; padding: 0 20px; }
+.call-av { width: 104px; height: 104px; font-size: 2.6rem; }
+.call-name { font-size: 1.5rem; }
+.call-st { font-size: 1rem; opacity: .85; font-variant-numeric: tabular-nums; }
+.call-ui.video.live .call-top { margin-top: calc(env(safe-area-inset-top, 0px) + 18px); align-items: flex-start; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.call-ui.video.live .call-av { display: none; }
+.call-ui.video.live .call-name { font-size: 1.1rem; }
+.call-bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; justify-content: center; gap: 18px; }
+.call-ui.over .call-st { font-weight: 600; }
+.call-ui.over { transition: opacity 1.4s ease-in; opacity: .0; }
+@media (min-width: 900px) { .call-local { width: 220px; max-width: 220px; aspect-ratio: 4 / 3; } .call-remote { object-fit: contain; } }

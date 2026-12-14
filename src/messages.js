@@ -92,12 +92,30 @@ export function sniff(path, name = "") {
   return null;
 }
 const cleanName = (name, ext) => { const base = clip(name, 80).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/\.[^.]*$/, "") || "file"; return `${base}.${ext}`; };
-const pubFile = (f) => (f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
+const pubFile = (f) => (f?.kind === "call" ? { kind: "call", media: f.media === "video" ? "video" : "audio", secs: Number(f.secs) || 0, outcome: f.outcome || "done" } : f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
 
-export function messagesSettings() { return { on: true, people: true, files: true, ...(getSetting("messages", {}) || {}) }; }
-export function saveMessagesSettings(b = {}) { const s = messagesSettings(); for (const k of ["on", "people", "files"]) if (typeof b[k] === "boolean") s[k] = b[k]; putSetting("messages", s); return s; }
+export function messagesSettings() { return { on: true, people: true, files: true, calls: true, stun: "stun:stun.l.google.com:19302", turn: "", turnUser: "", turnPass: "", ...(getSetting("messages", {}) || {}) }; }
+export function saveMessagesSettings(b = {}) {
+  const s = messagesSettings(); for (const k of ["on", "people", "files", "calls"]) if (typeof b[k] === "boolean") s[k] = b[k];
+  // v2.86 the servers calls connect through: STUN finds the way; TURN relays when a network blocks a direct path
+  const urls = (v) => String(v || "").split(/[\s,]+/).filter((u) => /^(stun|turns?):[\w.\-\[\]:]+(\?transport=(udp|tcp))?$/i.test(u)).slice(0, 4).join(" ");
+  if (typeof b.stun === "string") s.stun = urls(b.stun);
+  if (typeof b.turn === "string") s.turn = urls(b.turn);
+  if (typeof b.turnUser === "string") s.turnUser = clip(b.turnUser, 200);
+  if (typeof b.turnPass === "string") s.turnPass = clip(b.turnPass, 200);
+  putSetting("messages", s); return s;
+}
 
 const isAdmin = (u) => u?.role === "admin";
+/** v2.86 a call's line in the conversation: "📞 Voice call · 2:05", "📹 Missed video call". */
+export function callLabel(f) {
+  const what = f.media === "video" ? "video call" : "voice call", ic = f.media === "video" ? "📹" : "📞";
+  if (f.outcome === "missed") return `${ic} Missed ${what}`;
+  if (f.outcome === "declined") return `${ic} Declined ${what}`;
+  if (f.outcome === "failed") return `${ic} ${what[0].toUpperCase() + what.slice(1)} couldn't connect`;
+  const s = Math.max(0, Math.round(Number(f.secs) || 0));
+  return `${ic} ${what[0].toUpperCase() + what.slice(1)} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
 const nameOf = (id) => (id === TEAM ? "Simrah team" : db.get("SELECT name FROM users WHERE id=?", id)?.name || "Simrah user");
 const threadOf = (id) => { messageTables(); return db.get("SELECT * FROM dm_threads WHERE id=?", id); };
 /** Who may read and write in a thread: its two people; for a team thread, the person and every administrator. */
@@ -193,13 +211,14 @@ export async function sendMessage(user, id, body, file = null) {
   mine.push(Date.now()); recent.set(user.id, mine);
   const m = { id: "dmm_" + randomUUID(), thread_id: id, sender_id: user.id, body: text, created_at: now(), deleted: 0, file: file ? JSON.stringify(file) : null };
   db.run("INSERT INTO dm_messages (id, thread_id, sender_id, body, created_at, file) VALUES (?,?,?,?,?,?)", m.id, id, user.id, text, m.created_at, m.file);
-  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : file.kind === "sticker" ? `Simrah sticker: ${STICKERS.find((x) => x.id === file.id)?.text || ""}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
+  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : file.kind === "call" ? callLabel(file) : file.kind === "sticker" ? `Simrah sticker: ${STICKERS.find((x) => x.id === file.id)?.text || ""}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
   db.run("UPDATE dm_threads SET last_text=?, last_at=? WHERE id=?", clip(label, 120), m.created_at, id);
   markRead(user, t);
   // tell the other side: the person, or (for a team thread written by the person) every administrator
   const to = t.b === TEAM ? (user.id === t.a ? db.all("SELECT id FROM users WHERE role='admin' AND COALESCE(suspended,0)=0").map((r) => r.id) : [t.a]) : [other];
   const title = t.b === TEAM && user.id !== t.a ? "💬 The Simrah team replied" : `💬 ${user.name || "Someone"}${t.b === TEAM ? " (to the Simrah team)" : ""}`;
-  for (const uid of to) await nudge(uid, t, title, label);
+  if (!(file?.kind === "call" && file.outcome === "done")) for (const uid of to) await nudge(uid, t, title, label); // a call both sides took needs no notification
+
   return pubMsg(user, m);
 }
 /*
@@ -353,3 +372,6 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
   router.put("/api/admin/chats", async (ctx) => { const admin = requireAdmin(ctx), b = await readJson(ctx.req); adminLog?.(admin, "messages-settings", "", JSON.stringify(b).slice(0, 80)); return { settings: saveMessagesSettings(b) }; });
   router.post("/api/admin/chats/reports/:id", async (ctx) => { const admin = requireAdmin(ctx), b = await readJson(ctx.req); adminLog?.(admin, "message-report", ctx.params.id, b.action || "dismiss"); return adminReport(ctx.params.id, b.action); });
 }
+
+// v2.86 what src/calls.js needs to know about conversations
+export const callHooks = { TEAM, threadOf, canSee, otherOf, blocked, nameOf, isAdmin, sendMessage };

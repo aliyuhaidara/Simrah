@@ -1,3 +1,14 @@
+## 2.86.0 — Voice and video calls in Messages
+
+- **Call from any conversation.** Two buttons in the conversation header start a voice call or a video call. The other person's app rings wherever they are in Simrah (a banner at the top with Answer and Decline, a ring tone and vibration). If their app is closed, a phone notification "📞 Voice call from …" opens the call when tapped, while it is still ringing (45 seconds).
+- **The call screen** stays on top while moving between pages: the other person's video full screen with your own picture in the corner, name and timer, and buttons to mute, turn the camera off, switch between front and back camera (phones), and end. The screen stays awake during a call.
+- **Private by design:** sound and picture go directly between the two devices, encrypted by the browsers; the server only rings the other side and passes the connection details. Nothing is recorded.
+- **Every call is written into the conversation:** "Voice call · 2:05", "Missed video call", "Voice call declined", or "couldn't connect", with a "Call back" button. A missed call shows in the bell and on the phone like a message.
+- **The Simrah team conversation rings every administrator**; the first to answer takes the call and the others stop ringing.
+- **Safe:** blocked people can't call, a person can start at most 12 calls in 10 minutes, and someone already on a call shows as busy.
+- **Administration → People → Chats → Voice and video calls:** switch calls on or off, and set the STUN server and an optional relay (TURN) server for networks that block direct connections.
+- **Fixed:** update packages left out the `src/data` folder (the institutions and other built-in lists). Installs already had it from the full install, so nothing was broken, but a package now carries it.
+
 ## 2.85.0 — Anchor papers for Master's and PhD research
 
 - **Simrah chooses three anchor papers.** For a Master's or PhD project she searches the literature database for journal articles published in the last three years, then picks the three best to build the study around: the closest to the question and setting, methodologically strong, from reputable journals, and complementary (for example the closest match, a methodological model and the latest evidence), never three versions of the same paper. Each comes with a one-line reason. Only real records are used: peer-reviewed journal articles with authors, a journal, a DOI and an abstract, published after the date exactly three years ago. If the model can't be asked, a ranking (found by several searches, closest, cited most per year) chooses instead.

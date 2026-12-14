@@ -2391,6 +2391,7 @@ import { registerChat, portraitSetting } from "./routes/chat.js";
 import { registerNext } from "./routes/next.js";
 import { registerWallet } from "./wallet.js";
 import { registerMessages } from "./messages.js";
+import { registerCalls } from "./calls.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
@@ -2430,7 +2431,7 @@ registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.n
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah Chat
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
+registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses

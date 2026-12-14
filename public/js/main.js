@@ -547,6 +547,7 @@ async function render() {
   paintStatusBar();
   refreshUnread();
   watchMessages();
+  import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
@@ -698,7 +699,7 @@ export function watchMessages() {
 }
 function messageBanner(m) {
   document.querySelector(".msg-banner")?.remove();
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.85.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" }));
   const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
   document.body.append(b);
   setTimeout(() => b.remove(), 8000);

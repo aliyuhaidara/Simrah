@@ -1,3 +1,12 @@
+# Learn with Simrah 2.86.0 — Voice and video calls in Messages
+
+Install `learn-with-simrah-2.86.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Calls are on after the update (Administration → People → Chats → Voice and video calls to switch them off). They need the site on HTTPS (browsers allow the microphone and camera only there) and each person to allow the microphone (and the camera for video) the first time.
+- If the site is behind nginx, the live call channel `/api/calls/events` must not be buffered: the app already sends `X-Accel-Buffering: no`; if you set `proxy_read_timeout` below 30 seconds, raise it.
+- Most calls connect directly. Some mobile networks block that; if people report calls that ring but never connect, add a TURN relay server (for example coturn, or a hosted TURN service) in the same settings.
+- A server restart ends calls in progress. Includes 2.83.0 to 2.85.0.
+
 # Learn with Simrah 2.85.0 — Anchor papers for Master's and PhD research
 
 Install `learn-with-simrah-2.85.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

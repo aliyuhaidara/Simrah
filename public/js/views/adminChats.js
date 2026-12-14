@@ -6,7 +6,7 @@ import { h, toast } from "../ui.js";
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 export async function adminChats({ main, setTitle }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.85.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" }));
   setTitle("Chats", "/admin");
   main.className = "main";
   let d;
@@ -22,6 +22,9 @@ export async function adminChats({ main, setTitle }) {
         sw("people", "People can message each other", "Off keeps only conversations with the Simrah team."),
         sw("files", "Photos and files", "People can share pictures, voice notes, videos and documents (up to 15 MB) in their conversations."),
         h("a", { class: "btn soft", href: "/messages", "data-link": "" }, "Open my messages")),
+      h("section", { class: "card stack" }, h("h3", null, "Voice and video calls"),
+        sw("calls", "Calls on", "People can call each other (and the Simrah team) from a conversation. Sound and picture go directly between the two devices, encrypted by the browser."),
+        s.calls ? callNet(s) : null),
       h("section", { class: "card" }, h("h3", null, "Conversations with the Simrah team"),
         d.support.length ? h("ul", { class: "msg-adm" }, d.support.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.unread ? " unread" : ""}` }, h("span", { class: "msg-av" }, (t.other.name || "?")[0]), h("span", { class: "grow" }, h("b", null, t.other.name), h("small", null, t.last)), h("span", { class: "msg-meta" }, h("small", null, when(t.at)), t.unread ? h("i", { class: "msg-badge" }, String(t.unread)) : null)))))
           : h("p", { class: "muted" }, "No one has written to the team yet.")),
@@ -33,6 +36,16 @@ export async function adminChats({ main, setTitle }) {
             h("button", { class: "btn small ghost", type: "button", onclick: async () => { await api.post(`/api/admin/chats/reports/${r.id}`, { action: "dismiss" }); load(); } }, "Dismiss"),
             h("a", { class: "btn small ghost", href: `/admin/learners?q=${encodeURIComponent(r.from)}`, "data-link": "" }, "Find the person")))))
           : h("p", { class: "muted" }, "Nothing reported.")));
+  }
+  function callNet(s) {
+    const f = (k, label, ph, type = "text") => h("label", { class: "stack", style: { gap: "4px" } }, h("small", null, label), h("input", { class: "input", name: k, type, value: s[k] || "", placeholder: ph, autocomplete: "off" }));
+    const form = h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(form)); put(v); } },
+      h("p", { class: "muted small" }, s.turn ? "A relay (TURN) server is set: calls connect on almost any network." : "Most calls connect directly. Some mobile networks and office Wi-Fi block that; a relay (TURN) server fixes it. Leave TURN empty until people report calls that don't connect."),
+      f("stun", "STUN server", "stun:stun.l.google.com:19302"),
+      f("turn", "TURN server (optional)", "turn:turn.example.com:3478"),
+      h("div", { class: "row", style: { gap: "8px" } }, f("turnUser", "TURN username", ""), f("turnPass", "TURN password", "", "password")),
+      h("button", { class: "btn soft", type: "submit" }, "Save call servers"));
+    return form;
   }
   await load();
 }
