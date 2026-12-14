@@ -11,6 +11,7 @@ import { config } from "./config.js";
 import { db, now } from "./db.js";
 import { HttpError, saveBody, securityHeaders } from "./http.js";
 import { getSetting, putSetting } from "./settings.js";
+import { STICKERS, STICKER_IDS, stickerUrl } from "../public/js/stickers.js";
 
 const clip = (s, n) => String(s ?? "").replace(/\r/g, "").trim().slice(0, n);
 const TEAM = "team";
@@ -90,7 +91,7 @@ export function sniff(path, name = "") {
   return null;
 }
 const cleanName = (name, ext) => { const base = clip(name, 80).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/\.[^.]*$/, "") || "file"; return `${base}.${ext}`; };
-const pubFile = (f) => (f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
+const pubFile = (f) => (f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
 
 export function messagesSettings() { return { on: true, people: true, files: true, ...(getSetting("messages", {}) || {}) }; }
 export function saveMessagesSettings(b = {}) { const s = messagesSettings(); for (const k of ["on", "people", "files"]) if (typeof b[k] === "boolean") s[k] = b[k]; putSetting("messages", s); return s; }
@@ -182,7 +183,7 @@ export async function sendMessage(user, id, body, file = null) {
   mine.push(Date.now()); recent.set(user.id, mine);
   const m = { id: "dmm_" + randomUUID(), thread_id: id, sender_id: user.id, body: text, created_at: now(), deleted: 0, file: file ? JSON.stringify(file) : null };
   db.run("INSERT INTO dm_messages (id, thread_id, sender_id, body, created_at, file) VALUES (?,?,?,?,?,?)", m.id, id, user.id, text, m.created_at, m.file);
-  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
+  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : file.kind === "sticker" ? `Simrah sticker: ${STICKERS.find((x) => x.id === file.id)?.text || ""}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
   db.run("UPDATE dm_threads SET last_text=?, last_at=? WHERE id=?", clip(label, 120), m.created_at, id);
   markRead(user, t);
   // tell the other side: the person, or (for a team thread written by the person) every administrator
@@ -225,7 +226,7 @@ export function serveFile(user, fid, ctx) {
   messageTables();
   const m = db.get("SELECT * FROM dm_messages WHERE file LIKE ? AND deleted=0", `%"${String(fid).replace(/[^a-z0-9_-]/gi, "")}"%`);
   const f = m && fileOf(m);
-  if (!f || f.id !== fid || !canSee(user, threadOf(m.thread_id))) throw new HttpError(404, "This file is no longer available.");
+  if (!f || !/^dmf_/.test(String(fid)) || f.id !== fid || !canSee(user, threadOf(m.thread_id))) throw new HttpError(404, "This file is no longer available.");
   const path = resolve(filesDir(), f.id);
   let size = 0; try { size = statSync(path).size; } catch { /* gone */ }
   if (!size) throw new HttpError(404, "This file is no longer available.");
@@ -327,7 +328,9 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
   router.post("/api/messages/:id/money", async (ctx) => { const user = requireUser(ctx); return sendMoney(user, ctx.params.id, await readJson(ctx.req)); });
   router.put("/api/messages/:id/file", async (ctx) => { const user = requireUser(ctx); return { message: await sendFile(user, ctx.params.id, ctx.req, { name: ctx.url.searchParams.get("name") || "", text: ctx.url.searchParams.get("text") || "" }) }; });
   router.get("/api/messages/:id", (ctx) => readThread(requireUser(ctx), ctx.params.id, { after: ctx.url.searchParams.get("after") || "" }));
-  router.post("/api/messages/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); return { message: await sendMessage(user, ctx.params.id, b.body) }; });
+  router.post("/api/messages/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); // v2.84 a Simrah sticker instead of (or with) words
+    if (b.sticker !== undefined) { if (!STICKER_IDS.has(String(b.sticker))) throw new HttpError(400, "That sticker isn't available."); return { message: await sendMessage(user, ctx.params.id, b.body, { kind: "sticker", id: String(b.sticker) }) }; }
+    return { message: await sendMessage(user, ctx.params.id, b.body) }; });
   router.get("/api/admin/chats", (ctx) => adminChats(requireAdmin(ctx)));
   router.put("/api/admin/chats", async (ctx) => { const admin = requireAdmin(ctx), b = await readJson(ctx.req); adminLog?.(admin, "messages-settings", "", JSON.stringify(b).slice(0, 80)); return { settings: saveMessagesSettings(b) }; });
   router.post("/api/admin/chats/reports/:id", async (ctx) => { const admin = requireAdmin(ctx), b = await readJson(ctx.req); adminLog?.(admin, "message-report", ctx.params.id, b.action || "dismiss"); return adminReport(ctx.params.id, b.action); });

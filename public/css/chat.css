@@ -290,3 +290,5 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 @keyframes chVisPulse { 50% { opacity: .55; } }
 .ch-vis-pics { margin: 10px 0; }
 .ch-vis-pics { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .ch-vis-pics img { object-fit: contain; aspect-ratio: auto; max-height: 360px; background: #fff; }
+/* v2.84 Simrah's stickers in her replies */
+.ch-sticker { display: block; width: 140px; height: 140px; margin: 8px 0 2px; }

@@ -2,11 +2,14 @@
 //   [[picture: words]]  → openly licensed pictures from Wikimedia Commons, found by the server (/api/chat/free-pictures);
 //   ```svg … ```        → a diagram she drew, shown as a picture. An SVG shown through <img> can't run scripts or load
 //                          anything, and it is checked first, so a reply can never put live code on the page.
+//   [[sticker: thanks]] → v2.84 one of Simrah's own stickers (her portrait with an expression; public/js/stickers.js).
 import { h } from "../ui.js";
+import { STICKERS, stickerUrl } from "../stickers.js";
 
 const PIC = /^[ \t]*\[\[\s*(?:picture|diagram|image|photo)\s*:\s*([^\]\n]{2,140})\]\][ \t]*$/gim;
 const SVG = /```[ \t]*svg[^\n]*\n([\s\S]*?)```/gi;
 const OPEN_SVG = /```[ \t]*svg[^\n]*\n[\s\S]*$/i; // still being written (streaming)
+const STK = /[ \t]*\[\[\s*sticker\s*:\s*([a-z]{2,20})\s*\]\][ \t]*/gi;
 const mark = (i) => `\n\nSIMRAHVISUAL${i}X\n\n`;
 
 /** Takes the visuals out of a reply's text and leaves a marker paragraph where each one goes. */
@@ -15,6 +18,7 @@ export function takeVisuals(text) {
   let s = String(text || "").replace(SVG, (_, code) => { figs.push({ svg: code.trim() }); return mark(figs.length - 1); });
   s = s.replace(OPEN_SVG, () => { figs.push({ drawing: true }); return mark(figs.length - 1); });
   s = s.replace(PIC, (_, q) => { figs.push({ q: q.trim() }); return mark(figs.length - 1); });
+  s = s.replace(STK, (_, id) => { const st = STICKERS.find((x) => x.id === id.toLowerCase()); if (!st) return ""; figs.push({ sticker: st }); return mark(figs.length - 1); });
   return { text: s, figs };
 }
 
@@ -34,6 +38,7 @@ function pictures(api, q) {
 }
 
 function figureFor(f, api) {
+  if (f.sticker) return h("img", { class: "ch-sticker", src: stickerUrl(f.sticker.id), alt: `Simrah: ${f.sticker.text}`, title: f.sticker.text, width: 140, height: 140, loading: "lazy" });
   if (f.drawing) return h("div", { class: "ch-vis ch-vis-wait" }, "Drawing the diagram…");
   if (f.svg !== undefined) {
     const url = safeSvg(f.svg);
@@ -63,4 +68,4 @@ export function placeVisuals(el, figs, api) {
 }
 
 /** The reply as plain text for copying, reading aloud or a document: a picture line becomes its words. */
-export const visualsAsText = (text) => String(text || "").replace(SVG, "").replace(PIC, (_, q) => `(Picture: ${q.trim()})`);
+export const visualsAsText = (text) => String(text || "").replace(SVG, "").replace(STK, (_, id) => { const st = STICKERS.find((x) => x.id === id.toLowerCase()); return st ? ` ${st.emoji} ` : ""; }).replace(PIC, (_, q) => `(Picture: ${q.trim()})`);

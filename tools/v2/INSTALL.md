@@ -1,3 +1,9 @@
+# Learn with Simrah 2.84.0 — Simrah stickers, and a roomier message box
+
+Install `learn-with-simrah-2.84.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes everything in 2.83.0.
+
 # Learn with Simrah 2.83.0 — One conversation per person, delete conversation, share Simrah documents, send money in Messages
 
 Install `learn-with-simrah-2.83.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

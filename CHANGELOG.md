@@ -1,3 +1,11 @@
+## 2.84.0 — Simrah stickers, and a roomier message box
+
+- **Simrah stickers:** 20 stickers made from Simrah's portrait, each with an expression badge, small touches and a word: Hello, Assalamu alaikum, Sannu, Good morning, Good night, Thank you, Na gode, Ẹ ṣeun, Daalụ, Well done, Congrats, Love it, Haha, Wow, Let me think, Okay, Study time, On fire, Sorry and Done. They are small pictures (about 32 KB each), so they load quickly on mobile data.
+- **In Messages:** send one with a single tap from the new "+" menu. A sticker shows large, without a bubble, and the conversation list reads "Simrah sticker: Thank you".
+- **In Simrah's chat:** in friendly moments (a greeting, thanks, praise, congratulations, a joke, good morning or good night) Simrah may end her reply with one of her stickers, in Hausa, Yoruba or Igbo when you write in that language. She never uses them in serious, sad, medical, legal or formal answers, documents or exams. Copying, reading aloud and downloads turn a sticker into its emoji.
+- **One "+" button in Messages:** photo or file, From Simrah Docs, Simrah stickers and Send money are now in one menu, so the message box keeps its width on a phone.
+- To change the stickers, edit `public/js/stickers.js` and run `node tools/v2/make-stickers.mjs`.
+
 ## 2.83.0 — One conversation per person, delete conversation, share Simrah documents, send money in Messages
 
 - **One conversation per person:** an administrator and a person now always talk in that person's single conversation with the Simrah team, whichever side starts it and however (search, email, phone or the team button). Two administrators still talk privately. Separate private conversations made by 2.82 are merged into the team conversation, oldest messages first, when the server starts.
