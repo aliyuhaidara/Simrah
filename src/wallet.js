@@ -206,13 +206,14 @@ export function lookup(user, to) {
   if (u.id === user.id) throw new HttpError(400, "That's your own account.");
   return masked(u);
 }
-export async function sendToUser(user, { to, amount, note = "", pin } = {}) {
+export async function sendToUser(user, { to, toId = "", amount, note = "", pin } = {}) {
   const s = walletSettings();
   if (!s.p2p) throw new HttpError(404, "Sending to other Simrah users is switched off.");
   amount = Math.round(Number(amount) || 0);
   if (amount < 50) throw new HttpError(400, "Send at least ₦50.");
-  const u = findPerson(to);
-  if (!u) throw new HttpError(404, "No Simrah account has that email or phone number.");
+  // v2.83 from a Messages conversation the person is already known (by id), never by a typed address
+  const u = toId ? db.get("SELECT id, name, email FROM users WHERE id=? AND COALESCE(suspended,0)=0", String(toId)) : findPerson(to);
+  if (!u) throw new HttpError(404, toId ? "That person's account isn't available." : "No Simrah account has that email or phone number.");
   if (u.id === user.id) throw new HttpError(400, "That's your own account.");
   checkPin(user, pin);
   guard(user, amount, "send");

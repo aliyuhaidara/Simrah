@@ -1,3 +1,11 @@
+## 2.83.0 — One conversation per person, delete conversation, share Simrah documents, send money in Messages
+
+- **One conversation per person:** an administrator and a person now always talk in that person's single conversation with the Simrah team, whichever side starts it and however (search, email, phone or the team button). Two administrators still talk privately. Separate private conversations made by 2.82 are merged into the team conversation, oldest messages first, when the server starts.
+- **Delete conversation:** the ⋯ menu in any conversation (team conversations included) has Delete conversation, beside Block for people. It is removed from your list and your history only; the other side keeps theirs. If a new message arrives, the conversation comes back showing only the new messages.
+- **Share documents made in Simrah:** the paperclip now offers "A document from Simrah Docs": scans and PDFs are sent as PDF; Write, Sheets and Slides files as real Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files.
+- **Send money in a conversation:** the ₦ button beside the message box sends money from your Simrah wallet to the person you're talking to, with an optional note and your wallet PIN. Both sides see a money card in the conversation, and the receiver also gets the usual wallet notification. Money can't be sent to "the Simrah team"; an administrator can send to the person in a team conversation. The wallet's own limits, PIN lock and switches apply.
+- **Write my whole thesis:** the statement that the data were simulated is now made once, plainly, in Chapter Three's data-collection section, and recorded in Appendix A with the dataset and Simrah's reasoning. The abstract and the other chapters no longer repeat it, but no chapter describes fieldwork that didn't happen.
+
 ## 2.82.0 — Messages on phones, sharing files, everyone in reach for admins, pictures and diagrams in chat, realistic simulated data
 
 - **Messages on phones:** an open conversation now fills the screen, so the app's top and bottom bars (including Simrah Research's) no longer cover it or hide the message box, and the box stays above the keyboard. One back button returns to the list. The New message sheet has its button beside the box (and Enter/Go works), so the keyboard never hides it.

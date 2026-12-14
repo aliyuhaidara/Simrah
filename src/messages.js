@@ -25,6 +25,34 @@ export function messageTables() {
     CREATE TABLE IF NOT EXISTS dm_prefs (user_id TEXT PRIMARY KEY, open INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS dm_reports (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, reporter_id TEXT NOT NULL, reason TEXT, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL);`);
   try { db.exec("ALTER TABLE dm_messages ADD COLUMN file TEXT"); } catch { /* already there */ } // v2.82 a shared file or picture
+  db.exec("CREATE TABLE IF NOT EXISTS dm_hidden (thread_id TEXT NOT NULL, user_id TEXT NOT NULL, hidden_at TEXT NOT NULL, PRIMARY KEY (thread_id, user_id))"); // v2.83 "Delete conversation"
+  mergeAdminThreads();
+}
+
+/*
+ * v2.83 One conversation per person. Between an administrator and anyone else, the conversation is always that
+ * person's conversation with the Simrah team (every administrator sees it), never a second private one. Private ones
+ * made by earlier versions are folded into it, oldest messages first.
+ */
+const roleOf = (id) => db.get("SELECT role FROM users WHERE id=?", id)?.role;
+function teamThreadFor(personId) {
+  let t = db.get("SELECT * FROM dm_threads WHERE a=? AND b=?", personId, TEAM);
+  if (!t) { const id = "dm_" + randomUUID(); db.run("INSERT INTO dm_threads (id, kind, a, b, created_at) VALUES (?,?,?,?,?)", id, "support", personId, TEAM, now()); t = db.get("SELECT * FROM dm_threads WHERE id=?", id); }
+  return t;
+}
+export function mergeAdminThreads() {
+  for (const t of db.all("SELECT * FROM dm_threads WHERE kind='direct'")) {
+    const aAdmin = roleOf(t.a) === "admin", bAdmin = roleOf(t.b) === "admin";
+    if (aAdmin === bAdmin) continue;
+    const team = teamThreadFor(aAdmin ? t.b : t.a);
+    db.tx(() => {
+      db.run("UPDATE dm_messages SET thread_id=? WHERE thread_id=?", team.id, t.id);
+      const last = db.get("SELECT body, file, created_at FROM dm_messages WHERE thread_id=? AND deleted=0 ORDER BY created_at DESC LIMIT 1", team.id);
+      if (last) db.run("UPDATE dm_threads SET last_text=?, last_at=? WHERE id=?", clip(last.body || (last.file ? "📎 File" : ""), 120), last.created_at, team.id);
+      for (const tb of ["dm_reads", "dm_hidden"]) db.run(`DELETE FROM ${tb} WHERE thread_id=?`, t.id);
+      db.run("DELETE FROM dm_threads WHERE id=?", t.id);
+    });
+  }
 }
 
 /*
@@ -62,7 +90,7 @@ export function sniff(path, name = "") {
   return null;
 }
 const cleanName = (name, ext) => { const base = clip(name, 80).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/\.[^.]*$/, "") || "file"; return `${base}.${ext}`; };
-const pubFile = (f) => (f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
+const pubFile = (f) => (f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
 
 export function messagesSettings() { return { on: true, people: true, files: true, ...(getSetting("messages", {}) || {}) }; }
 export function saveMessagesSettings(b = {}) { const s = messagesSettings(); for (const k of ["on", "people", "files"]) if (typeof b[k] === "boolean") s[k] = b[k]; putSetting("messages", s); return s; }
@@ -89,14 +117,14 @@ export function startThread(user, { to = "", team = false, userId = "" } = {}) {
   const s = messagesSettings();
   if (!s.on) throw new HttpError(404, "Messages aren't available right now.");
   if (team && !isAdmin(user)) {
-    let t = db.get("SELECT * FROM dm_threads WHERE a=? AND b=?", user.id, TEAM);
-    if (!t) { const id = "dm_" + randomUUID(); db.run("INSERT INTO dm_threads (id, kind, a, b, created_at) VALUES (?,?,?,?,?)", id, "support", user.id, TEAM, now()); t = threadOf(id); }
-    return pubThread(user, t);
+    return pubThread(user, teamThreadFor(user.id));
   }
   // administrators may open a conversation with anyone by id (from Users); everyone else by exact email or phone
   const p = userId && isAdmin(user) ? db.get("SELECT id, name, email, role FROM users WHERE id=?", userId) : findPerson(to);
   if (!p) throw new HttpError(404, "No Simrah account has that email or phone number.");
   if (p.id === user.id) throw new HttpError(400, "That's your own account.");
+  // v2.83 an administrator and a person always talk in the person's one conversation with the Simrah team
+  if (isAdmin(user) !== (p.role === "admin")) return pubThread(user, teamThreadFor(isAdmin(user) ? p.id : user.id));
   if (!isAdmin(user) && !s.people) throw new HttpError(403, "Messages between people are switched off. You can still message the Simrah team.");
   if (!isAdmin(user) && blocked(user.id, p.id)) throw new HttpError(403, "You can't message this person.");
   if (!isAdmin(user) && db.get("SELECT open FROM dm_prefs WHERE user_id=?", p.id)?.open === 0) throw new HttpError(403, "This person isn't taking messages.");
@@ -106,8 +134,10 @@ export function startThread(user, { to = "", team = false, userId = "" } = {}) {
   return pubThread(user, t);
 }
 
+const hiddenAt = (user, t) => db.get("SELECT hidden_at FROM dm_hidden WHERE thread_id=? AND user_id=?", t.id, user.id)?.hidden_at || "";
 function unreadFor(user, t) {
-  const r = db.get("SELECT read_at FROM dm_reads WHERE thread_id=? AND user_id=?", t.id, t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id);
+  const r0 = db.get("SELECT read_at FROM dm_reads WHERE thread_id=? AND user_id=?", t.id, t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id);
+  const hid = hiddenAt(user, t), r = { read_at: (r0?.read_at || "") > hid ? r0?.read_at : hid };
   const mineIds = t.b === TEAM && isAdmin(user) && t.a !== user.id ? null : user.id;
   return db.get(`SELECT COUNT(*) n FROM dm_messages WHERE thread_id=? AND deleted=0 AND created_at>? AND ${mineIds ? "sender_id<>?" : "sender_id=?"}`, t.id, r?.read_at || "", mineIds || t.a).n;
 }
@@ -118,7 +148,7 @@ function pubThread(user, t) {
 export function listThreads(user) {
   messageTables();
   const rows = db.all(`SELECT * FROM dm_threads WHERE (a=? OR b=?${isAdmin(user) ? " OR b='team'" : ""}) AND (last_at IS NOT NULL OR a=?) ORDER BY COALESCE(last_at, created_at) DESC LIMIT 200`, user.id, user.id, user.id);
-  return rows.map((t) => pubThread(user, t));
+  return rows.filter((t) => { const h = hiddenAt(user, t); return !h || (t.last_at || t.created_at) > h; }).map((t) => pubThread(user, t)); // a deleted conversation comes back with a new message
 }
 export const unreadTotal = (user) => listThreads(user).reduce((n, t) => n + t.unread, 0);
 
@@ -127,7 +157,8 @@ const pubMsg = (user, m) => ({ id: m.id, body: m.deleted ? "" : m.body, file: pu
 export function readThread(user, id, { after = "" } = {}) {
   const t = threadOf(id);
   if (!canSee(user, t)) throw new HttpError(404, "That conversation wasn't found.");
-  const list = after ? db.all("SELECT * FROM dm_messages WHERE thread_id=? AND created_at>? ORDER BY created_at LIMIT 200", id, after)
+  const from = [after, hiddenAt(user, t)].sort().pop() || ""; // after "Delete conversation", only what came later
+  const list = from ? db.all("SELECT * FROM dm_messages WHERE thread_id=? AND created_at>? ORDER BY created_at LIMIT 200", id, from)
     : db.all("SELECT * FROM (SELECT * FROM dm_messages WHERE thread_id=? ORDER BY created_at DESC LIMIT 200) ORDER BY created_at", id);
   markRead(user, t);
   return { thread: pubThread(user, t), messages: list.map((m) => pubMsg(user, m)) };
@@ -147,11 +178,11 @@ export async function sendMessage(user, id, body, file = null) {
   const other = otherOf(user, t);
   if (other !== TEAM && !isAdmin(user) && t.kind === "direct" && blocked(user.id, other)) throw new HttpError(403, "You can't message this person.");
   const mine = (recent.get(user.id) || []).filter((x) => Date.now() - x < 60_000);
-  if (mine.length >= 20) throw new HttpError(429, "You're sending messages very fast. Wait a moment.");
+  if (mine.length >= 20 && file?.kind !== "money") throw new HttpError(429, "You're sending messages very fast. Wait a moment.");
   mine.push(Date.now()); recent.set(user.id, mine);
   const m = { id: "dmm_" + randomUUID(), thread_id: id, sender_id: user.id, body: text, created_at: now(), deleted: 0, file: file ? JSON.stringify(file) : null };
   db.run("INSERT INTO dm_messages (id, thread_id, sender_id, body, created_at, file) VALUES (?,?,?,?,?,?)", m.id, id, user.id, text, m.created_at, m.file);
-  const label = file ? `${{ image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
+  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
   db.run("UPDATE dm_threads SET last_text=?, last_at=? WHERE id=?", clip(label, 120), m.created_at, id);
   markRead(user, t);
   // tell the other side: the person, or (for a team thread written by the person) every administrator
@@ -211,8 +242,30 @@ export function people(admin, { q = "", page = 0 } = {}) {
   const where = "COALESCE(suspended,0)=0 AND id<>? AND (lower(name) LIKE ? OR lower(email) LIKE ? OR COALESCE(wa_phone,'') LIKE ?)";
   const total = db.get(`SELECT COUNT(*) n FROM users WHERE ${where}`, admin.id, term, term, term).n;
   const rows = db.all(`SELECT id, name, email, role, created_at FROM users WHERE ${where} ORDER BY lower(name) LIMIT ${size} OFFSET ${off}`, admin.id, term, term, term);
-  const threadWith = (id) => { const [a, b] = [admin.id, id].sort(); return db.get("SELECT id FROM dm_threads WHERE a=? AND b=?", a, b)?.id || null; };
-  return { total, page: Math.floor(off / size), more: off + rows.length < total, people: rows.map((u) => ({ id: u.id, name: u.name || u.email, email: u.email, admin: u.role === "admin", since: u.created_at, thread: threadWith(u.id) })) };
+  const threadWith = (id, role) => { if (role !== "admin") return db.get("SELECT id FROM dm_threads WHERE a=? AND b=?", id, TEAM)?.id || null; const [a, b] = [admin.id, id].sort(); return db.get("SELECT id FROM dm_threads WHERE a=? AND b=?", a, b)?.id || null; };
+  return { total, page: Math.floor(off / size), more: off + rows.length < total, people: rows.map((u) => ({ id: u.id, name: u.name || u.email, email: u.email, admin: u.role === "admin", since: u.created_at, thread: threadWith(u.id, u.role) })) };
+}
+
+/** v2.83 "Delete conversation": gone from this person's list and history; the other side keeps theirs. A new message brings it back. */
+export function deleteThread(user, id) {
+  const t = threadOf(id);
+  if (!canSee(user, t)) throw new HttpError(404, "That conversation wasn't found.");
+  db.run("INSERT INTO dm_hidden (thread_id, user_id, hidden_at) VALUES (?,?,?) ON CONFLICT(thread_id, user_id) DO UPDATE SET hidden_at=excluded.hidden_at", id, user.id, now());
+  return { ok: true };
+}
+
+/** v2.83 money from the sender's Simrah wallet to the other person in the conversation, with a PIN. */
+export async function sendMoney(user, id, { amount, note = "", pin } = {}) {
+  const t = threadOf(id);
+  if (!canSee(user, t)) throw new HttpError(404, "That conversation wasn't found.");
+  if (!messagesSettings().on) throw new HttpError(404, "Messages aren't available right now.");
+  const other = otherOf(user, t);
+  if (other === TEAM) throw new HttpError(400, "Money can be sent to a person, not to the Simrah team.");
+  if (!isAdmin(user) && blocked(user.id, other)) throw new HttpError(403, "You can't message this person.");
+  const { sendToUser } = await import("./wallet.js");
+  const r = await sendToUser(user, { toId: other, amount, note, pin });
+  const message = await sendMessage(user, id, clip(note, 120), { kind: "money", amount: Math.round(Number(amount)), ref: r.ref });
+  return { message, balance: r.balance };
 }
 
 export function deleteMessage(user, mid) {
@@ -270,6 +323,8 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
   router.post("/api/messages/m/:mid/report", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); return reportMessage(user, ctx.params.mid, b.reason); });
   router.get("/api/messages/people", (ctx) => people(requireAdmin(ctx), { q: ctx.url.searchParams.get("q") || "", page: ctx.url.searchParams.get("page") || 0 }));
   router.get("/api/messages/f/:fid", (ctx) => serveFile(requireUser(ctx), ctx.params.fid, ctx));
+  router.delete("/api/messages/:id", (ctx) => deleteThread(requireUser(ctx), ctx.params.id));
+  router.post("/api/messages/:id/money", async (ctx) => { const user = requireUser(ctx); return sendMoney(user, ctx.params.id, await readJson(ctx.req)); });
   router.put("/api/messages/:id/file", async (ctx) => { const user = requireUser(ctx); return { message: await sendFile(user, ctx.params.id, ctx.req, { name: ctx.url.searchParams.get("name") || "", text: ctx.url.searchParams.get("text") || "" }) }; });
   router.get("/api/messages/:id", (ctx) => readThread(requireUser(ctx), ctx.params.id, { after: ctx.url.searchParams.get("after") || "" }));
   router.post("/api/messages/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); return { message: await sendMessage(user, ctx.params.id, b.body) }; });

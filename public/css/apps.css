@@ -165,3 +165,23 @@
   .msg-list-h h2 { font-size: 0; } .msg-list-h h2::before { content: "Conversations"; font-size: 15px; color: var(--muted, #64748b); }
   .msg-acts button { min-height: 0 !important; min-width: 0 !important; padding: 0 !important; width: 22px !important; height: 22px !important; }
 }
+
+/* v2.83 conversation menu, documents from Simrah Docs, money in a conversation */
+.msg-menu .btn { justify-content: flex-start; gap: 10px; width: 100%; }
+.msg-menu .btn svg { width: 20px; height: 20px; }
+.msg-docs .msg-av svg { width: 20px; height: 20px; }
+.msg-money { flex: none; width: 42px; height: 42px; color: #0f8a5f; }
+.msg-money b { font-size: 1.2rem; line-height: 1; }
+.msg-pay .input { font-size: 1rem; }
+.msg-cash { display: flex; align-items: center; gap: 10px; min-width: 200px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(120deg, rgba(15, 138, 95, .12), rgba(11, 122, 143, .1)); border: 1px solid rgba(15, 138, 95, .25); }
+.msg-cash-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #0f8a5f; color: #fff; font-weight: 800; }
+.msg-cash b { display: block; font-size: 1.1rem; }
+.msg-cash small { color: var(--muted, #5b6b7a); }
+.msg-cash-go { font-weight: 700; font-size: .85rem; color: #0f8a5f; }
+@media (max-width: 760px) { .msg-send .msg-attach, .msg-send .msg-money { width: 38px; } }
+.msg-b.me .msg-cash { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); }
+.msg-b.me .msg-cash small { color: rgba(255, 255, 255, .85); }
+.msg-b.me .msg-cash-ic { background: #fff; color: #0f8a5f; }
+.msg-pay { display: flex; flex-direction: column; gap: 10px; }
+.msg-pay .btn { width: 100%; justify-content: center; }
+.msg-pay small { display: block; text-align: center; }

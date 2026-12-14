@@ -2,6 +2,7 @@
 // (side by side on a wide screen, one at a time on a phone). The open conversation refreshes every few seconds.
 // v2.82 on a phone the open conversation fills the screen (over the app's bars, with the message box above the
 // keyboard); pictures, voice notes, videos and documents can be shared; administrators can message anyone on Simrah.
+// v2.83 one conversation per person; "Delete conversation"; share documents made in Simrah Docs; send money from the wallet.
 import { api } from "../api.js";
 import { state, go } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
@@ -23,7 +24,7 @@ async function shrink(file) {
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.82.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.83.0" }));
   setTitle("Messages", "/me");
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;
@@ -91,26 +92,86 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       catch (e) { ta.value = body; toast(e.message); }
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
-    const menu = other.team ? null : h("button", { class: "icon-btn", type: "button", "aria-label": "More", onclick: async () => {
+    const canBlock = !other.team && !t.person && !admin;
+    const block = async () => {
       const yes = await confirmDialog(t.blocked ? `Unblock ${other.name}?` : `Block ${other.name}?`, t.blocked ? "They will be able to message you again." : "They won't be able to message you, and you won't see new messages from them.", t.blocked ? "Unblock" : "Block");
       if (!yes) return; try { await api.post("/api/messages/block", { userId: other.id, blocked: !t.blocked }); await openConv(t.id); } catch (e) { toast(e.message); }
-    } }, icon("more"));
+    };
+    const remove = async () => {
+      if (!(await confirmDialog("Delete this conversation?", "It is removed from your Messages. The other side keeps their copy. If a new message comes, the conversation comes back with only the new messages.", "Delete"))) return;
+      try { await api.del(`/api/messages/${t.id}`); toast("Conversation deleted"); open = null; conv = null; await loadList(); go("/messages"); } catch (e) { toast(e.message); }
+    };
+    const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "More", onclick: () => sheet("Conversation", (close) => h("div", { class: "stack msg-menu" },
+      canBlock ? h("button", { class: "btn ghost", type: "button", onclick: () => { close(); block(); } }, icon(t.blocked ? "check" : "block"), t.blocked ? `Unblock ${other.name}` : `Block ${other.name}`) : null,
+      h("button", { class: "btn ghost danger", type: "button", onclick: () => { close(); remove(); } }, icon("trash"), "Delete conversation"))) }, icon("more"));
     const head = h("header", { class: "msg-head" }, h("a", { href: "/messages", "data-link": "", class: "icon-btn msg-back", "aria-label": "All conversations" }, icon("back")), avatar(other),
       h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simrah")), menu);
     const picker = h("input", { type: "file", hidden: true, accept: "image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" });
-    picker.addEventListener("change", async () => {
-      const f0 = picker.files?.[0]; picker.value = ""; if (!f0) return;
-      const f = await shrink(f0);
+    const placeIn = (m) => { conv.messages.push(m); box.append(bubble(m)); box.scrollTop = box.scrollHeight; };
+    const upload = async (f, name = f.name) => {
       if (f.size > (list?.maxMb || 15) * 1048576) return toast(`Files can be up to ${list?.maxMb || 15} MB. This one is ${kb(f.size)}.`);
       const caption = ta.value.trim(); ta.value = "";
-      const ph = h("div", { class: "msg-b me sending" }, h("p", null, `Sending ${f.name} (${kb(f.size)})…`)); box.append(ph); box.scrollTop = box.scrollHeight;
+      const ph = h("div", { class: "msg-b me sending" }, h("p", null, `Sending ${name} (${kb(f.size)})…`)); box.append(ph); box.scrollTop = box.scrollHeight;
       try {
-        const r = await api.put(`/api/messages/${t.id}/file?name=${encodeURIComponent(f.name)}${caption ? `&text=${encodeURIComponent(caption)}` : ""}`, f, { quiet: true, headers: { "content-type": f.type || "application/octet-stream" } });
-        conv.messages.push(r.message); ph.replaceWith(bubble(r.message)); box.scrollTop = box.scrollHeight;
+        const r = await api.put(`/api/messages/${t.id}/file?name=${encodeURIComponent(name)}${caption ? `&text=${encodeURIComponent(caption)}` : ""}`, f, { quiet: true, headers: { "content-type": f.type || "application/octet-stream" } });
+        ph.remove(); placeIn(r.message);
       } catch (e) { ph.remove(); ta.value = caption; toast(e.message); }
+    };
+    picker.addEventListener("change", async () => {
+      const f0 = picker.files?.[0]; picker.value = ""; if (!f0) return;
+      upload(await shrink(f0));
     });
-    const attach = list?.files === false ? null : h("button", { class: "icon-btn msg-attach", type: "button", "aria-label": "Share a photo or file", title: "Photo, voice note, video or document", disabled: t.blocked || null, onclick: () => picker.click() }, icon("attach"));
-    const out = h("section", { class: "msg-conv" }, head, box, h("form", { class: "msg-send", onsubmit: (e) => { e.preventDefault(); send(); } }, picker, attach, ta, h("button", { class: "btn", type: "submit", "aria-label": "Send", disabled: t.blocked || null }, icon("send"))));
+    // v2.83 documents made in Simrah Docs (scans and PDFs, Word, Excel and slides) are kept on this device: they are
+    // turned into a real file here and sent like any other.
+    const fromDocs = () => sheet("Share from Simrah Docs", (close) => {
+      const ul = h("ul", { class: "msg-people msg-docs" }, h("li", { class: "muted" }, "Looking for your documents…"));
+      (async () => {
+        const [{ docStore }, office] = await Promise.all([import("../docs/store.js"), import("../docs/office.js")]);
+        const S = docStore(state.user?.id || "guest");
+        const scans = (await S.list().catch(() => [])).filter((d) => d.pages?.length);
+        const files = await office.listOffice().catch(() => []);
+        const KIND = { write: ["Word document", "docx"], sheet: ["Excel workbook", "xlsx"], slides: ["Slides", "pptx"] };
+        const row = (title, sub, ic, make) => h("li", null, h("button", { type: "button", class: "msg-row", onclick: async () => {
+          close(); toast("Preparing the file…");
+          try { const { blob, name } = await make(); upload(blob, name); } catch (e) { toast(`That document couldn't be prepared (${e.message}).`); }
+        } }, h("span", { class: "msg-av" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title || "Untitled"), h("small", null, sub))));
+        const items = [
+          ...files.map((f) => ({ at: f.updated, el: row(f.title, `${(KIND[f.kind] || KIND.write)[0]} · ${when(new Date(f.updated).toISOString())}`, "file", async () => {
+            const full = await office.loadOffice(f.id); if (!full) throw new Error("not found on this device");
+            const r = await office.officeBlob(full); return { blob: new Blob([r.blob], { type: { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }[r.name.split(".").pop()] || "application/octet-stream" }), name: r.name };
+          }) })),
+          ...scans.map((d) => ({ at: d.updated, el: row(d.title, `PDF · ${d.pages.length} page${d.pages.length === 1 ? "" : "s"} · ${when(new Date(d.updated || Date.now()).toISOString())}`, "scan", async () => {
+            const { toPdf, safeName } = await import("../docs/engine.js");
+            const bytes = await toPdf(S, d, { quality: "standard" });
+            return { blob: new Blob([bytes], { type: "application/pdf" }), name: `${safeName(d.title)}.pdf` };
+          }) })),
+        ].sort((a, b) => (b.at || 0) - (a.at || 0));
+        ul.replaceChildren(...(items.length ? items.map((x) => x.el) : [h("li", { class: "muted" }, "No documents yet. Make one in Simrah Docs, Write, Sheets or Slides and it will show here.")]));
+      })();
+      return h("div", { class: "stack" }, ul);
+    });
+    const attach = list?.files === false ? null : h("button", { class: "icon-btn msg-attach", type: "button", "aria-label": "Share a photo, file or document", title: "Photo, voice note, video or document", disabled: t.blocked || null, onclick: () => sheet("Share", (close) => h("div", { class: "stack msg-menu" },
+      h("button", { class: "btn ghost", type: "button", onclick: () => { close(); picker.click(); } }, icon("attach"), "Photo, voice note, video or file"),
+      h("button", { class: "btn ghost", type: "button", onclick: () => { close(); fromDocs(); } }, icon("file"), "A document from Simrah Docs"))) }, icon("attach"));
+    // v2.83 money from the Simrah wallet to the person in this conversation (never to "the Simrah team")
+    const payTo = other.team ? null : t.person ? t.person : other;
+    const sendMoney = () => sheet(`Send money to ${payTo.name}`, (close) => {
+      const amt = h("input", { class: "input", type: "number", inputmode: "numeric", min: 50, step: 50, placeholder: "Amount in ₦", "aria-label": "Amount in naira" });
+      const note = h("input", { class: "input", maxlength: 120, placeholder: "What it's for (optional)", "aria-label": "Note" });
+      const pin = h("input", { class: "input", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 6, placeholder: "Wallet PIN", "aria-label": "Wallet PIN" });
+      const btn = h("button", { class: "btn", type: "button", onclick: async () => {
+        const amount = Math.round(Number(amt.value));
+        if (!(amount > 0)) return toast("Type how much to send.");
+        if (!/^\d{4,6}$/.test(pin.value)) return toast("Type your 4 to 6 digit wallet PIN.");
+        btn.disabled = true;
+        try { const r = await api.post(`/api/messages/${t.id}/money`, { amount, note: note.value.trim(), pin: pin.value }); close(); placeIn(r.message); toast(`₦${amount.toLocaleString("en-NG")} sent. Your balance: ₦${Number(r.balance).toLocaleString("en-NG")}`); }
+        catch (e) { btn.disabled = false; pin.value = ""; toast(e.message); }
+      } }, icon("send"), "Send");
+      setTimeout(() => amt.focus(), 50);
+      return h("div", { class: "stack msg-pay" }, amt, note, pin, btn, h("small", { class: "muted" }, "From your Simrah wallet. ", h("a", { href: "/wallet", "data-link": "", onclick: () => close() }, "Open Wallet"), " to top up or set your PIN."));
+    });
+    const money = payTo && !t.blocked ? h("button", { class: "icon-btn msg-money", type: "button", "aria-label": `Send money to ${payTo.name}`, title: "Send money from your wallet", onclick: sendMoney }, h("b", null, "₦")) : null;
+    const out = h("section", { class: "msg-conv" }, head, box, h("form", { class: "msg-send", onsubmit: (e) => { e.preventDefault(); send(); } }, picker, attach, money, ta, h("button", { class: "btn", type: "submit", "aria-label": "Send", disabled: t.blocked || null }, icon("send"))));
     requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
     // on a phone the conversation fills the screen and follows the keyboard, so the message box always stays in view
     unfit();
@@ -123,7 +184,8 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     }
     return out;
   }
-  function fileEl(f) {
+  function fileEl(f, m) {
+    if (f.kind === "money") return h("div", { class: "msg-cash" }, h("span", { class: "msg-cash-ic" }, "₦"), h("span", { class: "grow" }, h("b", null, `₦${Number(f.amount).toLocaleString("en-NG")}`), h("small", null, m?.mine ? "Sent from your wallet" : "Received in your wallet")), m?.mine ? null : h("a", { href: "/wallet", "data-link": "", class: "msg-cash-go" }, "Wallet"));
     if (f.kind === "image") return h("a", { class: "msg-img", href: f.url, target: "_blank", rel: "noopener" }, h("img", { src: f.url, alt: f.name, loading: "lazy", onload: (e) => { const b = e.target.closest(".msg-box"); if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; } }));
     if (f.kind === "audio") return h("audio", { class: "msg-media", controls: true, preload: "metadata", src: f.url });
     if (f.kind === "video") return h("video", { class: "msg-media", controls: true, preload: "metadata", playsinline: true, src: f.url });
@@ -134,7 +196,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       m.mine || admin ? h("button", { type: "button", title: "Delete", "aria-label": "Delete", onclick: async (e) => { if (!(await confirmDialog("Delete this message?", "It is removed for everyone.", "Delete"))) return; try { await api.del(`/api/messages/m/${m.id}`); m.deleted = true; e.target.closest(".msg-b").replaceWith(bubble(m)); } catch (err) { toast(err.message); } } }, icon("trash")) : null,
       !m.mine ? h("button", { type: "button", title: "Report", "aria-label": "Report", onclick: async () => { const reason = prompt("What's wrong with this message? (optional)"); if (reason === null) return; try { await api.post(`/api/messages/m/${m.id}/report`, { reason }); toast("Reported to the Simrah team. Thank you."); } catch (err) { toast(err.message); } } }, icon("flag")) : null);
     return h("div", { class: `msg-b ${m.mine ? "me" : "them"}${m.deleted ? " gone" : ""}` }, !m.mine && m.team ? h("small", { class: "msg-from" }, "Simrah team") : null,
-      m.file ? fileEl(m.file) : null, m.deleted || m.body || !m.file ? h("p", null, m.deleted ? "Message deleted" : m.body) : null, h("small", { class: "msg-at" }, when(m.at)), acts);
+      m.file ? fileEl(m.file, m) : null, m.deleted || m.body || !m.file ? h("p", null, m.deleted ? "Message deleted" : m.body) : null, h("small", { class: "msg-at" }, when(m.at)), acts);
   }
 
   const draw = () => main.replaceChildren(h("div", { class: `msg-wrap${open ? " has-open" : ""}` }, listEl(), convEl()));
