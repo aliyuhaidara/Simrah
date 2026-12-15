@@ -36,7 +36,7 @@ export function iceServers() {
   return out;
 }
 
-function ringOf(c) { return { id: c.id, thread: c.thread, media: c.media, from: { id: c.from, name: c.fromName }, offer: c.offer, team: c.team }; }
+function ringOf(c) { return { id: c.id, thread: c.thread, media: c.media, from: { id: c.from, name: c.fromName, avatar: c.fromAvatar || null }, offer: c.offer, team: c.team }; }
 
 /** Ends a call once: tells both sides and writes it into the conversation (by the caller, so it reads from them). */
 async function finish(c, outcome, by = null, secs = 0) {
@@ -94,7 +94,7 @@ export function registerCalls(router, { requireUser }) {
     if (busy(user.id)) throw new HttpError(409, "You're already in a call.");
     if (to.length === 1 && busy(to[0])) throw new HttpError(409, `${nameOf(to[0])} is on another call. Try again soon.`);
     const media = b.media === "video" ? "video" : "audio";
-    const c = { id: "call_" + randomUUID(), thread: t.id, media, from: user.id, fromName: t.b === TEAM && user.id !== t.a ? "Simrah team" : user.name || "Someone", team: t.b === TEAM, to: to.filter((u) => !busy(u)), declined: new Set(), state: "ringing", offer, callerIce: [], created: Date.now() };
+    const c = { id: "call_" + randomUUID(), thread: t.id, media, from: user.id, fromName: t.b === TEAM && user.id !== t.a ? "Simrah team" : user.name || "Someone", fromAvatar: callHooks.avatarOf(user.id), team: t.b === TEAM, to: to.filter((u) => !busy(u)), declined: new Set(), state: "ringing", offer, callerIce: [], created: Date.now() };
     if (!c.to.length) throw new HttpError(409, "Everyone on the Simrah team is on another call. Try again soon.");
     calls.set(c.id, c);
     for (const uid of c.to) send(uid, "ring", ringOf(c));

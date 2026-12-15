@@ -22,6 +22,25 @@ export const STICKERS = [
   { id: "fire", text: "On fire!", emoji: "🔥", deco: ["💯", "⚡"] },
   { id: "sorry", text: "Sorry", emoji: "🥺", deco: ["💙", "🌧️"] },
   { id: "done", text: "Done!", emoji: "✅", deco: ["🎯", "✨"] },
+  // v2.87 more reactions; her face makes the expression (tools/v2/make-stickers.mjs)
+  { id: "yes", text: "Yes!", emoji: "🙌", deco: ["✨", "⭐"] },
+  { id: "no", text: "No no no", emoji: "🙅", deco: ["❌", "💦"] },
+  { id: "cool", text: "Cool", emoji: "😎", deco: ["✨", "🆒"] },
+  { id: "cry", text: "So sad", emoji: "😭", deco: ["💧", "💔"] },
+  { id: "angry", text: "Hmph!", emoji: "😠", deco: ["💢", "🔥"] },
+  { id: "shy", text: "Shy", emoji: "😳", deco: ["🙈", "💕"] },
+  { id: "sleepy", text: "So sleepy", emoji: "😴", deco: ["💤", "🌙"] },
+  { id: "idea", text: "Idea!", emoji: "💡", deco: ["✨", "🧠"] },
+  { id: "bye", text: "Bye!", emoji: "👋", deco: ["💙", "✨"] },
+  { id: "welcome", text: "Welcome!", emoji: "🤗", deco: ["🎈", "✨"] },
+  { id: "wink", text: "Wink", emoji: "😉", deco: ["✨", "💫"] },
+  { id: "proud", text: "So proud", emoji: "🥹", deco: ["🌟", "💙"] },
+  { id: "hungry", text: "Hungry", emoji: "🤤", deco: ["🍲", "🍛"] },
+  { id: "sick", text: "Not well", emoji: "🤒", deco: ["💊", "🌡️"] },
+  { id: "mindblown", text: "Mind blown", emoji: "🤯", deco: ["💥", "✨"] },
+  { id: "kiss", text: "Muah!", emoji: "😘", deco: ["💋", "💕"] },
+  { id: "cheers", text: "Cheers!", emoji: "🥳", deco: ["🎉", "🥂"] },
+  { id: "serious", text: "Focus", emoji: "🧐", deco: ["🎯", "📖"] },
 ];
 export const STICKER_IDS = new Set(STICKERS.map((s) => s.id));
-export const stickerUrl = (id) => `/brand/stickers/${id}.webp?v=1`;
+export const stickerUrl = (id) => `/brand/stickers/${id}.webp?v=2`;

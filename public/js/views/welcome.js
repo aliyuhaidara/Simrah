@@ -7,6 +7,7 @@ import {makeLogo} from '../business/palette.js';
 import { PRO_KEYS, PRO_TRACKS, TRACK_IDS, trackKeys, trackOf } from "../proTracks.js";
 import { PATH_PROFILE_VERSION, pathwayForProfile } from "../proPathways.js";
 import { phoneInput } from "../phoneInput.js";
+import { needsApproval, requestMove, moveNotice } from "../profileMove.js";
 
 /** Free-text "tags" input: Enter or comma adds a chip; click a chip to remove it. Suggestions are one-tap. */
 function tags(initial = [], suggestions = [], placeholder = "Type and press Enter") {
@@ -68,10 +69,12 @@ export async function welcome({ main, setTitle, query }) {
   // v1.44.2 "Working and studying" is now a working professional whose aim is postgraduate study.
   let role = organizationProgram ? (["university", "tertiary"].includes(p.role) ? "higher" : p.role === "professional" ? "professional" : "secondary") : ["student", "university", "tertiary"].includes(p.role) ? "higher" : p.role === "both" ? "professional" : p.role || "";
   const roleBox = h("div", { class: "role-grid five four" });
+  const moveBox = h("div"); moveNotice().then((n) => { if (n) moveBox.replaceChildren(n); }); // v2.87
   const drawRole = () => roleBox.replaceChildren(TYPES.map(([v, ic, t, d]) => {
     const b = h("button", { type: "button", class: "role-card" + (role === v ? " on" : ""), "aria-pressed": String(role === v) }, h("span", { class: "rc-ico" }, icon(ic)), h("span", { class: "rc-text" }, h("b", null, t), h("span", null, d)));
     b.addEventListener("click", async () => {
-      if (v === "researcher") { try { await api.patch("/api/me", { profile: { role: "researcher", onboarded: true } }); await refreshUser(); go("/research/setup", { replace: true }); } catch (e) { toast(e.message); } return; }
+      if (v === "researcher" && !needsApproval(state.user, v)) { try { await api.patch("/api/me", { profile: { role: "researcher", onboarded: true } }); await refreshUser(); go("/research/setup", { replace: true }); } catch (e) { toast(e.message); } return; }
+      if (needsApproval(state.user, v)) { requestMove(v); return; } // v2.87 needs an administrator's approval
       role = v; drawRole();
     });
     return b;
@@ -288,7 +291,7 @@ export async function welcome({ main, setTitle, query }) {
   const phone = phoneInput(p.phone || "");
   const steps = [
     { id: "role", skip: () => !!organizationProgram, title: editing ? "About you" : first.toLowerCase() === state.config.assistantName.toLowerCase() ? `Hi ${first}, I'm ${state.config.assistantName} too!` : `Hi ${first}, I'm ${state.config.assistantName}`,
-      lead: "I'll be your study companion. First, which describes you best?", body: () => [roleBox], ok: () => !!role || "Choose one to continue." },
+      lead: "I'll be your study companion. First, which describes you best?", body: () => [moveBox, roleBox], ok: () => !!role || "Choose one to continue." },
     { id: "where",
       title: () => organizationIjmb ? "Your IJMB profile" : organizationProgram ? `Your ${organizationProgram.name} profile` : ({ secondary: "Your school", higher: "Where you study", professional: "Your work", "self-employed": "Your business" })[role],
       lead: () => ({ secondary: "Tell me your class and the exams you're preparing for. I'll line up your subjects from the Nigerian curriculum.", professional: "Tell me where you work and what you've studied, so I can teach with your job in mind and suggest the certifications that fit.", "self-employed": "Tell me about your business so this workspace can be tailored to your operations and growth goals." })[role] || "Tell me about your course so I can explain things in a way that fits you.",

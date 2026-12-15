@@ -116,6 +116,8 @@ export function callLabel(f) {
   const s = Math.max(0, Math.round(Number(f.secs) || 0));
   return `${ic} ${what[0].toUpperCase() + what.slice(1)} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+/** v2.87 A person's profile picture, when they have one (the team uses Simrah's portrait). Served by /api/messages/avatar/:id. */
+const avatarOf = (id) => { if (!id || id === TEAM) return null; const r = db.get("SELECT avatar_at FROM users WHERE id=? AND avatar IS NOT NULL", id); return r?.avatar_at ? `/api/messages/avatar/${id}?v=${encodeURIComponent(r.avatar_at)}` : null; };
 const nameOf = (id) => (id === TEAM ? "Simrah team" : db.get("SELECT name FROM users WHERE id=?", id)?.name || "Simrah user");
 const threadOf = (id) => { messageTables(); return db.get("SELECT * FROM dm_threads WHERE id=?", id); };
 /** Who may read and write in a thread: its two people; for a team thread, the person and every administrator. */
@@ -163,7 +165,7 @@ function unreadFor(user, t) {
 }
 function pubThread(user, t) {
   const other = otherOf(user, t);
-  return { id: t.id, kind: t.kind, other: { id: other, name: nameOf(other), team: other === TEAM }, person: t.b === TEAM && isAdmin(user) && t.a !== user.id ? { id: t.a, name: nameOf(t.a) } : null, last: t.last_text || "", at: t.last_at || t.created_at, unread: unreadFor(user, t), blocked: other !== TEAM && !!db.get("SELECT 1 FROM dm_blocks WHERE user_id=? AND blocked_id=?", user.id, other) };
+  return { id: t.id, kind: t.kind, other: { id: other, name: nameOf(other), team: other === TEAM, avatar: avatarOf(other) }, person: t.b === TEAM && isAdmin(user) && t.a !== user.id ? { id: t.a, name: nameOf(t.a), avatar: avatarOf(t.a) } : null, last: t.last_text || "", at: t.last_at || t.created_at, unread: unreadFor(user, t), blocked: other !== TEAM && !!db.get("SELECT 1 FROM dm_blocks WHERE user_id=? AND blocked_id=?", user.id, other) };
 }
 export function listThreads(user) {
   messageTables();
@@ -180,8 +182,15 @@ export function readThread(user, id, { after = "" } = {}) {
   const from = [after, hiddenAt(user, t)].sort().pop() || ""; // after "Delete conversation", only what came later
   const list = from ? db.all("SELECT * FROM dm_messages WHERE thread_id=? AND created_at>? ORDER BY created_at LIMIT 200", id, from)
     : db.all("SELECT * FROM (SELECT * FROM dm_messages WHERE thread_id=? ORDER BY created_at DESC LIMIT 200) ORDER BY created_at", id);
+  const peerRead = peerReadAt(user, t); // read before marking, so opening a conversation doesn't tick your own messages
   markRead(user, t);
-  return { thread: pubThread(user, t), messages: list.map((m) => pubMsg(user, m)) };
+  return { thread: pubThread(user, t), messages: list.map((m) => ({ ...pubMsg(user, m), read: m.sender_id === user.id && !!peerRead && peerRead >= m.created_at })), peerRead };
+}
+/** v2.87 When the other side last opened this conversation (a read receipt: ✓✓ on your messages up to that time). */
+function peerReadAt(user, t) {
+  const mine = t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id;
+  const peer = mine === TEAM ? t.a : t.b === TEAM ? TEAM : t.a === user.id ? t.b : t.a;
+  return db.get("SELECT read_at FROM dm_reads WHERE thread_id=? AND user_id=?", t.id, peer)?.read_at || "";
 }
 function markRead(user, t) {
   const who = t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id;
@@ -281,7 +290,7 @@ export function people(admin, { q = "", page = 0 } = {}) {
   const total = db.get(`SELECT COUNT(*) n FROM users WHERE ${where}`, admin.id, term, term, term).n;
   const rows = db.all(`SELECT id, name, email, role, created_at FROM users WHERE ${where} ORDER BY lower(name) LIMIT ${size} OFFSET ${off}`, admin.id, term, term, term);
   const threadWith = (id, role) => { if (role !== "admin") return db.get("SELECT id FROM dm_threads WHERE a=? AND b=?", id, TEAM)?.id || null; const [a, b] = [admin.id, id].sort(); return db.get("SELECT id FROM dm_threads WHERE a=? AND b=?", a, b)?.id || null; };
-  return { total, page: Math.floor(off / size), more: off + rows.length < total, people: rows.map((u) => ({ id: u.id, name: u.name || u.email, email: u.email, admin: u.role === "admin", since: u.created_at, thread: threadWith(u.id, u.role) })) };
+  return { total, page: Math.floor(off / size), more: off + rows.length < total, people: rows.map((u) => ({ id: u.id, name: u.name || u.email, email: u.email, admin: u.role === "admin", avatar: avatarOf(u.id), since: u.created_at, thread: threadWith(u.id, u.role) })) };
 }
 
 /** v2.83 "Delete conversation": gone from this person's list and history; the other side keeps theirs. A new message brings it back. */
@@ -364,6 +373,17 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
   router.delete("/api/messages/:id", (ctx) => deleteThread(requireUser(ctx), ctx.params.id));
   router.post("/api/messages/:id/money", async (ctx) => { const user = requireUser(ctx); return sendMoney(user, ctx.params.id, await readJson(ctx.req)); });
   router.put("/api/messages/:id/file", async (ctx) => { const user = requireUser(ctx); return { message: await sendFile(user, ctx.params.id, ctx.req, { name: ctx.url.searchParams.get("name") || "", text: ctx.url.searchParams.get("text") || "" }) }; });
+  // v2.87 a profile picture is shown only to people who share a conversation with its owner (and to administrators)
+  router.get("/api/messages/avatar/:uid", (ctx) => {
+    const user = requireUser(ctx); messageTables();
+    const id = ctx.params.uid;
+    const ok = id === user.id || isAdmin(user) || db.get("SELECT role FROM users WHERE id=?", id)?.role === "admin" || db.get("SELECT 1 FROM dm_threads WHERE (a=? AND b=?) OR (a=? AND b=?)", user.id, id, id, user.id);
+    const row = ok ? db.get("SELECT avatar FROM users WHERE id=?", id) : null;
+    if (!row?.avatar) throw new HttpError(404, "No picture.");
+    const buf = Buffer.from(row.avatar, "base64");
+    ctx.res.writeHead(200, { ...securityHeaders(ctx.req), "Content-Type": "image/jpeg", "Content-Length": buf.length, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
+    ctx.res.end(buf);
+  });
   router.get("/api/messages/:id", (ctx) => readThread(requireUser(ctx), ctx.params.id, { after: ctx.url.searchParams.get("after") || "" }));
   router.post("/api/messages/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); // v2.84 a Simrah sticker instead of (or with) words
     if (b.sticker !== undefined) { if (!STICKER_IDS.has(String(b.sticker))) throw new HttpError(400, "That sticker isn't available."); return { message: await sendMessage(user, ctx.params.id, b.body, { kind: "sticker", id: String(b.sticker) }) }; }
@@ -374,4 +394,4 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
 }
 
 // v2.86 what src/calls.js needs to know about conversations
-export const callHooks = { TEAM, threadOf, canSee, otherOf, blocked, nameOf, isAdmin, sendMessage };
+export const callHooks = { avatarOf, TEAM, threadOf, canSee, otherOf, blocked, nameOf, isAdmin, sendMessage };

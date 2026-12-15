@@ -16,19 +16,31 @@ const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(
 const phone = () => matchMedia("(max-width: 760px)").matches;
 /** A big photo is made smaller on the phone first (long side 1600px, JPEG), so it sends quickly on mobile data. */
 async function shrink(file) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024) return file;
+  // v2.87 phone formats a browser can show but the server doesn't store (HEIC/HEIF, AVIF, BMP, or an unnamed type) become JPEG.
+  const odd = /^image\/(heic|heif|avif|bmp|x-ms-bmp|tiff)$/.test(file.type) || (!file.type && /\.(heic|heif|avif|bmp|tiff?)$/i.test(file.name));
+  if (!odd && (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024)) return file;
   try {
     const bmp = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
-    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch { return file; }
+    return blob && (odd || blob.size < file.size) ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { if (odd) throw new Error("This photo format can't be read on this browser. Take the picture as JPEG, or send it as a screenshot."); return file; }
+}
+/** v2.87 A photo opens inside Simrah (not in a bare browser tab you can't leave): tap anywhere, press Esc or the X to close. */
+function lightbox(f) {
+  document.querySelector(".msg-lb")?.remove();
+  const close = () => { lb.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); };
+  const lb = h("div", { class: "msg-lb", role: "dialog", "aria-label": f.name, onclick: (e) => { if (e.target === lb || e.target.tagName === "IMG") close(); } },
+    h("div", { class: "msg-lb-bar" }, h("b", { class: "grow" }, f.name), h("a", { class: "icon-btn", href: f.url, download: f.name, "aria-label": "Download" }, icon("download")), h("button", { class: "icon-btn", type: "button", "aria-label": "Close", onclick: close }, icon("x"))),
+    h("img", { src: f.url, alt: f.name }));
+  document.addEventListener("keydown", key); document.body.append(lb);
 }
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.87.0" }));
   setTitle("Messages", "/me");
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;
@@ -38,7 +50,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   onCleanup?.(stop);
 
   const loadList = async () => { try { list = await api.get("/api/messages"); } catch (e) { main.replaceChildren(h("div", { class: "card" }, h("p", null, e.message))); return false; } return true; };
-  const avatar = (o) => h("span", { class: `msg-av${o.team ? " team" : ""}` }, o.team ? h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "" }) : initials(o.name));
+  const avatar = (o) => h("span", { class: `msg-av${o.team ? " team" : ""}${o.avatar ? " has-pic" : ""}` }, o.team ? h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "" }) : o.avatar ? h("img", { src: o.avatar, alt: "", loading: "lazy", onerror: (e) => { const sp = e.target.parentElement; sp.classList.remove("has-pic"); sp.textContent = initials(o.name); } }) : initials(o.name));
 
   const startWith = async (body, close) => { try { const t = await api.post("/api/messages/start", body); close(); go(`/messages/${t.id}`); } catch (e) { toast(e.message); } };
   const newChat = () => sheet("New message", (close) => {
@@ -55,7 +67,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     const more = h("button", { class: "btn soft small", type: "button", hidden: true }, "Show more");
     let page = 0, tmr = null;
     const row = (p) => h("li", null, h("button", { type: "button", class: "msg-row", onclick: () => (p.thread ? (close(), go(`/messages/${p.thread}`)) : startWith({ userId: p.id }, close)) },
-      h("span", { class: "msg-av" }, initials(p.name)), h("span", { class: "grow" }, h("b", null, p.name, p.admin ? h("small", { class: "msg-tag" }, "admin") : null), h("small", null, p.email)), icon(p.thread ? "chat" : "send")));
+      avatar(p), h("span", { class: "grow" }, h("b", null, p.name, p.admin ? h("small", { class: "msg-tag" }, "admin") : null), h("small", null, p.email)), icon(p.thread ? "chat" : "send")));
     const load = async (reset) => {
       if (reset) page = 0;
       try {
@@ -89,13 +101,16 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     return h("aside", { class: "msg-list" },
       h("div", { class: "msg-list-h" }, h("h2", null, "Messages"), h("button", { class: "btn small", type: "button", onclick: newChat }, icon("plus"), "New")),
       pushAsk(),
-      threads.length ? h("ul", null, threads.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.id === open ? " on" : ""}${t.unread ? " unread" : ""}` }, avatar(t.other),
+      threads.length ? h("ul", null, threads.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.id === open ? " on" : ""}${t.unread ? " unread" : ""}` }, avatar(t.person ? { ...t.person } : t.other),
         h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name} → Simrah team` : t.other.name), h("small", null, t.last || "No messages yet")),
         h("span", { class: "msg-meta" }, h("small", null, t.at ? when(t.at) : ""), t.unread ? h("i", { class: "msg-badge" }, String(t.unread)) : null)))))
         : h("div", { class: "msg-empty" }, h("p", { class: "muted" }, "No conversations yet."), h("button", { class: "btn soft", type: "button", onclick: async () => { try { const t = await api.post("/api/messages/start", { team: true }); go(`/messages/${t.id}`); } catch (e) { toast(e.message); } } }, "Message the Simrah team")),
       h("label", { class: "switch-row msg-pref" }, h("span", null, h("b", null, "Let people message me"), h("small", null, "The Simrah team can always reach you.")), h("input", { type: "checkbox", checked: list?.prefs?.open !== false || null, onchange: async (e) => { try { list.prefs = await api.put("/api/messages/prefs", { open: e.target.checked }); toast("Saved"); } catch (err) { toast(err.message); } } })));
   }
 
+  // v2.87 Back returns to the page before (the list, or wherever the conversation was opened from) instead of adding
+  // another "Messages" page to the history; with nothing before it (opened from a notification) it shows the list.
+  const backOut = () => { if (history.length > 1) history.back(); else go("/messages", { replace: true }); };
   function convEl() {
     if (!open) return h("section", { class: "msg-conv msg-none" }, h("p", { class: "muted" }, "Choose a conversation, or start a new one."));
     if (!conv) return h("section", { class: "msg-conv" }, h("p", { class: "muted" }, "Loading…"));
@@ -117,16 +132,16 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     };
     const remove = async () => {
       if (!(await confirmDialog("Delete this conversation?", "It is removed from your Messages. The other side keeps their copy. If a new message comes, the conversation comes back with only the new messages.", "Delete"))) return;
-      try { await api.del(`/api/messages/${t.id}`); toast("Conversation deleted"); open = null; conv = null; await loadList(); go("/messages"); } catch (e) { toast(e.message); }
+      try { await api.del(`/api/messages/${t.id}`); toast("Conversation deleted"); open = null; conv = null; await loadList(); go("/messages", { replace: true }); } catch (e) { toast(e.message); }
     };
     const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "More", onclick: () => sheet("Conversation", (close) => h("div", { class: "stack msg-menu" },
       canBlock ? h("button", { class: "btn ghost", type: "button", onclick: () => { close(); block(); } }, icon(t.blocked ? "check" : "block"), t.blocked ? `Unblock ${other.name}` : `Block ${other.name}`) : null,
       h("button", { class: "btn ghost danger", type: "button", onclick: () => { close(); remove(); } }, icon("trash"), "Delete conversation"))) }, icon("more"));
-    const head = h("header", { class: "msg-head" }, h("a", { href: "/messages", "data-link": "", class: "icon-btn msg-back", "aria-label": "All conversations" }, icon("back")), avatar(other),
+    const head = h("header", { class: "msg-head" }, h("a", { href: "/messages", class: "icon-btn msg-back", "aria-label": "Back", onclick: (e) => { e.preventDefault(); backOut(); } }, icon("back")), avatar(t.person ? { ...t.person } : other),
       h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simrah")),
       ...(callsOn() && !t.blocked ? [
-        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => startCall({ threadId: t.id, media: "audio", name: t.person ? t.person.name : other.name }) }, icon("call")),
-        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Video call", title: "Video call", onclick: () => startCall({ threadId: t.id, media: "video", name: t.person ? t.person.name : other.name }) }, icon("videocam"))] : []),
+        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => startCall({ threadId: t.id, media: "audio", name: t.person ? t.person.name : other.name, avatar: (t.person || other).avatar }) }, icon("call")),
+        h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Video call", title: "Video call", onclick: () => startCall({ threadId: t.id, media: "video", name: t.person ? t.person.name : other.name, avatar: (t.person || other).avatar }) }, icon("videocam"))] : []),
       menu);
     const picker = h("input", { type: "file", hidden: true, accept: "image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" });
     const placeIn = (m) => { conv.messages.push(m); box.append(bubble(m)); box.scrollTop = box.scrollHeight; };
@@ -141,7 +156,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     };
     picker.addEventListener("change", async () => {
       const f0 = picker.files?.[0]; picker.value = ""; if (!f0) return;
-      upload(await shrink(f0));
+      try { upload(await shrink(f0)); } catch (e) { toast(e.message); }
     });
     // v2.83 documents made in Simrah Docs (scans and PDFs, Word, Excel and slides) are kept on this device: they are
     // turned into a real file here and sent like any other.
@@ -221,20 +236,23 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       const what = `${vid ? "Video" : "Voice"} call`;
       const label = ok ? `${what} · ${Math.floor(f.secs / 60)}:${String(f.secs % 60).padStart(2, "0")}` : f.outcome === "declined" ? `${what} declined` : f.outcome === "failed" ? `${what} couldn't connect` : m?.mine ? `${what} · no answer` : `Missed ${what.toLowerCase()}`;
       return h("div", { class: `msg-callrec${ok ? "" : " miss"}` }, h("span", { class: "msg-callrec-ic" }, icon(vid ? "videocam" : "call")), h("b", { class: "grow" }, label),
-        callsOn() && conv && !conv.thread.blocked ? h("button", { type: "button", class: "msg-callrec-go", onclick: () => startCall({ threadId: conv.thread.id, media: f.media, name: conv.thread.person ? conv.thread.person.name : conv.thread.other.name }) }, "Call back") : null);
+        callsOn() && conv && !conv.thread.blocked ? h("button", { type: "button", class: "msg-callrec-go", onclick: () => startCall({ threadId: conv.thread.id, media: f.media, name: conv.thread.person ? conv.thread.person.name : conv.thread.other.name, avatar: (conv.thread.person || conv.thread.other).avatar }) }, "Call back") : null);
     }
     if (f.kind === "money") return h("div", { class: "msg-cash" }, h("span", { class: "msg-cash-ic" }, "₦"), h("span", { class: "grow" }, h("b", null, `₦${Number(f.amount).toLocaleString("en-NG")}`), h("small", null, m?.mine ? "Sent from your wallet" : "Received in your wallet")), m?.mine ? null : h("a", { href: "/wallet", "data-link": "", class: "msg-cash-go" }, "Wallet"));
-    if (f.kind === "image") return h("a", { class: "msg-img", href: f.url, target: "_blank", rel: "noopener" }, h("img", { src: f.url, alt: f.name, loading: "lazy", onload: (e) => { const b = e.target.closest(".msg-box"); if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; } }));
+    if (f.kind === "image") return h("a", { class: "msg-img", href: f.url, "aria-label": `Open photo ${f.name}`, onclick: (e) => { e.preventDefault(); lightbox(f); } }, h("img", { src: f.url, alt: f.name, loading: "lazy", onerror: (e) => e.target.closest(".msg-img")?.replaceWith(h("a", { class: "msg-file", href: f.url, download: f.name }, icon("file"), h("span", { class: "grow" }, h("b", null, f.name), h("small", null, "This photo can't be shown here. Tap to download.")), icon("download"))), onload: (e) => { const b = e.target.closest(".msg-box"); if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; } }));
     if (f.kind === "audio") return h("audio", { class: "msg-media", controls: true, preload: "metadata", src: f.url });
     if (f.kind === "video") return h("video", { class: "msg-media", controls: true, preload: "metadata", playsinline: true, src: f.url });
     return h("a", { class: "msg-file", href: f.url, target: "_blank", rel: "noopener", download: f.type === "application/pdf" ? null : f.name }, icon("file"), h("span", { class: "grow" }, h("b", null, f.name), h("small", null, kb(f.size))), icon("download"));
   }
+  // v2.87 read receipt: one tick when sent, two blue ticks once the other person has opened the conversation
+  const tick = (m) => h("span", { class: `msg-tick${m.read ? " read" : ""}`, "data-at": m.at, role: "img", "aria-label": m.read ? "Read" : "Sent", title: m.read ? "Read" : "Sent" }, icon(m.read ? "checks" : "check"));
+  const showReads = (peerRead) => { if (!peerRead) return; for (const el of main.querySelectorAll(".msg-tick:not(.read)")) if (el.dataset.at <= peerRead) { el.classList.add("read"); el.replaceChildren(icon("checks")); el.setAttribute("aria-label", "Read"); el.title = "Read"; } };
   function bubble(m) {
     const acts = m.deleted || m.file?.kind === "call" ? null : h("span", { class: "msg-acts" },
       m.mine || admin ? h("button", { type: "button", title: "Delete", "aria-label": "Delete", onclick: async (e) => { if (!(await confirmDialog("Delete this message?", "It is removed for everyone.", "Delete"))) return; try { await api.del(`/api/messages/m/${m.id}`); m.deleted = true; e.target.closest(".msg-b").replaceWith(bubble(m)); } catch (err) { toast(err.message); } } }, icon("trash")) : null,
       !m.mine ? h("button", { type: "button", title: "Report", "aria-label": "Report", onclick: async () => { const reason = prompt("What's wrong with this message? (optional)"); if (reason === null) return; try { await api.post(`/api/messages/m/${m.id}/report`, { reason }); toast("Reported to the Simrah team. Thank you."); } catch (err) { toast(err.message); } } }, icon("flag")) : null);
     return h("div", { class: `msg-b ${m.mine ? "me" : "them"}${m.deleted ? " gone" : ""}${m.file?.kind === "sticker" && !m.deleted && !m.body ? " stk" : ""}${m.file?.kind === "call" ? " call" : ""}` }, !m.mine && m.team ? h("small", { class: "msg-from" }, "Simrah team") : null,
-      m.file ? fileEl(m.file, m) : null, m.deleted || m.body || !m.file ? h("p", null, m.deleted ? "Message deleted" : m.body) : null, h("small", { class: "msg-at" }, when(m.at)), acts);
+      m.file ? fileEl(m.file, m) : null, m.deleted || m.body || !m.file ? h("p", null, m.deleted ? "Message deleted" : m.body) : null, h("small", { class: "msg-at" }, when(m.at), m.mine && !m.deleted && m.file?.kind !== "call" ? tick(m) : null), acts);
   }
 
   const draw = () => main.replaceChildren(h("div", { class: `msg-wrap${open ? " has-open" : ""}` }, listEl(), convEl()));
@@ -252,6 +270,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       try {
         const r = await api.get(`/api/messages/${encodeURIComponent(open)}?after=${encodeURIComponent(last)}`, { quiet: true });
         const fresh = r.messages.filter((m) => !conv.messages.some((x) => x.id === m.id));
+        showReads(r.peerRead);
         if (fresh.length) { conv.messages.push(...fresh); const box = main.querySelector(".msg-box"); if (box) { fresh.forEach((m) => box.append(bubble(m))); box.scrollTop = box.scrollHeight; } }
       } catch { /* try again next time */ }
       poll();

@@ -7,7 +7,9 @@ import { h, icon, toast } from "./ui.js";
 let cfg = null, es = null, cur = null;
 const rang = new Set();
 
-const css = () => { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" })); };
+const css = () => { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.87.0" })); };
+/** A profile picture (or the first letter of the name when there isn't one). */
+const pic = (url, name) => (url ? h("img", { src: url, alt: "", onerror: (e) => e.target.replaceWith((name || "?").slice(0, 1).toUpperCase()) }) : (name || "?").slice(0, 1).toUpperCase());
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export const callsOn = () => !!cfg?.on && typeof RTCPeerConnection === "function" && !!navigator.mediaDevices?.getUserMedia;
 
@@ -67,7 +69,7 @@ function incoming(d) {
   if (rang.has(d.id) || cur) return; rang.add(d.id);
   ringing = d; css();
   const el = h("div", { class: "call-ring", role: "alertdialog", "aria-label": "Incoming call" },
-    h("div", { class: "call-ring-av" }, (d.from?.name || "?").slice(0, 1).toUpperCase()),
+    h("div", { class: "call-ring-av" }, pic(d.from?.avatar, d.from?.name)),
     h("span", { class: "grow" }, h("b", null, d.from?.name || "Someone"), h("small", null, `${d.media === "video" ? "Video" : "Voice"} call${d.team ? " · Simrah team" : ""}`)),
     h("button", { class: "call-btn end", type: "button", "aria-label": "Decline", title: "Decline", onclick: async () => { closeRing(); api.post(`/api/calls/${d.id}/decline`, {}, { quiet: true }).catch(() => {}); } }, icon("hangup")),
     h("button", { class: "call-btn ok", type: "button", "aria-label": "Answer", title: "Answer", onclick: () => { closeRing(); answer(d); } }, icon(d.media === "video" ? "videocam" : "call")));
@@ -108,7 +110,7 @@ function fail() {
   teardown(cfg?.relay ? "The call couldn't connect. Check your connection and try again." : "The call couldn't connect on this network. Try Wi-Fi, or ask the administrator to add a relay (TURN) server.");
 }
 
-function screen({ name, kind }) {
+function screen({ name, kind, avatar }) {
   css();
   const rv = h("video", { class: "call-remote", autoplay: true, playsinline: true });
   const ra = h("audio", { autoplay: true });
@@ -121,7 +123,7 @@ function screen({ name, kind }) {
   const flip = kind === "video" && matchMedia("(pointer: coarse)").matches ? btn("flipcam", "Switch camera", flipCam) : null;
   const ui = h("div", { class: `call-ui ${kind}`, role: "dialog", "aria-label": `${kind === "video" ? "Video" : "Voice"} call with ${name}` },
     rv, ra, kind === "video" ? lv : null,
-    h("div", { class: "call-top" }, h("div", { class: "call-av" }, (name || "?").slice(0, 1).toUpperCase()), h("b", { class: "call-name" }, name), st),
+    h("div", { class: "call-top" }, h("div", { class: "call-av" }, pic(avatar, name)), h("b", { class: "call-name" }, name), st),
     h("div", { class: "call-bar" }, mute, cam, flip, btn("hangup", "End call", hangUp, "end")));
   document.body.append(ui);
   return { ui, rv, ra, lv, st };
@@ -164,11 +166,11 @@ async function hangUp() {
 }
 
 /** Rings the other side of a conversation. */
-export async function startCall({ threadId, media: kind = "audio", name = "" }) {
+export async function startCall({ threadId, media: kind = "audio", name = "", avatar = null }) {
   if (cur) return toast("You're already in a call.");
   if (!callsOn()) return toast("Calls aren't available on this device.");
   cur = { id: null, kind, peerName: name, outbox: [], pending: [], haveRemote: false, facing: "user" };
-  Object.assign(cur, screen({ name, kind }));
+  Object.assign(cur, screen({ name, kind, avatar }));
   try { cur.local = await media(kind); } catch (e) { teardown(deny(e)); return; }
   if (!cur) return; // hung up while the permission prompt was open
   cur.lv.srcObject = cur.local;
@@ -190,7 +192,7 @@ export async function startCall({ threadId, media: kind = "audio", name = "" }) 
 async function answer(d) {
   if (cur) return;
   cur = { id: d.id, kind: d.media, peerName: d.from?.name || "Someone", outbox: [], pending: [], haveRemote: false, facing: "user" };
-  Object.assign(cur, screen({ name: cur.peerName, kind: d.media }));
+  Object.assign(cur, screen({ name: cur.peerName, kind: d.media, avatar: d.from?.avatar }));
   status("Connecting…");
   try { cur.local = await media(d.media); } catch (e) { const id = d.id; teardown(deny(e)); api.post(`/api/calls/${id}/decline`, {}, { quiet: true }).catch(() => {}); return; }
   if (!cur) return;

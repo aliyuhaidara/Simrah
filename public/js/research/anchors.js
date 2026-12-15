@@ -11,7 +11,7 @@ export const anchorItems = (items) => items.filter((i) => i.kind === "source" &&
 const DAY = 86_400_000;
 const tried = (id) => Number(localStorage.getItem(`anchors-${id}`) || 0);
 
-function ensureStyle() { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.86.0" })); }
+function ensureStyle() { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.87.0" })); }
 
 /**
  * The card. `ctx` = { proj, items (array, current), reload(), redraw() }.

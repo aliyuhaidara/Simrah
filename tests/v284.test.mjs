@@ -56,7 +56,7 @@ test("stickers: every sticker has its picture, made from Simrah's portrait", asy
     assert.ok(b.length < 80_000, `${s.id} is small enough for mobile data`);
     assert.ok(s.text && s.emoji);
   }
-  const res = await fetch(`${base}/brand/stickers/thanks.webp?v=1`);
+  const res = await fetch(`${base}/brand/stickers/thanks.webp?v=2`);
   assert.equal(res.status, 200); assert.match(res.headers.get("content-type") || "", /webp/);
 });
 
@@ -65,7 +65,7 @@ test("stickers: sent in Messages, shown to the other person, unknown ones refuse
   const t = (await ann.call("POST", "/api/messages/start", { to: emailOf(ben.id) })).data;
   const r = await ann.call("POST", `/api/messages/${t.id}`, { sticker: "thanks" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.deepEqual(r.data.message.file, { kind: "sticker", id: "thanks", name: "Thank you", url: "/brand/stickers/thanks.webp?v=1" });
+  assert.deepEqual(r.data.message.file, { kind: "sticker", id: "thanks", name: "Thank you", url: "/brand/stickers/thanks.webp?v=2" });
   assert.equal(r.data.message.body, "");
   assert.equal((await ann.call("POST", `/api/messages/${t.id}`, { sticker: "../../etc" })).status, 400);
   assert.equal((await ann.call("POST", `/api/messages/${t.id}`, { sticker: "nope" })).status, 400);

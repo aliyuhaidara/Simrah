@@ -1,3 +1,9 @@
+# Learn with Simrah 2.87.0 — Admin-approved profile changes, Messages fixes, profile pictures in Messages
+
+Install `learn-with-simrah-2.87.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. From now on, a learner who wants to move to Research or Business (or back) sends a request; approve it under Administration → Users. Includes 2.86.0 (calls).
+
 # Learn with Simrah 2.86.0 — Voice and video calls in Messages
 
 Install `learn-with-simrah-2.86.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

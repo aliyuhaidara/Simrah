@@ -24,6 +24,7 @@ export async function adminLearners({ main, setTitle, query }) {
   main.className = "main wide admin-page admin-learners-page";
   const [data, quota, research, business] = await Promise.all([api.get("/api/admin/overview"), api.get("/api/admin/quota"),
     api.get("/api/admin/research/summary").catch(() => ({ users: {}, plans: {} })), v2Get("/admin/business/summary").catch(() => ({ users: {} }))]);
+  const moves = await api.get("/api/admin/migrations").catch(() => ({ requests: [], pending: 0 })); // v2.87 requests to move between Learning, Research and Business
   const quotaById = new Map((quota.learners || []).map((l) => [l.id, l]));
   const users = data.users;
   const learners = users.filter((u) => u.role !== "admin");
@@ -203,6 +204,20 @@ export async function adminLearners({ main, setTitle, query }) {
     toast(`Exported ${rows.length} account${rows.length === 1 ? "" : "s"}.`);
   });
 
+  // v2.87 Requests to move between Learning, Research and Business wait here for approval.
+  const reqBox = h("section", { class: "card stack", hidden: true, "aria-label": "Profile change requests" });
+  const drawReqs = async () => {
+    try { moves.requests = (await api.get("/api/admin/migrations")).requests; } catch { /* keep what we have */ }
+    const pend = moves.requests.filter((r) => r.status === "pending");
+    reqBox.hidden = !pend.length;
+    reqBox.replaceChildren(h("h3", null, `Profile change requests (${pend.length})`), h("p", { class: "tiny muted", style: { margin: 0 } }, "People can't move between Learning, Research and Business by themselves. Their profile changes only when you approve."),
+      ...pend.map((r) => h("div", { class: "card soft stack", style: { gap: "6px" } },
+        h("p", { style: { margin: 0 } }, h("b", null, r.user.name || r.user.email), ` · ${r.fromName} → `, h("b", null, r.toName)), r.reason ? h("small", { class: "muted" }, `“${r.reason}”`) : null,
+        h("div", { class: "row wrap", style: { gap: "8px" } },
+          h("button", { class: "btn small", type: "button", onclick: async () => { try { await api.post(`/api/admin/migrations/${r.id}`, { action: "approve" }); toast(`${r.user.name || "They"} moved to ${r.toName}.`); location.reload(); } catch (e) { toast(e.message); } } }, "Approve"),
+          h("button", { class: "btn small ghost", type: "button", onclick: async () => { const note = prompt("Tell them why (optional)"); if (note === null) return; try { await api.post(`/api/admin/migrations/${r.id}`, { action: "decline", note }); toast("Declined."); drawReqs(); } catch (e) { toast(e.message); } } }, "Decline")))));
+  };
+  drawReqs();
   drawChips(); draw();
   const onTrial = users.filter((u) => planOf(u)?.tone === "trial").length, paid = users.filter((u) => planOf(u)?.tone === "good").length;
   main.replaceChildren(
@@ -215,6 +230,7 @@ export async function adminLearners({ main, setTitle, query }) {
       h("div", null, h("b", null, onTrial.toLocaleString("en-NG")), h("small", null, "On a free trial")),
       h("div", null, h("b", null, paused.toLocaleString("en-NG")), h("small", null, "Paused")),
       h("div", null, h("b", null, money(unpaidAi)), h("small", null, "Unpaid AI estimate"))),
+    reqBox,
     chips,
     h("section", { class: "card adm-learners", "aria-labelledby": "adm-learners-h" },
       h("div", { class: "row between" }, h("h3", { id: "adm-learners-h" }, "Manage accounts ", count), h("a", { class: "btn ghost small", href: "/admin/who", "data-link": "" }, icon("chart"), "Usage overview")),

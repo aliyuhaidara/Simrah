@@ -239,6 +239,7 @@ router.patch("/api/me", async (ctx) => {
     if (typeof b.profile.phone === "string" && b.profile.phone.trim() && !cleanPhone(b.profile.phone)) throw new HttpError(400, "Enter a phone number like 0803 123 4567, or with the country code: +234 803 123 4567.");
     // v1.43: a learner's phone number is required, so it can be changed but not cleared.
     if ("phone" in b.profile && !String(b.profile.phone ?? "").trim() && user.role !== "admin" && readProfile(user).phone) throw new HttpError(400, "Your phone number is needed. Type a new one to change it.");
+    if ("role" in b.profile && !organizationForUser(user)) assertMayChange(user, b.profile.role); // v2.87
     const merged = cleanProfile(b.profile, readProfile(user));
     const organizationProgram = organizationForUser(user);
     if (organizationProgram) {
@@ -2392,6 +2393,7 @@ import { registerNext } from "./routes/next.js";
 import { registerWallet } from "./wallet.js";
 import { registerMessages } from "./messages.js";
 import { registerCalls } from "./calls.js";
+import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
@@ -2431,7 +2433,7 @@ registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.n
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah Chat
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
+registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses

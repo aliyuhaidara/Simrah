@@ -15,7 +15,7 @@ export const AREAS = [
     api: ["live", "ops", "control", "who", "log", "ai-live", "overview", "reports", "rollout", "builds", "assistant-gaps"],
     pages: ["/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/ai-live", "/admin/reports", "/admin/builds"] },
   { id: "people", label: "People & support", about: "Accounts, plans for a person, allowances, support, messages, community, Reset & Rise, uploads",
-    api: ["users", "unlock", "trials", "invites", "recovery", "learner-paths", "quota", "support", "broadcast", "occasions", "parent-report", "beta", "community", "uploads", "sources", "storyboards", "chats"],
+    api: ["users", "unlock", "trials", "invites", "recovery", "learner-paths", "quota", "support", "broadcast", "occasions", "parent-report", "beta", "community", "uploads", "sources", "storyboards", "chats", "migrations"],
     pages: ["/admin/learners", "/admin/users", "/admin/requests", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/learner-paths", "/admin/uploads", "/admin/recovery", "/admin/chats"] },
   { id: "content", label: "Content & learning", about: "Library, school and university courses, past papers, training programmes, certificates, games, modules",
     api: ["school", "catalogue", "books", "library", "build-ahead", "uni", "law", "hadith-books", "certificates", "training-programs", "lesson-videos", "lesson-upgrade-check", "packs", "media", "videos", "games", "modules", "ai-video"],

@@ -202,9 +202,11 @@ export async function me({ main, setTitle }) {
   const uiNow = (await import("./chat.js")).uiMode();
   const uiSeg = h("div", { class: "seg me-seg me-uiseg", role: "radiogroup", "aria-label": "How you use Simrah" }, [["chat", "Chat first"], ["app", "Classic app"]].map(([v, l]) => h("button", { type: "button", class: v === uiNow ? "on" : "", "aria-checked": String(v === uiNow), role: "radio", onclick: async (e) => { (await import("./chat.js")).setUiMode(v); uiSeg.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b === e.currentTarget); b.setAttribute("aria-checked", String(b === e.currentTarget)); }); toast(v === "chat" ? "Simrah Chat is now your home." : "The classic app is now your home."); } }, l)));
   const student = ["secondary", "university", "tertiary", "both", "student"].includes(pr.role);
+  const moveBox = h("div"); import("../profileMove.js").then((m) => m.moveNotice()).then((n) => { if (n) moveBox.replaceChildren(n); }).catch(() => {}); // v2.87 a pending or decided type change
   main.replaceChildren(
     h("h2", { class: "page-title sr-only" }, "Profile"),
     h("section", { class: "me-hero" }, photoBox, photoInput),
+    moveBox,
     u.role === "admin" ? h("a", { class: "card flat row-link admin-link", href: "/admin", "data-link": "" }, ico("shield"), text("Administration", "Users, settings, Simrah Chat, the AI and developer tools"), icon("next")) : null,
     h("nav", { class: "me-quick", "aria-label": "Quick links" },
       tile("/plans", "star", planLabel),

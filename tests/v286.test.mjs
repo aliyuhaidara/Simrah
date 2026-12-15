@@ -186,3 +186,81 @@ test("calls: the screen side is wired in (header buttons, call records, service 
   assert.match(read("public/sw.js"), /calls\)/);
   assert.match(read("public/js/main.js"), /initCalls/);
 });
+
+// ---- v2.87: profile pictures in Messages, and admin-approved profile type changes ----
+test("v2.87: a profile picture is shown to people in the conversation, and to nobody else", async () => {
+  const { a, b, t } = await pair();
+  const stranger = await person();
+  db.run("UPDATE users SET avatar=?, avatar_at=? WHERE id=?", Buffer.from("fakejpegbytes").toString("base64"), "2026-01-01T00:00:00Z", b.id);
+  const conv = (await a.call("GET", `/api/messages/${t.id}`)).data;
+  assert.match(conv.thread.other.avatar, new RegExp(`^/api/messages/avatar/${b.id}\\?v=`));
+  const ok = await a.call.fetch(conv.thread.other.avatar); assert.equal(ok.status, 200); assert.equal(ok.headers.get("content-type"), "image/jpeg");
+  assert.equal((await stranger.call.fetch(conv.thread.other.avatar)).status, 404, "someone who never chatted with them can't see it");
+  await a.call("POST", `/api/messages/${t.id}`, { body: "hello" });
+  assert.equal((await b.call("GET", "/api/messages")).data.threads[0].other.avatar, null, "Ann has no picture, so the list shows initials");
+  const admin = await person({ admin: true });
+  const found = (await admin.call("GET", `/api/messages/people?q=${encodeURIComponent(emailOf(b.id))}`)).data;
+  assert.ok(JSON.stringify(found).includes("/api/messages/avatar/"));
+});
+
+test("v2.87: moving between Learning, Research and Business needs an administrator's approval", async () => {
+  const learner = await person(), admin = await person({ admin: true });
+  const set = (role) => db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ onboarded: true, role, phone: "+2348030000009" }), learner.id);
+  const roleOf = () => JSON.parse(db.get("SELECT profile FROM users WHERE id=?", learner.id).profile).role;
+  set("university");
+  // inside Learning is still free
+  assert.equal((await learner.call("PATCH", "/api/me", { profile: { role: "professional" } })).status, 200); assert.equal(roleOf(), "professional");
+  // into Research or Business is not
+  for (const to of ["researcher", "self-employed"]) { const r = await learner.call("PATCH", "/api/me", { profile: { role: to } }); assert.equal(r.status, 403, to); assert.match(r.data.error || JSON.stringify(r.data), /approval/i); }
+  assert.equal(roleOf(), "professional");
+  assert.equal((await learner.call("POST", "/api/me/migration", { to: "professional" })).status, 400, "already that type");
+  assert.equal((await learner.call("POST", "/api/me/migration", { to: "admin" })).status, 400);
+  const req = await learner.call("POST", "/api/me/migration", { to: "researcher", reason: "I am starting my MSc" });
+  assert.equal(req.status, 200, JSON.stringify(req.data));
+  assert.equal((await learner.call("POST", "/api/me/migration", { to: "self-employed" })).status, 409, "one request at a time");
+  assert.equal((await learner.call("GET", "/api/me/migration")).data.pending.to, "researcher");
+  assert.equal((await learner.call("GET", "/api/admin/migrations")).status, 403);
+  assert.equal((await learner.call("POST", `/api/admin/migrations/${req.data.request.id}`, { action: "approve" })).status, 403, "a learner can't approve themselves");
+  const list = (await admin.call("GET", "/api/admin/migrations")).data; assert.equal(list.pending, 1); assert.equal(list.requests[0].toName, "Research");
+  assert.equal(roleOf(), "professional", "nothing changes before approval");
+  assert.equal((await admin.call("POST", `/api/admin/migrations/${req.data.request.id}`, { action: "approve" })).status, 200);
+  assert.equal(roleOf(), "researcher");
+  assert.equal((await admin.call("POST", `/api/admin/migrations/${req.data.request.id}`, { action: "approve" })).status, 409, "decided once");
+  assert.ok(db.get("SELECT id FROM notifications WHERE user_id=? AND title LIKE 'You''re now in Research%'", learner.id), "the learner is told");
+  // and back out again needs approval too; a decline changes nothing
+  assert.equal((await learner.call("PATCH", "/api/me", { profile: { role: "university" } })).status, 403);
+  const r2 = await learner.call("POST", "/api/me/migration", { to: "university" });
+  await admin.call("POST", `/api/admin/migrations/${r2.data.request.id}`, { action: "decline", note: "Stay in Research for now" });
+  assert.equal(roleOf(), "researcher");
+  assert.match((await learner.call("GET", "/api/me/migration")).data.last.note, /Stay in Research/);
+  // first-time setup is open
+  const fresh = await person(); db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({}), fresh.id);
+  assert.equal((await fresh.call("PATCH", "/api/me", { profile: { role: "self-employed" } })).status, 200);
+});
+
+test("v2.87: Messages back goes to the previous page; photos open in a viewer", () => {
+  const v = read("public/js/views/messages.js");
+  assert.match(v, /history\.back\(\)/); assert.doesNotMatch(v, /class: "icon-btn msg-back"[^)]*data-link/);
+  assert.match(v, /lightbox\(f\)/); assert.doesNotMatch(v, /class: "msg-img", href: f\.url, target: "_blank"/);
+});
+
+test("v2.87: read receipts: a message shows as read once the other person opens the conversation", async () => {
+  const { a, b, t } = await pair();
+  await a.call("POST", `/api/messages/${t.id}`, { body: "Did you get the notes?" });
+  let r = (await a.call("GET", `/api/messages/${t.id}`)).data;
+  assert.equal(r.messages.at(-1).read, false, "sent, not read"); assert.equal(r.peerRead, "");
+  const seen = (await b.call("GET", `/api/messages/${t.id}`)).data; assert.ok(!seen.messages.at(-1).read, "their own view of someone else's message carries no receipt");
+  await new Promise((x) => setTimeout(x, 5));
+  r = (await a.call("GET", `/api/messages/${t.id}?after=${encodeURIComponent(r.messages.at(-1).at)}`)).data;
+  assert.ok(r.peerRead, "the poll reports when the other side last read");
+  r = (await a.call("GET", `/api/messages/${t.id}`)).data; assert.equal(r.messages.at(-1).read, true);
+  await a.call("POST", `/api/messages/${t.id}`, { body: "Great, thanks" });
+  assert.equal((await a.call("GET", `/api/messages/${t.id}`)).data.messages.at(-1).read, false, "a newer message waits to be read");
+  // the Simrah team conversation: read once any administrator opens it
+  const ann = await person(), ad = await person({ admin: true });
+  const team = (await ann.call("POST", "/api/messages/start", { team: true })).data;
+  await ann.call("POST", `/api/messages/${team.id}`, { body: "Help please" });
+  assert.equal((await ann.call("GET", `/api/messages/${team.id}`)).data.messages.at(-1).read, false);
+  await ad.call("GET", `/api/messages/${team.id}`);
+  assert.equal((await ann.call("GET", `/api/messages/${team.id}`)).data.messages.at(-1).read, true);
+});
