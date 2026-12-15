@@ -1,3 +1,7 @@
+## 2.89.1 — Turning on notifications no longer fails with "push service error"
+
+- Stale or half-broken push registrations are dropped and redone (once more on failure), and a failure now explains what to check on the phone.
+
 ## 2.89.0 — Simchat, calls that ring, contact sync and invites, one phone number per person, faith and prayer setup, Deen on the main bar
 
 - **Simchat** (Messages renamed; Simrah Chat is now **Simrah AI Chat**): fixed the conversation header (a long name now shows on one line with "…"), a WhatsApp-style revamp with Chats / Calls / Contacts tabs, search, date separators, bubble tails, voice notes, a call history and a round new-chat button.
