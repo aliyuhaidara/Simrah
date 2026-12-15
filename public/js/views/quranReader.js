@@ -91,8 +91,8 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   if (S.script === "indopak" && !(await loadIndopak())) S.script = "uthmani";
 
   // ---------- audio ----------
-  const audio = new Audio(); audio.preload = "none";
-  const ahead = new Audio(); ahead.preload = "auto"; ahead.muted = true; // only the next ayah is fetched ahead
+  let audio = new Audio(); audio.preload = "auto";
+  let ahead = new Audio(); ahead.preload = "auto"; ahead.muted = true; // only the next ayah is fetched ahead
   let playing = 0, played = 0, timing = null, surahLoaded = false;
   // The player is mounted on <body>: the page animates with a transform, which would pin a fixed element to the page.
   onCleanup(() => { audio.pause(); audio.removeAttribute("src"); ahead.removeAttribute("src"); stopVoice(); playerEl?.remove(); try { navigator.mediaSession.metadata = null; } catch { /* fine */ } });
@@ -114,6 +114,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   }
   async function playFrom(a) {
     a = Math.max(1, Math.min(meta.ayahs, a));
+    clearHo(); audio.muted = false;
     playing = a; played = 0; mark(a); setPlayUi(true);
     audio.playbackRate = S.rate;
     if (reciter.mode === "surah") {
@@ -127,19 +128,44 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     }
     try { await audio.play(); } catch (e) { if (e?.name !== "AbortError") { toast("The recitation needs a connection."); stop(); } }
   }
-  function stop() { audio.pause(); setPlayUi(false); }
+  function stop() { clearHo(); audio.pause(); setPlayUi(false); }
   function toggle() { if (!audio.paused) return stop(); if (playing) { audio.play().then(() => setPlayUi(true)).catch(() => playFrom(playing)); } else playFrom(firstVisible()); }
   const next = () => (playing < meta.ayahs ? playFrom(playing + 1) : stop());
   const prev = () => playFrom(Math.max(1, (playing || 1) - 1));
-  audio.addEventListener("ended", () => {
+  // Two players take turns: while one speaks, the other already holds the next ayah, so recitation flows with no pause.
+  const on = (type, fn) => { for (const el of [audio, ahead]) el.addEventListener(type, (e) => { if (e.target === audio) fn(e); }); };
+  let hoTimer = 0;
+  const clearHo = () => { clearTimeout(hoTimer); hoTimer = 0; };
+  function handoff() {
+    clearHo();
+    if (reciter.mode !== "ayah" || !playing || playing >= meta.ayahs || audio.paused) return false;
+    if (!ahead.getAttribute("src") || ahead.readyState < 2) return false;
+    const old = audio; audio = ahead; ahead = old;
+    audio.muted = false; audio.playbackRate = S.rate; audio.currentTime = 0;
+    audio.play().catch(() => {});
+    old.muted = true; old.pause();
+    playing += 1; played = 0; mark(playing);
+    if (playing < meta.ayahs) { ahead.src = urlFor(playing + 1); ahead.load(); } else ahead.removeAttribute("src");
+    return true;
+  }
+  on("ended", () => {
+    clearHo();
     if (reciter.mode === "surah") { if (n < 114 && pref("autonext", "0") === "1") go(`/deen/quran/${n + 1}?play=1`); else stop(); return; }
     if (!playing) return;
     played++;
     if (played < S.repeat) { audio.currentTime = 0; audio.play().catch(() => stop()); return; }
     next();
   });
-  audio.addEventListener("timeupdate", () => {
-    if (reciter.mode !== "surah" || !timing) return;
+  on("timeupdate", () => {
+    if (reciter.mode === "ayah") {
+      // Start the next ayah a hair before this one ends, once it has been repeated as often as asked.
+      if (!hoTimer && played + 1 >= S.repeat && audio.duration && !audio.paused) {
+        const left = ((audio.duration - audio.currentTime) / (audio.playbackRate || 1)) * 1000;
+        if (left < 600) hoTimer = setTimeout(handoff, Math.max(0, left - 45));
+      }
+      return;
+    }
+    if (!timing) return;
     const ms = audio.currentTime * 1000;
     const cur = timing.find((x) => ms >= x.s && ms < x.e);
     if (cur && cur.a !== playing) {
@@ -149,7 +175,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     }
     pBar.style.setProperty("--p", `${audio.duration ? (audio.currentTime / audio.duration) * 100 : 0}%`);
   });
-  audio.addEventListener("error", () => {
+  on("error", () => {
     if (!audio.getAttribute("src")) return;
     // A missing lighter file: try the fuller one once, then fall back to Alafasy for this ayah.
     const src = audio.currentSrc || audio.src;

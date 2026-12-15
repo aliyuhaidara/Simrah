@@ -1,3 +1,8 @@
+## 2.89.5 — Recitation flows ayah to ayah, and 18 more reciters
+
+- **No more stop after each ayah:** ayah-by-ayah reciters now hand over to the next ayah (already loaded) a split second before the current one ends, so the recitation flows without a pause and the highlight moves in step. Repeat, speed, pause and the Lock-screen buttons still work.
+- **18 new reciters** (62 in all), including **Okasha Kameny** (reads al-Bazzi 'an Ibn Kathir, so a few words differ from the on-screen Hafs text), Islam Sobhi, Nabil Ar-Rifai, Majed Al-Enezi, Yaser Salamah, Ali Hajjaj Al-Suesy, Muhammad AbdulKareem, Ayman Sowaid and more. Whole-surah reciters keep ayah-synced highlighting from their timing data.
+
 ## 2.89.4 — Contacts book that updates itself, import all contacts from a file, minimize a call
 
 - **Contacts:** every contact you add is kept on your phone (never uploaded as a list). People on Simrah sit at the top, everyone else below with an Invite button, and when someone joins Simrah they move up by themselves (checked at most every 30 minutes). "Add more" adds to the book instead of replacing it.

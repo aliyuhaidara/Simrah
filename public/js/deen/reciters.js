@@ -55,6 +55,25 @@ export const RECITERS = [
   ea("ea.alili", "aziz_alili_128kbps", "", "Aziz Alili", "عزيز عليلي", "North Macedonia"),
   ea("ea.neana", "Ahmed_Neana_128kbps", "", "Ahmed Neana", "أحمد نعينع", "Egypt"),
   ea("ea.banna", "mahmoud_ali_al_banna_32kbps", "", "Mahmoud Ali al-Banna", "محمود علي البنا", "Egypt"),
+  // v2.89.5 newer and more melodious voices (every link checked): ayah-by-ayah from everyayah.com, whole surahs from mp3quran.net.
+  ea("ea.yasersalamah", "Yaser_Salamah_128kbps", "", "Yaser Salamah", "ياسر سلامة", "Egypt · soft and very melodious"),
+  ea("ea.hajjaj", "Ali_Hajjaj_AlSuesy_128kbps", "", "Ali Hajjaj as-Suesy", "علي حجاج السويسي", "Egypt · emotive, in the classic style"),
+  ea("ea.abdulkareem", "Muhammad_AbdulKareem_128kbps", "", "Muhammad AbdulKareem", "محمد عبد الكريم", "Egypt · gentle"),
+  ea("ea.sowaid", "Ayman_Sowaid_64kbps", "", "Ayman Sowaid", "أيمن سويد", "Madinah · a teacher of tajweed"),
+  mq("mq.okasha", "https://cdn.mp3quran.net/audio/okasha-kameny/r2/", 296, "Okasha Kameny", "عكاشة كميني", "Makkah-trained · full surahs · reads al-Bazzi 'an Ibn Kathir (not Hafs), so some words differ from the text on screen"),
+  mq("mq.islamsobhi", "https://cdn.mp3quran.net/audio/islam-sobhi/r1/", 253, "Islam Sobhi", "إسلام صبحي", "Egypt · a young voice loved for its tenderness (109 surahs so far)"),
+  mq("mq.nabilrifai", "https://cdn.mp3quran.net/audio/nabil-rifai/r1/", 87, "Nabil ar-Rifai", "نبيل الرفاعي", "Syria · warm and melodious · full surahs"),
+  mq("mq.majed", "https://cdn.mp3quran.net/audio/abdulrahman-majed/r1/", 236, "Abdulrahman al-Majed", "عبد الرحمن الماجد", "Kuwait · calm and clear · full surahs"),
+  mq("mq.darweez", "https://cdn.mp3quran.net/audio/omar-duraiwiz/r1/", 260, "Omar ad-Darweez", "عمر الدريويز", "Saudi Arabia · new-generation voice · full surahs"),
+  mq("mq.abdulhakam", "https://cdn.mp3quran.net/audio/mahmoud-abdulhakam/r1/", 277, "Mahmoud Abdul Hakam", "محمود عبد الحكم", "Egypt · full surahs"),
+  mq("mq.turki", "https://cdn.mp3quran.net/audio/badr-turki/r1/", 254, "Bader at-Turki", "بدر التركي", "Saudi Arabia · soothing · full surahs"),
+  mq("mq.peshawa", "https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/", 268, "Peshawa Qadr al-Kurdi", "بيشةوا قادر الكردي", "Kurdistan · tender and widely shared · full surahs"),
+  mq("mq.salimi", "https://cdn.mp3quran.net/audio/mansour-salimi/r1/", 245, "Mansour as-Salimi", "منصور السالمي", "Saudi Arabia · gentle · full surahs"),
+  mq("mq.nufais", "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/", 259, "Ahmad an-Nufais", "أحمد النفيس", "Kuwait · calm · full surahs"),
+  mq("mq.osfor", "https://cdn.mp3quran.net/audio/nasser-asfour/r1/", 248, "Nasser al-Osfor", "ناصر العصفور", "Saudi Arabia · full surahs"),
+  mq("mq.zahrani", "https://cdn.mp3quran.net/audio/abdulaziz-zahrani/r1/", 56, "Abdulaziz az-Zahrani", "عبد العزيز الزهراني", "Saudi Arabia · full surahs"),
+  mq("mq.kamel", "https://cdn.mp3quran.net/audio/abdullah-kamel/r1/", 267, "Abdullah Kamel", "عبد الله كامل", "Egypt · moving · full surahs"),
+  mq("mq.maliki", "https://cdn.mp3quran.net/audio/nadhir-maliki/r1/", 271, "Nathier al-Malki", "ناظر المالكي", "Saudi Arabia · full surahs"),
 ];
 export const DEFAULT_RECITER = "ar.alafasy";
 export const reciterById = (id) => RECITERS.find((r) => r.id === id) || RECITERS[0];
