@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { emitEvent } from "./webhooks.js";
 import { config } from "./config.js";
 import { featureOn, signupMode } from "./control.js";
+import { assertPhoneFree, claimPhone } from "./phones.js";
 import { cleanPhone, missingGender, missingPathProfile, missingPhone, missingProfile } from "./engine/profile.js";
 import { organizationAdminForUser, organizationForUser } from "./organizationAccess.js";
 import { db, now } from "./db.js";
@@ -130,7 +131,7 @@ function publicUserBase(u) {
       ? [...(featureOn("requiredProfile") ? missingProfile(profile) : [...missingPhone(profile)])]
       : [...(featureOn("requiredProfile") ? missingProfile(profile) : [...missingGender(profile), ...missingPhone(profile)]), ...missingPathProfile(profile)]
     : missingGender(profile);
-  return { id: u.id, email: u.email, name: u.name, role: u.role, dailyGoal: u.daily_goal, examDate: u.exam_date, avatarUrl: u.avatar_at ? `/api/me/avatar?v=${encodeURIComponent(u.avatar_at)}` : null, parentSet: !!u.parent, profile, profileMissing, organizationProgram, organizationAdmin, knowMe: knownCount(u), actingAdmin: u.acting_admin ? db.get("SELECT name FROM users WHERE id=?", u.acting_admin)?.name || "An administrator" : undefined };
+  return { id: u.id, email: u.email, name: u.name, role: u.role, dailyGoal: u.daily_goal, examDate: u.exam_date, avatarUrl: u.avatar_at ? `/api/me/avatar?v=${encodeURIComponent(u.avatar_at)}` : null, parentSet: !!u.parent, deenSetup: /"setupAt"/.test(u.deen || ""), profile, profileMissing, organizationProgram, organizationAdmin, knowMe: knownCount(u), actingAdmin: u.acting_admin ? db.get("SELECT name FROM users WHERE id=?", u.acting_admin)?.name || "An administrator" : undefined };
 }
 
 export async function login(req, res, { email, password }, ip) {
@@ -245,6 +246,7 @@ export async function signup(req, res, { email, name, password, confirm, invite,
       throw new HttpError(400, "That invitation code is not valid. Ask the person who invited you for a new one.");
   }
   if (db.get("SELECT 1 FROM users WHERE email=?", e)) throw new HttpError(400, "An account with this email already exists. Sign in instead.");
+  if (tel) assertPhoneFree(tel); // v2.89 one phone number, one account
 
   const id = "u_" + randomUUID();
   const hash = await hashPassword(password);
@@ -256,7 +258,7 @@ export async function signup(req, res, { email, name, password, confirm, invite,
     // Invited by a friend's link ("Invite friends"): remembered so both get a reward once the newcomer studies.
     const by = typeof ref === "string" && /^[A-Z0-9]{4,12}$/i.test(ref) ? db.get("SELECT id FROM users WHERE ref_code=?", ref.toUpperCase())?.id || null : null;
     db.run("INSERT INTO users (id, email, name, password_hash, role, plan, referred_by, created_at) VALUES (?,?,?,?, 'learner', 'free', ?, ?)", id, e, n, hash, by, now());
-    if (tel) db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ phone: tel, phoneShare: "admin" }), id);
+    if (tel) { db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ phone: tel, phoneShare: "admin" }), id); claimPhone(id, tel); }
     if (orgProgram) {
       const redeemed = db.run("UPDATE training_program_signup_codes SET status='redeemed',redeemed_by=?,redeemed_at=? WHERE code_hash=? AND program_id=? AND status='active' AND expires_at>?",
         id, now(), orgCodeRow.code_hash, orgProgram.id, now()).changes;
@@ -281,6 +283,7 @@ export async function createOrganizationLearner(program, { name, email, username
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 200) throw new HttpError(400, "Enter a valid learner email address.");
   if (!/^[a-z0-9_.-]{3,32}$/.test(handle)) throw new HttpError(400, "Choose a username with 3–32 letters, numbers, dots, dashes or underscores.");
   if (!tel) throw new HttpError(400, "Enter a valid learner phone number.");
+  assertPhoneFree(tel);
   if (db.get("SELECT 1 FROM users WHERE email=?", e)) throw new HttpError(409, "That email already has a Simrah account. Ask the learner to sign in or use an organization sign-up code.");
   const temporaryPassword = randomBytes(9).toString("base64url");
   const passwordHash = await hashPassword(temporaryPassword);
@@ -293,6 +296,7 @@ export async function createOrganizationLearner(program, { name, email, username
       throw new HttpError(409, "That username is already in use by a learner in this organization.");
     db.run("INSERT INTO users (id,email,name,password_hash,role,plan,created_at) VALUES (?,?,?,?,'learner','free',?)", id, e, n, passwordHash, at);
     db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ phone: tel, phoneShare: "admin" }), id);
+    claimPhone(id, tel);
     db.run("INSERT INTO training_program_enrollments (program_id,user_id,joined_at,username) VALUES (?,?,?,?)", program.id, id, at, handle);
     creditWalletTx(id, SEAT_PRICE_NGN * 100, { programId: program.id, reference: `seat:${program.id}:${id}`, kind: "organization-seat" });
   });

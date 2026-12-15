@@ -15,7 +15,7 @@ const label = (list, v) => (list.find(([k]) => k === v) || [, v])[1];
 
 export async function adminAgent({ main, setTitle, onCleanup }) {
   setTitle("AI & agent control", "/admin");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/agent"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
 

@@ -60,7 +60,7 @@ export const NEXT_FEATURES = {
   shortcuts: { group: "screen", label: "Home-screen shortcuts and quick ask", note: "Long-press the app icon for Ask, Talk, Snap and My book; a quick-ask page that opens straight to the keyboard (the closest an installed web app gets to a widget or lock-screen button)." },
   today: { group: "grow", label: "Today card and streak", note: "At the top of a new chat: how many days in a row they've used Simrah, today's sales, the next reminder and the word of the day. It brings people back each day, with no AI cost." },
   dailyWord: { group: "talk", label: "A word a day in Nigerian languages", note: "One everyday word in Hausa, Yoruba, Igbo or Pidgin (their answer language, else Hausa) with a one-tap quiz. Words learned are counted." },
-  viral: { group: "grow", label: "Share cards and Ask Simrah links", note: "Share any answer as a picture card or an \"Ask Simrah\" link that opens the same question for a friend, and invite friends to Simrah." },
+  viral: { group: "grow", label: "Share cards and Ask Simrah links", note: "Share any answer as an \"Ask Simrah\" link that opens the same question for a friend, and invite friends to Simrah." },
 };
 export const NEXT_KEYS = Object.keys(NEXT_FEATURES);
 

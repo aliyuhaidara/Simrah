@@ -277,10 +277,10 @@ test("v2.88: notifications are requested for everyone unless an administrator sw
   assert.match(read("public/js/main.js"), /notifyGate/);
 });
 
-test("v2.88: Apps lists Simrah Gist, Wallet and Chat; Business and Research stay for their own members", async () => {
+test("v2.88: Apps lists Simrah Chat (messages), Wallet and Simrah AI; Business and Research stay for their own members", async () => {
   const a = read("public/js/views/apps.js");
   for (const href of ['"/messages"', '"/wallet"', '"/chat"']) assert.ok(a.includes(href), href);
-  assert.match(a, /"Simrah Gist"/);
+  assert.match(a, /"Simchat"/);
   assert.match(a, /\["business", "Business"[^\]]*"business"\]/); assert.match(a, /\["research", "Research"[^\]]*"research"\]/);
   const { SIMRAH_APPS, APP_GROUPS } = await import("../public/js/simrahFeatures.js");
   for (const id of ["gist", "wallet", "chat"]) assert.ok(SIMRAH_APPS.some((x) => x.id === id), id);

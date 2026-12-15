@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createReadStream, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "./config.js";
+import { normalizePhone } from "./phoneKey.js";
 import { db, now } from "./db.js";
 import { HttpError, saveBody, securityHeaders } from "./http.js";
 import { getSetting, putSetting } from "./settings.js";
@@ -128,6 +129,8 @@ const blocked = (from, to) => !!db.get("SELECT 1 FROM dm_blocks WHERE (user_id=?
 function findPerson(to) {
   const t = String(to || "").trim().toLowerCase();
   if (t.includes("@")) return db.get("SELECT id, name, email, role FROM users WHERE lower(email)=? AND COALESCE(suspended,0)=0", t);
+  const key = normalizePhone(t, "234");
+  if (key) { const hit = db.get("SELECT id, name, email, role FROM users WHERE phone_key=? AND COALESCE(suspended,0)=0", key); if (hit) return hit; }
   const digits = t.replace(/\D/g, "");
   if (digits.length >= 10) { const tail = digits.slice(-10); return db.get("SELECT id, name, email, role FROM users WHERE COALESCE(suspended,0)=0 AND (replace(replace(COALESCE(wa_phone,''),'+',''),' ','') LIKE ? OR json_extract(profile,'$.phone') LIKE ?)", `%${tail}`, `%${tail}`); }
   return null;
@@ -171,6 +174,21 @@ export function listThreads(user) {
   messageTables();
   const rows = db.all(`SELECT * FROM dm_threads WHERE (a=? OR b=?${isAdmin(user) ? " OR b='team'" : ""}) AND (last_at IS NOT NULL OR a=?) ORDER BY COALESCE(last_at, created_at) DESC LIMIT 200`, user.id, user.id, user.id);
   return rows.filter((t) => { const h = hiddenAt(user, t); return !h || (t.last_at || t.created_at) > h; }).map((t) => pubThread(user, t)); // a deleted conversation comes back with a new message
+}
+/** v2.89 Simchat "Calls" tab: the voice and video calls in this person's conversations, newest first. */
+export function callLog(user) {
+  messageTables();
+  const rows = db.all(`SELECT m.id, m.thread_id, m.sender_id, m.created_at, m.file FROM dm_messages m JOIN dm_threads t ON t.id=m.thread_id
+    WHERE m.deleted=0 AND m.file LIKE '%"kind":"call"%' AND (t.a=? OR t.b=?${isAdmin(user) ? " OR t.b='team'" : ""}) ORDER BY m.created_at DESC LIMIT 120`, user.id, user.id);
+  const out = [];
+  for (const m of rows) {
+    const t = threadOf(m.thread_id); if (!t || !canSee(user, t)) continue;
+    const hid = hiddenAt(user, t); if (hid && m.created_at <= hid) continue;
+    const f = fileOf(m); if (f?.kind !== "call") continue;
+    const p = pubThread(user, t), who = p.person || p.other;
+    out.push({ id: m.id, thread: t.id, name: who.name, avatar: who.avatar || null, team: !!p.other.team && !p.person, media: f.media === "video" ? "video" : "audio", outgoing: m.sender_id === user.id, outcome: f.outcome || "done", secs: Number(f.secs) || 0, at: m.created_at });
+  }
+  return out;
 }
 export const unreadTotal = (user) => listThreads(user).reduce((n, t) => n + t.unread, 0);
 
@@ -370,6 +388,7 @@ export function registerMessages(router, { requireUser, requireAdmin, adminLog, 
   router.post("/api/messages/block", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); return setBlock(user, String(b.userId || ""), b.blocked !== false); });
   router.delete("/api/messages/m/:mid", (ctx) => deleteMessage(requireUser(ctx), ctx.params.mid));
   router.post("/api/messages/m/:mid/report", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); return reportMessage(user, ctx.params.mid, b.reason); });
+  router.get("/api/messages/calls", (ctx) => ({ calls: callLog(requireUser(ctx)) }));
   router.get("/api/messages/people", (ctx) => people(requireAdmin(ctx), { q: ctx.url.searchParams.get("q") || "", page: ctx.url.searchParams.get("page") || 0 }));
   router.get("/api/messages/f/:fid", (ctx) => serveFile(requireUser(ctx), ctx.params.fid, ctx));
   router.delete("/api/messages/:id", (ctx) => deleteThread(requireUser(ctx), ctx.params.id));

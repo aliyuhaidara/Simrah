@@ -165,7 +165,7 @@ test("the usage report shows each person's tasks, calls, tokens and cost for the
   assert.match(csv.type, /text\/csv/);
   assert.match(csv.disposition, /attachment; filename="simrah-usage-/);
   assert.match(csv.data, /Amina Yusuf/);
-  assert.match(csv.data, /Simrah Chat answers/, "task names in words");
+  assert.match(csv.data, /Simrah AI answers/, "task names in words");
 
   const one = await owner.call("GET", `/api/admin/reports/usage/user/${amina.id}`);
   assert.equal(one.status, 200);

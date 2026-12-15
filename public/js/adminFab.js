@@ -11,7 +11,7 @@ const LINKS = [
   ["grid", "Administration", "Everything, grouped", "/admin"],
   ["code", "Developer", "Live health, AI monitor, SQL, updates", "/admin/dev"],
   ["chart", "Usage & cost", "Each person, each task", "/admin/reports"],
-  ["chat", "Simrah Chat rules", "Costs, memory, limits", "/admin/chat"],
+  ["chat", "Simrah AI Chat rules", "Costs, memory, limits", "/admin/chat"],
   ["sparkle", "AI & agent control", "Tiers, per environment, per person", "/admin/agent"],
   ["user", "People", "Accounts and plans", "/admin/learners"],
   ["sliders", "App settings", "Features and look", "/admin/settings"],

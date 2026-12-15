@@ -17,10 +17,10 @@ const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) &
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 
 export const ENVS = [
-  ["general", "Everyone (general chat)", "Simrah Chat for people outside the other workspaces."],
-  ["student", "Study (students and learners)", "Simrah Chat for school, university and exam learners."],
-  ["research", "Research (chat and agent)", "Simrah Chat in the Research workspace, which acts on projects with tools."],
-  ["business", "Business", "Simrah Chat in the Business workspace."],
+  ["general", "Everyone (general chat)", "Simrah AI for people outside the other workspaces."],
+  ["student", "Study (students and learners)", "Simrah AI for school, university and exam learners."],
+  ["research", "Research (chat and agent)", "Simrah AI in the Research workspace, which acts on projects with tools."],
+  ["business", "Business", "Simrah AI in the Business workspace."],
 ];
 export const ENV_IDS = ENVS.map((e) => e[0]);
 /** Every tool the Research agent can use (the names in AGENT_TOOLS in src/routes/research.js). */

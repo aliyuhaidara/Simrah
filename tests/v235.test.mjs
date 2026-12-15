@@ -5,7 +5,7 @@ import { detectPage, orderQuad } from "../public/js/docs/detect.js";
 import { workbook, formatValue, FormulaError, colName, colIndex } from "../public/js/docs/sheetcalc.js";
 
 import { route } from "../public/js/chat/intents.js";
-test("Simrah Chat answers with tools first, and leaves questions to the AI", () => {
+test("Simrah AI answers with tools first, and leaves questions to the AI", () => {
   const r = (t, k) => route(t, { attachments: k ? [{ kind: k }] : [] });
   assert.equal(r("what is 25% of 4000").md, "**25% of 4,000 = 1,000**");
   assert.match(r("calculate 1250*12 + 3000").md, /18,000/);

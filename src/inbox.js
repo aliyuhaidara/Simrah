@@ -22,13 +22,13 @@ export async function notifyUser(userId, { kind, title, body = "", url = "/", da
 }
 
 /** Sends to every device the learner turned phone notifications on for (when they have that switched on). */
-export async function pushTo(userId, data) {
+export async function pushTo(userId, data, opts = undefined) {
   const u = db.get("SELECT notify FROM users WHERE id=?", userId);
   if (!(parse(u?.notify, {}) || {}).push) return 0;
   let sent = 0;
   for (const s of db.all("SELECT * FROM push_subs WHERE user_id=?", userId)) {
     try {
-      if ((await sendPush(s, data)) === "gone") db.run("DELETE FROM push_subs WHERE endpoint=?", s.endpoint);
+      if ((await sendPush(s, data, opts)) === "gone") db.run("DELETE FROM push_subs WHERE endpoint=?", s.endpoint);
       else sent++;
     } catch { /* a notification that cannot be delivered must not break anything else */ }
   }

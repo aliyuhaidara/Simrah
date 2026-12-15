@@ -25,7 +25,7 @@ const asHttp = (e) => (e instanceof PluginError ? new HttpError(e.status || 400,
 export function registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }) {
   const gate = (ctx) => {
     const user = requireUser(ctx);
-    if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah Chat is switched off by an administrator.");
+    if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator.");
     if (!featureOn("work", user)) throw new HttpError(403, "Work isn't switched on for your account. Ask your administrator.");
     return user;
   };

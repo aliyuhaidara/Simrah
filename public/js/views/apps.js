@@ -13,8 +13,8 @@ const student = () => ["secondary", "university", "tertiary", "both"].includes(l
 /** [id, label, what it does, icon, path, flag, tone, only] — only: "student" | "business" | "research" | "admin" */
 const CATALOG = [
   ["Chat, people & money", "Ask Simrah, talk to people, send and pay", [
-    ["chat", "Simrah Chat", "Ask anything; Simrah opens the tools for you", "chat", "/chat", "chat", "#0b6e99"],
-    ["gist", "Simrah Gist", "Message, call and share with people on Simrah", "chat", "/messages", "gist", "#0e9f8e"],
+    ["chat", "Simrah AI Chat", "Ask anything; Simrah opens the tools for you", "chat", "/chat", "chat", "#0b6e99"],
+    ["gist", "Simchat", "Message, call and share with people on Simrah", "chat", "/messages", "gist", "#0e9f8e"],
     ["wallet", "Simrah Wallet", "Top up, pay bills and send money", "wallet", "/wallet", "wallet", "#b8860b"],
   ]],
   // v2.51.2 the player and the reader get their own section at the top (they were easy to miss under Your studies)
@@ -136,7 +136,7 @@ export function visibleApps() {
 
 export async function apps({ main, setTitle }) {
   setTitle("Apps");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
   main.className = "main ap-main";
   const groups = visibleApps(), all = groups.flatMap(([, , items]) => items), byId = new Map(all.map((a) => [a[0], a]));
   const q = h("input", { class: "input ap-search", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off" });

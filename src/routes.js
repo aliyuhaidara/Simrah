@@ -37,6 +37,7 @@ import { maintenance, refreshAt } from "./ops.js";
 import { letter as emailLetter } from "./notify/letter.js";
 import { notifyAdmin, whoFacts } from "./notify/alerts.js";
 import { welcomeIfReady } from "./welcome.js";
+import { assertPhoneFree, claimPhone, registerContacts } from "./phones.js";
 import { budgetStatus, canCap, markPaid, overBudget, paidSince, resetBudgetCache, spendByUser, undoPaid } from "./cost.js";
 import { NEVER_DEFAULT, clearCache, saveCacheSettings, saveSavings } from "./aiCache.js";
 import { AUDIENCES, CATEGORIES, addToLibrary, editEntry, lookalikes, matchUpload, publicEntry, refreshEntry, removeEntry, reviewEntry, sampleLesson, searchCatalogue, shareBlocker, shareCourse, suggestDetails } from "./catalogue.js";
@@ -256,7 +257,10 @@ router.patch("/api/me", async (ctx) => {
         merged.exams = [...new Set([...(Array.isArray(merged.exams) ? merged.exams : []), "IJMB"])];
       }
     }
+    // v2.89 one phone number, one account: a number someone else already uses is refused, and the account's number is kept in step.
+    if (merged.phone && merged.phone !== readProfile(user).phone) assertPhoneFree(merged.phone, user.id);
     db.run("UPDATE users SET profile=? WHERE id=?", json(merged), user.id);
+    if ("phone" in b.profile) claimPhone(user.id, merged.phone || "");
     welcomeIfReady(user.id);
   }
   // v2.22 a real profile change (not the colours a phone saves as you browse) reaches the administrators,
@@ -2433,10 +2437,11 @@ registerHealthDesk(router, { requireUser, assertCanAsk, assertBudget, noteAsk: q
 registerCvStudio(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 CV Studio
 registerRecall(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 Simrah Gizmo
 registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.34 Simrah Docs
-registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah Chat
+registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
+registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerContacts(router, { requireUser });
+registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses

@@ -547,6 +547,7 @@ async function render() {
   paintStatusBar();
   refreshUnread();
   watchMessages();
+  setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
   setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
   import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
@@ -700,7 +701,7 @@ export function watchMessages() {
 }
 function messageBanner(m) {
   document.querySelector(".msg-banner")?.remove();
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
   const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
   document.body.append(b);
   setTimeout(() => b.remove(), 8000);

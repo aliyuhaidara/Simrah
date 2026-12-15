@@ -8,7 +8,7 @@ export const TASK = {
   test: "Test the AI", promotion: "Promotion exam prep", hadith: "Hadith of the day", "dev-console": "Developer AI console", "dev-code": "Developer code changes", "code-studio": "Coding Studio", "image-studio": "Image Studio", "uni-courses": "Finding university courses", "uni-outline": "University course outlines",
   "lesson-kernel": "Lesson key ideas", "past-fill": "Past questions: answers and working", "certification-outline": "Certification syllabus outlines", "encyclopedia-summary": "Encyclopedia summary", business: "Business (older calls, before tasks were recorded)",
   language: "Lessons in Nigerian languages", "module-ask": "Built modules", "recovery-chat": "Reset & Rise chat", "encyclopedia-explain": "Encyclopedia explanation",
-  chat: "Simrah Chat answers", "chat-business": "Simrah Chat (Business)", "chat-research": "Simrah Chat (Research)", "chat-research-quick": "Research: quick tasks", "research-thesis-ch1": "Thesis: Chapter 1", "research-thesis-ch2": "Thesis: Chapter 2", "research-thesis-ch3": "Thesis: Chapter 3", "research-thesis-ch4": "Thesis: Chapter 4 (results)", "research-thesis-ch5": "Thesis: Chapter 5", "chat-route": "Chat: understanding the request", "chat-deck": "Chat: slide decks", "chat-summary": "Chat: conversation memory",
+  chat: "Simrah AI answers", "chat-business": "Simrah AI (Business)", "chat-research": "Simrah AI (Research)", "chat-research-quick": "Research: quick tasks", "research-thesis-ch1": "Thesis: Chapter 1", "research-thesis-ch2": "Thesis: Chapter 2", "research-thesis-ch3": "Thesis: Chapter 3", "research-thesis-ch4": "Thesis: Chapter 4 (results)", "research-thesis-ch5": "Thesis: Chapter 5", "chat-route": "Chat: understanding the request", "chat-deck": "Chat: slide decks", "chat-summary": "Chat: conversation memory",
   chef: "Chef Simrah", "health-desk": "Medical Desk", "cv-studio": "CV Studio", recall: "Simrah Gizmo", translate: "Translate", "translate-photo": "Translate a photo", identify: "Identify (photo)", "identify-facts": "Identify: species facts", "identify-ask": "Identify: questions",
   "games-ai": "Games: AI turns", "games-trivia": "Games: trivia", "games-puzzles": "Games: puzzles", videos: "Video lessons", "video-map": "Video maps", "study-lab": "Study Lab", hear: "Listening practice", companion: "Companion", admin: "Administration tools",
   docs: "Simrah Docs", "docs-ocr": "Docs: reading scanned pages", "docs-image": "Docs: describing pictures", "docs-summary": "Docs: summaries", "docs-explain": "Docs: plain explanations", "docs-translate": "Docs: translations", "docs-ask": "Docs: questions about a document",
@@ -42,10 +42,10 @@ export function areaOf(k) {
   if (["test", "dev-console", "dev-code", "admin", "research-test", "research-bench"].includes(k)) return "Admin & developer";
   if (fam === "research") return "Research";
   if (fam === "business") return "Business";
-  if (fam === "chat") return "Simrah Chat";
+  if (fam === "chat") return "Simrah AI";
   if (fam === "docs" || k === "ocr" || k === "ocr-pdf") return "Docs & files";
   if (fam === "future") return "Career";
-  if (["assistant", "companion", "helper"].includes(k)) return "Simrah Chat";
+  if (["assistant", "companion", "helper"].includes(k)) return "Simrah AI";
   if (["lesson", "past", "topic", "uni", "certification", "encyclopedia"].includes(fam)) return "Learning";
   if (["cv-studio", "future"].includes(k)) return "Career";
   if (fam === "school" || ["topic", "topic-deep", "topic-outline", "topic-expand", "solve", "solve-followup", "tutor", "marking", "explain", "teachback", "past-paper", "past-web", "notes", "viva", "mistake", "storyboard", "summary", "language", "module-ask", "uni-courses", "uni-outline", "promotion", "recall", "study-lab", "videos", "video-map", "transcribe", "hear"].includes(k)) return "Learning";

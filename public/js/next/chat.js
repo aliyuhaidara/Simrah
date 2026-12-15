@@ -100,11 +100,10 @@ export function chipsEl(m, { send, saveAnswer, question }) {
     chip("Save to Docs", () => saveAnswer(m, "writer"), "file"),
     on("viral") && question ? chip("Share", () => shareAnswer(m, question), "share") : null);
 }
-/** An "Ask Simrah" link (opens the same question for a friend) and a picture card of the answer. */
+/** An "Ask Simrah" link (opens the same question for a friend) (the picture card now sits under every reply). */
 export async function shareAnswer(m, question) {
   const link = `${location.origin}/chat?q=${encodeURIComponent(String(question).slice(0, 300))}&ref=share`;
   sheet("Share this answer", (close) => h("div", { class: "stack" },
-    h("button", { class: "rs-exp", type: "button", onclick: async () => { close(); try { const S = await import("../share-card.js"); const pic = await S.solveCard({ question, answer: "", solution: m.content, subject: "Asked Simrah", name: "" }); await S.sharePicture(pic, { filename: "ask-simrah.png", text: `Ask Simrah: ${link}` }); } catch (e) { toast(e.message || "Couldn't make the card."); } } }, h("span", { class: "rs-act-ic" }, icon("image")), h("span", { class: "rs-act-t" }, h("b", null, "Picture card"), h("small", null, "A tidy card of the answer to post or send"))),
     h("button", { class: "rs-exp", type: "button", onclick: async () => { close(); try { if (navigator.share) await navigator.share({ title: "Ask Simrah", text: question, url: link }); else { await navigator.clipboard.writeText(link); toast("Link copied."); } } catch { /* cancelled */ } } }, h("span", { class: "rs-act-ic" }, icon("link")), h("span", { class: "rs-act-t" }, h("b", null, "Ask Simrah link"), h("small", null, "Your friend opens Simrah with the same question"))),
     h("button", { class: "rs-exp", type: "button", onclick: () => { close(); window.open(`https://wa.me/?text=${encodeURIComponent(`${plain(m.content).slice(0, 1500)}\n\nAsk Simrah yourself: ${link}`)}`, "_blank", "noopener"); } }, h("span", { class: "rs-act-ic" }, icon("whatsapp")), h("span", { class: "rs-act-t" }, h("b", null, "WhatsApp"), h("small", null, "The answer and the link, to a chat or group")))));
 }

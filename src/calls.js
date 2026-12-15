@@ -41,11 +41,13 @@ function ringOf(c) { return { id: c.id, thread: c.thread, media: c.media, from: 
 /** Ends a call once: tells both sides and writes it into the conversation (by the caller, so it reads from them). */
 async function finish(c, outcome, by = null, secs = 0) {
   if (c.state === "ended") return;
-  const was = c.state; c.state = "ended"; clearTimeout(c.timer);
+  const was = c.state; c.state = "ended"; clearTimeout(c.timer); clearInterval(c.pushTimer);
   const out = outcome === "done" && was !== "active" ? (c.declinedAll ? "declined" : "missed") : outcome;
   const peers = new Set([c.from, ...(c.answeredBy ? [c.answeredBy] : c.to)]);
   for (const uid of peers) if (uid !== by) send(uid, "ended", { id: c.id, outcome: out });
   setTimeout(() => calls.delete(c.id), 60_000);
+  // the ringing notification on the phones is replaced, so it doesn't keep ringing after the call is over
+  if (was !== "active") import("./inbox.js").then(({ pushTo }) => { for (const uid of c.to) pushTo(uid, { title: out === "missed" ? `Missed ${c.media === "video" ? "video" : "voice"} call` : "Call ended", body: out === "missed" ? `From ${c.fromName}` : "", url: `/messages/${c.thread}`, tag: `call-${c.id.slice(5, 13)}`, silent: true, closeAfter: out === "missed" ? 0 : 3 }, { ttl: 300 }).catch(() => {}); }).catch(() => {});
   const caller = db.get("SELECT id, name, email, role FROM users WHERE id=?", c.from);
   const talked = out === "done" ? Math.max(0, Math.min(6 * 3600, Math.round(secs || (c.answeredAt ? (Date.now() - c.answeredAt) / 1000 : 0)))) : 0;
   if (caller) { try { await callHooks.sendMessage(caller, c.thread, "", { kind: "call", media: c.media, secs: talked, outcome: out }); } catch { /* the conversation may be gone */ } }
@@ -99,9 +101,15 @@ export function registerCalls(router, { requireUser }) {
     calls.set(c.id, c);
     for (const uid of c.to) send(uid, "ring", ringOf(c));
     c.timer = setTimeout(() => finish(c, "missed"), RING_MS);
-    // a phone with the app closed hears about it through a notification
-    const { pushTo } = await import("./inbox.js");
-    for (const uid of c.to) if (!online(uid)) pushTo(uid, { title: `${media === "video" ? "📹 Video" : "📞 Voice"} call from ${c.fromName}`, body: "Tap to answer", url: `/messages/${t.id}?call=${c.id}`, tag: `call-${c.id.slice(5, 13)}`, requireInteraction: true, vibrate: [400, 200, 400, 200, 400] }).catch(() => {});
+    // v2.89 a phone with the app closed (or in the background) rings through a notification: sent to every device whether or not
+    // the app looks open (an app in the background keeps a dead connection for a while), short-lived (a call that is over must
+    // not arrive an hour later), at high urgency, and repeated while it rings so it keeps alerting like a call.
+    const ringPush = async () => {
+      const { pushTo } = await import("./inbox.js");
+      for (const uid of c.to) if (!c.declined.has(uid)) pushTo(uid, { title: `${media === "video" ? "📹 Video" : "📞 Voice"} call from ${c.fromName}`, body: "Tap to answer", url: `/messages/${t.id}?call=${c.id}`, tag: `call-${c.id.slice(5, 13)}`, requireInteraction: true, vibrate: [500, 250, 500, 250, 500, 250, 500], actions: [{ action: "answer", title: "Answer" }, { action: "decline", title: "Decline" }], decline: `/api/calls/${c.id}/decline` }, { ttl: 45, urgency: "high" }).catch(() => {});
+    };
+    ringPush();
+    c.pushTimer = setInterval(() => { if (c.state !== "ringing") return clearInterval(c.pushTimer); ringPush(); }, 11_000);
     return { id: c.id, ringing: c.to.length, reachable: c.to.some(online) };
   });
 
@@ -113,7 +121,8 @@ export function registerCalls(router, { requireUser }) {
     if (c.state !== "ringing") throw new HttpError(409, "Someone else answered this call.");
     const answer = b.answer && b.answer.type === "answer" && typeof b.answer.sdp === "string" && b.answer.sdp.length < 150_000 ? { type: "answer", sdp: b.answer.sdp } : null;
     if (!answer) throw new HttpError(400, "The call couldn't be answered on this device.");
-    c.state = "active"; c.answeredBy = user.id; c.answeredAt = Date.now(); clearTimeout(c.timer);
+    c.state = "active"; c.answeredBy = user.id; c.answeredAt = Date.now(); clearTimeout(c.timer); clearInterval(c.pushTimer);
+    import("./inbox.js").then(({ pushTo }) => { for (const uid of c.to) pushTo(uid, { title: "Call answered", body: "", url: `/messages/${c.thread}`, tag: `call-${c.id.slice(5, 13)}`, silent: true, closeAfter: 2 }, { ttl: 60 }).catch(() => {}); }).catch(() => {});
     send(c.from, "answered", { id: c.id, answer, by: { id: user.id, name: c.team && user.role === "admin" ? `${user.name || "Simrah team"} (Simrah team)` : user.name || "Someone" } });
     for (const uid of c.to) if (uid !== user.id) send(uid, "taken", { id: c.id });
     send(user.id, "taken", { id: c.id, here: true }); // the same person's other tabs and devices stop ringing

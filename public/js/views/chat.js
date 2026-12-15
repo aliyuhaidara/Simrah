@@ -415,6 +415,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(visualsAsText(m.content)); toast("Copied."); } }, icon("copy")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(visualsAsText(m.content).replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Share", title: "Share or send to my email", onclick: () => shareSheet(m) }, icon("share")) : null,
+      m.ai && (m.content || "").length > 20 && !m.office && m.status !== "error" ? h("button", { type: "button", class: "lbl ch-pic", "aria-label": "Make a picture card", title: "Turn this reply into a picture card to share", onclick: () => pictureCard(m, idx) }, icon("image"), "Picture") : null,
+      m.ai && isLast && (m.stopped || m.status === "error") && m.content ? h("button", { type: "button", class: "lbl keep", title: "Carry on from where Simrah stopped", onclick: () => send("Continue from exactly where you stopped.") }, icon("next"), "Continue") : null,
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
       m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null);
@@ -1000,6 +1002,15 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const answerOut = async (m, title = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80)) => { const D = await import("../chat/docOut.js"); D.docOut({ title: "Download or send", formats: [
     { id: "docx", label: "Word", sub: "Editable, opens in Word, WPS and Google Docs", make: (tpl) => D.answerDocx(visualsAsText(m.content), title, tpl) },
     { id: "pdf", label: "PDF", sub: "Text and tables on A4 pages", make: (tpl) => D.answerPdf(visualsAsText(m.content), title, tpl) }] }); };
+  // v2.89 the picture card is standard under every reply (it left Simrah Next's share sheet): the reply as a keepsake image.
+  const pictureCard = async (m, idx) => {
+    try {
+      const S = await import("../share-card.js");
+      const ask = [...convo.messages.slice(0, idx)].reverse().find((x) => x.role === "user");
+      const text = visualsAsText(m.content);
+      await S.sharePicture(({ photo }) => S.answerCard({ question: ask?.content || "", answer: text, name: photo ? (state.user?.name || "").split(" ")[0] : "", photo }), { filename: "simrah-reply.png", text: "From Simrah" });
+    } catch (e) { toast(e.message || "Couldn't make the picture."); }
+  };
   const shareSheet = (m) => sheet("Share", (close) => h("div", { class: "dc-menu" },
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); const D = await import("../chat/docOut.js"), { mailBlob } = await import("../mailOffer.js"); const ttl = (titleFromAnswer(m.content) || convo.title || "Simrah").slice(0, 80), f = await D.answerDocx(visualsAsText(m.content), ttl); await mailBlob(f.blob, f.name, ttl); } }, icon("mail"), h("span", { class: "grow" }, h("b", null, "Send to my email"), h("small", null, "As a Word document, in your chosen template"))),
     h("button", { class: "row-link", type: "button", onclick: () => { close(); answerOut(m); } }, icon("download"), h("span", { class: "grow" }, h("b", null, "Download or send as a file"), h("small", null, "Word or PDF, with or without the Simrah template"))),
@@ -1067,7 +1078,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       card("bookmark", "Memory",
         h("label", { class: "switch-row" }, h("span", null, h("b", null, "Learn about me"), h("small", null, server.memoryAllowed ? "Your name, work, how you like answers and the tools you use, so answers fit you. Never passwords or card numbers." : "Switched off by your administrator.")), h("span", { class: "switch" }, memToggle, h("i"))),
         h("button", { class: "ch-srow", type: "button", onclick: () => { close(); memorySheet(); } }, icon("eye"), h("span", null, "What Simrah remembers"), icon("next"))),
-      card("home", "Your home screen", seg([["chat", "Chat first"], ["app", "Classic app"]], uiMode(), (v) => { setUiMode(v); toast(v === "chat" ? "Simrah Chat is now your home." : "The classic app is now your home. Chat stays one tap away."); }),
+      card("home", "Your home screen", seg([["chat", "Chat first"], ["app", "Classic app"]], uiMode(), (v) => { setUiMode(v); toast(v === "chat" ? "Simrah AI is now your home." : "The classic app is now your home. Chat stays one tap away."); }),
         h("small", { class: "muted" }, "Chat first: talk to Simrah and she opens the tools. Classic app: menus and screens, with chat one tap away.")),
       card("trash", "Chats on this phone", h("button", { class: "ch-srow danger", type: "button", onclick: async () => { if (await confirmDialog("Delete all your chats?", "They are removed from this phone. What Simrah remembers is kept (manage it above).", "Delete all", true)) { await C.clear(); close(); convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); } } }, icon("trash"), h("span", null, "Delete all chats"), icon("next"))));
   }, { cls: "ch-sheet" }));

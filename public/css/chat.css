@@ -292,3 +292,9 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 .ch-vis-pics { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .ch-vis-pics img { object-fit: contain; aspect-ratio: auto; max-height: 360px; background: #fff; }
 /* v2.84 Simrah's stickers in her replies */
 .ch-sticker { display: block; width: 140px; height: 140px; margin: 8px 0 2px; }
+
+/* v2.89 the reply tools never break a word: labelled buttons keep their text on one line, and on a phone only
+   "Continue" keeps its label (the others show their icon, with the name as a tooltip). */
+.ch-tools { flex-wrap: wrap; }
+.ch-tools button.lbl { white-space: nowrap; }
+@media (max-width: 520px) { .ch-tools button.lbl:not(.keep) { width: 32px; padding: 0; justify-content: center; font-size: 0; gap: 0; } }

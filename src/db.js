@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { config } from "./config.js";
+import { normalizePhone } from "./phoneKey.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -100,6 +101,24 @@ function migrate(c) {
   add("ai_usage", "cost_image_usd", "REAL");
   // 1 = counted as settled/not owed to the current provider (e.g. a free trial elsewhere). The row and its cost stay in every history.
   add("ai_usage", "settled", "INTEGER NOT NULL DEFAULT 0");
+  // v2.89 one phone number, one Simrah account. users.phone_key holds the number in international form; the unique index
+  // makes a second account with the same number impossible. Older duplicates: the earliest account keeps the number, the
+  // later ones are asked for a new one (their old value is kept in the setting "phoneDuplicates" for an administrator).
+  add("users", "phone_key", "TEXT");
+  {
+    const dupes = [];
+    const rows = c.prepare("SELECT id, profile FROM users WHERE phone_key IS NULL AND profile IS NOT NULL ORDER BY created_at, id").all();
+    const taken = new Set(c.prepare("SELECT phone_key FROM users WHERE phone_key IS NOT NULL").all().map((r) => r.phone_key));
+    for (const r of rows) {
+      let p; try { p = JSON.parse(r.profile); } catch { continue; }
+      const key = normalizePhone(p?.phone);
+      if (!key) continue;
+      if (taken.has(key)) { dupes.push({ userId: r.id, phone: key }); delete p.phone; c.prepare("UPDATE users SET profile=? WHERE id=?").run(JSON.stringify(p), r.id); continue; }
+      taken.add(key); c.prepare("UPDATE users SET phone_key=? WHERE id=?").run(key, r.id);
+    }
+    if (dupes.length) { try { const old = JSON.parse(c.prepare("SELECT value FROM settings WHERE key='phoneDuplicates'").get()?.value || "[]"); c.prepare("INSERT INTO settings (key, value) VALUES ('phoneDuplicates', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify([...old, ...dupes])); } catch { /* settings table not made yet */ } }
+    c.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_phone_key ON users(phone_key) WHERE phone_key IS NOT NULL");
+  }
   c.exec(`CREATE TABLE IF NOT EXISTS school_lesson_drafts (
     id TEXT PRIMARY KEY, school_key TEXT NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'detail', source TEXT NOT NULL DEFAULT 'manual', book_id TEXT, section_id TEXT, pages TEXT,
@@ -188,7 +207,7 @@ function migrate(c) {
       reps INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, last TEXT, PRIMARY KEY (user_id, card_id));
     CREATE INDEX IF NOT EXISTS recall_reviews_due ON recall_reviews(user_id, due);
     CREATE TABLE IF NOT EXISTS recall_days (user_id TEXT NOT NULL, day TEXT NOT NULL, reviews INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));
-    -- v2.36 Simrah Chat: what Simrah remembers about each person (they can see and delete it), their chat preferences,
+    -- v2.36 Simrah AI: what Simrah remembers about each person (they can see and delete it), their chat preferences,
     -- and a daily count for administrators. Conversations themselves stay on the person's phone.
     CREATE TABLE IF NOT EXISTS chat_memory (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS chat_memory_user ON chat_memory(user_id, created_at);

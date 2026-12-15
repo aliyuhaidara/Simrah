@@ -71,7 +71,7 @@ test("the agent switch turns tools off for Research", async () => {
   assert.equal((await ad.call("GET", "/api/admin/agent/preview?env=research")).data.maxCalls, 1);
 });
 
-test("Simrah Chat sends the environment's rules and the tier's limits to the AI", async () => {
+test("Simrah AI sends the environment's rules and the tier's limits to the AI", async () => {
   const ad = await user("ad5@x.test", "admin"), p = await user("chatter@x.test", "user");
   await ad.call("PUT", "/api/admin/agent", { tiers: { lite: { maxTokens: 777, history: 2 } }, envs: { general: { tier: "lite", instructions: "ALWAYS-MENTION-ZEBRA", language: "Hausa" } } });
   mock.calls.length = 0;

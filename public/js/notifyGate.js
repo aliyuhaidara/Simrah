@@ -6,8 +6,12 @@ import { api } from "./api.js";
 import { h, icon } from "./ui.js";
 import { enablePush } from "./push.js";
 
-let shown = false;
+// v2.89 "Not now" is not forever: the card comes back after a while (10 minutes) while Simrah stays open, and when the
+// person returns to Simrah after that long, until notifications are on.
+const AGAIN_MS = 10 * 60_000;
+let shown = false, wired = false, dismissedAt = 0, timer = null;
 export async function notifyGate() {
+  if (!wired) { wired = true; document.addEventListener("visibilitychange", () => { if (!document.hidden && !shown && dismissedAt && Date.now() - dismissedAt >= AGAIN_MS) notifyGate(); }); }
   if (shown) return;
   let st; try { st = await api.get("/api/push/state", { quiet: true, noOffline: true }); } catch { return; }
   if (!st.required || st.on) return;
@@ -17,11 +21,12 @@ export async function notifyGate() {
   const note = h("p", { class: "muted small", role: "status" }, ios ? "On iPhone: tap Share, then “Add to Home Screen”, open Simrah from there, and turn this on."
     : denied ? "Notifications are blocked for Simrah. Open your browser's site settings for this page, set Notifications to Allow, then tap the button." : "You'll hear about new messages, calls and reminders even when Simrah is closed.");
   const box = h("div", { class: "ng-back", role: "dialog", "aria-modal": "true", "aria-label": "Turn on notifications" });
-  const close = () => box.remove();
+  const close = () => { box.remove(); shown = false; };
+  const later = () => { close(); dismissedAt = Date.now(); clearTimeout(timer); timer = setTimeout(notifyGate, AGAIN_MS); };
   const go = h("button", { class: "btn", type: "button", onclick: async (e) => {
     e.target.disabled = true;
-    try { await enablePush(st.key); close(); } catch (x) { note.textContent = x.message; e.target.disabled = false; }
+    try { await enablePush(st.key); close(); clearTimeout(timer); dismissedAt = 0; } catch (x) { note.textContent = x.message; e.target.disabled = false; }
   } }, icon("bell"), "Turn on notifications");
-  box.append(h("div", { class: "ng-card" }, h("div", { class: "ng-ic" }, icon("bell")), h("h2", null, "Don't miss a message or a call"), note, go, h("button", { class: "ng-skip", type: "button", onclick: close }, "Not now")));
+  box.append(h("div", { class: "ng-card" }, h("div", { class: "ng-ic" }, icon("bell")), h("h2", null, "Don't miss a message or a call"), note, go, h("button", { class: "ng-skip", type: "button", onclick: later }, "Not now")));
   document.body.append(box);
 }

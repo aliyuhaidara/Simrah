@@ -37,14 +37,27 @@ function lightbox(f) {
     h("img", { src: f.url, alt: f.name }));
   document.addEventListener("keydown", key); document.body.append(lb);
 }
+const dayLabel = (iso) => {
+  const d = new Date(iso), t = new Date(), y = new Date(Date.now() - 864e5);
+  if (d.toDateString() === t.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: t - d < 6 * 864e5 ? "long" : undefined, day: "numeric", month: "short", year: d.getFullYear() !== t.getFullYear() ? "numeric" : undefined });
+};
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const tailOf = (v) => String(v || "").replace(/\D/g, "").slice(-9);
+const pickerOk = () => "contacts" in navigator && "ContactsManager" in window;
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
-  setTitle("Simrah Gist", "/me");
-  if (state.config?.features?.gist === false && state.user?.role !== "admin") { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Simrah Gist"), h("p", { class: "muted" }, "This isn't available on your account right now."))); return; } // v2.88 switched off for this person
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  setTitle("Simchat", "/me");
+  if (state.config?.features?.gist === false && state.user?.role !== "admin") { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Simchat"), h("p", { class: "muted" }, "This isn't available on your account right now."))); return; } // v2.88 switched off for this person
   main.className = "main msg";
   let list = null, open = params.id || "", conv = null, timer = null, listTimer = null;
+  let tab = "chats", q = "", calls = null, invite = null, unmatched = [];
+  const mineKey = `simchat.contacts.${state.user?.id || ""}`;
+  let synced = (() => { try { return JSON.parse(localStorage.getItem(mineKey) || "null"); } catch { return null; } })();
+  const appendMsg = (box, m) => { const day = new Date(m.at).toDateString(); if (box.dataset.day !== day) { box.dataset.day = day; box.append(h("div", { class: "msg-day" }, h("span", null, dayLabel(m.at)))); } box.append(bubble(m)); };
   const admin = state.user?.role === "admin";
   let unfit = () => {};
   const stop = () => { clearTimeout(timer); clearTimeout(listTimer); unfit(); document.documentElement.classList.remove("msg-full"); };
@@ -97,16 +110,92 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       h("button", { class: "icon-btn", type: "button", "aria-label": "Not now", onclick: () => { localStorage.setItem("msgPushNo", "1"); box.remove(); } }, icon("x")));
     return box;
   }
+  /* ---- Simchat v2.89: a WhatsApp-style list (Chats, Calls, Contacts), search, a round "new chat" button ---- */
+  const redrawList = () => { const old = main.querySelector(".msg-list"); if (old) old.replaceWith(listEl()); };
+  const inviteInfo = async () => (invite ||= await api.get("/api/contacts/invite"));
+  async function inviteSheet(entry) {
+    let r; try { r = await inviteInfo(); } catch (e) { return toast(e.message); }
+    const num = entry?.tel ? String(entry.tel).replace(/[^\d+]/g, "") : "";
+    const text = encodeURIComponent(r.message);
+    if (!entry && navigator.share) { try { await navigator.share({ title: "Join me on Simchat", text: r.message, url: r.link }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    sheet(entry ? `Invite ${entry.name}` : "Invite friends", (close) => h("div", { class: "stack msg-invite" },
+      h("p", { class: "muted small" }, "They get a sign-up link with your invitation in it. When they join, you can chat and call each other."),
+      h("a", { class: "btn", href: `https://wa.me/${num.replace(/^\+/, "")}?text=${text}`, target: "_blank", rel: "noopener", onclick: close }, icon("chat"), "Send on WhatsApp"),
+      h("a", { class: "btn soft", href: `sms:${num}?&body=${text}`, onclick: close }, icon("phone"), "Send as a text message"),
+      h("button", { class: "btn ghost", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(r.message); toast("Invitation copied"); close(); } catch { toast(r.link); } } }, icon("copy"), "Copy the invitation"),
+      h("code", { class: "msg-invite-link" }, r.link)));
+  }
+  async function matchNumbers(entries) {
+    if (!entries.length) return toast("No phone numbers were found.");
+    toast("Checking who is on Simchat…");
+    try {
+      const r = await api.post("/api/contacts/match", { numbers: entries.map((e) => e.tel) });
+      const have = new Set(r.matches.map((m) => tailOf(m.key)));
+      const seen = new Set();
+      unmatched = entries.filter((e) => { const k = tailOf(e.tel); if (!k || have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+      synced = { at: new Date().toISOString(), matches: r.matches };
+      try { localStorage.setItem(mineKey, JSON.stringify(synced)); } catch { /* storage full: still shown now */ }
+      tab = "contacts"; redrawList();
+      toast(r.matches.length ? `${r.matches.length} of your contacts ${r.matches.length === 1 ? "is" : "are"} on Simchat` : "None of those contacts are on Simchat yet. Invite them!");
+    } catch (e) { toast(e.message); }
+  }
+  function typeNumbers() {
+    sheet("Add phone numbers", (close) => {
+      const ta = h("textarea", { class: "input", rows: 6, placeholder: "One phone number per line, or separated by commas", "aria-label": "Phone numbers" });
+      return h("div", { class: "stack" }, h("p", { class: "muted small" }, "This browser can't open your contact list, so paste or type the numbers instead. They are only compared, never saved by Simrah."), ta,
+        h("button", { class: "btn", type: "button", onclick: () => { const nums = ta.value.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean); close(); matchNumbers(nums.map((tel) => ({ name: tel, tel }))); } }, icon("search"), "Find them on Simchat"));
+    });
+  }
+  async function syncContacts() {
+    if (!pickerOk()) return typeNumbers();
+    let picked;
+    try { picked = await navigator.contacts.select(["name", "tel"], { multiple: true }); }
+    catch (e) { if (e?.name === "AbortError") return; return typeNumbers(); }
+    await matchNumbers(picked.flatMap((c) => (c.tel || []).map((tel) => ({ name: (c.name || [])[0] || tel, tel }))));
+  }
+  const menu = () => sheet("Simchat", (close) => h("div", { class: "stack msg-menu" },
+    h("button", { class: "btn ghost", type: "button", onclick: () => { close(); tab = "contacts"; redrawList(); syncContacts(); } }, icon("users"), "Find friends from my contacts"),
+    h("button", { class: "btn ghost", type: "button", onclick: () => { close(); inviteSheet(); } }, icon("share"), "Invite friends"),
+    h("label", { class: "switch-row msg-pref" }, h("span", null, h("b", null, "Let people message me"), h("small", null, "The Simrah team can always reach you.")), h("input", { type: "checkbox", checked: list?.prefs?.open !== false || null, onchange: async (e) => { try { list.prefs = await api.put("/api/messages/prefs", { open: e.target.checked }); toast("Saved"); } catch (err) { toast(err.message); } } }))));
+  const callRow = (c) => h("li", null, h("div", { class: "msg-row msg-callrow" }, avatar(c), h("span", { class: "grow" }, h("b", { class: c.outcome !== "done" && !c.outgoing ? "miss" : "" }, c.name),
+    h("small", null, `${c.outgoing ? "↗" : "↙"} ${c.outcome === "done" ? `${c.media === "video" ? "Video" : "Voice"} · ${clock(c.secs)}` : c.outcome === "declined" ? "Declined" : c.outcome === "failed" ? "Couldn't connect" : c.outgoing ? "No answer" : "Missed"} · ${when(c.at)}`)),
+    callsOn() ? h("button", { class: "icon-btn", type: "button", "aria-label": `Call ${c.name}`, onclick: () => startCall({ threadId: c.thread, media: c.media, name: c.name, avatar: c.avatar }) }, icon(c.media === "video" ? "videocam" : "call")) : null));
+  function chatsPane() {
+    const threads = (list?.threads || []).filter((t) => { const n = (t.person ? t.person.name : t.other.name).toLowerCase(); return !q || n.includes(q) || String(t.last || "").toLowerCase().includes(q); });
+    const ul = h("ul", null, threads.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.id === open ? " on" : ""}${t.unread ? " unread" : ""}` }, avatar(t.person ? { ...t.person } : t.other),
+      h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name} → Simrah team` : t.other.name), h("small", null, t.last || "No messages yet")),
+      h("span", { class: "msg-meta" }, h("small", null, t.at ? when(t.at) : ""), t.unread ? h("i", { class: "msg-badge" }, String(t.unread)) : null)))));
+    const search = h("div", { class: "msg-search" }, icon("search"), h("input", { class: "input", type: "search", enterkeyhint: "search", placeholder: "Search chats", value: q, "aria-label": "Search chats", oninput: (e) => { q = e.target.value.trim().toLowerCase(); const fresh = chatsPane(); main.querySelector(".msg-pane")?.replaceWith(fresh); main.querySelector(".msg-search input")?.focus(); } }));
+    return h("div", { class: "msg-pane" }, search, pushAsk(), threads.length ? ul
+      : h("div", { class: "msg-empty" }, h("p", { class: "muted" }, q ? "No chats match your search." : "No conversations yet. Start one with the green button."), q ? null : h("button", { class: "btn soft", type: "button", onclick: async () => { try { const t = await api.post("/api/messages/start", { team: true }); go(`/messages/${t.id}`); } catch (e) { toast(e.message); } } }, "Message the Simrah team")));
+  }
+  function callsPane() {
+    if (!calls) { api.get("/api/messages/calls", { quiet: true }).then((r) => { calls = r.calls; redrawList(); }).catch((e) => { calls = []; toast(e.message); redrawList(); }); return h("div", { class: "msg-pane" }, h("p", { class: "muted msg-note" }, "Loading calls…")); }
+    return h("div", { class: "msg-pane" }, calls.length ? h("ul", null, calls.map(callRow)) : h("div", { class: "msg-empty" }, h("p", { class: "muted" }, "No calls yet. Open a chat and tap the phone or video button.")));
+  }
+  function contactsPane() {
+    const matches = synced?.matches || [];
+    return h("div", { class: "msg-pane" },
+      h("div", { class: "msg-find" }, h("span", { class: "msg-find-ic" }, icon("users")), h("div", { class: "grow" }, h("b", null, "Find friends on Simchat"), h("small", null, "Match your phone contacts with people already on Simrah. Numbers are compared, never saved.")),
+        h("button", { class: "btn small", type: "button", onclick: syncContacts }, synced ? "Sync again" : "Sync")),
+      matches.length ? h("h3", { class: "msg-sec" }, `On Simchat (${matches.length})`) : null,
+      matches.length ? h("ul", null, matches.map((m) => h("li", null, h("button", { type: "button", class: "msg-row", onclick: () => startWith({ to: m.key }, () => {}) }, avatar(m), h("span", { class: "grow" }, h("b", null, m.name), h("small", null, "Tap to chat")), icon("chat"))))) : null,
+      unmatched.length ? h("h3", { class: "msg-sec" }, `Invite to Simchat (${unmatched.length})`) : null,
+      unmatched.length ? h("ul", null, unmatched.slice(0, 40).map((e) => h("li", null, h("div", { class: "msg-row" }, avatar({ name: e.name }), h("span", { class: "grow" }, h("b", null, e.name), h("small", null, e.tel)), h("button", { class: "btn soft small", type: "button", onclick: () => inviteSheet(e) }, "Invite"))))) : null,
+      unmatched.length > 40 ? h("p", { class: "muted small msg-note" }, `And ${unmatched.length - 40} more. Use “Invite friends” to send your link to anyone.`) : null,
+      h("button", { class: "btn ghost msg-invite-btn", type: "button", onclick: () => inviteSheet() }, icon("share"), "Invite friends with my link"));
+  }
   function listEl() {
-    const threads = list?.threads || [];
+    const unread = (list?.threads || []).reduce((n, t) => n + (t.unread || 0), 0);
+    const tabBtn = (id, label, badge) => h("button", { type: "button", role: "tab", class: `msg-tab${tab === id ? " on" : ""}`, "aria-selected": String(tab === id), onclick: () => { tab = id; redrawList(); } }, label, badge ? h("i", { class: "msg-badge" }, String(badge)) : null);
+    const fab = h("button", { class: "msg-fab", type: "button", "aria-label": tab === "contacts" ? "Sync contacts" : "New chat", onclick: tab === "contacts" ? syncContacts : newChat }, icon(tab === "contacts" ? "users" : "chat"));
     return h("aside", { class: "msg-list" },
-      h("div", { class: "msg-list-h" }, h("h2", null, "Messages"), h("button", { class: "btn small", type: "button", onclick: newChat }, icon("plus"), "New")),
-      pushAsk(),
-      threads.length ? h("ul", null, threads.map((t) => h("li", null, h("a", { href: `/messages/${t.id}`, "data-link": "", class: `msg-row${t.id === open ? " on" : ""}${t.unread ? " unread" : ""}` }, avatar(t.person ? { ...t.person } : t.other),
-        h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name} → Simrah team` : t.other.name), h("small", null, t.last || "No messages yet")),
-        h("span", { class: "msg-meta" }, h("small", null, t.at ? when(t.at) : ""), t.unread ? h("i", { class: "msg-badge" }, String(t.unread)) : null)))))
-        : h("div", { class: "msg-empty" }, h("p", { class: "muted" }, "No conversations yet."), h("button", { class: "btn soft", type: "button", onclick: async () => { try { const t = await api.post("/api/messages/start", { team: true }); go(`/messages/${t.id}`); } catch (e) { toast(e.message); } } }, "Message the Simrah team")),
-      h("label", { class: "switch-row msg-pref" }, h("span", null, h("b", null, "Let people message me"), h("small", null, "The Simrah team can always reach you.")), h("input", { type: "checkbox", checked: list?.prefs?.open !== false || null, onchange: async (e) => { try { list.prefs = await api.put("/api/messages/prefs", { open: e.target.checked }); toast("Saved"); } catch (err) { toast(err.message); } } })));
+      h("div", { class: "msg-list-h" }, h("h2", null, "Simchat"), h("div", { class: "msg-list-tools" },
+        h("button", { class: "icon-btn", type: "button", "aria-label": "Invite friends", title: "Invite friends", onclick: () => inviteSheet() }, icon("share")),
+        h("button", { class: "icon-btn", type: "button", "aria-label": "Menu", onclick: menu }, icon("more")))),
+      h("div", { class: "msg-tabs", role: "tablist" }, tabBtn("chats", "Chats", unread), tabBtn("calls", "Calls", 0), tabBtn("contacts", "Contacts", 0)),
+      tab === "calls" ? callsPane() : tab === "contacts" ? contactsPane() : chatsPane(),
+      fab);
   }
 
   // v2.87 Back returns to the page before (the list, or wherever the conversation was opened from) instead of adding
@@ -116,14 +205,15 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     if (!open) return h("section", { class: "msg-conv msg-none" }, h("p", { class: "muted" }, "Choose a conversation, or start a new one."));
     if (!conv) return h("section", { class: "msg-conv" }, h("p", { class: "muted" }, "Loading…"));
     const t = conv.thread, other = t.other;
-    const box = h("div", { class: "msg-box", role: "log", "aria-live": "polite" }, conv.messages.map(bubble));
+    const box = h("div", { class: "msg-box", role: "log", "aria-live": "polite" });
+    conv.messages.forEach((m) => appendMsg(box, m));
     const ta = h("textarea", { class: "input", rows: 1, maxlength: 2000, placeholder: t.blocked ? "You blocked this person" : phone() ? "Message…" : "Write a message…", disabled: t.blocked || null, "aria-label": "Message" });
-    ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; });
+    ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; sync(); });
     const send = async () => {
       const body = ta.value.trim(); if (!body) return;
       ta.value = ""; ta.style.height = "auto";
-      try { const r = await api.post(`/api/messages/${t.id}`, { body }); conv.messages.push(r.message); box.append(bubble(r.message)); box.scrollTop = box.scrollHeight; }
-      catch (e) { ta.value = body; toast(e.message); }
+      try { const r = await api.post(`/api/messages/${t.id}`, { body }); conv.messages.push(r.message); appendMsg(box, r.message); box.scrollTop = box.scrollHeight; }
+      catch (e) { ta.value = body; sync(); toast(e.message); }
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
     const canBlock = !other.team && !t.person && !admin;
@@ -139,13 +229,13 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       canBlock ? h("button", { class: "btn ghost", type: "button", onclick: () => { close(); block(); } }, icon(t.blocked ? "check" : "block"), t.blocked ? `Unblock ${other.name}` : `Block ${other.name}`) : null,
       h("button", { class: "btn ghost danger", type: "button", onclick: () => { close(); remove(); } }, icon("trash"), "Delete conversation"))) }, icon("more"));
     const head = h("header", { class: "msg-head" }, h("a", { href: "/messages", class: "icon-btn msg-back", "aria-label": "Back", onclick: (e) => { e.preventDefault(); backOut(); } }, icon("back")), avatar(t.person ? { ...t.person } : other),
-      h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simrah")),
+      h("span", { class: "grow" }, h("b", null, t.person ? `${t.person.name}` : other.name), h("small", null, other.team ? "Usually replies within a day" : t.person ? "Writing to the Simrah team" : "On Simchat")),
       ...(callsOn() && !t.blocked ? [
         h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => startCall({ threadId: t.id, media: "audio", name: t.person ? t.person.name : other.name, avatar: (t.person || other).avatar }) }, icon("call")),
         h("button", { class: "icon-btn msg-call", type: "button", "aria-label": "Video call", title: "Video call", onclick: () => startCall({ threadId: t.id, media: "video", name: t.person ? t.person.name : other.name, avatar: (t.person || other).avatar }) }, icon("videocam"))] : []),
       menu);
     const picker = h("input", { type: "file", hidden: true, accept: "image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" });
-    const placeIn = (m) => { conv.messages.push(m); box.append(bubble(m)); box.scrollTop = box.scrollHeight; };
+    const placeIn = (m) => { conv.messages.push(m); appendMsg(box, m); box.scrollTop = box.scrollHeight; };
     const upload = async (f, name = f.name) => {
       if (f.size > (list?.maxMb || 15) * 1048576) return toast(`Files can be up to ${list?.maxMb || 15} MB. This one is ${kb(f.size)}.`);
       const caption = ta.value.trim(); ta.value = "";
@@ -217,7 +307,31 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       list?.files === false ? null : opt(h("span", { class: "msg-plus-ic" }, icon("file")), "From Simrah Docs", "A scan, PDF, Word, Excel or slides you made", () => { close(); fromDocs(); }),
       opt(h("span", { class: "msg-plus-ic face" }, h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "" })), "Simrah stickers", "Hello, thank you, well done and more", () => { close(); stickers(); }),
       payTo ? opt(h("span", { class: "msg-plus-ic cash" }, "₦"), "Send money", `From your Simrah wallet to ${payTo.name}`, () => { close(); sendMoney(); }) : null)) }, icon("plus"));
-    const out = h("section", { class: "msg-conv" }, head, box, h("form", { class: "msg-send", onsubmit: (e) => { e.preventDefault(); send(); } }, picker, more, ta, h("button", { class: "btn", type: "submit", "aria-label": "Send", disabled: t.blocked || null }, icon("send"))));
+    // v2.89 voice notes: tap the microphone to record, tap send to send (or Cancel). Plays as a small audio player.
+    const sendBtn = h("button", { class: "btn msg-sendbtn", type: "submit", "aria-label": "Send", disabled: t.blocked || null }, icon("send"));
+    const micBtn = h("button", { class: "btn msg-mic", type: "button", "aria-label": "Record a voice note", title: "Record a voice note", onclick: () => startRec() }, icon("mic"));
+    const form = h("form", { class: "msg-send", onsubmit: (e) => { e.preventDefault(); if (rec) return stopRec(true); send(); } }, picker, more, ta, micBtn, sendBtn);
+    let rec = null;
+    const sync = () => { const text = !!ta.value.trim(), voice = list?.files !== false && !t.blocked && typeof MediaRecorder === "function" && !!navigator.mediaDevices?.getUserMedia; micBtn.hidden = !voice || text || !!rec; sendBtn.hidden = voice && !text && !rec; };
+    const stopRec = (ok) => { if (rec) { rec.ok = ok; try { rec.mr.stop(); } catch { /* already stopped */ } } };
+    async function startRec() {
+      let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast("Allow the microphone in your browser to record a voice note."); }
+      const mt = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((x) => MediaRecorder.isTypeSupported?.(x)) || "";
+      const mr = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined), chunks = [], t0 = Date.now(), label = h("b", null, "0:00");
+      const bar = h("div", { class: "msg-rec" }, h("i", { "aria-hidden": "true" }), label, h("span", { class: "grow muted" }, "Recording…"), h("button", { class: "btn ghost small", type: "button", onclick: () => stopRec(false) }, "Cancel"));
+      rec = { mr, ok: true }; form.classList.add("recording"); form.prepend(bar); sync();
+      const timer = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); label.textContent = clock(sec); if (sec >= 300) stopRec(true); }, 400);
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        clearInterval(timer); stream.getTracks().forEach((x) => x.stop()); const ok = rec?.ok; rec = null; bar.remove(); form.classList.remove("recording"); sync();
+        if (!ok || !chunks.length || Date.now() - t0 < 700) return;
+        const type = (mr.mimeType || mt || "audio/webm").split(";")[0], ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+        upload(new File([new Blob(chunks, { type })], `voice-note.${ext}`, { type }));
+      };
+      mr.start();
+    }
+    const out = h("section", { class: "msg-conv" }, head, box, form);
+    sync();
     requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
     // on a phone the conversation fills the screen and follows the keyboard, so the message box always stays in view
     unfit();
@@ -241,6 +355,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     }
     if (f.kind === "money") return h("div", { class: "msg-cash" }, h("span", { class: "msg-cash-ic" }, "₦"), h("span", { class: "grow" }, h("b", null, `₦${Number(f.amount).toLocaleString("en-NG")}`), h("small", null, m?.mine ? "Sent from your wallet" : "Received in your wallet")), m?.mine ? null : h("a", { href: "/wallet", "data-link": "", class: "msg-cash-go" }, "Wallet"));
     if (f.kind === "image") return h("a", { class: "msg-img", href: f.url, "aria-label": `Open photo ${f.name}`, onclick: (e) => { e.preventDefault(); lightbox(f); } }, h("img", { src: f.url, alt: f.name, loading: "lazy", onerror: (e) => e.target.closest(".msg-img")?.replaceWith(h("a", { class: "msg-file", href: f.url, download: f.name }, icon("file"), h("span", { class: "grow" }, h("b", null, f.name), h("small", null, "This photo can't be shown here. Tap to download.")), icon("download"))), onload: (e) => { const b = e.target.closest(".msg-box"); if (b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; } }));
+    if ((f.kind === "video" || f.kind === "audio") && /^voice-note/i.test(f.name || "")) return h("div", { class: "msg-voice" }, icon("mic"), h("audio", { controls: true, preload: "metadata", src: f.url }));
     if (f.kind === "audio") return h("audio", { class: "msg-media", controls: true, preload: "metadata", src: f.url });
     if (f.kind === "video") return h("video", { class: "msg-media", controls: true, preload: "metadata", playsinline: true, src: f.url });
     return h("a", { class: "msg-file", href: f.url, target: "_blank", rel: "noopener", download: f.type === "application/pdf" ? null : f.name }, icon("file"), h("span", { class: "grow" }, h("b", null, f.name), h("small", null, kb(f.size))), icon("download"));
@@ -272,12 +387,12 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
         const r = await api.get(`/api/messages/${encodeURIComponent(open)}?after=${encodeURIComponent(last)}`, { quiet: true });
         const fresh = r.messages.filter((m) => !conv.messages.some((x) => x.id === m.id));
         showReads(r.peerRead);
-        if (fresh.length) { conv.messages.push(...fresh); const box = main.querySelector(".msg-box"); if (box) { fresh.forEach((m) => box.append(bubble(m))); box.scrollTop = box.scrollHeight; } }
+        if (fresh.length) { conv.messages.push(...fresh); const box = main.querySelector(".msg-box"); if (box) { fresh.forEach((m) => appendMsg(box, m)); box.scrollTop = box.scrollHeight; } }
       } catch { /* try again next time */ }
       poll();
     }, 4000);
   }
-  const listPoll = () => { listTimer = setTimeout(async () => { if (document.body.contains(main) && !document.hidden && await loadList()) { const old = main.querySelector(".msg-list"); if (old) old.replaceWith(listEl()); } listPoll(); }, 20000); };
+  const listPoll = () => { listTimer = setTimeout(async () => { if (document.body.contains(main) && !document.hidden && await loadList()) { const old = main.querySelector(".msg-list"); if (old && !old.contains(document.activeElement)) old.replaceWith(listEl()); } listPoll(); }, 20000); };
 
   if (!(await loadList())) return;
   await callsReady();

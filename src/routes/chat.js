@@ -118,7 +118,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   });
   router.delete("/api/admin/chat/memory/:userId", (ctx) => { requireAdmin(ctx); forgetAll(ctx.params.userId); return { ok: true }; });
 
-  const gate = (ctx) => { const user = requireUser(ctx); if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah Chat is switched off by an administrator."); return user; };
+  const gate = (ctx) => { const user = requireUser(ctx); if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator."); return user; };
 
   router.get("/api/chat/prefs", (ctx) => {
     const user = requireUser(ctx); const p = prefsOf(user.id), pol = chatPolicy(), plan = planOf(user), a = plan.allow || {}, unl = !!(plan.unlimited || plan.organizationWallet);
@@ -208,7 +208,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const plan = rs?.allowed ? { ...plan0, name: rs.subscription?.active ? rs.subscription.name : "your Research trial", allow: { ...(plan0.allow || {}), chatFiles: true, chatDay: Math.max(plan0.allow?.chatDay ?? 15, rs.dailyCalls ?? 120), chatWebDay: Math.max(plan0.allow?.chatWebDay ?? 0, 30), chatTools: Math.max(plan0.allow?.chatTools ?? 1, 3) } } : plan0;
     const allow = plan.allow || {};
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah Chat messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
+    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah AI messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
     if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos is part of Plus and higher. Phone tools (compress, convert, PDF) still work on ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`, { upgrade: billingOn() });
     const web = !!b.web && pol.web && tier.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
@@ -342,7 +342,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
 
   /* v2.41.2 Simrah Chat in Research: the research agent, with every research tool (search and add papers, write and
      read sections, all the research tools, critique, natural voice, plagiarism, paper reviews, the gap finder, the
-     library and exports). Not held to Simrah Chat's limits or cost savings: the research allowances and settings
+     library and exports). Not held to Simrah AI's limits or cost savings: the research allowances and settings
      apply (Administration → Research), and by default the chat is unlimited there. */
   router.post("/api/chat/research/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);

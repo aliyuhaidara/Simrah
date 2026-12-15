@@ -103,7 +103,7 @@ test("the preview card lists every app from the launcher, not sub-features", asy
   const { appsFromCatalog } = await import("../tools/make-og-v244.mjs");
   const apps = appsFromCatalog();
   const names = apps.map((a) => a.name);
-  for (const n of ["Simrah Chat", "Docs & PDF", "Library", "Business", "Research", "Medical Desk"]) assert.ok(names.includes(n), n);
+  for (const n of ["Simrah AI Chat", "Docs & PDF", "Library", "Business", "Research", "Medical Desk"]) assert.ok(names.includes(n), n);
   for (const n of ["Writer", "Qibla", "Pantry chef", "Profile and settings", "Live games"]) assert.ok(!names.includes(n), n);
   assert.ok(apps.length >= 30 && apps.every((a) => a.icon && /^#/.test(a.color)));
   assert.match(read("src/settings.js"), /og-simrah-best-1200x630-v2750\.jpg/); // v2.45.1 a best-apps card too

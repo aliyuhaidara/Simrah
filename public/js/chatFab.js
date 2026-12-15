@@ -13,7 +13,7 @@ export function placeChatFab() {
   const on = !!state.user && state.config?.features?.chat !== false && isPhone() && !inChat() && !/^\/messages\/./.test(location.pathname);
   if (!on) { el?.remove(); el = null; return; }
   if (!el) {
-    el = h("button", { class: "chat-fab", type: "button", "aria-label": "Back to Simrah Chat", title: "Chat with Simrah" }, h("span", { class: "cf-glow", "aria-hidden": "true" }), portrait({ size: 58, cls: "cf-face" }));
+    el = h("button", { class: "chat-fab", type: "button", "aria-label": "Back to Simrah AI Chat", title: "Chat with Simrah" }, h("span", { class: "cf-glow", "aria-hidden": "true" }), portrait({ size: 58, cls: "cf-face" }));
     el.addEventListener("click", () => { const env = currentEnv() || "main"; setWsMode(env, "chat"); go(chatPath(env)); });
   }
   if (!el.isConnected) document.body.append(el);

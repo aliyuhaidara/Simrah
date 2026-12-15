@@ -1,3 +1,4 @@
+import { placePicker } from "../deen/placePicker.js";
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { online } from "../offline.js";
@@ -265,20 +266,14 @@ export async function turnOnReminders(d, btn) {
 /** The first-visit card: your town (or exact location), your school, and reminders. */
 export function setupCard(d, after) {
   const who = state.config.assistantName;
-  const placeSel = h("select", { class: "input", "aria-label": "Your town" }, d.places.map((p) => h("option", { value: p.id, selected: p.id === d.settings.place.id }, p.label)));
-  const here = h("button", { class: "btn ghost small", type: "button" }, icon("compass"), "Use my exact location");
-  let exact = null;
-  here.addEventListener("click", async () => {
-    here.disabled = true;
-    try { exact = await locate(); here.replaceChildren(icon("check"), `Using ${exact.label}`); } catch (e) { toast(e.message); here.disabled = false; }
-  });
+  const picker = placePicker(d.countries || [["Nigeria", d.places.map((p) => [p.id, p.label])]], d.settings.place);
   const school = h("select", { class: "input", "aria-label": "Your school of law" }, d.madhhabs.map(([k, n]) => h("option", { value: k, selected: k === d.settings.madhhab }, n)));
   const remind = h("input", { type: "checkbox", checked: true });
   const save = h("button", { class: "btn block" }, "Set up My Deen");
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
-      await api.put("/api/deen/settings", { place: exact || placeSel.value, madhhab: school.value, setup: true });
+      await api.put("/api/deen/settings", { place: picker.value(), madhhab: school.value, setup: true });
       if (remind.checked && !d.subscribed) await turnOnReminders(d);
       forgetDeen();
       toast("Bismillah. My Deen is ready.");
@@ -287,7 +282,7 @@ export function setupCard(d, after) {
   });
   return h("section", { class: "card dn-setup" },
     h("div", { class: "companion-hello" }, companionFace(52), h("div", { class: "bubble" }, `Assalamu alaikum, ${first()}! I'm here for your deen too: prayer times, your azkar with me every morning, afternoon and evening, the Qur'an and more. Two quick things first.`)),
-    h("label", { class: "field" }, h("span", null, "Your town (for prayer times)"), placeSel, here),
+    picker.el,
     h("label", { class: "field" }, h("span", null, "The school you follow"), school, h("small", { class: "muted" }, `Most people in northern Nigeria follow the Maliki school. ${who} gives its view first when scholars differ.`)),
     h("label", { class: "check-row" }, remind, h("span", null, h("b", null, "Remind me of my azkar"), h("small", { class: "muted", style: { display: "block" } }, "After Fajr, Dhuhr and Asr, with exactly what to recite."))),
     save);
@@ -349,18 +344,7 @@ export async function deenSettings({ main, setTitle }) {
   main.className = "main deen-main narrow";
   const d = await deenData({ fresh: true });
   const s = d.settings;
-  let exact = s.place.id === "here" ? s.place : null;
-  const placeSel = h("select", { class: "input" }, exact ? h("option", { value: "here", selected: true }, "My exact location") : null, d.places.map((p) => h("option", { value: p.id, selected: p.id === s.place.id }, p.label)));
-  const here = h("button", { class: "btn ghost small", type: "button" }, icon("compass"), "Use my exact location");
-  here.addEventListener("click", async () => {
-    here.disabled = true;
-    try {
-      exact = await locate();
-      if (![...placeSel.options].some((o) => o.value === "here")) placeSel.prepend(h("option", { value: "here" }, "My exact location"));
-      placeSel.value = "here";
-      toast("Got it. Save to use your exact location.");
-    } catch (e) { toast(e.message); } finally { here.disabled = false; }
-  });
+  const picker = placePicker(d.countries || [["Nigeria", d.places.map((p) => [p.id, p.label])]], s.place);
   const method = h("select", { class: "input" }, d.methods.map((m) => h("option", { value: m.id, selected: m.id === s.method }, m.name)));
   const asr = h("select", { class: "input" }, h("option", { value: "standard", selected: s.asr !== "hanafi" }, "Earlier (Maliki, Shafi'i, Hanbali)"), h("option", { value: "hanafi", selected: s.asr === "hanafi" }, "Later (Hanafi)"));
   const school = h("select", { class: "input" }, d.madhhabs.map(([k, n]) => h("option", { value: k, selected: k === s.madhhab }, n)));
@@ -375,7 +359,7 @@ export async function deenSettings({ main, setTitle }) {
     save.disabled = true;
     try {
       await api.put("/api/deen/settings", {
-        place: placeSel.value === "here" && exact ? exact : placeSel.value, method: method.value, asr: asr.value, madhhab: school.value,
+        place: picker.value(), method: method.value, asr: asr.value, madhhab: school.value,
         adjust: Object.fromEntries(Object.entries(adj).map(([k, el]) => [k, Number(el.value) || 0])), hijriAdjust: hijriAdj.value === "" ? null : Number(hijriAdj.value),
         quranGoal: Number(goal.value) || 20, h24: h24.checked, notify: Object.fromEntries(Object.entries(toggles).map(([k, el]) => [k, el.checked])), setup: true,
       });
@@ -387,7 +371,7 @@ export async function deenSettings({ main, setTitle }) {
   main.replaceChildren(
     deenHead("Settings", "Your place, how times are worked out, and your reminders.", "sliders"),
     h("section", { class: "card stack" }, h("h3", null, "Prayer times"),
-      h("label", { class: "field" }, h("span", null, "Town"), placeSel, here),
+      picker.el,
       h("label", { class: "field" }, h("span", null, "Calculation method"), method, h("small", { class: "muted" }, "Muslim World League suits most of Nigeria. If your mosque's times differ by a few minutes, set the minutes below.")),
       h("label", { class: "field" }, h("span", null, "Asr time"), asr),
       h("div", { class: "field" }, h("span", null, "Move a time by a few minutes"), h("div", { class: "dn-adjust" }, PRAYERS.map((p) => h("label", null, h("small", null, p.name), adj[p.id])))),

@@ -17,7 +17,7 @@ export const APP_GROUPS = [
 ];
 
 export const SIMRAH_APPS = [
-  { id: "gist", group: "people", label: "Simrah Gist", sub: "Message, call and share with people on Simrah", href: "/messages", icon: "chat", paths: ["/messages"], env: { business: true, research: true } },
+  { id: "gist", group: "people", label: "Simchat", sub: "Message, call and share with people on Simrah", href: "/messages", icon: "chat", paths: ["/messages"], env: { business: true, research: true } },
   { id: "wallet", group: "people", label: "Simrah Wallet", sub: "Top up, pay bills and send money", href: "/wallet", icon: "wallet", paths: ["/wallet"], env: { business: true, research: true } },
   // Deen: the same experience standard learners have.
   { id: "deen", group: "deen", label: "My Deen", sub: "Prayer times, azkar, duas and daily faith", href: "/deen", icon: "crescent", flag: "myDeen", paths: ["/deen/settings", "/deen/calendar", "/deen/fasting", "/deen/names", "/deen/cycle", "/deen/qada", "/deen/khatm", "/deen/ramadan", "/deen/learn"], exact: ["/deen"], env: { business: true, research: true } },
@@ -44,7 +44,7 @@ export const SIMRAH_APPS = [
   { id: "solve", group: "study", label: "Quick Solve", sub: "Snap a question, get a worked answer", href: "/solve", icon: "scan", flag: "quickSolve", paths: ["/solve", "/mark", "/calculator"], env: { business: false, research: true } },
   { id: "translate", group: "study", label: "Simrah Translate", sub: "25 languages, by text, voice or photo", href: "/translate", icon: "globe", flag: "translate", paths: ["/translate"], env: { business: true, research: true } },
   { id: "identify", group: "study", label: "Identify", sub: "Snap a plant, insect or animal", href: "/identify", icon: "camera", flag: "identify", paths: ["/identify"], env: { business: false, research: true } },
-  { id: "chat", group: "study", label: "Simrah Chat", sub: "Ask anything; Simrah uses the tools for you", href: "/chat", icon: "chat", flag: "chat", paths: ["/chat"], env: { business: true, research: true } },
+  { id: "chat", group: "study", label: "Simrah AI Chat", sub: "Ask anything; Simrah uses the tools for you", href: "/chat", icon: "chat", flag: "chat", paths: ["/chat"], env: { business: true, research: true } },
   { id: "docs", group: "study", label: "Simrah Docs", sub: "Scan, convert, sign, merge and understand any document", href: "/docs", icon: "scan", flag: "docs", paths: ["/docs"], env: { business: true, research: true } },
   { id: "player", group: "media", label: "Simrah Player", sub: "Videos, music, pictures, free live TV and radio", href: "/player", icon: "tv", flag: "player", paths: ["/player"], env: { business: true, research: true } },
   { id: "reader", group: "media", label: "Document reader", sub: "Open, edit and save PDF, Word, Excel, PowerPoint and text", href: "/open", icon: "file", flag: "reader", paths: ["/open"], env: { business: true, research: true } },

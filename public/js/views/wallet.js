@@ -10,7 +10,7 @@ const when = (iso) => new Date(iso).toLocaleString([], { day: "numeric", month: 
 const NETS = [["mtn", "MTN"], ["glo", "Glo"], ["airtel", "Airtel"], ["9mobile", "9mobile"]];
 
 export async function wallet({ main, setTitle }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
   setTitle("Simrah wallet", "/me");
   if (state.config?.features?.wallet === false && state.user?.role !== "admin") { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Simrah Wallet"), h("p", { class: "muted" }, "This isn't available on your account right now."))); return; } // v2.88
   main.className = "main swl";

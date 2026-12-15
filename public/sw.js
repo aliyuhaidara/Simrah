@@ -259,14 +259,20 @@ self.addEventListener("push", (e) => {
     renotify: true,
     requireInteraction: !!d.requireInteraction,
     actions,
+    // v2.89 a call keeps alerting (sound and vibration) each time it is re-sent; "Call ended / answered" notices are silent
+    ...(d.silent ? { silent: true, renotify: false } : {}),
     // v1.25 prayer alarms buzz like an alarm.
     ...(Array.isArray(d.vibrate) ? { vibrate: d.vibrate.slice(0, 16).map((n) => Math.max(0, Math.min(2000, Number(n) || 0))), silent: false } : {}),
-    data: { url: d.url || "/", tag: d.tag || "", done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
-  }));
+    data: { url: d.url || "/", tag: d.tag || "", decline: typeof d.decline === "string" && d.decline.startsWith("/api/calls/") ? d.decline : null, done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
+  }).then(() => (d.closeAfter > 0 ? new Promise((r) => setTimeout(async () => { try { for (const n of await self.registration.getNotifications({ tag: d.tag })) n.close(); } catch { /* gone */ } r(); }, Math.min(10, d.closeAfter) * 1000)) : null)));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const done = e.notification.data?.done;
+  if (e.action === "decline" && e.notification.data?.decline) {
+    e.waitUntil(fetch(e.notification.data.decline, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {}));
+    return;
+  }
   if (e.action === "done" && done) {
     e.waitUntil(fetch(done, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then((r) => { const m = e.notification.data?.doneMsg; return self.registration.showNotification(r.ok ? m?.title || "JazakAllahu khayran 🤍" : "Open the app to confirm", {

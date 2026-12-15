@@ -1,4 +1,5 @@
 import { parse } from "../db.js";
+import { normalizePhone } from "../phoneKey.js";
 import { knowBrief } from "./knowbrief.js";
 import { cleanLook } from "../../public/js/look.js";
 import { typeOf as TYPE_OF } from "../institutions.js";
@@ -45,14 +46,7 @@ const list = (v, max, n) => (Array.isArray(v) ? v : typeof v === "string" ? v.sp
  * v1.25.1 a phone number the learner chooses to give, kept as +<country><number>. Nigerian numbers may be typed the
  * usual way (0803 123 4567). Returns "" when it isn't a phone number.
  */
-export function cleanPhone(v) {
-  let d = String(v ?? "").trim().replace(/[\s().-]/g, "");
-  if (!d) return "";
-  if (d.startsWith("00")) d = "+" + d.slice(2);
-  if (/^0\d{10}$/.test(d)) d = "+234" + d.slice(1);
-  else if (/^234\d{10}$/.test(d)) d = "+" + d;
-  return /^\+[1-9]\d{7,14}$/.test(d) ? d : "";
-}
+export const cleanPhone = (v) => normalizePhone(v);
 export const PHONE_SHARE = ["admin", "circle"]; // who sees it besides the learner: administrators, or also their Nikah and Usrah circles
 
 /** Validates profile input from the client. Returns only known fields. */

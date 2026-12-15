@@ -1,3 +1,9 @@
+# Learn with Simrah 2.89.0 — Simchat, calls that ring, contact sync and invites, one phone number per person, faith and prayer setup, Deen on the main bar
+
+Install `learn-with-simrah-2.89.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Phone numbers are made unique on first start (earliest account keeps a duplicated number). Ringing calls when Simrah is closed need notifications turned on.
+
 # Learn with Simrah 2.88.1 — Switching to a live paid AI provider keeps every learner's usage and cost history
 
 Install `learn-with-simrah-2.88.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
