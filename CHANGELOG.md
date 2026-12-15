@@ -1,3 +1,9 @@
+## 2.89.3 — Attached photos show a preview and merge into a PDF without hanging
+
+- Photos from the phone's gallery are copied into memory the moment they are attached (a gallery file can stop being readable a moment later, which left blank thumbnails and a merge that never finished). If a phone refuses a file, Simrah now says so.
+- Merging pictures into one PDF reads each at 1800 px (less memory on phones), and stops with a clear message instead of waiting forever if a picture can't be read.
+- A thumbnail that can't load falls back to the file's name.
+
 ## 2.89.2 — The notification card stops nagging on phones that can't reach Google's push service
 
 - After a push-service failure the card waits 6 hours before asking again (in-app message and call alerts keep working while Simrah is open).

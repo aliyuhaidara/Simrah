@@ -336,8 +336,12 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close"))))); chips.hidden = !attach.length; };
   const kindOf = (f) => (f.type.startsWith("image/") ? "image" : /pdf$/i.test(f.name) || f.type === "application/pdf" ? "pdf" : /\.(docx?|xlsx?|pptx?|odt|ods|odp|csv)$/i.test(f.name) ? "office" : "doc");
   const addFiles = async (files) => {
-    for (const f of files.slice(0, 6 - attach.length)) {
+    for (let f of files.slice(0, 6 - attach.length)) {
       if (f.size > 60 * 1048576) { toast(`${f.name} is over 60 MB.`); continue; }
+      // v2.89.3 phones hand over a window onto the gallery file that can stop working a moment later (blank thumbnails,
+      // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
+      try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
+      catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); continue; }
       const a = { name: f.name || "file", file: f, kind: kindOf(f) };
       if (a.kind === "image") { try { const { decode, toCanvas } = await import("../docs/imaging.js"); a.preview = toCanvas(await decode(f), 160).toDataURL("image/jpeg", 0.6); } catch { /* heic etc. */ } }
       attach.push(a);
@@ -381,7 +385,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const zoom = (name, url) => sheet(name, () => h("img", { class: "ch-zoom", src: url, alt: name }));
   const preview = (name, blob, url) => {
     if (!blob) return null;
-    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: () => zoom(name, url) }, h("img", { src: url, alt: name, loading: "lazy" }));
+    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: () => zoom(name, url) }, h("img", { src: url, alt: name, loading: "lazy", onerror: (e) => { e.target.closest("button")?.replaceWith(h("span", { class: "ch-chip" }, icon("image"), h("span", null, name))); } }));
     if (isTxt(name, blob) && blob.size < 2_000_000) { const pre = h("pre", { class: "ch-prev-txt" }, "…"); blob.slice(0, 1200).text().then((t) => { pre.textContent = t.trim() + (blob.size > 1200 ? "\n…" : ""); }).catch(() => pre.remove()); return pre; }
     return null;
   };
@@ -1262,7 +1266,8 @@ async function runFileTool(r, files, bot) {
   if (r.op === "pdf" && files.length && files.every((f) => f.kind === "image" && f.file)) {
     const { decode, toCanvas, toBlob } = await import("../docs/imaging.js"), { makePdf } = await import("../docs/pdfkit.js");
     const pages = [];
-    for (const f of files) { const c = toCanvas(await decode(f.file), 2400); pages.push({ jpeg: new Uint8Array(await (await toBlob(c, "image/jpeg", 0.9)).arrayBuffer()), size: "fit" }); }
+    const guard = (p, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${name} took too long to read. Try fewer or smaller pictures.`)), 45000))]);
+    for (const f of files) { const bmp = await guard(decode(f.file), f.name); const c = toCanvas(bmp, 1800); bmp.close?.(); pages.push({ jpeg: new Uint8Array(await (await guard(toBlob(c, "image/jpeg", 0.82), f.name)).arrayBuffer()), size: "fit" }); c.width = c.height = 1; }
     const title = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, "") : `${files[0].name.replace(/\.[^.]+$/, "")} and ${files.length - 1} more`;
     outFiles.push({ name: `${E.safeName(title)}.pdf`, blob: new Blob([makePdf({ pages, title })], { type: "application/pdf" }) });
     Object.assign(bot, { status: "done", tool: true, files: outFiles, content: `Your PDF is ready (${pages.length} page${pages.length === 1 ? "" : "s"}), each page the same shape as the picture.` });
