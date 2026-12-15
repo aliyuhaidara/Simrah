@@ -1,3 +1,7 @@
+## 2.89.2 — The notification card stops nagging on phones that can't reach Google's push service
+
+- After a push-service failure the card waits 6 hours before asking again (in-app message and call alerts keep working while Simrah is open).
+
 ## 2.89.1 — Turning on notifications no longer fails with "push service error"
 
 - Stale or half-broken push registrations are dropped and redone (once more on failure), and a failure now explains what to check on the phone.

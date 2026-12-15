@@ -15,6 +15,7 @@ export async function notifyGate() {
   if (shown) return;
   let st; try { st = await api.get("/api/push/state", { quiet: true, noOffline: true }); } catch { return; }
   if (!st.required || st.on) return;
+  try { const f = Number(localStorage.getItem("simrah.pushfail") || 0); if (f && Date.now() - f < 6 * 3600_000) return; } catch {}
   shown = true;
   const ios = /iphone|ipad/i.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
   const denied = "Notification" in window && Notification.permission === "denied";
@@ -25,7 +26,7 @@ export async function notifyGate() {
   const later = () => { close(); dismissedAt = Date.now(); clearTimeout(timer); timer = setTimeout(notifyGate, AGAIN_MS); };
   const go = h("button", { class: "btn", type: "button", onclick: async (e) => {
     e.target.disabled = true;
-    try { await enablePush(st.key); close(); clearTimeout(timer); dismissedAt = 0; } catch (x) { note.textContent = x.message; e.target.disabled = false; }
+    try { await enablePush(st.key); close(); clearTimeout(timer); dismissedAt = 0; } catch (x) { note.textContent = x.message; e.target.disabled = false; if (/Google.s notification service/.test(x.message)) { try { localStorage.setItem("simrah.pushfail", String(Date.now())); } catch {} } }
   } }, icon("bell"), "Turn on notifications");
   box.append(h("div", { class: "ng-card" }, h("div", { class: "ng-ic" }, icon("bell")), h("h2", null, "Don't miss a message or a call"), note, go, h("button", { class: "ng-skip", type: "button", onclick: later }, "Not now")));
   document.body.append(box);
