@@ -5,13 +5,17 @@ import { db, now } from "../db.js";
 import { HttpError } from "../http.js";
 import { recordLive } from "../aiLive.js";
 import { reserveUsage, settleUsage } from "../usageWallet.js";
+import { costToFreeze } from "../cost.js";
 
 export const researchRouted = () => config.researchAi.provider === "openrouter" && !!config.researchAi.apiKey && !!config.researchAi.model;
 
 function log({ userId, model, purpose, input = 0, output = 0, searchRequests = 0, ok, error, walletHoldId = null, costUsd = null, ms = null }) {
   try {
-    db.run("INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      userId || null, "openrouter", model, purpose, input, 0, output, searchRequests, 0, ok ? 1 : 0, error ? String(error).slice(0, 300) : (costUsd != null ? `cost_usd=${costUsd}` : null), now(), ms == null ? null : Math.round(ms));
+    // OpenRouter reports what the call really cost; use that when it did, otherwise price it from the tokens now.
+    let [fToken, fGround, fImage] = costToFreeze({ model, input, cachedInput: 0, output, searchRequests, imageCount: 0 });
+    if (costUsd != null && Number.isFinite(Number(costUsd)) && Number(costUsd) >= 0) { fToken = Number(costUsd); fGround = 0; fImage = 0; }
+    db.run("INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms, cost_token_usd, cost_ground_usd, cost_image_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      userId || null, "openrouter", model, purpose, input, 0, output, searchRequests, 0, ok ? 1 : 0, error ? String(error).slice(0, 300) : (costUsd != null ? `cost_usd=${costUsd}` : null), now(), ms == null ? null : Math.round(ms), fToken, fGround, fImage);
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, output, searchRequests, ok, error, ms });
   try { settleUsage(walletHoldId, { model, input, cachedInput: 0, output, searchRequests, imageCount: 0, ok }); } catch { /* metering must not hide the reply */ }
@@ -42,7 +46,7 @@ export async function researchComplete({ system = "", messages = [], json = fals
   const call = async (body) => {
     const res = await fetch(`${r.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${r.apiKey}`, "HTTP-Referer": config.publicUrl || "https://learnwithsimrah.com", "X-Title": `${config.appName || "Simrah"} Research` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${r.apiKey}`, ...config.attribution(r.baseUrl || "https://openrouter.ai", "Research") },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(Math.max(20_000, Number(timeoutMs) || (useWeb ? 360_000 : 300_000))), // v2.47 up to five or six minutes to reason
     });

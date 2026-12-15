@@ -93,6 +93,13 @@ function migrate(c) {
   add("ai_usage", "search_requests", "INTEGER NOT NULL DEFAULT 0");
   add("ai_usage", "image_count", "INTEGER NOT NULL DEFAULT 0");
   add("ai_usage", "duration_ms", "INTEGER"); // v2.41 how long each AI call took (Developer → AI)
+  // v2.88.1 each call's priced cost is frozen when it is logged, so changing provider, model or price later never rewrites
+  // what a learner already cost. NULL on older rows, which are still priced from their tokens as before.
+  add("ai_usage", "cost_token_usd", "REAL");
+  add("ai_usage", "cost_ground_usd", "REAL");
+  add("ai_usage", "cost_image_usd", "REAL");
+  // 1 = counted as settled/not owed to the current provider (e.g. a free trial elsewhere). The row and its cost stay in every history.
+  add("ai_usage", "settled", "INTEGER NOT NULL DEFAULT 0");
   c.exec(`CREATE TABLE IF NOT EXISTS school_lesson_drafts (
     id TEXT PRIMARY KEY, school_key TEXT NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'detail', source TEXT NOT NULL DEFAULT 'manual', book_id TEXT, section_id TEXT, pages TEXT,

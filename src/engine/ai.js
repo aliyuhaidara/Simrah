@@ -1,6 +1,6 @@
 import { aiEnabled, config, webSearchEnabled } from "../config.js";
 import { db, now } from "../db.js";
-import { overBudget } from "../cost.js";
+import { costToFreeze, overBudget } from "../cost.js";
 import { reserveAudioUsage, reserveUsage, settleUsage } from "../usageWallet.js";
 import { HttpError } from "../http.js";
 import { alertAdmins } from "../notify/alerts.js";
@@ -27,9 +27,10 @@ export function ledgerTask(purpose = "general", task = "") {
 
 function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, walletHoldId = null, ms = null }) {
   try {
+    const [fToken, fGround, fImage] = costToFreeze({ model, input, cachedInput, output, searchRequests, imageCount });
     db.run(
-      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms),
+      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms, cost_token_usd, cost_ground_usd, cost_image_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms), fToken, fGround, fImage,
     );
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, cachedInput, output, searchRequests, imageCount, ok, error, ms });
@@ -235,7 +236,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
       const custom = ali || (!gh && !!config.ai.baseUrl); // a compatible proxy, not api.openai.com itself
       const url = gh ? `${config.ai.baseUrl || "https://models.github.ai/inference"}/chat/completions` : ali ? `${config.ai.baseUrl || ALIBABA_URL}/chat/completions` : `${config.ai.baseUrl || "https://api.openai.com"}/v1/chat/completions`;
       const qx = ali ? qwenExtra(model, smart) : {};
-      const headers = gh ? { authorization: `Bearer ${apiKey}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } : { authorization: `Bearer ${apiKey}` };
+      const headers = gh ? { authorization: `Bearer ${apiKey}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } : { authorization: `Bearer ${apiKey}`, ...config.attribution(config.ai.baseUrl) };
       const opt = { limitKey: gh || custom ? "max_tokens" : "max_completion_tokens", json: json && jsonOff.get(model) !== "off" };
       let droppedJson = false;
       // A custom proxy can be routing to a model that always reasons before answering (Muse Spark, o-series,
@@ -454,7 +455,7 @@ async function listModels() {
     : provider === "alibaba" ? `${baseUrl || ALIBABA_URL}/models` : "";
   if (!url) return { ids: null, error: "" };
   try {
-    const res = await fetch(url, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(url, { headers: { authorization: `Bearer ${apiKey}`, ...config.attribution(url) }, signal: AbortSignal.timeout(20_000) });
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch { /* reported below */ }

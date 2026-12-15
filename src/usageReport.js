@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
 import { db } from "./db.js";
-import { callCost } from "./cost.js";
+import { callCost, FROZEN_GROUP, FROZEN_ROW, FROZEN_SELECT } from "./cost.js";
 
 const DAY = 86_400_000;
 const isoDay = (d) => d.toISOString().slice(0, 10);
@@ -41,8 +41,8 @@ function businessCalls(range, userId = null) {
 function appCalls(range, userId = null) {
   const rows = db.all(`SELECT user_id, purpose, model, COUNT(*) AS calls, SUM(CASE WHEN ok=1 THEN 0 ELSE 1 END) AS failed,
     COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output,
-    COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount
-    FROM ai_usage WHERE created_at>=? AND created_at<? ${userId ? "AND user_id=?" : ""} GROUP BY user_id, purpose, model`,
+    COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT}
+    FROM ai_usage WHERE created_at>=? AND created_at<? ${userId ? "AND user_id=?" : ""} GROUP BY user_id, purpose, model, ${FROZEN_GROUP}`,
   ...[range.sinceIso, range.untilIso, ...(userId ? [userId] : [])]);
   return rows.map((r) => { const c = callCost(r); return { ...r, usd: c.usd, ngn: c.ngn, priced: c.priced }; });
 }
@@ -123,12 +123,12 @@ export function userUsage(userId, query = {}) {
   for (const r of businessCalls(range, userId)) addTo(s, r, true);
   const daily = new Map();
   for (const r of db.all(`SELECT substr(created_at,1,10) AS day, model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput,
-      COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount
-      FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY day, model`, userId, range.sinceIso, range.untilIso)) {
+      COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT}
+      FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY day, model, ${FROZEN_GROUP}`, userId, range.sinceIso, range.untilIso)) {
     const d = daily.get(r.day) || { day: r.day, calls: 0, ngn: 0 };
     d.calls += r.calls; d.ngn += callCost(r).ngn; daily.set(r.day, d);
   }
-  const recent = db.all("SELECT purpose, model, ok, input_tokens AS input, cached_input_tokens AS cachedInput, output_tokens AS output, search_requests AS searchRequests, image_count AS imageCount, error, created_at FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? ORDER BY id DESC LIMIT 50", userId, range.sinceIso, range.untilIso)
+  const recent = db.all(`SELECT purpose, model, ok, input_tokens AS input, cached_input_tokens AS cachedInput, output_tokens AS output, search_requests AS searchRequests, image_count AS imageCount, error, created_at, ${FROZEN_ROW} FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? ORDER BY id DESC LIMIT 50`, userId, range.sinceIso, range.untilIso)
     .map((r) => ({ task: r.purpose, model: r.model, ok: !!r.ok, input: r.input, output: r.output, ngn: round(callCost(r).ngn, 4), error: r.ok ? null : String(r.error || "").slice(0, 160), at: r.created_at }));
   return {
     range: { from: range.from, to: range.to },

@@ -116,7 +116,7 @@ async function streamFullInner(opts) {
       // OpenRouter: real token counts at the end of the stream, and brief thinking for everyday messages on models that
       // reason before answering (their thinking is billed as output).
       if (/openrouter\.ai/i.test(config.ai.baseUrl || "")) { body.usage = { include: true }; if (reasoningEffort === "minimal") body.reasoning = { effort: "low" }; }
-      const headers = { authorization: `Bearer ${config.ai.apiKey}`, ...(provider === "github" ? { accept: "text/event-stream", "x-github-api-version": "2022-11-28" } : {}) };
+      const headers = { authorization: `Bearer ${config.ai.apiKey}`, ...config.attribution(config.ai.baseUrl), ...(provider === "github" ? { accept: "text/event-stream", "x-github-api-version": "2022-11-28" } : {}) };
       let res;
       try { res = await go(url, body, headers); }
       catch (e) { // some servers refuse stream_options or reasoning_effort: one plain retry

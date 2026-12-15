@@ -108,6 +108,13 @@ function tokenCost({ model, input = 0, cachedInput = 0, output = 0 }) {
 }
 
 function usageCost(row) {
+  // v2.88.1 a call logged with its cost keeps that cost whatever the provider, model or price is now.
+  if (row.frozen) {
+    const tokenUsd = Number(row.fToken) || 0, groundingUsd = Number(row.fGround) || 0, imageUsd = Number(row.fImage) || 0;
+    const imageCount = Math.max(0, Number(row.imageCount ?? row.image_count) || 0);
+    const searchRequests = Math.max(0, Number(row.searchRequests ?? row.search_requests) || 0);
+    return { tokenUsd, groundingUsd, imageUsd, imageCount, usd: tokenUsd + groundingUsd + imageUsd, searchRequests, priced: true };
+  }
   const token = tokenCost(row);
   const searchRequests = Math.max(0, Number(row.searchRequests ?? row.search_requests) || 0);
   const imageCount = Math.max(0, Number(row.imageCount ?? row.image_count) || 0);
@@ -116,6 +123,21 @@ function usageCost(row) {
   const own = String(row.model || "").startsWith("own:");
   const imageUsd = imageCount * (own ? ownImageSettings().usd : 0.01);
   return { tokenUsd: token.usd, groundingUsd, imageUsd, imageCount, usd: token.usd + groundingUsd + imageUsd, searchRequests, priced: own || token.priced };
+}
+
+/** SQL pieces that carry the frozen cost through a GROUP BY (rows with and without one are kept in separate groups). */
+export const FROZEN_SELECT = "(cost_token_usd IS NOT NULL) AS frozen, COALESCE(SUM(cost_token_usd),0) AS fToken, COALESCE(SUM(cost_ground_usd),0) AS fGround, COALESCE(SUM(cost_image_usd),0) AS fImage";
+export const FROZEN_GROUP = "(cost_token_usd IS NOT NULL)";
+/** The same, for one row on its own. */
+export const FROZEN_ROW = "(cost_token_usd IS NOT NULL) AS frozen, cost_token_usd AS fToken, cost_ground_usd AS fGround, cost_image_usd AS fImage";
+/** What to store with a call when it is logged, or nulls when the model has no known price (it is then priced later, as before). */
+export function costToFreeze(row) {
+  try {
+    const c = usageCost({ model: row.model, input: row.input, cachedInput: row.cachedInput, output: row.output, searchRequests: row.searchRequests, imageCount: row.imageCount });
+    if (!c.priced) return [null, null, null];
+    const r = (n) => Math.round(n * 1e8) / 1e8;
+    return [r(c.tokenUsd), r(c.groundingUsd), r(c.imageUsd)];
+  } catch { return [null, null, null]; }
 }
 
 // Organization Simrah credits use a retail rate of three times estimated provider spend. The difference covers
@@ -204,7 +226,7 @@ export const monthKey = (at = new Date()) => at.toISOString().slice(0, 7);
 
 /** Token, cached-input, Meta search-grounding and estimated tax costs since `since`. */
 export function spend(since = periodStart()) {
-  const rows = db.all("SELECT model, purpose, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount FROM ai_usage WHERE created_at>=? GROUP BY model, purpose", since);
+  const rows = db.all(`SELECT model, purpose, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT} FROM ai_usage WHERE created_at>=? AND settled=0 GROUP BY model, purpose, ${FROZEN_GROUP}`, since);
   const out = { usd: 0, tokenUsd: 0, groundingUsd: 0, groundingNgn: 0, preTaxNgn: 0, taxNgn: 0, taxRate: 0, taxRateKnown: false,
     input: 0, cachedInput: 0, output: 0, searchRequests: 0, imageCount: 0, imageUsd: 0, calls: 0, priced: true, byPurpose: {} };
   for (const r of rows) {
@@ -264,7 +286,7 @@ export function budgetStatus() {
   const budget = getAiBudget();
   return { ...s, usd: Math.round(s.usd * 10000) / 10000, ngn: Math.round(s.ngn * 100) / 100, budget, over: !!budget && s.ngn >= budget, periodStart: periodStart(), model: config.ai.model || null, price: priceOf(config.ai.model),
     // Calls logged under a different provider than the one in use now (for example the free Gemini period).
-    provider: config.ai.provider || null, other: config.ai.provider ? db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE provider<>?", config.ai.provider).n : 0,
+    provider: config.ai.provider || null, other: config.ai.provider ? db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE provider<>? AND settled=0", config.ai.provider).n : 0,
     paidAt: paidSince(), payments: payments().slice(0, 12), saved: savedByCache(),
     savings: { ...savingsSettings(), fastModel: config.ai.fastModel || null, mainModel: config.ai.model || null } }; // v1.45
 }
@@ -282,7 +304,7 @@ export function spendByUser(since = periodStart()) {
   const rate = getUsdNgn();
   const taxRate = estimatedTaxRate();
   const out = new Map();
-  for (const r of db.all("SELECT user_id, model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount FROM ai_usage WHERE created_at>=? AND user_id IS NOT NULL GROUP BY user_id, model", since)) {
+  for (const r of db.all(`SELECT user_id, model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT} FROM ai_usage WHERE created_at>=? AND settled=0 AND user_id IS NOT NULL GROUP BY user_id, model, ${FROZEN_GROUP}`, since)) {
     const c = priced(r);
     const x = out.get(r.user_id) || { usd: 0, tokenUsd: 0, groundingUsd: 0, imageUsd: 0, imageCount: 0, taxRate, taxRateKnown: hasEstimatedTaxRate(), taxNgn: 0, ngn: 0, calls: 0, input: 0, cachedInput: 0, output: 0, searchRequests: 0 };
     x.usd += c.usd; x.tokenUsd += c.tokenUsd; x.groundingUsd += c.groundingUsd; x.imageUsd += c.imageUsd; x.imageCount += c.imageCount; x.calls += r.calls;
@@ -297,9 +319,9 @@ export function spendByUser(since = periodStart()) {
 export function learnerSpend(userId) {
   const rate = getUsdNgn();
   const taxRate = estimatedTaxRate();
-  const sum = (since) => {
+  const sum = (since, owedOnly = false) => {
     const t = { usd: 0, tokenUsd: 0, groundingUsd: 0, imageUsd: 0, imageCount: 0, calls: 0, input: 0, cachedInput: 0, output: 0, searchRequests: 0 };
-    for (const r of db.all("SELECT model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount FROM ai_usage WHERE user_id=? AND created_at>=? GROUP BY model", userId, since)) {
+    for (const r of db.all(`SELECT model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT} FROM ai_usage WHERE user_id=? AND created_at>=? ${owedOnly ? "AND settled=0" : ""} GROUP BY model, ${FROZEN_GROUP}`, userId, since)) {
       const c = priced(r);
       t.usd += c.usd; t.tokenUsd += c.tokenUsd; t.groundingUsd += c.groundingUsd; t.imageUsd += c.imageUsd; t.imageCount += c.imageCount; t.searchRequests += c.searchRequests;
       t.calls += r.calls; t.input += r.input; t.cachedInput += r.cachedInput; t.output += r.output;
@@ -311,7 +333,7 @@ export function learnerSpend(userId) {
       imageUsd: Math.round(t.imageUsd * 10000) / 10000, imageCount: t.imageCount, taxRate, taxRateKnown: hasEstimatedTaxRate() };
   };
   const byPurpose = {}, byModel = {};
-  for (const r of db.all("SELECT purpose, model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount FROM ai_usage WHERE user_id=? AND created_at>=? GROUP BY purpose, model", userId, periodStart())) {
+  for (const r of db.all(`SELECT purpose, model, COUNT(*) AS calls, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, ${FROZEN_SELECT} FROM ai_usage WHERE user_id=? AND created_at>=? AND settled=0 GROUP BY purpose, model, ${FROZEN_GROUP}`, userId, periodStart())) {
     const c = priced(r);
     const add = (b) => { b.calls += r.calls; b.input += r.input; b.cachedInput += r.cachedInput; b.output += r.output; b.searchRequests += c.searchRequests; b.imageCount += c.imageCount; b.imageUsd += c.imageUsd; b.tokenUsd += c.tokenUsd; b.groundingUsd += c.groundingUsd; b.usd += c.usd; };
     const b = (byPurpose[r.purpose] ??= { purpose: r.purpose, calls: 0, input: 0, cachedInput: 0, output: 0, searchRequests: 0, imageCount: 0, imageUsd: 0, tokenUsd: 0, groundingUsd: 0, usd: 0 });
@@ -325,7 +347,7 @@ export function learnerSpend(userId) {
       ngn: Math.round((preTaxNgn + taxNgn) * 100) / 100, usd: Math.round(b.usd * 10000) / 10000,
       tokenUsd: Math.round(b.tokenUsd * 10000) / 10000, groundingUsd: Math.round(b.groundingUsd * 10000) / 10000, taxRate, taxRateKnown: hasEstimatedTaxRate() };
   };
-  const unpaid = sum(periodStart());
+  const unpaid = sum(periodStart(), true); // what is owed now; days30 and all below keep every call, whichever provider made it
   return {
     unpaid, month: unpaid, // `month` stays as an API alias for older clients; it is now the unpaid provider period.
     days30: sum(new Date(Date.now() - 30 * 86_400_000).toISOString()), all: sum("0000"),

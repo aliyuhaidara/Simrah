@@ -1446,14 +1446,15 @@ router.post("/api/admin/ai-cache/clear", async (ctx) => {
   adminLog(admin, "ai-cache-clear", null, `${n} saved answers cleared${b.purpose ? ` (${b.purpose})` : ""}`);
   return { cleared: n, ...budgetStatus() };
 });
-/** Forgets the AI calls logged under other providers (say, a free trial on another service) and keeps the current provider's. */
+/** Settles the AI calls logged under other providers (say, a free trial on another service) so they stop counting as owed to
+ *  the current provider. Nothing is deleted: every call, its tokens and its cost stay in each learner's own usage history. */
 router.post("/api/admin/ai-usage/clear-others", (ctx) => {
   const admin = requireAdmin(ctx);
   if (!config.ai.provider) throw new HttpError(400, "No AI provider is set up, so there is nothing to keep.");
-  const r = db.run("DELETE FROM ai_usage WHERE provider<>?", config.ai.provider);
+  const r = db.run("UPDATE ai_usage SET settled=1 WHERE provider<>? AND settled=0", config.ai.provider);
   resetBudgetCache();
   setFlag("budgetAlert", null);
-  adminLog(admin, "ai-usage-clear", null, `${r.changes ?? 0} calls from other providers removed; ${config.ai.provider} kept`);
+  adminLog(admin, "ai-usage-clear", null, `${r.changes ?? 0} calls from other providers settled (history kept); ${config.ai.provider} is now the one counted`);
   return budgetStatus();
 });
 router.put("/api/admin/budget", async (ctx) => {

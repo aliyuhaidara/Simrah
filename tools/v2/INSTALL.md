@@ -1,3 +1,9 @@
+# Learn with Simrah 2.88.1 — Switching to a live paid AI provider keeps every learner's usage and cost history
+
+Install `learn-with-simrah-2.88.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Switching provider never deletes a learner's usage or cost; earlier providers' calls are only marked settled (not owed). Each call's cost is now fixed when it is logged. Includes 2.88.0.
+
 # Learn with Simrah 2.88.0 — Simrah Gist in Apps, every app listed, notifications requested for everyone
 
 Install `learn-with-simrah-2.88.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

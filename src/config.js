@@ -160,4 +160,8 @@ export function webSearchEnabled() {
 config.aiOn = () => aiEnabled();
 config.aiAudio = () => aiEnabled() && !["anthropic", "github", "morph", "meta", "byteplus", "alibaba"].includes(config.ai.provider);
 // Meta's cheaper "Contributor" models (…-contributor) give Meta permission to train on what is sent. Learners are told.
+/** OpenRouter's Activity page names each request's "App" from these two headers; without them it shows "Unknown".
+ *  Sent only to OpenRouter, so no other provider receives them. `suffix` tells apart parts of Simrah (e.g. "Research"). */
+config.attribution = (baseUrl, suffix = "") => /(^|\/\/|\.)openrouter\.ai/i.test(String(baseUrl || ""))
+  ? { "HTTP-Referer": config.origin || "https://learnwithsimrah.com", "X-Title": `${config.appName || "Simrah"}${suffix ? ` ${suffix}` : ""}`.slice(0, 80) } : {};
 config.aiTrainsOnData = () => aiEnabled() && config.ai.provider === "meta" && [config.ai.model, config.ai.fastModel, config.ai.solveModel].some((m) => /-contributor$/i.test(m || ""));
