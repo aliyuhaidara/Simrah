@@ -57,6 +57,11 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   let tab = "chats", q = "", calls = null, invite = null, unmatched = [];
   const mineKey = `simchat.contacts.${state.user?.id || ""}`;
   let synced = (() => { try { return JSON.parse(localStorage.getItem(mineKey) || "null"); } catch { return null; } })();
+  // v2.89.4 the contact book stays on this phone (names and numbers, never uploaded as a list), so people who join
+  // Simrah later move up on their own and everyone else stays below with an invite button.
+  const bookKey = `${mineKey}.book`;
+  let book = (() => { try { return JSON.parse(localStorage.getItem(bookKey) || "[]"); } catch { return []; } })(), showAll = false, rematching = false;
+  unmatched = book.filter((e) => { const k = tailOf(e.tel); return k && !(synced?.matches || []).some((m) => tailOf(m.key) === k); });
   const appendMsg = (box, m) => { const day = new Date(m.at).toDateString(); if (box.dataset.day !== day) { box.dataset.day = day; box.append(h("div", { class: "msg-day" }, h("span", null, dayLabel(m.at)))); } box.append(bubble(m)); };
   const admin = state.user?.role === "admin";
   let unfit = () => {};
@@ -125,19 +130,43 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
       h("button", { class: "btn ghost", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(r.message); toast("Invitation copied"); close(); } catch { toast(r.link); } } }, icon("copy"), "Copy the invitation"),
       h("code", { class: "msg-invite-link" }, r.link)));
   }
-  async function matchNumbers(entries) {
-    if (!entries.length) return toast("No phone numbers were found.");
-    toast("Checking who is on Simchat…");
+  async function matchNumbers(entries, { silent = false } = {}) {
+    // merge what was just chosen into the saved book (one row per number), then match the whole book
+    const bySeen = new Map(book.map((e) => [tailOf(e.tel), e]));
+    for (const e of entries) { const k = tailOf(e.tel); if (k && k.length >= 7 && !bySeen.has(k)) bySeen.set(k, { name: e.name || e.tel, tel: e.tel }); }
+    book = [...bySeen.values()];
+    if (!book.length) return silent ? null : toast("No phone numbers were found.");
+    try { localStorage.setItem(bookKey, JSON.stringify(book)); } catch { /* storage full */ }
+    if (!silent) toast("Checking who is on Simchat…");
     try {
-      const r = await api.post("/api/contacts/match", { numbers: entries.map((e) => e.tel) });
+      const r = await api.post("/api/contacts/match", { numbers: book.slice(0, 1500).map((e) => e.tel) }, silent ? { quiet: true } : undefined);
       const have = new Set(r.matches.map((m) => tailOf(m.key)));
-      const seen = new Set();
-      unmatched = entries.filter((e) => { const k = tailOf(e.tel); if (!k || have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+      unmatched = book.filter((e) => !have.has(tailOf(e.tel)));
       synced = { at: new Date().toISOString(), matches: r.matches };
       try { localStorage.setItem(mineKey, JSON.stringify(synced)); } catch { /* storage full: still shown now */ }
-      tab = "contacts"; redrawList();
-      toast(r.matches.length ? `${r.matches.length} of your contacts ${r.matches.length === 1 ? "is" : "are"} on Simchat` : "None of those contacts are on Simchat yet. Invite them!");
-    } catch (e) { toast(e.message); }
+      if (!silent) tab = "contacts";
+      redrawList();
+      if (!silent) toast(r.matches.length ? `${r.matches.length} of your contacts ${r.matches.length === 1 ? "is" : "are"} on Simchat` : "None of those contacts are on Simchat yet. Invite them!");
+    } catch (e) { if (!silent) toast(e.message); }
+  }
+  // "Select all": the phone's own contact picker can't be told to tick everyone, so a contacts file (vCard or CSV)
+  // is the way to bring in the whole address book: export it from Contacts → Share/Export, then choose the file here.
+  const parseContactsFile = (text) => {
+    const out = [];
+    if (/BEGIN:VCARD/i.test(text)) {
+      for (const card of text.split(/BEGIN:VCARD/i).slice(1)) {
+        const fn = /^FN[^:]*:(.+)$/im.exec(card)?.[1]?.trim() || /^N[^:]*:(.+)$/im.exec(card)?.[1]?.replace(/;+/g, " ").trim() || "";
+        for (const m of card.matchAll(/^(?:item\d+\.)?TEL[^:]*:(.+)$/gim)) out.push({ name: fn || m[1].trim(), tel: m[1].trim() });
+      }
+    } else {
+      for (const line of text.split(/\r?\n/)) { const cells = line.split(/[,;\t]/).map((c) => c.replace(/^"|"$/g, "").trim()); const tel = cells.find((c) => /^\+?[\d\s()-]{7,}$/.test(c)); if (tel) out.push({ name: cells.find((c) => c && c !== tel && /[a-z]/i.test(c)) || tel, tel }); }
+    }
+    return out;
+  };
+  function importFile() {
+    const i = h("input", { type: "file", accept: ".vcf,.csv,text/vcard,text/x-vcard,text/csv,text/plain", hidden: true });
+    i.addEventListener("change", async () => { const f = i.files[0]; i.remove(); if (!f) return; try { await matchNumbers(parseContactsFile(await f.text())); } catch { toast("That file couldn't be read."); } });
+    document.body.append(i); i.click();
   }
   function typeNumbers() {
     sheet("Add phone numbers", (close) => {
@@ -175,14 +204,18 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   }
   function contactsPane() {
     const matches = synced?.matches || [];
+    // people who joined since the last check move up on their own (at most every 30 minutes)
+    if (book.length && !rematching && (!synced || Date.now() - Date.parse(synced.at) > 30 * 60_000)) { rematching = true; matchNumbers([], { silent: true }).finally(() => { rematching = false; }); }
+    const shown = showAll ? unmatched : unmatched.slice(0, 60);
     return h("div", { class: "msg-pane" },
-      h("div", { class: "msg-find" }, h("span", { class: "msg-find-ic" }, icon("users")), h("div", { class: "grow" }, h("b", null, "Find friends on Simchat"), h("small", null, "Match your phone contacts with people already on Simrah. Numbers are compared, never saved.")),
-        h("button", { class: "btn small", type: "button", onclick: syncContacts }, synced ? "Sync again" : "Sync")),
+      h("div", { class: "msg-find" }, h("span", { class: "msg-find-ic" }, icon("users")), h("div", { class: "grow" }, h("b", null, "Your contacts"), h("small", null, book.length ? `${matches.length} on Simchat · ${unmatched.length} to invite. People who join move up by themselves.` : "People on Simrah appear at the top and everyone else below, with an invite.")),
+        h("button", { class: "btn small", type: "button", onclick: syncContacts }, book.length ? "Add more" : "Sync")),
+      h("div", { class: "msg-find-more" }, h("button", { class: "btn ghost small", type: "button", onclick: importFile }, icon("file"), "Import all from a contacts file"), h("small", { class: "muted" }, "Contacts app → Export or Share all (.vcf), then pick the file: every contact at once.")),
       matches.length ? h("h3", { class: "msg-sec" }, `On Simchat (${matches.length})`) : null,
-      matches.length ? h("ul", null, matches.map((m) => h("li", null, h("button", { type: "button", class: "msg-row", onclick: () => startWith({ to: m.key }, () => {}) }, avatar(m), h("span", { class: "grow" }, h("b", null, m.name), h("small", null, "Tap to chat")), icon("chat"))))) : null,
+      matches.length ? h("ul", null, matches.map((m) => h("li", null, h("button", { type: "button", class: "msg-row", onclick: () => startWith({ to: m.key }, () => {}) }, avatar(m), h("span", { class: "grow" }, h("b", null, m.name), h("small", null, "On Simchat · tap to chat")), icon("chat"))))) : null,
       unmatched.length ? h("h3", { class: "msg-sec" }, `Invite to Simchat (${unmatched.length})`) : null,
-      unmatched.length ? h("ul", null, unmatched.slice(0, 40).map((e) => h("li", null, h("div", { class: "msg-row" }, avatar({ name: e.name }), h("span", { class: "grow" }, h("b", null, e.name), h("small", null, e.tel)), h("button", { class: "btn soft small", type: "button", onclick: () => inviteSheet(e) }, "Invite"))))) : null,
-      unmatched.length > 40 ? h("p", { class: "muted small msg-note" }, `And ${unmatched.length - 40} more. Use “Invite friends” to send your link to anyone.`) : null,
+      unmatched.length ? h("ul", null, shown.map((e) => h("li", null, h("div", { class: "msg-row" }, avatar({ name: e.name }), h("span", { class: "grow" }, h("b", null, e.name), h("small", null, e.tel)), h("button", { class: "btn soft small", type: "button", onclick: () => inviteSheet(e) }, "Invite"))))) : null,
+      !showAll && unmatched.length > 60 ? h("button", { class: "btn ghost msg-invite-btn", type: "button", onclick: () => { showAll = true; redrawList(); } }, `Show all ${unmatched.length}`) : null,
       h("button", { class: "btn ghost msg-invite-btn", type: "button", onclick: () => inviteSheet() }, icon("share"), "Invite friends with my link"));
   }
   function listEl() {

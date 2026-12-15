@@ -408,3 +408,17 @@
 /* v2.89 Simchat: the Simrah helper bubble never covers the new-chat button, and the phone's top bar already says "Simchat". */
 body:has(.msg-wrap) .chat-fab, body:has(.msg-wrap) .companion { display: none !important; }
 @media (max-width: 700px) { .msg-list-h h2 { display: none; } .msg-list-h { justify-content: flex-end; } }
+
+/* v2.89.4 minimize a call, and the contacts book */
+.call-min { position: absolute; z-index: 5; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .16); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.call-min svg { width: 22px; height: 22px; }
+.call-ui.mini { inset: auto; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 12px; right: 12px; height: 66px; border-radius: 33px; flex-direction: row; align-items: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; z-index: 250; }
+.call-ui.mini .call-min, .call-ui.mini .call-fx, .call-ui.mini .call-meta, .call-ui.mini .call-local, .call-ui.mini .call-bar > :not(.end):not([aria-label^="Mute"]):not([aria-label^="Unmute"]) { display: none !important; }
+.call-ui.mini .call-top { margin: 0; padding: 0 0 0 10px; flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 10px; text-align: left; }
+.call-ui.mini .call-av { width: 44px; height: 44px; display: block !important; flex: none; } .call-ui.mini .call-av * { width: 44px; height: 44px; font-size: 18px; }
+.call-ui.mini .call-name { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.call-ui.mini .call-bar { position: static; padding: 0 10px 0 0; gap: 8px; background: none; flex: none; }
+.call-ui.mini .call-btn { width: 44px; height: 44px; }
+.call-ui.mini.video.live .call-remote { position: absolute; inset: 0; border-radius: 33px; opacity: .45; }
+.msg-find-more { display: grid; gap: 4px; padding: 0 14px 10px; justify-items: start; } .msg-find-more small { font-size: .78rem; }
+.msg-pane .msg-sec + ul { flex: none; min-height: 0; }

@@ -1,3 +1,9 @@
+## 2.89.4 — Contacts book that updates itself, import all contacts from a file, minimize a call
+
+- **Contacts:** every contact you add is kept on your phone (never uploaded as a list). People on Simrah sit at the top, everyone else below with an Invite button, and when someone joins Simrah they move up by themselves (checked at most every 30 minutes). "Add more" adds to the book instead of replacing it.
+- **Select all:** the phone's own contact picker cannot be told to tick everyone, so there is now "Import all from a contacts file" (.vcf or .csv: Contacts app → Export or Share all).
+- **Minimize a call:** a down-arrow on the call screen shrinks it to a bar at the top (name, timer, mute, end) so you can keep using Simrah; tap the bar to open it again.
+
 ## 2.89.3 — Attached photos show a preview and merge into a PDF without hanging
 
 - Photos from the phone's gallery are copied into memory the moment they are attached (a gallery file can stop being readable a moment later, which left blank thumbnails and a merge that never finished). If a phone refuses a file, Simrah now says so.

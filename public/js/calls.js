@@ -177,8 +177,12 @@ function screen({ name, kind, avatar }) {
   const lowBtn = h("button", { class: "call-chip on", type: "button", "aria-pressed": "true", onclick: () => { if (!cur) return; cur.lowData = cur.lowData === false; lowBtn.classList.toggle("on", cur.lowData !== false); lowBtn.setAttribute("aria-pressed", String(cur.lowData !== false)); lowBtn.textContent = cur.lowData === false ? "Standard quality" : "Low data"; tune(); } }, "Low data");
   const tray = h("div", { class: "call-fx", hidden: true, role: "listbox", "aria-label": "Video filters" }, FILTERS.map((f) => h("button", { type: "button", role: "option", class: `call-fx-chip${f.id === "none" ? " on" : ""}`, "aria-label": f.name, onclick: (e) => { cur?.fx?.setFilter(f.id); tray.querySelectorAll(".call-fx-chip").forEach((x) => x.classList.toggle("on", x === e.currentTarget)); } }, h("span", null, f.e), h("small", null, f.name))));
   const fxBtn = kind === "video" ? btn("sparkle", "Filters", () => { tray.hidden = !tray.hidden; fxBtn.classList.toggle("off", !tray.hidden); }) : null;
-  const ui = h("div", { class: `call-ui ${kind}`, role: "dialog", "aria-label": `${kind === "video" ? "Video" : "Voice"} call with ${name}` },
-    rv, ra, kind === "video" ? lv : null,
+  // v2.89.4 minimize: the call shrinks to a small card (a pill for voice, a picture-in-picture card for video) you can
+  // tap to open again, so you can read messages or use Simrah while you talk.
+  const mini = h("button", { class: "call-min", type: "button", "aria-label": "Minimize the call", title: "Minimize", onclick: (e) => { e.stopPropagation(); ui.classList.add("mini"); mini.setAttribute("aria-label", "Open the call"); } }, icon("down"));
+  const ui = h("div", { class: `call-ui ${kind}`, role: "dialog", "aria-label": `${kind === "video" ? "Video" : "Voice"} call with ${name}`,
+    onclick: (e) => { if (ui.classList.contains("mini") && !e.target.closest(".call-btn")) { ui.classList.remove("mini"); mini.setAttribute("aria-label", "Minimize the call"); } } },
+    rv, ra, kind === "video" ? lv : null, mini,
     h("div", { class: "call-top" }, h("div", { class: "call-av" }, pic(avatar, name)), h("b", { class: "call-name" }, name), st, h("div", { class: "call-meta" }, lowBtn, dataEl)),
     tray,
     h("div", { class: "call-bar" }, mute, cam, fxBtn, flip, btn("hangup", "End call", hangUp, "end")));
