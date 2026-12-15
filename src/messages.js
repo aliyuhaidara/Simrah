@@ -94,9 +94,9 @@ export function sniff(path, name = "") {
 const cleanName = (name, ext) => { const base = clip(name, 80).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/\.[^.]*$/, "") || "file"; return `${base}.${ext}`; };
 const pubFile = (f) => (f?.kind === "call" ? { kind: "call", media: f.media === "video" ? "video" : "audio", secs: Number(f.secs) || 0, outcome: f.outcome || "done" } : f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
 
-export function messagesSettings() { return { on: true, people: true, files: true, calls: true, stun: "stun:stun.l.google.com:19302", turn: "", turnUser: "", turnPass: "", ...(getSetting("messages", {}) || {}) }; }
+export function messagesSettings() { return { on: true, people: true, files: true, calls: true, requireNotify: true, stun: "stun:stun.l.google.com:19302", turn: "", turnUser: "", turnPass: "", ...(getSetting("messages", {}) || {}) }; }
 export function saveMessagesSettings(b = {}) {
-  const s = messagesSettings(); for (const k of ["on", "people", "files", "calls"]) if (typeof b[k] === "boolean") s[k] = b[k];
+  const s = messagesSettings(); for (const k of ["on", "people", "files", "calls", "requireNotify"]) if (typeof b[k] === "boolean") s[k] = b[k];
   // v2.86 the servers calls connect through: STUN finds the way; TURN relays when a network blocks a direct path
   const urls = (v) => String(v || "").split(/[\s,]+/).filter((u) => /^(stun|turns?):[\w.\-\[\]:]+(\?transport=(udp|tcp))?$/i.test(u)).slice(0, 4).join(" ");
   if (typeof b.stun === "string") s.stun = urls(b.stun);
@@ -361,6 +361,8 @@ export function adminReport(id, action) {
 }
 
 export function registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }) {
+  // v2.88 whether this person's device gets notifications, and whether Simrah asks everyone to turn them on
+  router.get("/api/push/state", (ctx) => { const user = requireUser(ctx); const p = pushState(user).push; return { required: messagesSettings().requireNotify !== false, on: p.on, key: p.key }; });
   router.get("/api/messages", (ctx) => { const user = requireUser(ctx); return { on: messagesSettings().on, people: messagesSettings().people, files: messagesSettings().files, maxMb: FILE_MAX_MB, threads: listThreads(user), prefs: prefsOf(user), ...pushState(user) }; });
   router.get("/api/messages/unread", (ctx) => ({ n: unreadTotal(requireUser(ctx)) }));
   router.post("/api/messages/start", async (ctx) => { const user = requireUser(ctx); return startThread(user, await readJson(ctx.req)); });

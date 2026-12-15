@@ -6,7 +6,7 @@ import { h, toast } from "../ui.js";
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 export async function adminChats({ main, setTitle }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.87.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
   setTitle("Chats", "/admin");
   main.className = "main";
   let d;
@@ -20,6 +20,7 @@ export async function adminChats({ main, setTitle }) {
         h("p", { class: "muted small" }, `${st.threads} conversations · ${st.messages} messages (${st.today} in the last day) · ${st.openReports} reports to review. People find each other only by exact email or phone number; anyone can block, report, or turn messages from people off.`),
         sw("on", "Messages on", "Off hides Messages for everyone (team conversations too)."),
         sw("people", "People can message each other", "Off keeps only conversations with the Simrah team."),
+        sw("requireNotify", "Ask everyone to turn on notifications", "Each person is asked on every visit until phone notifications are on, so messages, calls and reminders reach them. Browsers need a tap to allow it, so it can be asked but not forced."),
         sw("files", "Photos and files", "People can share pictures, voice notes, videos and documents (up to 15 MB) in their conversations."),
         h("a", { class: "btn soft", href: "/messages", "data-link": "" }, "Open my messages")),
       h("section", { class: "card stack" }, h("h3", null, "Voice and video calls"),

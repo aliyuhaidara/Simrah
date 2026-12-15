@@ -24,11 +24,28 @@ export function saveBilling(enabled) {
   return billingOn();
 }
 
+/**
+ * v2.88 How the Apps screen is laid out for everyone: `hidden` apps are taken off the screen (they still work from
+ * links and search), `featured` apps are shown in a "Featured" row at the top. Who can use each app is set with the
+ * feature switches, Who sees what, plans and per-person access.
+ */
+export function getAppsScreen() {
+  const s = getSetting("appsScreen", {}) || {}, ids = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => String(x).slice(0, 40)).filter((x) => /^[a-z0-9-]+$/i.test(x)))].slice(0, 120) : []);
+  return { hidden: ids(s.hidden), featured: ids(s.featured).slice(0, 8) };
+}
+export function saveAppsScreen(input = {}) {
+  const cur = getAppsScreen(), pick = (k) => (Array.isArray(input[k]) ? input[k] : cur[k]);
+  putSetting("appsScreen", { hidden: pick("hidden"), featured: pick("featured") });
+  return getAppsScreen();
+}
+
 /** Parts of the app an administrator can switch off for everyone (administrators still see them). */
 export const FEATURES = {
   cvStudio: { label: "CV Studio", note: "Professional CVs in 14 designs, AI writing, job tailoring, ATS checks, cover letters and interview prep; Word and PDF export." },
   dailyBriefLearners: { label: "Daily brief for learners", off: true, note: "Off by default since 2.36: no daily AI brief is written or sent to learners. Switch on to bring back the Dashboard card and daily notification." },
   adminFab: { label: "Administration shortcut", note: "A floating button on every page that only administrators see, with quick links to Administration, Developer, AI spending and more. Each administrator can also hide it on their own phone." }, // v2.42
+  gist: { label: "Simrah Gist (messages and calls)", note: "Chat, share files, send money and call people on Simrah and the Simrah team. Choose who sees it under Who sees what, and by plan. The hard switch for messages and calls is in Administration → People → Chats." }, // v2.88
+  wallet: { label: "Simrah Wallet", note: "Top up, pay bills and send money. Choose who sees it under Who sees what, and by plan. Limits and bill payments are in Administration → Wallet." }, // v2.88
   chat: { label: "Simrah Chat", note: "The all-in-one chat: tools first (no AI), Simrah's AI when nothing fits; memory, files and pictures, offline queue. Rules in Administration → Simrah Chat." },
   // v2.59 both are off for everyone until an administrator switches them on (for everyone here, or for chosen people in
   // Administration → Learners → a person → Access). Administrators always have both.

@@ -12,10 +12,13 @@ export const APP_GROUPS = [
   ["deen", "Deen", "Faith, the Qur'an, hadith and Deen Academy"],
   ["create", "Studio & making", "Code, images, video and building your goals"],
   ["study", "Study & knowledge", "Courses, books, references and exam prep"],
+  ["people", "People & money", "Messages, calls and your wallet"],
   ["grow", "Grow & life", "Career, news, law, health and brain training"],
 ];
 
 export const SIMRAH_APPS = [
+  { id: "gist", group: "people", label: "Simrah Gist", sub: "Message, call and share with people on Simrah", href: "/messages", icon: "chat", paths: ["/messages"], env: { business: true, research: true } },
+  { id: "wallet", group: "people", label: "Simrah Wallet", sub: "Top up, pay bills and send money", href: "/wallet", icon: "wallet", paths: ["/wallet"], env: { business: true, research: true } },
   // Deen: the same experience standard learners have.
   { id: "deen", group: "deen", label: "My Deen", sub: "Prayer times, azkar, duas and daily faith", href: "/deen", icon: "crescent", flag: "myDeen", paths: ["/deen/settings", "/deen/calendar", "/deen/fasting", "/deen/names", "/deen/cycle", "/deen/qada", "/deen/khatm", "/deen/ramadan", "/deen/learn"], exact: ["/deen"], env: { business: true, research: true } },
   { id: "quran", group: "deen", label: "The Qur'an", sub: "Uthmani & IndoPak script, 44 reciters", href: "/deen/quran", icon: "quran", flag: "myDeen", paths: ["/deen/quran"], env: { business: true, research: true } },

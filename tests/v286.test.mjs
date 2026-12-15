@@ -264,3 +264,44 @@ test("v2.87: read receipts: a message shows as read once the other person opens 
   await ad.call("GET", `/api/messages/${team.id}`);
   assert.equal((await ann.call("GET", `/api/messages/${team.id}`)).data.messages.at(-1).read, true);
 });
+
+// ---- v2.88: Simrah Gist in Apps, and the notification request ----
+test("v2.88: notifications are requested for everyone unless an administrator switches the request off", async () => {
+  const p = await person(), admin = await person({ admin: true });
+  const st = (await p.call("GET", "/api/push/state")).data;
+  assert.equal(st.required, true); assert.equal(st.on, false);
+  await admin.call("PUT", "/api/admin/chats", { requireNotify: false });
+  assert.equal((await p.call("GET", "/api/push/state")).data.required, false);
+  await admin.call("PUT", "/api/admin/chats", { requireNotify: true });
+  assert.equal((await p.call("GET", "/api/push/state")).data.required, true);
+  assert.match(read("public/js/main.js"), /notifyGate/);
+});
+
+test("v2.88: Apps lists Simrah Gist, Wallet and Chat; Business and Research stay for their own members", async () => {
+  const a = read("public/js/views/apps.js");
+  for (const href of ['"/messages"', '"/wallet"', '"/chat"']) assert.ok(a.includes(href), href);
+  assert.match(a, /"Simrah Gist"/);
+  assert.match(a, /\["business", "Business"[^\]]*"business"\]/); assert.match(a, /\["research", "Research"[^\]]*"research"\]/);
+  const { SIMRAH_APPS, APP_GROUPS } = await import("../public/js/simrahFeatures.js");
+  for (const id of ["gist", "wallet", "chat"]) assert.ok(SIMRAH_APPS.some((x) => x.id === id), id);
+  assert.ok(SIMRAH_APPS.every((x) => APP_GROUPS.some((g) => g[0] === x.group)), "every app is in a group");
+  const s = await person(); const cfg = (await s.call("GET", "/api/config")).data;
+  assert.deepEqual(cfg.services, { messages: true, wallet: true });
+});
+
+test("v2.88: an administrator chooses what shows on the Apps screen, and who may use Gist and the Wallet", async () => {
+  const admin = await person({ admin: true }), p = await person();
+  assert.deepEqual((await p.call("GET", "/api/config")).data.appsScreen, { hidden: [], featured: [] });
+  assert.equal((await p.call("PUT", "/api/admin/control", { appsScreen: { hidden: ["gist"] } })).status, 403);
+  const r = await admin.call("PUT", "/api/admin/control", { appsScreen: { hidden: ["gist", "bad id!", "chef"], featured: ["wallet", "chat"] } });
+  assert.equal(r.status, 200); assert.deepEqual(r.data.appsScreen, { hidden: ["gist", "chef"], featured: ["wallet", "chat"] });
+  const cfg = (await p.call("GET", "/api/config")).data;
+  assert.deepEqual(cfg.appsScreen.featured, ["wallet", "chat"]);
+  // partial saves keep the other list
+  assert.deepEqual((await admin.call("PUT", "/api/admin/control", { appsScreen: { featured: [] } })).data.appsScreen, { hidden: ["gist", "chef"], featured: [] });
+  // Gist and the Wallet are feature switches with the same who-sees-what controls as every other feature
+  const list = r.data.featureList.map((f) => f.id); assert.ok(list.includes("gist") && list.includes("wallet"));
+  await admin.call("PUT", "/api/admin/control", { features: { gist: false } });
+  assert.equal((await p.call("GET", "/api/config")).data.features.gist, false);
+  await admin.call("PUT", "/api/admin/control", { features: { gist: true }, appsScreen: { hidden: [] } });
+});

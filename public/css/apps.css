@@ -309,3 +309,10 @@
 .move-note { display: flex; gap: 10px; align-items: center; margin: 10px 0; } .move-note svg { width: 20px; height: 20px; flex: none; }
 .msg-tick { display: inline-flex; vertical-align: -2px; margin-left: 4px; opacity: .75; } .msg-tick svg { width: 15px; height: 15px; }
 .msg-tick.read { opacity: 1; color: #38bdf8; } .msg-b.me .msg-tick.read { color: #7dd3fc; }
+
+/* v2.88 notification request */
+.ng-back { position: fixed; inset: 0; z-index: 190; background: rgba(8, 20, 33, .55); display: grid; place-items: center; padding: 18px; }
+.ng-card { width: min(380px, 100%); background: var(--card, #fff); color: inherit; border-radius: 22px; padding: 24px 20px 16px; display: grid; gap: 12px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.ng-card h2 { margin: 0; font-size: 1.25rem; } .ng-card .btn { justify-self: center; gap: 8px; }
+.ng-ic { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: linear-gradient(135deg, #0b4f86, #08a6ad); color: #fff; } .ng-ic svg { width: 30px; height: 30px; }
+.ng-skip { border: 0; background: transparent; color: inherit; opacity: .65; padding: 8px; cursor: pointer; text-decoration: underline; font: inherit; }

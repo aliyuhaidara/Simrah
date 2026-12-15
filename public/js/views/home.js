@@ -14,7 +14,7 @@ const WATCH = [["livetv", "News, documentaries, kids"], ["hausatv", "Arewa24, Sa
 const TRY = [["docs", "Scan a document"], ["sports", "Live football"], ["hausatv", "Hausa TV"], ["translate", "Translate"], ["write", "Write a letter"], ["image", "Passport photo"]];
 export async function home({ main, setTitle }) {
   setTitle("");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.87.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.88.0" }));
   main.className = "main hm-main";
   const first = String(state.user?.name || "").split(" ")[0], hr = new Date().getHours();
   const hello = `${hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"}${first ? `, ${first}` : ""}`;

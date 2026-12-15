@@ -43,7 +43,7 @@ import { AUDIENCES, CATEGORIES, addToLibrary, editEntry, lookalikes, matchUpload
 const sha256hex = (t) => _hash("sha256").update(t).digest("hex");
 import { PLAN_IDS, aiLessonsLeft, assertCanAsk, assertCanUploadMedia, assertSchoolAllowance, getPlans, planOf, publicPlans } from "./plans.js";
 import { existingCourse, syllabusFromKey } from "./school.js";
-import { billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
+import { getAppsScreen, billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
 import { GRADES, MASTERY, XP, addDays, awardXp, dueCards, dueCount, levelFor, localDay, schedule, streak, todayStart, topicMastery } from "./study.js";
 import { lookupPast } from "./answerbank.js";
 
@@ -183,6 +183,8 @@ router.get("/api/config", (ctx) => ({
   company: companyName(),
   look: getDefaultLook(),
   homeLayout: getHomeLayout(), // v1.43 what learners see on Home (Administration → Home screen)
+  appsScreen: getAppsScreen(), // v2.88 hidden and featured apps
+  services: { messages: messagesSettings().on !== false, wallet: walletSettings().on !== false }, // v2.88 Gist and the wallet can be switched off by an administrator
   features: featuresFor(ctx.user), // v1.28: with who each feature is for (Developer → Who sees what)
   envApps: ctx.user ? envAppsFor(ctx.user) : null, // v2.22 what a Business or Research user can open from "All Simrah features"
   // v1.65.2 parts an administrator gave this learner: shown even when they are meant for another kind of learner
@@ -2390,8 +2392,8 @@ import { registerRecall } from "./routes/recall.js";
 import { registerDocs } from "./routes/docs.js";
 import { registerChat, portraitSetting } from "./routes/chat.js";
 import { registerNext } from "./routes/next.js";
-import { registerWallet } from "./wallet.js";
-import { registerMessages } from "./messages.js";
+import { registerWallet, walletSettings } from "./wallet.js";
+import { registerMessages, messagesSettings } from "./messages.js";
 import { registerCalls } from "./calls.js";
 import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
 import { registerOAuth } from "./routes/oauth.js";
