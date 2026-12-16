@@ -56,7 +56,7 @@ const DEFAULTS = {
   free: {
     id: "free", name: "Starter", price: 0, yearly: 0, tagline: "Try it out. No card needed.", visible: true, highlight: false,
     allow: { courses: 2, solves: 8, past: 1, assistantDay: 5, school: 1, promo: 2, deenDay: 3, uni: 1, webDay: 1, idDay: 2, trDay: 5, chalDay: 3, aiGameDay: 10, chatDay: 15, chatWebDay: 0, chatTools: 1, chatFiles: false, photos: true, recordings: false, deenNote: false },
-    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 44 reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
+    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 90+ reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
   },
   plus: {
     id: "plus", name: "Plus", price: 3500, yearly: 35000, tagline: "For students in exam season.", visible: true, highlight: true,

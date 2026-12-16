@@ -23,6 +23,8 @@ import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/of
 import { workStrip } from "../work/cards.js";
 import { pocketAsk, pocketFirst, pocketFits, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
+import { aiOnTap, liteAi, phoneFirst, recall, remember } from "../chat/saver.js"; // v2.65 fewer AI requests, less data
+import { DATA_MODES, dataMode, dataPrefs, setDataPrefs } from "../datameter.js";
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
@@ -133,7 +135,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}) };
+  const body = { messages, summary, recent, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -249,7 +251,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const workOn = () => !!(prefs.work && server.work && envOverride !== "research");
   const unrOn = () => !!(prefs.unrestricted && server.unrestricted);
   const canPocket = () => !!server.pocket && pocketPossible();
-  const canPick = () => (!!server.work && envOverride !== "research") || !!server.unrestricted || canPocket();
+  const canPick = () => true; // v2.65 the data modes are always there to choose
   const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); drawModes(); };
   const openModes = () => sheet("Simrah mode", (close) => {
     const row = (ic, title, desc, on, fn) => h("button", { class: "ch-moderow" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), onclick: () => { fn(); close(); } },
@@ -260,7 +262,9 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       canWork ? row("layers", "Work", "Give Simrah several jobs at once. She uses her own tools first, builds Excel, Word and PowerPoint files, and uses the AI only for what is left.", workOn(), () => setPref("work", true)) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Add-on") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
-      server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null);
+      server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null,
+      h("p", { class: "ch-modesep" }, "Data"), // v2.65 the person decides how much data and AI Simrah uses
+      ...DATA_MODES.map((d) => row(d.ic, d.label, d.note, (dataPrefs().saver || "auto") === d.id, () => { setDataPrefs({ saver: d.id }); drawNet(); toast(`${d.label} on`); })));
   }, { cls: "ch-sheet" });
   drawModes = () => {
     const who = main.querySelector(".ch-who"), pick = canPick();
@@ -272,9 +276,10 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     const waiting = convo.messages.filter((x) => x.status === "pending").length;
     net.textContent = busy ? "typing…" : navigator.onLine === false ? `Offline · tools still work${waiting ? ` · ${waiting} waiting` : ""}` : waiting ? `Sending ${waiting} saved…` : server.ai === false ? "Tools only" : "Online";
     if (!busy && navigator.onLine !== false && !waiting && (workOn() || unrOn())) net.textContent += ` · ${[workOn() && "Work", unrOn() && "Unrestricted"].filter(Boolean).join(" + ")}`;
+    if (!busy && navigator.onLine !== false) { const dm = dataMode(); if (dm !== "full") net.textContent += dm === "offline" ? " · Offline first" : " · Data saver"; }
     net.classList.toggle("off", navigator.onLine === false); net.classList.toggle("typing", !!busy);
   };
-  addEventListener("online", drawNet); addEventListener("offline", drawNet); drawNet();
+  addEventListener("online", drawNet); addEventListener("offline", drawNet); addEventListener("data-prefs", drawNet); drawNet();
   const streaming = () => !!(live && convo.messages.includes(live.msg));
   const fit = () => {
     input.style.setProperty("height", "auto"); input.style.setProperty("height", `${Math.min(180, input.scrollHeight)}px`);
@@ -377,7 +382,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         m.card ? null : m.status === "pending" ? h("div", { class: "ch-pendbox" }, h("div", { class: "ch-pend" }, icon("wifioff"), h("span", null, "Saved. I'll answer this as soon as you're back online.")), h("p", { class: "ch-pendh" }, "Meanwhile, these work offline:"), h("div", { class: "ch-follow" }, ...OFFLINE_SKILLS.slice(0, 4).map((q) => h("button", { class: "ch-chip", type: "button", onclick: () => { input.value = q; fit(); input.focus(); } }, q))), isLast ? h("button", { class: "btn small ghost", type: "button", onclick: async () => { const k = convo.messages.indexOf(m); if (k > 0) convo.messages.splice(k - 1, 2); await saveSoon(); draw(); } }, icon("x"), " Don't send") : null) : m.content ? rich(m.content + (m.live ? " ▍" : "")) : null,
         status && (m.content || m.status !== "thinking") ? status : m.say && m.status === "thinking" ? status : null,
         m.plugins?.length ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Used plugin: ${m.plugins.map((x) => `${x.plugin} · ${x.name}`).join(", ")}`) : null,
-        m.next ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Simrah's own tools · no AI used") : m.facts ? h("small", { class: "ch-toolmark" }, icon("check"), " From Simrah's checked facts · no AI used") : m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
+        m.enc ? h("small", { class: "ch-toolmark" }, icon("book"), " From the Encyclopedia of Islam · no AI used") : m.offline === "saved" ? h("small", { class: "ch-toolmark" }, icon("download"), " Saved answer on your phone · no data used") : m.offline === "ontap" ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Offline first · AI on tap") : m.next ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Simrah's own tools · no AI used") : m.facts ? h("small", { class: "ch-toolmark" }, icon("check"), " From Simrah's checked facts · no AI used") : m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
@@ -400,8 +405,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const askAiInstead = async (m) => {
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
     const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
-    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
-    await askAi(convo, m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw();
+    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, enc: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
+    await askAi(convo, m); draw(); if (m.status === "done" && m.ai && !u.files?.length) remember(uid(), u.content, m.content); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw();
   };
   // v2.45 a new chat is a clean page: earlier chats are in the menu, not repeated here.
   const empty = () => {
@@ -656,6 +661,18 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, facts: true, askAi: server.ai !== false, content: f.md, followups: [], live: false, say: "" }); return true;
     };
     if (fromFacts()) return done();
+    // v2.65 Islamic questions from the Encyclopedia of Islam on the phone (no AI, no data), with the article one tap away
+    if (!opts.ai && !files.length && !asked && !workOn() && !unrOn() && (env.env === "deen" || /\b(islam|islamic|allah|quran|qur'an|hadith|sunnah|prophet|fiqh|halal|haram|zakat|salah|salat|wudu|fast|ramadan|hajj|umrah|tawhid|madhhab|sharia|shariah|caliph|sahabah|imam|dua|dhikr|seerah|aqidah|tajweed|riba|nikah|janazah|eid)\b/i.test(text))) {
+      try {
+        const { deenLocalAnswer } = await import("../deen/encyclopedia.js"), a = deenLocalAnswer(text);
+        if (a) { delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, enc: true, askAi: server.ai !== false, content: a.md, actions: a.path ? [{ label: "Open in the Encyclopedia", path: a.path }] : [], followups: a.followups || [], live: false, say: "" }); return done(); }
+      } catch { /* the encyclopedia didn't load: carry on */ }
+    }
+    // v2.65 the same question answered before on this phone (Data saver, Offline first, or no connection)
+    if (!opts.ai && !files.length && !asked && !workOn() && !unrOn() && phoneFirst()) {
+      const hit = recall(uid(), text);
+      if (hit) { delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: "saved", askAi: server.ai !== false, content: `${hit.md}\n\n*Saved answer from ${new Date(hit.at).toLocaleDateString()} · no data used.*`, followups: [], live: false, say: "" }); return done(); }
+    }
     // v2.64 Simrah Next: the trader's book, routines, payments and local information, before any AI
     if (!opts.ai && !files.length && !asked && !workOn() && N.any()) {
       const a = await N.ask(text);
@@ -665,7 +682,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       if (opts.ai || files.length || asked || workOn() || unrOn() || !pocketInstalled()) return false;
       if (needsFacts(text)) return false; // names, dates and numbers wait for the AI (or a connection); the small model invents them
       const offline = navigator.onLine === false, aiOff = server.ai === false, first = pocketFirst() && pocketFits(text, { web: wantsWeb(text) });
-      if (!offline && !aiOff && !first) return false;
+      if (!offline && !aiOff && !first && !aiOnTap()) return false;
       try {
         bot.say = "Thinking on your phone…"; paint(bot);
         const hist = convo.messages.filter((m) => m !== bot && m !== userMsg && m.status === "done" && m.content).slice(-4).map((m) => ({ role: m.role, content: m.content }));
@@ -675,8 +692,16 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     };
     if (await fromPocket()) return done();
     if (navigator.onLine === false) { if (fromPack()) return done(); Object.assign(bot, { status: "pending" }); await saveSoon(); draw(); scheduleRetry(); return; }
+    // v2.65 Offline first: the AI only when the person taps for it
+    if (aiOnTap() && !opts.ai && !unrOn() && server.ai !== false) {
+      if (fromPack()) return done();
+      delete userMsg.aiAttach;
+      Object.assign(bot, { status: "done", tool: true, offline: "ontap", askAi: true, content: "Offline first is on, so I didn't spend data on the AI for this one. Tap **Ask the AI instead** below for a full answer (a short one, to save data), or switch modes from the top of the chat.", followups: [], live: false, say: "" });
+      return done();
+    }
     bot.route = "ai"; if (opts.ai) bot.forceAi = true; if (unrOn()) bot.unrestricted = true; // v2.59
     await askAi(convo, bot); draw();
+    if (bot.status === "done" && bot.ai && !files.length && !bot.unrestricted) remember(uid(), text, bot.content); // v2.65 reused later for free
     if (bot.status === "pending") { if (fromPack()) return done(); scheduleRetry(); } // the connection dropped on the way
     await afterAnswer(bot, text, asked);
     await done();

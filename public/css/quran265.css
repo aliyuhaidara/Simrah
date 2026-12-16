@@ -1,0 +1,120 @@
+/* v2.65 The Qur'an reader and player, made over (public/js/views/quranReader.js). Loaded after v222.css. */
+.qr265 { --qr-gold: #b98b1f; --qr-accent: #0b6b4f; padding-bottom: 150px; }
+.qr265[data-qr-theme="dark"], .qr265[data-qr-theme="night"] { --qr-accent: #34d399; }
+.qr265 .qr-page { padding: 0 0 18px; background: transparent; }
+.qr-loading { display: grid; justify-items: center; gap: 8px; padding: 60px 0; }
+.qr-progress { --p: 0%; position: fixed; z-index: 30; left: 0; right: 0; top: var(--nav-h, 64px); height: 3px; background: linear-gradient(90deg, var(--qr-gold) var(--p), transparent var(--p)); pointer-events: none; }
+
+/* hero */
+.qr-hero { position: relative; overflow: hidden; border-radius: 28px; color: #fff; text-align: center; padding: 26px 18px 22px; margin-bottom: 10px;
+  background: radial-gradient(130% 120% at 50% 0%, #136a52 0%, #0b3b2f 55%, #06201a 100%); box-shadow: 0 18px 40px -24px rgba(6,32,26,.8); }
+.qr-hero-pat { position: absolute; inset: 0; opacity: .14; pointer-events: none;
+  background-image: conic-gradient(from 45deg at 50% 50%, transparent 0 25%, #e0b44c 0 26%, transparent 0 50%, #e0b44c 0 51%, transparent 0 75%, #e0b44c 0 76%, transparent 0);
+  background-size: 46px 46px; mask-image: radial-gradient(circle at 50% 40%, #000 0, transparent 75%); }
+.qr-hero-in { position: relative; display: grid; justify-items: center; gap: 4px; }
+.qr-hero-n { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
+.qr-hero .qr-title { color: #f3d48a; font-size: clamp(34px, 9vw, 52px); line-height: 1.6; margin: 0; text-shadow: 0 2px 18px rgba(224,180,76,.35); }
+.qr-hero h2 { margin: 0; font-size: 22px; } .qr-hero-en { margin: 0; opacity: .78; font-size: 14px; }
+.qr-hero-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 4px; }
+.qr-hero-chips span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); }
+.qr-hero-chips svg { width: 14px; height: 14px; opacity: .85; }
+.qr-hero-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.qr-h-play, .qr-h-rec, .qr-h-resume { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; font: 700 14px var(--font); border-radius: 999px; padding: 11px 18px; }
+.qr-h-play { background: #e0b44c; color: #1c1404; box-shadow: 0 8px 20px -8px rgba(224,180,76,.8); }
+.qr-h-rec { background: rgba(255,255,255,.12); color: #fff; max-width: 260px; } .qr-h-rec span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-h-resume { margin-top: 8px; background: transparent; color: #f3d48a; padding: 6px 10px; font-weight: 600; }
+.qr-h-play svg, .qr-h-rec svg, .qr-h-resume svg { width: 18px; height: 18px; flex: none; }
+
+/* tool bar */
+.qr265 .qr-bar { border-radius: 999px; padding: 6px; border: 1px solid color-mix(in srgb, var(--qr-ink) 10%, transparent); box-shadow: 0 6px 18px -12px rgba(0,0,0,.4); }
+.qr265 .qr-bar .chip { border-radius: 999px; }
+.qr265 .qr-basmala { font-size: calc(var(--qr-size) * 1.05); margin: 18px 0 18px; }
+
+/* ayah cards */
+.qr265 .qr-ayahs { gap: 12px; }
+.qr265 .qr-ayah { background: var(--qr-bg); border: 1px solid color-mix(in srgb, var(--qr-ink) 9%, transparent); border-radius: 22px; padding: 14px 16px 16px; box-shadow: 0 1px 0 color-mix(in srgb, var(--qr-ink) 4%, transparent); }
+.qr265 .qr-ayah.qr-playing { border-color: var(--qr-gold); background: color-mix(in srgb, var(--qr-gold) 9%, var(--qr-bg)); box-shadow: 0 10px 28px -18px var(--qr-gold); }
+.qr265 .qr-ayah.qr-marked { box-shadow: inset 4px 0 0 var(--qr-accent); }
+.qr-medal { position: relative; width: 34px; height: 34px; display: grid; place-items: center; flex: none; color: var(--qr-gold); font: 700 14px "Simrah Naskh", serif; }
+.qr-medal::before { content: ""; position: absolute; inset: 3px; border: 2px solid currentColor; border-radius: 6px; transform: rotate(45deg); opacity: .55; }
+.qr-medal::after { content: ""; position: absolute; inset: 3px; border: 2px solid currentColor; border-radius: 6px; opacity: .55; }
+.qr-medal span { position: relative; }
+.qr265 .qr-ref { background: transparent; color: var(--muted); padding: 0 4px; }
+.qr-bm-tag { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; font-weight: 700; color: var(--qr-accent); }
+.qr-bm-tag svg { width: 13px; height: 13px; }
+.qr265 .qr-ayah-bar .icon-btn { width: 38px; height: 38px; border-radius: 12px; color: color-mix(in srgb, var(--qr-ink) 60%, transparent); }
+.qr265 .qr-ayah-bar .qr-ap { color: var(--qr-gold); }
+.qr265 .qr-ar { margin: 10px 0 8px; color: var(--qr-ink); }
+.qr265 .qr-no { font-family: "Simrah Amiri Quran", "Amiri Quran", serif; }
+.qr265 .qr-en { font-size: 15.5px; color: color-mix(in srgb, var(--qr-ink) 82%, transparent); padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--qr-ink) 12%, transparent); }
+.qr-mushaf-frame { padding: 8px; border-radius: 26px; background: linear-gradient(135deg, color-mix(in srgb, var(--qr-gold) 50%, transparent), color-mix(in srgb, var(--qr-gold) 15%, transparent)); }
+.qr265 .qr-mushaf { background: var(--qr-bg); border: 1px solid color-mix(in srgb, var(--qr-gold) 45%, transparent); border-radius: 20px; }
+
+/* end of surah */
+.qr-done { display: grid; justify-items: center; gap: 6px; text-align: center; margin: 22px 0 10px; padding: 22px; border-radius: 24px; background: color-mix(in srgb, var(--qr-gold) 8%, var(--qr-bg)); border: 1px solid color-mix(in srgb, var(--qr-gold) 25%, transparent); }
+.qr-done h3 { margin: 0; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: 26px; color: var(--qr-gold); }
+.qr-done-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--qr-gold); color: #1c1404; } .qr-done-ic svg { width: 22px; height: 22px; }
+
+/* settings */
+.qr-preview { direction: rtl; text-align: center; font-size: var(--qr-size, 30px); line-height: 2; margin: 0; padding: 10px; border-radius: 16px; background: var(--surface-2); font-family: "Simrah Amiri Quran", "Amiri Quran", serif; }
+.qr-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.qr-theme-sw { display: grid; gap: 4px; justify-items: center; padding: 8px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: 600 12px var(--font); }
+.qr-theme-sw i { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); }
+.qr-theme-sw.t-light i { background: #fff; } .qr-theme-sw.t-sepia i { background: #f6eedb; } .qr-theme-sw.t-dark i { background: #0e1a24; } .qr-theme-sw.t-night i { background: #000; }
+.qr-theme-sw.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+
+/* reciter picker */
+.qp-moods { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .qp-moods .chip { white-space: nowrap; }
+.qp-reciter { gap: 12px; }
+.qp-avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--font); color: #fff; background: linear-gradient(135deg, #136a52, #b98b1f); }
+.qp-avatar.big { width: 46px; height: 46px; font-size: 15px; }
+.qp-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; } .qp-badges i { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.qp-fav svg { width: 18px; height: 18px; } .qp-fav.on { color: #d4a017; } .qp-fav.on svg { fill: currentColor; }
+
+/* mini player */
+.qp-mini { border-radius: 22px; background: color-mix(in srgb, #0b3b2f 92%, #000); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.08); }
+.qp-m-bar { --p: 0%; display: block; height: 3px; background: linear-gradient(90deg, #e0b44c var(--p), rgba(255,255,255,.1) var(--p)); }
+.qp-m-row { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 8px; }
+.qp-m-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; padding: 0; font: inherit; }
+.qp-m-art { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, #e0b44c, #8a6414); color: #1c1404; font: 700 16px "Simrah Naskh", serif; }
+.qp-mini.on .qp-m-art { animation: qp-pulse 2.4s ease-in-out infinite; }
+@keyframes qp-pulse { 50% { box-shadow: 0 0 0 6px rgba(224,180,76,.18); } }
+.qp-m-tx { display: grid; min-width: 0; } .qp-m-title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qp-m-sub { opacity: .7; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-m-btn { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 0; background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.qp-m-btn:hover { background: rgba(255,255,255,.08); } .qp-m-btn svg { width: 20px; height: 20px; }
+.qp-m-play { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: #e0b44c; color: #1c1404; display: grid; place-items: center; cursor: pointer; } .qp-m-play svg { width: 22px; height: 22px; }
+@media (max-width: 420px) { .qp-m-row > .qp-m-btn:not(.qp-m-exp) { display: none; } }
+
+/* full player */
+.qp-full { position: fixed; inset: 0; z-index: 60; display: grid; align-content: start; justify-items: center; gap: 14px; padding: calc(14px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom)); overflow-y: auto;
+  color: #fff; background: radial-gradient(120% 90% at 50% 0%, #136a52 0%, #0b3b2f 45%, #041611 100%); transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1); visibility: hidden; }
+.qp-full.open { transform: none; visibility: visible; }
+body.qp-lock { overflow: hidden; }
+.qp-f-top { width: min(560px, 100%); display: flex; align-items: center; justify-content: space-between; } .qp-f-top small { opacity: .7; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+.qp-art { position: relative; width: min(300px, 72vw); aspect-ratio: 1; border-radius: 34px; display: grid; place-items: center; align-content: center; gap: 8px; overflow: hidden;
+  background: linear-gradient(145deg, #e0b44c, #8a6414 70%, #3d2c06); box-shadow: 0 30px 60px -28px rgba(0,0,0,.8); color: #1c1404; }
+.qp-art-star { position: absolute; inset: 14%; border: 3px solid rgba(28,20,4,.22); border-radius: 18%; }
+.qp-art-star::after { content: ""; position: absolute; inset: 0; border: 3px solid rgba(28,20,4,.22); border-radius: 18%; transform: rotate(45deg); }
+.qp-art-ar { position: relative; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: clamp(36px, 11vw, 58px); line-height: 1.5; }
+.qp-art small { position: relative; font-weight: 700; opacity: .75; }
+.qp-mini.on ~ .qp-full .qp-art, .qp-full .qp-art { transition: transform .4s ease; }
+.qp-f-ar { width: min(560px, 100%); margin: 0; direction: rtl; text-align: center; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: 24px; line-height: 2; color: #f3e3b8; max-height: 30vh; overflow-y: auto; }
+.qp-f-ar.long { font-size: 20px; }
+.qp-f-now { margin: 0; opacity: .75; font-size: 13px; }
+.qp-seekrow { width: min(560px, 100%); display: grid; gap: 4px; } .qp-seekrow small { opacity: .7; font-variant-numeric: tabular-nums; }
+.qp-seek { --p: 0%; width: 100%; appearance: none; -webkit-appearance: none; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #e0b44c var(--p), rgba(255,255,255,.18) var(--p)); outline: none; }
+.qp-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.qp-seek::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
+.qp-ctl { display: flex; align-items: center; gap: 22px; }
+.qp-c-btn { width: 56px; height: 56px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; } .qp-c-btn svg { width: 26px; height: 26px; }
+.qp-f-play { width: 78px; height: 78px; border-radius: 50%; border: 0; background: #e0b44c; color: #1c1404; display: grid; place-items: center; cursor: pointer; box-shadow: 0 14px 30px -12px rgba(224,180,76,.9); } .qp-f-play svg { width: 34px; height: 34px; }
+.qp-pills { width: min(560px, 100%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.qp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; font: 600 13px var(--font); }
+.qp-pill svg { width: 16px; height: 16px; } .qp-pill.on { background: #e0b44c; color: #1c1404; border-color: #e0b44c; }
+.qp-f-reciter { width: min(560px, 100%); display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; text-align: left; font: inherit; }
+.qp-f-reciter b { display: block; } .qp-f-reciter small { display: block; opacity: .7; font-size: 12px; } .qp-f-reciter > svg { width: 18px; height: 18px; opacity: .7; }
+.qp-full[data-qr-theme="sepia"] { background: radial-gradient(120% 90% at 50% 0%, #6b4e1d 0%, #3b2a10 55%, #1b1306 100%); }
+.qp-full[data-qr-theme="night"] { background: #000; }
+@media (min-width: 900px) { .qp-full { padding-top: 40px; } }
+@media (prefers-reduced-motion: reduce) { .qp-full { transition: none; } .qp-mini.on .qp-m-art { animation: none; } }
+@media print { .qp-mini, .qp-full, .qr-progress, .qr-hero-acts { display: none !important; } }

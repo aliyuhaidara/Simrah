@@ -188,6 +188,7 @@ router.get("/api/config", (ctx) => ({
   // v1.65.2 parts an administrator gave this learner: shown even when they are meant for another kind of learner
   given: ctx.user ? Object.entries(readAccess(ctx.user).features).filter(([, v]) => v === true).map(([k]) => k) : [],
   reciter: getDeenAdmin().reciter, // v1.30: the Qur'an reciter the administrator chose
+  extraReciters: getDeenAdmin().extraReciters || [], // v2.65 reciters the school added (male and female voices)
   voice: { natural: serverVoiceOn(), hear: hearOn() }, // v1.22: lines are spoken by the speech service the administrator chose; v1.56 Hausa is heard on the server
   greeting: getCharacter().greeting, // v1.21: Simrah's chat greeting, set in Administration → Simrah
   maxUploadMb: config.maxUploadMb,

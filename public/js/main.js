@@ -173,6 +173,10 @@ const routes = [
   ["/deen/library/topic/:id", () => import("./views/deenLibrary.js").then((m) => m.deenLibraryTopic), { tab: "deen" }],
   ["/deen/library/tafsir/:book", () => import("./views/deenLibrary.js").then((m) => m.deenTafsir), { tab: "deen" }],
   ["/deen/library/tafsir/:book/:n", () => import("./views/deenLibrary.js").then((m) => m.deenTafsirSurah), { tab: "deen", noCompanion: true }],
+  ["/deen/library/learn", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaHome), { tab: "deen" }], // v2.65
+  ["/deen/library/learn/:science", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaScience), { tab: "deen" }],
+  ["/deen/library/learn/:science/:entry", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaEntry), { tab: "deen" }],
+  ["/deen/library/glossary", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaGlossary), { tab: "deen" }],
   ["/deen/library/:shelf", () => import("./views/deenLibrary.js").then((m) => m.deenLibraryShelf), { tab: "deen" }],
   ["/deen/books", () => import("./views/deenBooks.js").then((m) => m.deenBooks), { tab: "deen" }],
   ["/deen/books/:col/h/:ref", () => import("./views/deenBooks.js").then((m) => m.deenBookHadith), { tab: "deen" }],
@@ -923,6 +927,7 @@ function maintenanceScreen(m) {
 export async function refreshUser({ fresh = true } = {}) {
   const cfg = await api.get("/api/config" + (fresh ? "?fresh=" + Date.now() : ""));
   state.config = cfg;
+  if (cfg?.extraReciters?.length) import("./deen/reciters.js").then((m) => m.setExtraReciters(cfg.extraReciters)).catch(() => {}); // v2.65
   setNaturalVoice(!!cfg.voice?.natural);
   setHearing(!!cfg.voice?.hear); // v1.56 Hausa speech is written down on the server
   // v1.24: an administrator can view the app as a kind of learner, on this phone only (Developer → View as).

@@ -8321,3 +8321,9 @@ body.ch-on .ws-quick, .ws-quick-slot { display: none; }
 .el-card { width: 100%; }
 .el-hero .btn.el-go { background: #ffd76a; background-image: none; color: #2a1300; box-shadow: 0 8px 18px -10px #000a; }
 .ws-quick.bw-quick { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; } .ws-quick.bw-quick span { display: none; } .ws-quick.bw-quick svg { width: 18px; height: 18px; }
+
+/* v2.65 data modes (Data use page): Automatic, Full, Data saver, Offline first */
+.du-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.du-modebtn { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.du-modebtn svg { width: 20px; height: 20px; color: var(--primary); } .du-modebtn small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.du-modebtn.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }

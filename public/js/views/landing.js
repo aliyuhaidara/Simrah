@@ -86,7 +86,7 @@ export async function landing({ main }) {
         productOf(state.config.company, { cls: "hero-by", size: 128 }), // v2.43 the Haidar IT Solutions badge, back on top
         h("h1", { "aria-label": "Ask. Create. Done." }, h("span", { class: "w1" }, "Ask."), h("span", { class: "w2" }, "Create."), h("span", { class: "w3" }, "Done.")),
         h("p", { class: "sm-one" }, "One chat. Every tool. Even offline."),
-        h("p", { class: "sm-lead" }, `Tell ${who} what you need. She scans and signs your documents, makes your passport photo, drafts your letters, builds your CV, answers your questions and runs your business tools, all in one chat that remembers you. Plus school and JAMB, Academic Research, a Business workspace, and the Qur'an with 44 reciters.`),
+        h("p", { class: "sm-lead" }, `Tell ${who} what you need. She scans and signs your documents, makes your passport photo, drafts your letters, builds your CV, answers your questions and runs your business tools, all in one chat that remembers you. Plus school and JAMB, Academic Research, a Business workspace, and the Qur'an with 90+ reciters.`),
         h("div", { class: "sm-cta" }, h("a", { class: "btn big sm-primary", href: "/join", "data-link": "" }, join, icon("next")), getApp("big sm-ghost")),
         h("ul", { class: "sm-trust" }, ["Free to start", "Tools work offline", "Files stay on your phone", "Made for Nigeria"].map((x) => h("li", null, icon("check"), x)))),
       h("div", { class: "sm-stage" },

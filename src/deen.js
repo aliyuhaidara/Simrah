@@ -68,9 +68,22 @@ export function saveDeenAdmin(input = {}) {
     // v1.30 the Qur'an reciter everyone hears.
     reciter: RECITERS.some((r) => r.id === input.reciter && r.mode === "ayah") ? input.reciter : cur.reciter || DEFAULT_RECITER, // v2.22 ayah-by-ayah voices only
     place: placeById(input.place) ? input.place : cur.place,
+    // v2.65 reciters the school added (male or female): a name and an https folder holding 001.mp3 … 114.mp3
+    extraReciters: Array.isArray(input.extraReciters) ? cleanExtraReciters(input.extraReciters) : cur.extraReciters || [],
   };
   putSetting("deen", next);
   return next;
+}
+
+/** v2.65 keeps only well-formed added reciters: https folders, short names, at most 40. */
+export function cleanExtraReciters(list) {
+  const out = [];
+  for (const x of list.slice(0, 40)) {
+    const server = String(x?.server || "").trim(), name = String(x?.name || "").trim();
+    if (!name || !/^https:\/\/[^\s"'<>]+$/.test(server) || server.length > 300) continue;
+    out.push({ id: String(x.id || `r${Date.now().toString(36)}${out.length}`).replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || `r${out.length}`, name: name.replace(/[<>]/g, "").slice(0, 80), ar: String(x.ar || "").slice(0, 80), note: String(x.note || "").slice(0, 120), server, gender: x.gender === "f" ? "f" : "m", tags: String(x.tags || "melodious").replace(/[^a-z ]/gi, "").slice(0, 60) });
+  }
+  return out;
 }
 
 /* ---------- a learner's own settings ---------- */

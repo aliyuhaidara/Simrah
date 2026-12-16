@@ -142,7 +142,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
-    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
+    const lite = !unr && b.lite === true; // v2.65 data saver: fewer earlier turns, a short answer, the fast model
+    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : lite ? Math.min(4, pol.maxHistory) : pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
     // Older answers are trimmed (the last one stays whole: follow-ups like "make it shorter" point at it).
     const msgs = unr ? raw : raw.map((m, i) => (m.role === "assistant" && i < raw.length - 2 ? { ...m, content: m.content.length > 1800 ? `${m.content.slice(0, 1800)}…` : m.content } : m));
     while (msgs.length && msgs[0].role !== "user") msgs.shift(); // providers want the conversation to open with the person
@@ -168,7 +169,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, ...nextLines(user, b),
+      CORE, FIXED, (pol.brief || lite) && !unr ? BRIEF : "", lite ? LITE : "", unr ? UNRESTRICTED : "", tone, style, ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",
@@ -186,8 +187,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // Speed: short everyday messages think briefly; files, long questions and documents to write think harder.
     const heavy = unr || imgs.length || texts || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
     // Everyday messages on the fast model when the administrator set one ("auto"), files and documents on the main model.
-    const fast = !unr && !!config.ai.fastModel && (pol.model === "fast" || (pol.model === "auto" && !heavy));
-    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, prefs.style) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : b.env === "research" ? "research" : "" };
+    const fast = !unr && !!config.ai.fastModel && (pol.model === "fast" || (pol.model === "auto" && (!heavy || lite)));
+    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, lite, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : lite ? (heavy ? 2000 : 900) : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, prefs.style) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : b.env === "research" ? "research" : "" };
   };
   /** After the answer: count it, keep what she should remember, and tidy the reply for the phone. */
   const finish = (user, p, text, sources = []) => {
@@ -347,6 +348,7 @@ const CORE = [
   "Where files are: a file made in the chat is a card in the chat with Open, Download and Share. Download saves it to the phone's Downloads folder. Scans and PDFs are kept in Simrah Docs (menu → Docs → \"Your documents\") on this phone; Word, Excel and PowerPoint files are in Docs → \"Create and edit\". Files stay on the phone; they are not stored online. Never invent other places, folders or menus.",
   "Never start a reply with a bracketed note such as [Done …].",
 ].join("\n");
+const LITE = "The person is saving mobile data: answer in plain text, as briefly as the question allows, with no long preambles, tables or repeated summaries.";
 const BRIEF = "Keep answers short by default (about 120 words or fewer, a few bullets at most) unless the person asks for detail, steps, a document, slides or a table.";
 const UNRESTRICTED = "This person has been given unrestricted chat by the app's administrators: no length limit, no cost-saving shortcuts. Give complete, detailed, well-structured answers and use all the context you are given (the whole conversation, attached files, what you know about them). Everything above about safety still applies.";
 const MARK = "<<<META";

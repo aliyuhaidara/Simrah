@@ -250,17 +250,21 @@ self.addEventListener("push", (e) => {
   if (typeof d.sound === "string" && /^[a-z]{2,12}$/.test(d.sound)) {
     e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: "deen-sound", sound: d.sound }))).catch(() => {}));
   }
-  e.waitUntil(self.registration.showNotification(d.title || "Time to study", {
-    body: d.body || "Your study session is starting.",
-    icon: "/brand/companion-256.jpg?v=6",
-    badge: "/icons/icon-192.png?v=3",
-    tag: d.tag || "study-reminder",
+  // v2.65 the made-over notification (src/notify/pushStyle.js): a round icon in the kind's colour, a monochrome badge,
+  // a short title, buttons, a timestamp, and notifications of one kind stacked under one tag group.
+  const kind = /^[a-z]{3,10}$/.test(d.kind || "") ? d.kind : "news";
+  e.waitUntil(self.registration.showNotification(d.title || "Simrah", {
+    body: d.body || "",
+    icon: typeof d.icon === "string" && d.icon.startsWith("/notify/") ? d.icon : `/notify/${kind}.png`,
+    badge: "/notify/badge.png",
+    tag: d.tag || `simrah-${kind}`,
     renotify: true,
+    timestamp: Number(d.timestamp) || Date.now(),
     requireInteraction: !!d.requireInteraction,
     actions,
     // v1.25 prayer alarms buzz like an alarm.
     ...(Array.isArray(d.vibrate) ? { vibrate: d.vibrate.slice(0, 16).map((n) => Math.max(0, Math.min(2000, Number(n) || 0))), silent: false } : {}),
-    data: { url: d.url || "/", tag: d.tag || "", done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
+    data: { url: d.url || "/", kind, tag: d.tag || "", done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
   }));
 });
 self.addEventListener("notificationclick", (e) => {
@@ -270,12 +274,15 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(fetch(done, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then((r) => { const m = e.notification.data?.doneMsg; return self.registration.showNotification(r.ok ? m?.title || "JazakAllahu khayran 🤍" : "Open the app to confirm", {
         body: r.ok ? m?.body || "Noted. A light between the two Fridays, in sha' Allah." : "We couldn't reach the app just now. Tap to open it and confirm there.",
-        icon: "/brand/companion-256.jpg?v=6", badge: "/icons/icon-192.png?v=3", tag: e.notification.data?.tag || "deen-kahf", data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
+        icon: "/notify/quran.png", badge: "/notify/badge.png", tag: e.notification.data?.tag || "deen-kahf", timestamp: Date.now(), data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
       }); })
       .catch(() => {}));
     return;
   }
-  const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  if (e.action === "dismiss") return; // v2.65 "Not now"
+  let to = e.notification.data?.url || "/";
+  if (e.action === "listen" && /^\/deen\/quran\/\d+/.test(to)) to += `${to.includes("?") ? "&" : "?"}play=1`; // v2.65 "Listen"
+  const url = new URL(to, self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate?.(url); return c.focus(); }
     return self.clients.openWindow(url);

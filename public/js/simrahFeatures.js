@@ -18,7 +18,7 @@ export const APP_GROUPS = [
 export const SIMRAH_APPS = [
   // Deen: the same experience standard learners have.
   { id: "deen", group: "deen", label: "My Deen", sub: "Prayer times, azkar, duas and daily faith", href: "/deen", icon: "crescent", flag: "myDeen", paths: ["/deen/settings", "/deen/calendar", "/deen/fasting", "/deen/names", "/deen/cycle", "/deen/qada", "/deen/khatm", "/deen/ramadan", "/deen/learn"], exact: ["/deen"], env: { business: true, research: true } },
-  { id: "quran", group: "deen", label: "The Qur'an", sub: "Uthmani & IndoPak script, 44 reciters", href: "/deen/quran", icon: "quran", flag: "myDeen", paths: ["/deen/quran"], env: { business: true, research: true } },
+  { id: "quran", group: "deen", label: "The Qur'an", sub: "Uthmani & IndoPak script, 90+ reciters", href: "/deen/quran", icon: "quran", flag: "myDeen", paths: ["/deen/quran"], env: { business: true, research: true } },
   { id: "academy", group: "deen", label: "Deen Academy", sub: "Structured Islamic learning with certificates", href: "/deen/school", icon: "cap", flag: "myDeen", paths: ["/deen/school", "/deen/knowledge", "/deen/together"], env: { business: true, research: true } },
   { id: "library", group: "deen", label: "Islamic Library", sub: "Books on every subject, tafsir and videos, by subject", href: "/deen/library", icon: "library", flag: "myDeen", paths: ["/deen/library", "/islamic"], env: { business: true, research: true } },
   { id: "hadith", group: "deen", label: "Hadith Collections", sub: "Bukhari, Muslim, the Sunan, Muwatta, Riyad as-Salihin, 40 Nawawi", href: "/deen/books", icon: "book", flag: "myDeen", paths: ["/deen/books", "/deen/hadith"], env: { business: true, research: true } },
