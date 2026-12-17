@@ -18,7 +18,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const slugify = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "course";
 const brand = () => config.appName || "Simrah";
 const LOGO = "/brand/portrait-circle-512.png";
-const CARD = "/brand/og-simrah-best-1200x630-v2452.jpg";
+const CARD = "/brand/og-simrah-best-1200x630-v2750.jpg";
 
 /** Search settings an administrator can change (verification codes, social profiles). */
 export function seoSettings() {
@@ -57,11 +57,11 @@ export function saveSeoSettings(b = {}) {
  * what it does, questions people ask, address in the app]
  */
 export const FEATURES = [
-  { slug: "ai-chat", name: "Simrah Chat", title: "Simrah Chat: free AI assistant and tutor in English and Hausa", app: "/chat",
+  { slug: "ai-chat", name: "Simrah AI Chat", title: "Simrah AI Chat: free AI assistant and tutor in English and Hausa", app: "/chat",
     description: "Ask Simrah anything in English or Hausa: homework, exam questions, letters, business and research. Attach files and photos, talk by voice, and let her open the right tool for you.",
     keywords: ["AI chat Nigeria", "AI assistant", "Hausa AI", "AI tutor", "ChatGPT alternative Nigeria", "ask AI questions"],
     points: ["Answers in English or Hausa, by text or voice", "Reads your PDFs, Word files, slides and photos", "Opens Simrah's tools for you: lessons, quizzes, CVs, documents", "Remembers what you are studying so answers fit your level", "Many tools on your phone work without the AI and without data"],
-    faqs: [["Is Simrah Chat free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Can Simrah answer in Hausa?", "Yes. Write in Hausa or English and Simrah answers in the same language."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
+    faqs: [["Is Simrah AI free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Can Simrah answer in Hausa?", "Yes. Write in Hausa or English and Simrah answers in the same language."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
   { slug: "waec-neco-jamb", name: "WAEC, NECO and JAMB prep", title: "WAEC, NECO and JAMB preparation: lessons, past questions and CBT practice", app: "/school",
     description: "Prepare for WAEC, NECO, BECE and JAMB by subject: short lessons from the official syllabus, past questions, timed CBT mock exams and an AI tutor for every topic.",
     keywords: ["WAEC past questions", "JAMB CBT practice", "NECO preparation", "BECE", "JAMB past questions", "WAEC syllabus lessons"],

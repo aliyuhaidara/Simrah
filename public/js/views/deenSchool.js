@@ -324,7 +324,7 @@ function transcriptPaper(t) {
   const academyName = t.academyName || ACADEMY_NAME;
   return h("article", { class: "dn-tx", "aria-label": `${academyName} transcript` },
     h("header", { class: "dn-tx-band" },
-      h("img", { class: "dn-tx-logo", src: "/brand/mark.svg?v=3", alt: "" }),
+      h("img", { class: "dn-tx-logo", src: "/brand/mark.svg?v=4", alt: "" }),
       h("div", { class: "grow" }, h("small", null, state.config.appName || "Simrah"), h("b", null, academyName), h("span", { dir: "rtl", lang: "ar" }, `كشف الدرجات · ${ACADEMY_AR_NAME}`)),
       h("div", { class: "dn-tx-kind" }, h("b", null, "Academic transcript"), h("small", null, t.ref || ""))),
     h("section", { class: "dn-tx-id" },
@@ -363,7 +363,7 @@ function transcriptPaper(t) {
       ...["A", "B", "C"].map((g) => h("span", null, h("span", { class: `dn-tx-grade g-${g.toLowerCase()}` }, g), ` ${t.grades[g]} · ${g === "A" ? "85" : g === "B" ? "70" : "60"}% or more`)),
       h("span", null, h("span", { class: "dn-tx-grade g-open" }, "Open"), " exam ready to sit")),
     h("footer", { class: "dn-tx-foot" },
-      h("div", { class: "dn-tx-seal", "aria-hidden": "true" }, h("img", { src: "/brand/mark.svg?v=3", alt: "" }), h("small", null, academyName)),
+      h("div", { class: "dn-tx-seal", "aria-hidden": "true" }, h("img", { src: "/brand/mark.svg?v=4", alt: "" }), h("small", null, academyName)),
       h("div", { class: "grow" },
         h("p", null, t.certificate ? `This student has completed every lesson and every module exam of ${academyName} and holds its diploma.` : `The diploma is issued by ${academyName} when every lesson and every module exam is passed.`),
         h("small", null, `Reference ${t.ref || "–"} · issued ${longDay(t.at)}`)),

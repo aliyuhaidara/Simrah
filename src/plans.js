@@ -45,8 +45,8 @@ export const ALLOW_KEYS = {
   aiGameDay: { label: "AI brain-training turns a day (Twenty Questions, Explain It)", max: 500 },
   // v2.38 Simrah Chat by plan: AI messages a day, web searches a day, and the tool level (1 everyday tools, 2 adds
   // documents: PDF, Word and Docs, 3 adds everything: presentations written by Simrah and every background tool).
-  chatDay: { label: "Simrah Chat messages a day", max: 5000 },
-  chatWebDay: { label: "Web searches in Simrah Chat a day", max: 500 },
+  chatDay: { label: "Simrah AI messages a day", max: 5000 },
+  chatWebDay: { label: "Web searches in Simrah AI a day", max: 500 },
   chatTools: { label: "Chat tool level (1 everyday, 2 + documents, 3 everything)", max: 3 },
 };
 // v1.24: My Deen is on every plan. What costs AI money in it is limited by plan: questions to Simrah about the deen
@@ -191,7 +191,7 @@ export function featuresOf(p) {
     p.id === "school" ? school : null,
     `${n(a.courses, "course upload", "course uploads")} a month, turned into lessons`,
     `${n(a.solves, "Quick Solve question", "Quick Solve questions")} a month`,
-    a.chatDay ? `${n(a.chatDay, "Simrah Chat message", "Simrah Chat messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
+    a.chatDay ? `${n(a.chatDay, "Simrah AI message", "Simrah AI messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
     a.chatTools ? ["", "Chat tools: calculations, photo compress and convert, scan, budgets and new files", "Chat tools plus documents: PDF, Word and Simrah Docs from the chat", "Every chat tool, including presentations written by Simrah"][a.chatTools] : null,
     a.chatFiles ? "Simrah reads your files and photos in chat" : null,
     `${n(a.assistantDay, "question", "questions")} to ${config.assistantName} a day`,

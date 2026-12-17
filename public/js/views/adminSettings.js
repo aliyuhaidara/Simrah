@@ -3,7 +3,7 @@
 // everyone, study nudges, a message to all learners, and the company shown as "A product of …".
 import { api } from "../api.js";
 import { refreshUser, state } from "../main.js";
-import { confirmDialog, h, icon, productOf, toast } from "../ui.js";
+import { confirmDialog, h, icon, modal, productOf, toast } from "../ui.js";
 import { SKINS, STYLES, WALLS } from "../look.js";
 
 const naira = (n) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
@@ -26,8 +26,10 @@ function costOf(p) {
 /** Paystack's local card fee: 1.5% + ₦100 (the ₦100 waived under ₦2,500), at most ₦2,000. */
 const paystackFee = (n) => (n ? Math.min(2000, n * 0.015 + (n >= 2500 ? 100 : 0)) : 0);
 
-export async function adminSettings({ main, setTitle }) {
-  setTitle("App settings", "/admin");
+// v2.71 "only" draws part of the screen: Plans & prices shows the plans ("learner") or the business prices ("business");
+// App settings shows everything else.
+export async function adminSettings({ main, setTitle, only = "" }) {
+  setTitle(only === "learner" ? "Learner plans" : only === "business" ? "Business" : "App settings", "/admin");
   let d = await api.get("/api/admin/control");
   if (d.unitCosts) UNIT = Object.fromEntries(Object.entries(d.unitCosts).map(([k, v]) => [k, v.ngn]));
   const save = async (body, msg = "Saved") => {
@@ -159,6 +161,26 @@ export async function adminSettings({ main, setTitle }) {
       h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "flex-end" } }, reset, saveBtn));
   }
 
+  // v2.71 invitations moved here from the Admin home: they matter only while sign-up needs one.
+  function inviteRow() {
+    const make = h("button", { class: "btn soft small", type: "button" }, icon("plus"), "Create an invitation");
+    make.addEventListener("click", async () => {
+      const note = h("input", { class: "input", placeholder: "Who is it for? (optional)", maxlength: 120 });
+      const uses = h("select", { class: "input" }, [1, 5, 20].map((n) => h("option", { value: n }, n === 1 ? "1 person" : `${n} people`)));
+      const ok = await modal("New invitation", h("div", null, h("label", { class: "field" }, h("span", null, "Note"), note), h("label", { class: "field" }, h("span", null, "Can be used by"), uses)),
+        [{ label: "Cancel", class: "ghost", value: false }, { label: "Create", value: true }]);
+      if (!ok) return;
+      try {
+        const r = await api.post("/api/admin/invites", { note: note.value, maxUses: Number(uses.value), days: 30 });
+        const link = `${location.origin}/join?code=${r.code}`;
+        await modal("Invitation ready", h("div", null, h("p", { class: "muted" }, "Share this code or link. It's shown only once and expires in 30 days."), h("p", { class: "code center" }, r.code),
+          h("input", { class: "input", readonly: true, value: link, onclick: (e) => e.target.select() })), [{ label: "Copy link", value: "copy" }, { label: "Done", class: "ghost", value: true }])
+          .then(async (v) => { if (v === "copy") { try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch { toast("Select the link and copy it"); } } });
+      } catch (e) { toast(e.message); }
+    });
+    return h("div", { class: "row between wrap", style: { gap: "8px" } }, h("span", { class: "small muted" }, "New people need an invitation code. Each one is shown once and lasts 30 days."), make);
+  }
+
   function features() {
     const seg = h("div", { class: "seg" }, [["open", "Anyone"], ["invite", "With an invitation"], ["closed", "Closed"]].map(([v, l]) => {
       const b = h("button", { type: "button", class: d.signup === v ? "on" : "" }, l);
@@ -172,6 +194,7 @@ export async function adminSettings({ main, setTitle }) {
       h("div", { class: "rows-tight" }, d.featureList.filter((f) => !!f.aiRequired === aiRequired).map((f) => switchRow(d.features[f.id], f.label, f.note, (on) => save({ features: { [f.id]: on } }, `${f.label}: ${on ? "on" : "off"}`))))));
     return section("features", "sliders", "Features", "Switch parts of the app on or off for everyone. Administrators keep everything so you can try things out.",
       h("div", { class: "field" }, h("span", null, "Who can create an account?"), seg),
+      d.signup === "invite" ? inviteRow() : null,
       ...grouped);
   }
 
@@ -310,15 +333,17 @@ export async function adminSettings({ main, setTitle }) {
     return card;
   }
   const reportCard = parentReportCard();
-  const nav = h("nav", { class: "ctl-nav" }, [["charging", "Charging"], ["plans", "Plans"], ["features", "Features"], ["announce", "Announcement"], ["nudges", "Nudges"], ["look", "Starting look"], ["parent-report", "Parent report"], ["brand", "Company"]].map(([id, l]) => h("a", { href: `#${id}`, onclick: (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, l)));
+  const nav = h("nav", { class: "ctl-nav" }, [["features", "Features"], ["announce", "Announcement"], ["nudges", "Nudges"], ["look", "Starting look"], ["parent-report", "Parent report"], ["brand", "Company"]].map(([id, l]) => h("a", { href: `#${id}`, onclick: (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, l)));
   function draw() {
     main.className = "main wide admin-settings";
     main.replaceChildren(
-      h("h2", { class: "page-title" }, "App settings"),
-      h("p", { class: "lead" }, "Everything you control, in one place. Changes apply straight away — no restart."),
-      nav, charging(), plansCard(), features(), announcement(), nudges(), lookCard(), reportCard, brandCard(),
-      section("business-premium-controls", "briefcase", "Business and premium controls", "Prices, business subscriptions, Outcome Passes and ledger corrections.", h("div", { class: "stack", "data-integrated-v2-admin": "", "data-simrah-v2": "" }, h("p", { class: "muted small" }, "Loading controls…"))));
+      ...(only === "learner" ? [h("p", { class: "lead" }, "Whether learners pay, and what each plan costs and gives. Business and Research plans are in the other tabs."), h("a", { class: "btn soft", href: "/admin/live?tab=apps", "data-link": "" }, icon("grid"), "Which apps and daily AI calls each plan includes"), charging(), plansCard()]
+        : only === "business" ? [h("p", { class: "lead" }, "Business prices, subscriptions and Outcome Passes. To give one business a subscription, open Business accounts."), h("a", { class: "btn soft", href: "/admin/business", "data-link": "" }, icon("briefcase"), "Business accounts and subscriptions")]
+          : [h("h2", { class: "page-title" }, "App settings"), h("p", { class: "lead" }, "Everything you control, in one place. Changes apply straight away — no restart. Plans and prices are under Plans & prices."),
+            h("a", { class: "btn soft", href: "/admin/plans", "data-link": "" }, icon("star"), "Plans & prices"), nav, features(), announcement(), nudges(), lookCard(), reportCard, brandCard()]),
+      only !== "business" ? null : section("business-premium-controls", "briefcase", "Business and premium controls", "Prices, business subscriptions, Outcome Passes and ledger corrections.", h("div", { class: "stack", "data-integrated-v2-admin": "", "data-simrah-v2": "" }, h("p", { class: "muted small" }, "Loading controls…"))));
     const host = main.querySelector("[data-integrated-v2-admin]");
+    if (!host) return;
     import("/v2/assets/api.mjs").then(async ({ loadSession }) => {
       const session = await loadSession();
       const { renderAdmin } = await import("/v2/assets/admin.mjs");

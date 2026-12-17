@@ -30,9 +30,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=2.17.0").then((m) => m.join), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=2.69.0").then((m) => m.join), { public: true, noCompanion: true }],
+  // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
+  ["/research/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -110,9 +115,12 @@ const routes = [
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/apps", () => import("./views/apps.js").then((m) => m.apps), { tab: "apps", any: true }],
+  ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
+  ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
+  ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/ai-live", () => import("./views/adminAiLive.js").then((m) => m.adminAiLive), { tab: "me", noCompanion: true }],
   ["/admin/signin", () => import("./views/adminSignin.js").then((m) => m.adminSignin), { tab: "me", noCompanion: true }],
   ["/start", () => import("./views/start.js").then((m) => m.start), { tab: "me", bare: true, any: true, noCompanion: true }],
@@ -204,6 +212,7 @@ const routes = [
   ["/admin/deen/subjects", () => import("./views/adminVideos.js").then((m) => m.adminDeenSubjects), { tab: "me", noCompanion: true }],
   ["/videos/:id", () => import("./views/videos.js").then((m) => m.videoPage), { tab: "home" }],
   ["/admin/dev", () => import("./views/adminDev.js").then((m) => m.adminDev), { tab: "me", noCompanion: true }],
+  ["/admin/requests", () => import("./views/adminRequests.js").then((m) => m.adminRequests), { tab: "me", noCompanion: true }],
   ["/admin/business", () => import("./views/adminBusiness.js").then((m) => m.adminBusiness), { tab: "me", noCompanion: true }],
   ["/deen/settings", () => import("./views/deen.js").then((m) => m.deenSettings), { tab: "deen" }],
   ["/deen/calendar", () => import("./views/deen.js").then((m) => m.deenCalendar), { tab: "deen" }],
@@ -242,7 +251,7 @@ const routes = [
   ["/pack/:id/exam", () => import("./views/book.js").then((m) => m.certExam), { tab: "library", focus: true }],
   ["/cert/:id", () => import("./views/book.js").then((m) => m.certPage), { public: true, any: true, tab: "me", noCompanion: true }],
   ["/admin/certificates", () => import("./views/adminCertificates.js").then((m) => m.adminCertificates), { tab: "me", noCompanion: true }],
-  ["/admin/books", () => import("./views/adminBooks.js").then((m) => m.adminBooks), { tab: "me", noCompanion: true }],
+  ["/admin/books", async () => async () => go("/admin/library/islamic-books", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/pack/:id/summary", () => import("./views/summary.js").then((m) => m.summary), { tab: "library" }],
   ["/pack/:id/viva", () => import("./views/viva.js").then((m) => m.viva), { tab: "library", focus: true }],
   ["/pack/:id/map", () => import("./views/brainmap.js").then((m) => m.brainMap), { tab: "library" }],
@@ -284,9 +293,12 @@ const routes = [
   ["/chef/ask", () => import("./views/chef.js").then((m) => m.chefAsk), { tab: "chef", noCompanion: true }],
   ["/chef/mine", () => import("./views/chef.js").then((m) => m.chefMine), { tab: "chef", noCompanion: true }],
   ["/law/read/:id", () => import("./views/law.js").then((m) => m.lawRead), { tab: "law", noCompanion: true }],
-  ["/admin/law", () => import("./views/adminLaw.js").then((m) => m.adminLaw), { tab: "me", noCompanion: true }],
+  ["/admin/law", async () => async () => go("/admin/library/law", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/builds", () => import("./views/adminBuilds.js").then((m) => m.adminBuilds), { tab: "me", noCompanion: true }],
-  ["/admin/research", () => import("./views/adminResearch.js?v=2.20.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
+  ["/admin/plans/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => (ctx) => m.adminResearch({ ...ctx, only: "plans" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans/business", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "business" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "learner" })), { tab: "me", noCompanion: true }],
+  ["/admin/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
   ["/admin/simrah", () => import("./views/adminSimrah.js").then((m) => m.adminSimrah), { tab: "me", noCompanion: true }],
   ["/know-me", () => import("./views/knowme.js").then((m) => m.knowMe), { tab: "helpers", noCompanion: true }],
   ["/history", () => import("./views/history.js").then((m) => m.history), { tab: "helpers" }],
@@ -300,6 +312,9 @@ const routes = [
   ["/timetable", () => import("./views/timetable.js").then((m) => m.timetable), { tab: "records" }],
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
+  ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
+  ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
+  ["/messages/:id", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }],
   ["/look", () => import("./views/look.js").then((m) => m.look), { tab: "me", noCompanion: true }],
   // v1.34 modules built in Administration → Modules, and the advanced developer tools
   ["/m/:slug", () => import("./views/module.js").then((m) => m.modulePage), { tab: "grow" }],
@@ -307,9 +322,9 @@ const routes = [
   ["/admin/modules/:id", () => import("./views/adminModules.js").then((m) => m.moduleEditor), { tab: "me", noCompanion: true }],
   ["/admin/customize", () => import("./views/adminCustomize.js").then((m) => m.adminCustomize), { tab: "me", noCompanion: true }],
   ["/admin/home", () => import("./views/adminHome.js").then((m) => m.adminHome), { tab: "me", noCompanion: true }], // v1.43
-  ["/admin/university", () => import("./views/adminUni.js").then((m) => m.adminUni), { tab: "me", noCompanion: true }], // v1.44
+  ["/admin/university", async () => async () => go("/admin/library/university-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/games", () => import("./views/adminGames.js").then((m) => m.adminGames), { tab: "me", noCompanion: true }], // v1.64
-  ["/admin/build-ahead", () => import("./views/adminBuildAhead.js").then((m) => m.adminBuildAhead), { tab: "me", noCompanion: true }], // v1.45
+  ["/admin/build-ahead", async () => async () => go("/admin/library/build-ahead", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/apps", () => import("./views/adminApps.js").then((m) => m.adminApps), { tab: "me", noCompanion: true }],
   ["/admin/services", () => import("./views/adminServices.js").then((m) => m.adminServices), { tab: "me", noCompanion: true }], // v1.41
   ["/admin/env", () => import("./views/adminServerEnv.js").then((m) => m.adminServerEnv), { tab: "me", noCompanion: true }], // v1.42
@@ -323,15 +338,21 @@ const routes = [
   ["/admin/control", () => import("./views/adminControl.js").then((m) => m.adminControl), { tab: "me", noCompanion: true }],
   ["/admin/occasions", () => import("./views/adminOccasions.js").then((m) => m.adminOccasions), { tab: "me", noCompanion: true }],
   ["/admin/companion", () => import("./views/adminCompanion.js").then((m) => m.adminCompanion), { tab: "me", noCompanion: true }],
-  ["/admin/school", () => import("./views/adminSchool.js?v=1.78.0").then((m) => m.adminSchool), { tab: "me", noCompanion: true }],
-  ["/admin/catalogue", () => import("./views/adminCatalogue.js").then((m) => m.adminCatalogue), { tab: "me", noCompanion: true }],
+  ["/admin/school", async () => async () => go("/admin/library/school-subjects", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
+  ["/admin/catalogue", async () => async () => go("/admin/library/shared-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/allowances", () => import("./views/adminQuota.js").then((m) => m.adminQuota), { tab: "me", noCompanion: true }],
   ["/admin/uploads", () => import("./views/adminUploads.js").then((m) => m.adminUploads), { tab: "me", noCompanion: true }],
   ["/admin/activity", () => import("./views/adminActivity.js").then((m) => m.adminActivity), { tab: "me", noCompanion: true }],
-  ["/admin/settings", () => import("./views/adminSettings.js").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
+  ["/admin/reports", () => import("./views/adminReports.js").then((m) => m.adminReports), { tab: "me", noCompanion: true }], // v2.65
+  ["/admin/access", () => import("./views/adminAccess.js").then((m) => m.adminAccess), { tab: "me", noCompanion: true }], // v2.65
+  ["/admin/settings", () => import("./views/adminSettings.js?v=2.71.0").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
   ["/admin/features", () => import("./views/adminFeatures.js").then((m) => m.adminFeatures), { tab: "me", noCompanion: true }],
   ["/admin", () => import("./views/admin.js").then((m) => m.admin), { tab: "me", noCompanion: true }],
 ];
+// v2.66 related admin screens open as one screen with tabs (Monitor, People, Simrah, App, Developer); addresses are unchanged.
+import { inAdminTabs, isTabbedAdmin } from "./adminTabs.js";
+for (const r of routes) if (isTabbedAdmin(r[0])) { const load = r[1], path = r[0]; r[1] = () => load().then((view) => inAdminTabs(path, view)); }
+
 
 /** v2.22 Coding and Image Studio open with the Studio strip above them. */
 const withStudioNav = (view, s, active) => async (ctx) => { await view(ctx); if (ctx.token()) ctx.main.prepend(s.studioNav(active)); };
@@ -428,7 +449,8 @@ async function render() {
   let found = match(url.pathname) || match("/");
   // Visitors see the landing page at "/" instead of being sent to sign in.
   if (!state.user && url.pathname === "/") found = { load: () => import("./views/landing.js").then((m) => m.landing), opts: { public: true }, params: {} };
-  if (!found.opts.public && !state.user) return go("/login?next=" + encodeURIComponent(url.pathname + url.search), { replace: true });
+  { const envAuth = /^\/(research|business)\/(join|login)\/?$/.exec(url.pathname); if (envAuth && state.user) return go(`/${envAuth[1]}`, { replace: true }); }
+  if (!found.opts.public && !state.user) return go(`${/^\/research(\/|$)/.test(url.pathname) ? "/research" : /^\/business(\/|$)/.test(url.pathname) ? "/business" : ""}/login?next=` + encodeURIComponent(url.pathname + url.search), { replace: true });
   // v2.36 people who chose "Chat first" land in Simrah Chat (Business and Research included, when they chose it).
   if (state.user && url.pathname === "/" && !url.searchParams.has("home") && !state.user.organizationAdmin && !state.user.organizationProgram && state.user.profile?.onboarded && (await import("./views/chat.js")).uiMode() === "chat" && state.config?.features?.chat !== false) found = match("/chat");
   // v2.17 a dedicated organization administrator sees only their organization workspace.
@@ -524,6 +546,10 @@ async function render() {
   window.scrollTo(0, 0);
   paintStatusBar();
   refreshUnread();
+  watchMessages();
+  setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
+  setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
+  import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
@@ -645,6 +671,40 @@ export async function refreshUnread(force = false) {
     state.unread = (await api.get("/api/notifications/count", { noOffline: true })).unread || 0;
   } catch { return; }
   for (const b of document.querySelectorAll(".bell-n")) { b.hidden = !state.unread; b.textContent = state.unread > 9 ? "9+" : String(state.unread); }
+}
+
+/*
+ * v2.84 New messages while the app is open: every 25 seconds (only while the page is showing) the app asks how many
+ * messages are unread. When the number goes up, the bell is refreshed and a banner at the top says who wrote and opens
+ * the conversation. Phone notifications (when turned on) cover the app being closed.
+ */
+let msgSeen = null, msgTimer = null, msgLastAt = "";
+export function watchMessages() {
+  if (msgTimer || !state.user) return;
+  const tick = async () => {
+    if (!state.user || document.hidden || !navigator.onLine) return;
+    try {
+      const r = await api.get("/api/messages/unread", { quiet: true, noOffline: true });
+      const n = r.n || 0;
+      if (msgSeen !== null && n > msgSeen && !/^\/messages\/./.test(location.pathname)) {
+        refreshUnread(true);
+        const inbox = await api.get("/api/notifications?limit=5", { quiet: true, noOffline: true }).catch(() => null);
+        const m = (inbox?.notifications || inbox?.items || []).find((x) => x.kind === "message" && !x.read);
+        if (m && m.createdAt !== msgLastAt) { msgLastAt = m.createdAt; messageBanner(m); }
+      }
+      msgSeen = n;
+    } catch { /* offline or signed out */ }
+  };
+  msgTimer = setInterval(tick, 25_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  tick();
+}
+function messageBanner(m) {
+  document.querySelector(".msg-banner")?.remove();
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
+  document.body.append(b);
+  setTimeout(() => b.remove(), 8000);
 }
 
 /** A slim strip under the top bar while there is no connection, or while offline work is waiting to be sent. */

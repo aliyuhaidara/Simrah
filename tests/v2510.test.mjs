@@ -218,12 +218,12 @@ test("v2.55 chat documents come in the Simrah template or with none, and can be 
   const chat = rd("public/js/views/chat.js"), out = rd("public/js/chat/docOut.js");
   assert.match(out, /No template/); assert.match(out, /Simrah template/); assert.match(out, /brand: tpl === "simrah"/); assert.match(out, /mailBlob/);
   assert.match(chat, /const shareSheet = /); assert.match(chat, /Send to my email/); assert.match(chat, /onclick: \(\) => shareSheet\(m\)/); assert.match(chat, /docOut\(\{ title: o\.title/);
-  assert.match(rd("public/js/docs/brand.js"), /Prepared with Simrah/); assert.match(rd("public/js/research/docx.js"), /brand = false/); assert.match(rd("public/js/docs/imaging.js"), /brand = false/);
+  assert.match(rd("public/js/docs/brand.js"), /Prepared for/); // v2.73 the portrait template replaced the SIMRAH band assert.match(rd("public/js/research/docx.js"), /brand = false/); assert.match(rd("public/js/docs/imaging.js"), /brand = false/);
   // Word files: branded vs plain
   const { buildDocx } = await import("../public/js/research/docx.js");
   const text = async (b) => Buffer.from(await b.arrayBuffer()).toString("latin1");
   const a = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hi" }], brand: true })), p = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hi" }] }));
-  assert.ok(a.includes("SIMRAH") && a.includes("Prepared with Simrah")); assert.ok(!p.includes("SIMRAH") && !p.includes("Prepared with Simrah"));
+  assert.ok(a.includes(">Simrah<") && a.includes("C9A24A") && !a.includes("SIMRAH")); assert.ok(!p.includes(">Simrah<") && !p.includes("C9A24A"));
 });
 
 test("v2.56 chat: convert a deck to PDF on the phone; detailed slides come from the AI; the deck is named after the answer", async () => {

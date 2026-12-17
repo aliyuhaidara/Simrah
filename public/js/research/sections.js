@@ -6,16 +6,26 @@
 // `data.slot` records where an item was filed (by Simrah when it saves, or by the researcher); items made before
 // this update are read from their title and shape. The researcher's own sections always stay in the paper.
 
+// v2.77 one list for both layouts: the Nigerian five-chapter thesis (front pages, Chapters 1 to 5 with Summary,
+// Conclusion and Recommendations as Chapter Five, References, Appendices) and the international thesis or journal
+// article (IMRaD, Discussion before Conclusion, Declarations). The first matching row wins, so the more specific
+// titles come first: "Chapter Five: Summary, Conclusion and Recommendations" is a conclusion, not a discussion, and a
+// plain "Recommendations" section is its own place. The list is in paper order.
 export const PAPER_SLOTS = [
+  ["front", "Title page and front pages", /^(title page|cover page|declaration( of (originality|authorship))?|certification|approval( page)?|dedication|acknowledg(e)?ments?|preface|table of contents|contents|list of (tables|figures|abbreviations|acronyms|plates)|abbreviations|operational definition)\b/i],
   ["abstract", "Abstract", /\babstract\b|executive summary/i],
-  ["introduction", "Introduction", /\bintro(duction)?\b|\bbackground\b|chapter\s*(1|one)\b|statement of the problem|\bcontext\b/i],
-  ["literature", "Literature review", /literature review|\blit\.? review|review of (the )?literature|related (work|literature)|chapter\s*(2|two)\b/i],
+  ["introduction", "Introduction", /\bintro(duction)?\b|\bbackground\b|chapter\s*(1|one)\b|statement of the problem|\bcontext\b|aim and objectives|research questions?|significance of the study|scope and delimitation/i],
+  ["literature", "Literature review", /literature review|\blit\.? review|review of (the )?(related )?literature|related (work|literature)|empirical review|chapter\s*(2|two)\b/i],
   ["framework", "Theoretical framework", /(theoretical|conceptual)( and (theoretical|conceptual))? framework|\bframework\b/i],
-  ["methodology", "Methodology", /\bmethod(s|ology)?\b|research design|chapter\s*(3|three)\b|data collection/i],
-  ["results", "Results", /\bresults?\b|\bfindings\b|data analysis and|chapter\s*(4|four)\b/i],
-  ["discussion", "Discussion", /\bdiscussion\b|chapter\s*(5|five)\b/i],
-  ["conclusion", "Conclusion", /\bconclusions?\b|recommendations?|summary and/i],
+  ["methodology", "Methodology", /\bmethod(s|ology)?\b|research design|chapter\s*(3|three)\b|data collection|population and sampl|ethical considerations/i],
+  ["results", "Results", /\bresults?\b|\bfindings\b|data (presentation|analysis)|chapter\s*(4|four)\b/i],
+  ["discussion", "Discussion", /^(?!.*(conclusion|summary|recommendation)).*\bdiscussion\b/i],
+  ["conclusion", "Summary and conclusion", /\bconclusions?\b|summary (of|and|,)|chapter\s*(5|five|6|six)\b/i],
+  ["recommendations", "Recommendations and contribution", /recommendations?|contributions? to knowledge|suggestions? for (further|future)|implications/i],
   ["limitations", "Limitations and future research", /\blimitations?\b|future research|future work/i],
+  ["declarations", "Declarations", /^declarations$|ethics (approval|statement)|funding|conflicts? of interest|competing interests?|data availability|author contributions?|use of ai/i],
+  ["references", "References", /^(references?|bibliography|works cited|reference list)\b/i],
+  ["appendices", "Appendices", /^(appendi(x|ces)|annex(e|es|ure)?)\b/i],
 ];
 export const RESOURCE_SHELVES = [
   ["search", "Literature and searches", "search", /deep (literature )?search|scoping|search strategy|literature (search|map|scan)|state of (the )?(knowledge|evidence)|compare my sources|weigh the evidence|claim|related papers/i],

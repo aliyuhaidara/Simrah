@@ -52,7 +52,7 @@ test("the ledger names each job: family plus task", () => {
   assert.equal(ledgerTask("chat", "Route"), "chat-route");
   assert.equal(taskName("research-method"), "Research: Methodology section");
   assert.equal(taskName("business-pitch-deck"), "Business: Pitch deck");
-  assert.equal(areaOf("chat-deck"), "Simrah Chat");
+  assert.equal(areaOf("chat-deck"), "Simrah AI");
   assert.equal(areaOf("docs-sheet"), "Docs & files");
 });
 

@@ -127,13 +127,13 @@ export function places() {
   ].filter(Boolean);
   const home = { id: "home", href: "/", label: "Home", ic: "home" };
   const me = { id: "me", href: "/me", also: ["/settings", "/data", "/privacy"], label: "Profile", ic: "user" };
-  const deenTab = deen ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null;
+  const deenTab = deen ? { id: "deen", href: "/deen", also: ["/deen/knowledge", "/deen/school", "/deen/library"], label: "Deen", ic: "crescent", tone: "gold", featured: true } : null;
   const studyTab = { id: "study", label: pro ? "Courses" : "Study", ic: "library", group: study };
   const growTab = { id: "grow", label: "Grow", ic: "compass", group: grow };
   // v2.24 "Simrah": Code, Image and Video, and every Simrah tool (3D Lab, Build Lab, Brain training, Translate,
   // Identify, News, Law, Desk, Health Desk, Chef, Reset & Rise) in one place.
   const studioTab = studioOn() ? { id: "studio", href: "/simrah", also: SIMRAH_ALSO, label: "Simrah", ic: "sparkle", tone: "studio" } : null;
-  void home; void studyTab; void growTab; void studioTab; void deenTab; void pro;
+  void home; void studyTab; void growTab; void studioTab; void pro;
   // v2.36 a short, clear bar. Chat first: Chat · Docs · Apps · Me. Classic app: Home · Chat · Apps · Docs · Me.
   // Everything else (courses, Deen, Studio, Medical Desk, Law…) is one tap away in Apps, with search and pins.
   const chatOn = on("chat"), chatFirst = chatOn && uiPref() === "chat";
@@ -149,8 +149,9 @@ export function places() {
   // v2.53 everyone has Home in the bar, and it is a different home for each kind of person.
   const first = growHome;
   const appsTab = { id: "apps", href: "/apps", also: ["/simrah", "/studio", "/deen", "/chef", "/translate", "/recall"].concat(!pro ? ["/library", "/school", "/record", "/health", "/law", "/find-courses", "/catalogue", "/exam-kit", "/notes", "/pack", "/topic", "/new", "/review", "/mistakes"] : []), label: "Apps", ic: "apps" };
-  if (chatFirst) return [first, chatTab, docsTab, appsTab, me].filter(Boolean);
-  return [first, chatTab, appsTab, docsTab, me].filter(Boolean);
+  // v2.89 My Deen (with its Library and Academy) is a featured gold button in the middle of the bar for Muslims.
+  if (chatFirst) return [first, chatTab, deenTab, docsTab, appsTab, me].filter(Boolean);
+  return [first, chatTab, deenTab, appsTab, docsTab, me].filter(Boolean);
 }
 
 /** v2.24 the Simrah place shows when any of its tools is on. */
@@ -275,7 +276,7 @@ export function dock(activeTab) {
   for (const p of list) {
     const inner = [h("span", { class: "dock-ico" }, icon(p.ic), p.badge ? h("b", { class: "badge-dot" }, p.badge > 99 ? "99+" : p.badge) : null),
       h("span", { class: "dock-label" }, p.label, p.group ? h("i", { class: "dock-caret", "aria-hidden": "true" }) : null)];
-    const cls = `dock-btn d-${p.id}` + (p.id === current ? " active" : "") + (p.raised ? " raised" : "") + (p.tone ? ` tone-${p.tone}` : "");
+    const cls = `dock-btn d-${p.id}` + (p.id === current ? " active" : "") + (p.raised ? " raised" : "") + (p.featured ? " featured" : "") + (p.tone ? ` tone-${p.tone}` : "");
     const el = p.group
       ? h("button", { class: cls, type: "button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "dock-tray", onclick: () => open(p) }, ...inner)
       : p.action ? h("button", { class: cls, type: "button", "aria-haspopup": "dialog", onclick: () => { close(); p.action(); } }, ...inner)

@@ -7,7 +7,7 @@ import { downloadButtons, installApp, isStandalone, platform } from "../install.
 // v2.16 "Learn. Earn. Live." The home page of one app for everything: three worlds and one companion.
 const WORLDS = {
   learn: { name: "Learn", tone: "teal", line: "School, exams and skills, explained until you get it.", tiles: [
-    ["chat", "Simrah Chat", "Ask anything. She uses the app's tools for you, remembers you, and works offline."],
+    ["chat", "Simrah AI Chat", "Ask anything. She uses the app's tools for you, remembers you, and works offline."],
     ["scan", "Simrah Docs", "Scan, sign, merge, compress and convert PDF, Word, Excel and pictures on your phone."],
     ["school", "School, JAMB and IJMB", "JSS 1 to SS 3, WAEC, NECO, BECE, JAMB and IJMB, with labelled diagrams in every lesson."],
     ["flask", "Practical Hub", "A real lab workbench: diagrams, procedures, readings, graphs and exam drills."],

@@ -107,7 +107,7 @@ test("every AI task has a readable name in the right group; Live is wired", asyn
   assert.equal(taskName("lesson-kernel"), "Lesson key ideas");
   assert.equal(areaOf("lesson-kernel"), "Learning");
   assert.equal(areaOf("past-fill"), "Learning");
-  assert.equal(areaOf("assistant"), "Simrah Chat");
+  assert.equal(areaOf("assistant"), "Simrah AI");
   assert.equal(taskName("brand-new-task"), "Brand new task");
   const { recentServerErrors, noteServerError } = await import("../src/liveLog.js");
   noteServerError("POST", "/api/x", new Error("kaboom"));

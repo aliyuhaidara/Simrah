@@ -37,13 +37,14 @@ import { maintenance, refreshAt } from "./ops.js";
 import { letter as emailLetter } from "./notify/letter.js";
 import { notifyAdmin, whoFacts } from "./notify/alerts.js";
 import { welcomeIfReady } from "./welcome.js";
+import { assertPhoneFree, claimPhone, registerContacts } from "./phones.js";
 import { budgetStatus, canCap, markPaid, overBudget, paidSince, resetBudgetCache, spendByUser, undoPaid } from "./cost.js";
 import { NEVER_DEFAULT, clearCache, saveCacheSettings, saveSavings } from "./aiCache.js";
 import { AUDIENCES, CATEGORIES, addToLibrary, editEntry, lookalikes, matchUpload, publicEntry, refreshEntry, removeEntry, reviewEntry, sampleLesson, searchCatalogue, shareBlocker, shareCourse, suggestDetails } from "./catalogue.js";
 const sha256hex = (t) => _hash("sha256").update(t).digest("hex");
 import { PLAN_IDS, aiLessonsLeft, assertCanAsk, assertCanUploadMedia, assertSchoolAllowance, getPlans, planOf, publicPlans } from "./plans.js";
 import { existingCourse, syllabusFromKey } from "./school.js";
-import { billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
+import { getAppsScreen, billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
 import { GRADES, MASTERY, XP, addDays, awardXp, dueCards, dueCount, levelFor, localDay, schedule, streak, todayStart, topicMastery } from "./study.js";
 import { lookupPast } from "./answerbank.js";
 
@@ -183,6 +184,8 @@ router.get("/api/config", (ctx) => ({
   company: companyName(),
   look: getDefaultLook(),
   homeLayout: getHomeLayout(), // v1.43 what learners see on Home (Administration → Home screen)
+  appsScreen: getAppsScreen(), // v2.88 hidden and featured apps
+  services: { messages: messagesSettings().on !== false, wallet: walletSettings().on !== false }, // v2.88 Gist and the wallet can be switched off by an administrator
   features: featuresFor(ctx.user), // v1.28: with who each feature is for (Developer → Who sees what)
   envApps: ctx.user ? envAppsFor(ctx.user) : null, // v2.22 what a Business or Research user can open from "All Simrah features"
   // v1.65.2 parts an administrator gave this learner: shown even when they are meant for another kind of learner
@@ -239,6 +242,7 @@ router.patch("/api/me", async (ctx) => {
     if (typeof b.profile.phone === "string" && b.profile.phone.trim() && !cleanPhone(b.profile.phone)) throw new HttpError(400, "Enter a phone number like 0803 123 4567, or with the country code: +234 803 123 4567.");
     // v1.43: a learner's phone number is required, so it can be changed but not cleared.
     if ("phone" in b.profile && !String(b.profile.phone ?? "").trim() && user.role !== "admin" && readProfile(user).phone) throw new HttpError(400, "Your phone number is needed. Type a new one to change it.");
+    if ("role" in b.profile && !organizationForUser(user)) assertMayChange(user, b.profile.role); // v2.87
     const merged = cleanProfile(b.profile, readProfile(user));
     const organizationProgram = organizationForUser(user);
     if (organizationProgram) {
@@ -253,7 +257,10 @@ router.patch("/api/me", async (ctx) => {
         merged.exams = [...new Set([...(Array.isArray(merged.exams) ? merged.exams : []), "IJMB"])];
       }
     }
+    // v2.89 one phone number, one account: a number someone else already uses is refused, and the account's number is kept in step.
+    if (merged.phone && merged.phone !== readProfile(user).phone) assertPhoneFree(merged.phone, user.id);
     db.run("UPDATE users SET profile=? WHERE id=?", json(merged), user.id);
+    if ("phone" in b.profile) claimPhone(user.id, merged.phone || "");
     welcomeIfReady(user.id);
   }
   // v2.22 a real profile change (not the colours a phone saves as you browse) reaches the administrators,
@@ -1443,14 +1450,15 @@ router.post("/api/admin/ai-cache/clear", async (ctx) => {
   adminLog(admin, "ai-cache-clear", null, `${n} saved answers cleared${b.purpose ? ` (${b.purpose})` : ""}`);
   return { cleared: n, ...budgetStatus() };
 });
-/** Forgets the AI calls logged under other providers (say, a free trial on another service) and keeps the current provider's. */
+/** Settles the AI calls logged under other providers (say, a free trial on another service) so they stop counting as owed to
+ *  the current provider. Nothing is deleted: every call, its tokens and its cost stay in each learner's own usage history. */
 router.post("/api/admin/ai-usage/clear-others", (ctx) => {
   const admin = requireAdmin(ctx);
   if (!config.ai.provider) throw new HttpError(400, "No AI provider is set up, so there is nothing to keep.");
-  const r = db.run("DELETE FROM ai_usage WHERE provider<>?", config.ai.provider);
+  const r = db.run("UPDATE ai_usage SET settled=1 WHERE provider<>? AND settled=0", config.ai.provider);
   resetBudgetCache();
   setFlag("budgetAlert", null);
-  adminLog(admin, "ai-usage-clear", null, `${r.changes ?? 0} calls from other providers removed; ${config.ai.provider} kept`);
+  adminLog(admin, "ai-usage-clear", null, `${r.changes ?? 0} calls from other providers settled (history kept); ${config.ai.provider} is now the one counted`);
   return budgetStatus();
 });
 router.put("/api/admin/budget", async (ctx) => {
@@ -2329,6 +2337,8 @@ import { registerMarking } from "./routes/marking.js";
 registerMarking(router, { requireUser, assertBudget });
 import { registerConnect } from "./routes/connect.js";
 registerConnect(router, { requireUser, requireAdmin, adminLog });
+import { registerReports } from "./routes/reports.js";
+registerReports(router, { requireAdmin, adminLog }); // v2.65 usage and cost reports, admin access
 import { configureWhatsApp } from "./whatsapp.js";
 configureWhatsApp({ assertBudget });
 import { registerCommunity } from "./routes/community.js";
@@ -2387,9 +2397,14 @@ import { registerRecall } from "./routes/recall.js";
 import { registerDocs } from "./routes/docs.js";
 import { registerChat, portraitSetting } from "./routes/chat.js";
 import { registerNext } from "./routes/next.js";
+import { registerWallet, walletSettings } from "./wallet.js";
+import { registerMessages, messagesSettings } from "./messages.js";
+import { registerCalls } from "./calls.js";
+import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
+import { registerAgentAdmin } from "./agentSettings.js";
 import { registerResearch } from "./routes/research.js";
 import { registerWork } from "./routes/work.js";
 import { registerPocket } from "./routes/pocket.js";
@@ -2422,8 +2437,11 @@ registerHealthDesk(router, { requireUser, assertCanAsk, assertBudget, noteAsk: q
 registerCvStudio(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 CV Studio
 registerRecall(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 Simrah Gizmo
 registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.34 Simrah Docs
-registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah Chat
+registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
+registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
+registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerContacts(router, { requireUser });
+registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
@@ -2431,4 +2449,5 @@ registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, as
 registerTrainingPrograms(router, { requireUser, requireAdmin, adminLog });
 registerResearch(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.18 academic research
 registerResearchAdmin(router, { requireAdmin, adminLog });
+registerAgentAdmin(router, { requireAdmin, adminLog }); // v2.80 the agent and AI answers, in the administrator's hands
 registerLessonReport(router, { requireAdmin }); // institution and employer learning programmes

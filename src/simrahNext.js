@@ -12,8 +12,9 @@
 //     app's existing reminder tick: no extra timer or process);
 //   • family accounts: one person makes a family, others join with a code, and a family pass covers everyone;
 //   • day and week passes in naira (Paystack), on top of the normal monthly plans;
-//   • bills inside the chat: airtime, data and electricity (VTpass) paid with Paystack, and bank transfers
+//   • bills inside the chat: airtime, data and electricity (Monnify, or VTpass) paid with Paystack, and bank transfers
 //     (Paystack Transfers), each only after the person has paid and the amount is confirmed.
+import { monnifyBills, checkMonnify } from "./monnifyBills.js";
 import { NG_LANGS, NG_LANG_BY } from "./nigerianLanguages.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { config } from "./config.js";
@@ -22,6 +23,7 @@ import { HttpError } from "./http.js";
 import { getSetting, getUsdNgn, putSetting } from "./settings.js";
 import { seal, unseal } from "./secretBox.js";
 import { describeDays } from "../public/js/next/parse.js";
+import { canUseEnv } from "./envAccess.js";
 
 /* ------------------------------------------------------------------ the switches */
 
@@ -56,7 +58,9 @@ export const NEXT_FEATURES = {
   oneScreen: { group: "screen", label: "One chat screen with everything", note: "A + menu in the chat with every tool in one place: Snap, Talk, Pay, My book, Routines, Family, Memory, Personal admin." },
   shareIn: { group: "screen", label: "Share to Simrah from any app", note: "Share text, links, photos and files from any app into the chat (the installed app appears in the phone's share sheet)." },
   shortcuts: { group: "screen", label: "Home-screen shortcuts and quick ask", note: "Long-press the app icon for Ask, Talk, Snap and My book; a quick-ask page that opens straight to the keyboard (the closest an installed web app gets to a widget or lock-screen button)." },
-  viral: { group: "grow", label: "Share cards and Ask Simrah links", note: "Share any answer as a picture card or an \"Ask Simrah\" link that opens the same question for a friend, and invite friends to Simrah." },
+  today: { group: "grow", label: "Today card and streak", note: "At the top of a new chat: how many days in a row they've used Simrah, today's sales, the next reminder and the word of the day. It brings people back each day, with no AI cost." },
+  dailyWord: { group: "talk", label: "A word a day in Nigerian languages", note: "One everyday word in Hausa, Yoruba, Igbo or Pidgin (their answer language, else Hausa) with a one-tap quiz. Words learned are counted." },
+  viral: { group: "grow", label: "Share cards and Ask Simrah links", note: "Share any answer as an \"Ask Simrah\" link that opens the same question for a friend, and invite friends to Simrah." },
 };
 export const NEXT_KEYS = Object.keys(NEXT_FEATURES);
 
@@ -86,12 +90,13 @@ export function ready(k) {
   if (k === "whatsappChat") return !!(config.whatsapp?.token && config.whatsapp?.phoneId);
   return true;
 }
-const paystackOk = () => !!config.paystack?.secretKey;
+export const paystackOk = () => !!config.paystack?.secretKey;
 
 /** Is this feature on for this person? Administrators always (to try it first); everyone else only once live. */
 export function nextOn(k, user) {
   if (!NEXT_FEATURES[k] || !ready(k)) return false;
   if (user?.role === "admin") return true;
+  if (k === "business" && user && !canUseEnv(user, "business")) return false; // v2.74 the trader's book is a Business tool
   return nextLive() && featureSwitch(k);
 }
 /** What the phone is told: { live, preview, on: {feature: true…} }. */
@@ -108,7 +113,7 @@ export function nextAdmin() {
     live: s.live, groups: NEXT_GROUPS,
     features: NEXT_KEYS.map((k) => ({ key: k, ...NEXT_FEATURES[k], on: s.on[k] !== false, ready: ready(k) })),
     local: s.local, passes: s.passes, fees: s.fees, familySize: s.familySize, wellbeingHour: s.wellbeingHour,
-    vend: { mode: s.vend.mode, provider: "VTpass", apiKeySet: !!s.vend.apiKey, publicKeySet: !!s.vend.publicKey, secretKeySet: !!s.vend.secretKey, ready: vendReady() },
+    vend: { mode: s.vend.mode, provider: vendProvider(), providerName: vendProvider() === "vtpass" ? "VTpass" : "Monnify", apiKeySet: !!s.vend.apiKey, publicKeySet: !!s.vend.publicKey, secretKeySet: !!s.vend.secretKey, ready: vendReady() },
     paystack: paystackOk(), whatsapp: !!(config.whatsapp?.token && config.whatsapp?.phoneId),
     stats: stats(),
   };
@@ -139,6 +144,7 @@ export function saveNextAdmin(b = {}) {
   if (Number(b.wellbeingHour) >= 6 && Number(b.wellbeingHour) <= 22) s.wellbeingHour = Math.round(Number(b.wellbeingHour));
   if (b.vend && typeof b.vend === "object") {
     if (["sandbox", "live"].includes(b.vend.mode)) s.vend.mode = b.vend.mode;
+    if (["monnify", "vtpass"].includes(b.vend.provider)) s.vend.provider = b.vend.provider;
     for (const k of ["apiKey", "publicKey", "secretKey"]) {
       if (b.vend[k] === "") delete s.vend[k];
       else if (typeof b.vend[k] === "string" && b.vend[k].trim()) s.vend[k] = seal(config.dataDir, b.vend[k].trim().slice(0, 200));
@@ -172,6 +178,9 @@ export function tables() {
     CREATE TABLE IF NOT EXISTS next_payments (reference TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL, amount INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL, paid_at TEXT, done_at TEXT);
     CREATE INDEX IF NOT EXISTS next_payments_user ON next_payments(user_id, created_at);
     CREATE TABLE IF NOT EXISTS next_prefs (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);`);
+  // v2.81 reminders set from any chat ("remind me tomorrow at 8 to …") are kept here too and are sent even when the
+  // Simrah Next routines switch is off: source 'chat' marks them.
+  try { db.exec("ALTER TABLE next_routines ADD COLUMN source TEXT"); } catch { /* already there */ }
 }
 function stats() {
   tables();
@@ -219,7 +228,7 @@ export function chatLines(user, b = {}) {
   if (nextOn("personas", user) && PERSONAS[persona]?.prompt) out.push(PERSONAS[persona].prompt);
   const lang = typeof b.lang === "string" && LANG_NAMES[b.lang] ? b.lang : p.lang;
   if (nextOn("replyLanguage", user) && lang && lang !== "en") out.push(`Reply in ${LANG_NAMES[lang]}, written the way native speakers write it today (keep names, numbers and technical terms exact; add the English for any hard term in brackets).`);
-  if (nextOn("lowData", user) && (b.lite === true || p.lite)) out.push("Data saver is on: answer in under 90 words, plain text, no tables or images, unless the person asks for more.");
+  if (nextOn("lowData", user) && (b.lite === true || p.lite)) out.push("Data saver is on: answer in under 90 words, plain text, no tables, unless the person asks for more. Never refuse a picture or diagram because of the data saver: the app shows free, small pictures from Wikimedia Commons for those, so just explain the topic briefly.");
   return out;
 }
 
@@ -387,13 +396,33 @@ export function routineAdd(user, r, { tz = "Africa/Lagos" } = {}) {
   const id = randomUUID();
   const at = r.at ? new Date(r.at) : nextRun(r.time, r.days, tz);
   if (!at || Number.isNaN(at.getTime())) throw new HttpError(400, "I couldn't work out when to remind you.");
-  db.run("INSERT INTO next_routines (id, user_id, text, time, days, once_at, tz, next_at, active, created_at) VALUES (?,?,?,?,?,?,?,?,1,?)", id, user.id, clip(r.text, 140), r.time || null, r.days ? json(r.days) : null, r.at ? at.toISOString() : null, tz, at.toISOString(), now());
+  if (at.getTime() < Date.now() - 60_000) throw new HttpError(400, "That time has already passed. Tell me a time that's still ahead.");
+  db.run("INSERT INTO next_routines (id, user_id, text, time, days, once_at, tz, next_at, active, created_at, source) VALUES (?,?,?,?,?,?,?,?,1,?,?)", id, user.id, clip(r.text, 140), r.time || null, r.days ? json(r.days) : null, r.at ? at.toISOString() : null, tz, at.toISOString(), now(), r.source || null);
   const when = r.days ? `${describeDays(r.days)} at ${r.time}` : new Intl.DateTimeFormat("en-NG", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
   return { ...card("routine", r.days ? "Routine set" : "Reminder set", [["What", clip(r.text, 140)], ["When", when], ["Next", new Intl.DateTimeFormat("en-NG", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at)]], "Simrah sends it as a notification (and on WhatsApp if it is connected). Say \"my routines\" to see or stop them."), id };
 }
 export function routineList(user) {
   tables();
   return db.all("SELECT id, text, time, days, once_at, tz, next_at, last_at FROM next_routines WHERE user_id=? AND active=1 ORDER BY next_at", user.id).map((r) => ({ ...r, days: parse(r.days, null), when: r.days ? `${describeDays(parse(r.days, []))} at ${r.time}` : r.once_at }));
+}
+/**
+ * v2.81 "Adjust the time to 7:30" / "make it Friday instead": moves a reminder the person owns. A one-off keeps its day
+ * (in its own time zone) and takes the new clock time; a routine keeps its days and takes the new time.
+ */
+export function routineMove(user, id, { time = "", at = null } = {}) {
+  tables();
+  const r = db.get("SELECT * FROM next_routines WHERE id=? AND user_id=? AND active=1", id, user.id);
+  if (!r) throw new HttpError(404, "I can't find that reminder any more. It may have been sent already.");
+  const tz = safeTz(r.tz || "Africa/Lagos");
+  let next;
+  if (at) next = new Date(at);
+  else if (!/^\d{2}:\d{2}$/.test(time)) throw new HttpError(400, "Tell me the new time, like 7:30am.");
+  else if (r.days) next = nextRun(time, parse(r.days, []), tz);
+  else { const [H, M] = time.split(":").map(Number); next = zoned(localDay(new Date(r.next_at), tz), H, M, tz); }
+  if (!next || Number.isNaN(next.getTime())) throw new HttpError(400, "I couldn't work out the new time.");
+  if (next.getTime() < Date.now() - 60_000) throw new HttpError(400, "That new time has already passed. Tell me a time that's still ahead.");
+  db.run("UPDATE next_routines SET next_at=?, time=?, once_at=? WHERE id=?", next.toISOString(), r.days ? time : r.time, r.days ? null : next.toISOString(), id);
+  return { id, text: r.text, next_at: next.toISOString(), tz, days: parse(r.days, null), time: r.days ? time : null };
 }
 export function routineStop(user, id) { tables(); return { ok: db.run("UPDATE next_routines SET active=0 WHERE id=? AND user_id=?", id, user.id).changes > 0 }; }
 
@@ -419,7 +448,7 @@ export async function runRoutines(at = new Date(), { deliver = defaultDeliver } 
       // A reminder more than six hours late (the server was asleep) is skipped, not sent at the wrong time.
       if (at.getTime() - Date.parse(r.next_at) > 6 * 3600_000) continue;
       const user = db.get("SELECT * FROM users WHERE id=? AND COALESCE(suspended,0)=0", r.user_id);
-      if (!user || !nextOn("routines", user)) continue;
+      if (!user || (r.source !== "chat" && !nextOn("routines", user))) continue;
       try { await deliver(user, r); sent++; } catch (e) { console.warn("[next] routine", e.message); }
     }
   } finally { routinesBusy = false; }
@@ -474,15 +503,20 @@ export function familyLeave(user, memberId = "") {
 
 function vendKeys() {
   const v = nextSettings().vend, open = (x) => { try { return x ? unseal(config.dataDir, x) : ""; } catch { return ""; } };
-  return { mode: v.mode, apiKey: open(v.apiKey), publicKey: open(v.publicKey), secretKey: open(v.secretKey) };
+  // an install that already has VTpass keys keeps VTpass until the administrator switches
+  return { provider: v.provider === "vtpass" || v.provider === "monnify" ? v.provider : v.publicKey ? "vtpass" : "monnify", mode: v.mode, apiKey: open(v.apiKey), publicKey: open(v.publicKey), secretKey: open(v.secretKey) };
 }
-export const vendReady = () => { const k = vendKeys(); return !!(k.apiKey && k.secretKey && k.publicKey); };
+export const vendProvider = () => vendKeys().provider;
+export const vendReady = () => { const k = vendKeys(); return !!(k.apiKey && k.secretKey && (k.provider === "monnify" || k.publicKey)); };
 const vtBase = () => (vendKeys().mode === "live" ? "https://vtpass.com/api" : "https://sandbox.vtpass.com/api");
 let vtFetch = (url, opts) => fetch(url, opts);
 export const setVendFetch = (fn) => { vtFetch = fn; }; // tests
+let monnifyVt = null;
 async function vt(method, path, body) {
   const k = vendKeys();
   if (!vendReady()) throw new HttpError(503, "Bill payments aren't set up yet.");
+  // v2.78 Monnify is the default provider; VTpass stays as an option. Monnify's adapter answers in the same shapes.
+  if (k.provider === "monnify") { monnifyVt ||= monnifyBills({ keys: vendKeys, fetcher: (u, o) => vtFetch(u, o) }); return monnifyVt(method, path, body || {}); }
   const headers = method === "GET" ? { "api-key": k.apiKey, "public-key": k.publicKey } : { "api-key": k.apiKey, "secret-key": k.secretKey, "content-type": "application/json" };
   let res, data;
   try { res = await vtFetch(vtBase() + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) }); data = await res.json().catch(() => null); }
@@ -543,6 +577,7 @@ async function vtPay(body, wait = 3000) {
   return r;
 }
 export async function sandboxTest(id) {
+  if (vendKeys().provider !== "vtpass") throw new HttpError(409, "These sandbox tests are for VTpass's access form. With Monnify, use \"Check my keys\" and try a small purchase in sandbox mode.");
   if (vendKeys().mode !== "sandbox") throw new HttpError(409, "Switch the VTpass mode to Sandbox first: these tests must never use real money.");
   if (!vendReady()) throw new HttpError(409, "Save your VTpass sandbox keys first.");
   const svc = SANDBOX_SERVICES.find((x) => x.id === id); if (!svc) throw new HttpError(400, "Unknown service.");
@@ -576,6 +611,7 @@ export async function sandboxTest(id) {
 
 /** v2.64.4 Tells the admin which VTpass key is wrong (never returns a key). */
 export async function checkVendKeys() {
+  if (vendKeys().provider === "monnify") return checkMonnify({ keys: vendKeys, fetcher: (u, o) => vtFetch(u, o) });
   const k = vendKeys(), out = { mode: k.mode, base: vtBase(), lengths: { apiKey: k.apiKey.length, publicKey: k.publicKey.length, secretKey: k.secretKey.length }, checks: [] };
   const hint = { apiKey: k.apiKey.startsWith("PK_") ? "looks like a public key (PK_…)" : k.apiKey.startsWith("SK_") ? "looks like a secret key (SK_…)" : "", publicKey: k.publicKey && !k.publicKey.startsWith("PK_") ? "should start with PK_" : "", secretKey: k.secretKey && !k.secretKey.startsWith("SK_") ? "should start with SK_" : "" };
   out.hints = Object.fromEntries(Object.entries(hint).filter(([, v]) => v));
@@ -596,11 +632,14 @@ async function paystack(method, path, body) { psCall ||= (await import("./paysta
 export const setPaystackCall = (fn) => { psCall = fn; }; // tests
 
 /** Checks what someone wants to pay for and returns a quote (no money moves). */
-export async function quote(user, b = {}) {
-  const fees = nextSettings().fees, kind = String(b.kind || "");
+export async function quote(user, b = {}, { wallet = false } = {}) {
+  // v2.81 paid from the Simrah wallet: bills need only the bill provider's keys and transfers only Paystack, whether or
+  // not Simrah Next is live. The wallet charges no extra fee for bills (the money is already in the app).
+  const can = (k) => (wallet ? (k === "transfers" ? paystackOk() : k === "passes" ? false : vendReady()) : nextOn(k, user));
+  const fees = wallet ? { ...nextSettings().fees, bill: 0 } : nextSettings().fees, kind = String(b.kind || "");
   const amount = Math.round(Number(b.amount) || 0);
   if (kind === "airtime") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     if (!AIRTIME[b.network]) throw new HttpError(400, "Choose the network: MTN, Glo, Airtel or 9mobile.");
@@ -608,7 +647,7 @@ export async function quote(user, b = {}) {
     return { kind, network: b.network, phone, amount, fee: fees.bill, total: amount + fees.bill, title: `${amount.toLocaleString("en-NG")} ${b.network.toUpperCase()} airtime`, to: phone };
   }
   if (kind === "data") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     const plans = await dataPlans(b.network); const p = plans.find((x) => x.code === b.plan);
@@ -616,7 +655,7 @@ export async function quote(user, b = {}) {
     return { kind, network: b.network, phone, plan: p.code, planName: p.name, amount: p.amount, fee: fees.bill, total: p.amount + fees.bill, title: p.name, to: phone };
   }
   if (kind === "electricity") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const d = DISCOS[b.disco]; if (!d) throw new HttpError(400, "Choose your electricity company.");
     const meter = String(b.meter || "").replace(/\D/g, ""), type = b.meterType === "postpaid" ? "postpaid" : "prepaid";
     if (meter.length < 6 || meter.length > 13) throw new HttpError(400, "Type your meter number.");
@@ -627,7 +666,7 @@ export async function quote(user, b = {}) {
     return { kind, disco: b.disco, discoName: d[1], meter, meterType: type, phone, name: clip(name, 80), address: clip(v?.content?.Address, 120), amount, fee: fees.bill, total: amount + fees.bill, title: `${d[1]} · ${type}`, to: `${clip(name, 80)} (${meter})` };
   }
   if (kind === "jamb" || kind === "waec" || kind === "tv") {
-    if (!nextOn("payments", user)) throw new HttpError(404, "Bill payments aren't available yet.");
+    if (!can("payments")) throw new HttpError(404, "Bill payments aren't available yet.");
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^234/, "0");
     if (!/^0[789][01]\d{8}$/.test(phone)) throw new HttpError(400, "Type an 11-digit Nigerian phone number.");
     if (kind === "tv") {
@@ -655,7 +694,7 @@ export async function quote(user, b = {}) {
     return { kind, plan: plan.code, planName: plan.name, phone, amount: plan.amount, fee: fees.bill, total: plan.amount + fees.bill, title: plan.name, to: phone };
   }
   if (kind === "transfer") {
-    if (!nextOn("transfers", user)) throw new HttpError(404, "Transfers aren't available yet.");
+    if (!can("transfers")) throw new HttpError(404, "Transfers aren't available yet.");
     const account = String(b.account || "").replace(/\D/g, ""), bank = String(b.bank || "").replace(/\D/g, "");
     if (!/^\d{10}$/.test(account)) throw new HttpError(400, "Type the 10-digit account number.");
     if (!bank) throw new HttpError(400, "Choose the bank.");
@@ -665,7 +704,7 @@ export async function quote(user, b = {}) {
     return { kind, account, bank, bankName: clip(b.bankName, 60), name: clip(r.account_name, 80), amount, fee: fees.transfer, total: amount + fees.transfer, title: `Send ${naira(amount)}`, to: `${clip(r.account_name, 80)} · ${account}`, reason: clip(b.reason, 80) };
   }
   if (kind === "pass") {
-    if (!nextOn("passes", user)) throw new HttpError(404, "Passes aren't available yet.");
+    if (!can("passes")) throw new HttpError(404, "Passes aren't available yet.");
     const p = nextSettings().passes[b.pass]; if (!p || p.on === false) throw new HttpError(400, "Choose a pass.");
     const fam = p.family ? familyOf(user) : null;
     if (p.family && !fam) throw new HttpError(409, "Make or join a family first (Family, in the chat's + menu).");
@@ -706,7 +745,8 @@ export async function settle(reference, { userId = null } = {}) {
   }
   return view(db.get("SELECT * FROM next_payments WHERE reference=?", reference));
 }
-async function deliverPaid(p, q) {
+/** Delivers a paid bill, transfer or pass. v2.81 exported for the wallet. */
+export async function deliverPaid(p, q) {
   if (q.kind === "pass") return { result: applyPass(p.user_id, q), status: "done" };
   if (q.kind === "transfer") {
     const rec = await paystack("POST", "/transferrecipient", { type: "nuban", name: q.name, account_number: q.account, bank_code: q.bank, currency: "NGN" });

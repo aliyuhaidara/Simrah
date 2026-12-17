@@ -231,6 +231,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
           line("Memory", bytes(x.memory.rss), memTone, `${bytes(x.memory.heapUsed)} in use by the app`),
           line("Responsiveness", `${r.p50} ms`, r.p95 > 1500 ? "warn" : "good", `typical reply · ${r.p95} ms for the slowest 5% · lag ${x.eventLoopLagMs} ms`),
           x.threads ? line("Threads and processes", `${x.threads.accountTotal} of 125 slots`, x.threads.accountTotal > 100 ? "bad" : x.threads.accountTotal > 70 ? "warn" : "good", `${x.threads.processes} processes on this account · this app uses ${x.threads.mine} threads · ${x.threads.children} helper programs running`) : null,
+          x.threads && x.threads.copies != null ? line("Copies of the app", x.threads.copies ? `${x.threads.copies} extra` : "1 running", x.threads.copies ? "warn" : "good", x.threads.copies ? `Old copies of Simrah are still running (process ${x.threads.copyPids.join(", ")}) and each one uses account slots. In cPanel → Terminal run: ${x.threads.stopCommand} — then open the site once to start a single fresh copy.` : "no old copies left running") : null,
           line("Server errors", num(r.errors), r.errors ? "warn" : "good", `of ${num(r.total)} requests since the last restart`),
           line("Database", bytes(x.db.bytes), "good", `${bytes(x.uploadsBytes)} of uploads`),
           line("Disk free", x.disk ? bytes(x.disk.free) : "unknown", diskTone, x.disk ? `of ${bytes(x.disk.total)}` : "")),
@@ -286,7 +287,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
 
   // Which emails Simrah sends the administrators. Loaded when opened, saved on every tick.
   function alertsBox() {
-    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Email alerts to administrators"));
+    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Alerts to administrators (email and the bell in the app)"));
     let loaded = false;
     box.addEventListener("toggle", async () => {
       if (!box.open || loaded) return;

@@ -1,3 +1,63 @@
-# Learn with Simrah 2.3.5 — lamp portrait fix
+# Learn with Simrah 2.89.0 — Simchat, calls that ring, contact sync and invites, one phone number per person, faith and prayer setup, Deen on the main bar
 
-Install `learn-with-simrah-2.3.5-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted. Includes the AI scene builder, super-admin feature console, and a robust sign-in portrait rendering fix.
+Install `learn-with-simrah-2.89.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Phone numbers are made unique on first start (earliest account keeps a duplicated number). Ringing calls when Simrah is closed need notifications turned on.
+
+# Learn with Simrah 2.88.1 — Switching to a live paid AI provider keeps every learner's usage and cost history
+
+Install `learn-with-simrah-2.88.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Switching provider never deletes a learner's usage or cost; earlier providers' calls are only marked settled (not owed). Each call's cost is now fixed when it is logged. Includes 2.88.0.
+
+# Learn with Simrah 2.88.0 — Simrah Gist in Apps, every app listed, notifications requested for everyone
+
+Install `learn-with-simrah-2.88.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Everyone is now asked to turn on notifications on each visit (switch off in Administration → People → Chats). Phone notifications need web push configured on the server (it is, if reminders already reach phones). Includes 2.87.0.
+
+# Learn with Simrah 2.87.0 — Admin-approved profile changes, Messages fixes, profile pictures in Messages
+
+Install `learn-with-simrah-2.87.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. From now on, a learner who wants to move to Research or Business (or back) sends a request; approve it under Administration → Users. Includes 2.86.0 (calls).
+
+# Learn with Simrah 2.86.0 — Voice and video calls in Messages
+
+Install `learn-with-simrah-2.86.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Calls are on after the update (Administration → People → Chats → Voice and video calls to switch them off). They need the site on HTTPS (browsers allow the microphone and camera only there) and each person to allow the microphone (and the camera for video) the first time.
+- If the site is behind nginx, the live call channel `/api/calls/events` must not be buffered: the app already sends `X-Accel-Buffering: no`; if you set `proxy_read_timeout` below 30 seconds, raise it.
+- Most calls connect directly. Some mobile networks block that; if people report calls that ring but never connect, add a TURN relay server (for example coturn, or a hosted TURN service) in the same settings.
+- A server restart ends calls in progress. Includes 2.83.0 to 2.85.0.
+
+# Learn with Simrah 2.85.0 — Anchor papers for Master's and PhD research
+
+Install `learn-with-simrah-2.85.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes 2.83.0 to 2.84.1. Anchor papers need the literature database (OpenAlex) to be reachable and the Paper search switch on; a project must have its level set to a Master's or PhD.
+
+# Learn with Simrah 2.84.1 — Notifications for messages
+
+Install `learn-with-simrah-2.84.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes 2.83.0 and 2.84.0. Phone notifications need each person to turn them on once (Messages shows a button), and web push configured on the server (it is, if reminders already reach phones).
+
+# Learn with Simrah 2.84.0 — Simrah stickers, and a roomier message box
+
+Install `learn-with-simrah-2.84.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes everything in 2.83.0.
+
+# Learn with Simrah 2.83.0 — One conversation per person, delete conversation, share Simrah documents, send money in Messages
+
+Install `learn-with-simrah-2.83.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. On the first start, any private conversations between an administrator and a person (made by 2.82) are merged into that person's conversation with the Simrah team.
+- Sending money from Messages uses the wallet: it needs the wallet and "Send to other Simrah users" switched on (Administration → Wallet), and the sender's wallet PIN.
+
+# Learn with Simrah 2.82.0 — Messages on phones, file sharing, pictures and diagrams in chat, realistic simulated data
+
+Install `learn-with-simrah-2.82.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+Messages works full screen on phones (also inside Simrah Research), people can share photos and files, and administrators can find and message anyone. Simrah shows pictures and draws labelled diagrams in her chat answers. The thesis writer thinks a study through before simulating its data, and the data now look like field data (skewed money, whole-number counts, questionnaire items with Cronbach's alpha, a response rate). Includes everything in 2.81.0. New columns and folders are created on first use; nothing you have saved is changed.

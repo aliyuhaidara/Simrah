@@ -86,7 +86,7 @@ export const api = {
   get: (p, o) => request("GET", p, undefined, o),
   post: (p, b = {}, o) => request("POST", p, b, o),
   patch: (p, b) => request("PATCH", p, b),
-  put: (p, b) => request("PUT", p, b),
+  put: (p, b, o) => request("PUT", p, b, o),
   del: (p, b) => request("DELETE", p, b),
   // v2.22 Research (and Administration → Research) called api.delete, which didn't exist, so every delete there failed.
   delete: (p, b) => request("DELETE", p, b),

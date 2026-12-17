@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Fault, now } from "./store.mjs";
+import { canOpen } from "../../adminAccess.js";
 export const FEATURES = Object.freeze(["cv_review", "exam_sprint", "business_kit", "grant_studio", "business_suite"]);
 export const text = (value, name, max = 240) => {
   if (typeof value !== "string" || !value.trim() || value.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Fault(400, `Invalid ${name}.`);
@@ -8,7 +9,12 @@ export const text = (value, name, max = 240) => {
 export function feature(value) { if (!FEATURES.includes(value)) throw new Fault(400, "Unknown tool."); return value; }
 export const isAdmin = user => user?.role === "admin";
 export const isDeveloper = user => user?.isDeveloper === true;
-export function requireAdmin(user) { if (!isAdmin(user)) throw new Fault(403, "Administrator access required."); }
+export function requireAdmin(user) {
+  if (!isAdmin(user)) throw new Fault(403, "Administrator access required.");
+  // v2.65 administrators with chosen areas need "Business" for these.
+  let ok = true; try { ok = canOpen(user, "business"); } catch { /* main app not loaded (tests of v2 alone) */ }
+  if (!ok) throw new Fault(403, "Your administrator access doesn't include \"Business\". A super admin can add it in Administration → Admin access.");
+}
 export function requireDeveloper(user) { if (!isDeveloper(user)) throw new Fault(403, "Developer access required."); }
 export function rateLimit(store, bucket, max = 120, interval = 60_000) {
   const result = store.run(`INSERT INTO v2_rate(bucket,count,until_ms) VALUES(?,1,?)

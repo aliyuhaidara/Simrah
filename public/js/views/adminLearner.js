@@ -6,6 +6,7 @@ import { state } from "../main.js";
 import { confirmDialog, h, icon, modal, toast } from "../ui.js";
 import { taskName } from "../aiTasks.js";
 import { recoveryBlock } from "./adminRecovery.js";
+import { editLearner } from "./adminQuota.js";
 
 const STATES = [["default", "As everyone"], ["on", "Give"], ["off", "Remove"]];
 
@@ -52,7 +53,20 @@ export function businessAdminTools(u) {
 
 
 export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
+  // v2.71 one person, one place (ADMIN_AUDIT.md): their allowance, study pathway and uploads are tabs here, not separate screens.
   const box = h("div", { class: "lrn" }, h("p", { class: "muted small" }, "Loading…"));
+  const outer = h("div", { class: "lrn-wrap" });
+  const TABS = [["overview", "Overview"], ["allowance", "Allowance"], ["pathway", "Pathway"], ["uploads", "Uploads"]];
+  let tab = "overview";
+  const strip = h("div", { class: "seg lrn-tabs", role: "tablist", "aria-label": `${u.name}: sections` });
+  const show = (id) => {
+    tab = id;
+    strip.replaceChildren(...TABS.map(([v, l]) => h("button", { type: "button", role: "tab", class: v === tab ? "on" : "", "aria-selected": String(v === tab), onclick: () => show(v) }, l)));
+    if (id === "overview") { outer.replaceChildren(strip, box); return; }
+    const pane = h("div", { class: "lrn lrn-pane", "data-tab": id }, h("p", { class: "muted small" }, "Loading…"));
+    outer.replaceChildren(strip, pane);
+    personTab(id, u, pane, onChange).catch((e) => pane.replaceChildren(h("p", { class: "notice error small" }, e.message)));
+  };
   const draw = async () => {
     let d;
     try { d = await api.get(`/api/admin/users/${u.id}/detail`); } catch (e) { box.replaceChildren(h("p", { class: "notice error small" }, e.message)); return; }
@@ -166,7 +180,46 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
       note, h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "6px" } }, saveNote));
   };
   draw();
-  return box;
+  show("overview");
+  return outer;
+}
+
+/** v2.71 the Allowance, Pathway and Uploads tabs of one person. */
+async function personTab(id, u, pane, onChange) {
+  const when = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+  if (id === "allowance") {
+    const q = await api.get("/api/admin/quota");
+    const l = q.learners.find((x) => x.id === u.id);
+    if (!l) { pane.replaceChildren(h("p", { class: "small muted" }, u.role === "admin" ? "Administrators have no allowance: they always have everything." : "No allowance figures for this account.")); return; }
+    const line = (k, label) => { const a = l[k]; return h("div", { class: "lrn-stat" }, h("b", null, a?.unlimited ? "No limit" : `${a.used} of ${a.weekly}`), h("small", null, `${label}${a?.extra ? ` · ${a.extra} extra` : ""}${a?.custom ? " · set for them" : ""}`)); };
+    const mine = q.pending.filter((r) => r.user?.id === u.id);
+    const edit = h("button", { class: "btn soft small", type: "button" }, icon("pencil"), "Change their allowance");
+    edit.addEventListener("click", async () => { if (await editLearner(l, q.defaults)) { onChange(); personTab(id, u, pane, onChange); } });
+    pane.replaceChildren(
+      h("p", { class: "tiny muted" }, q.limited ? `This ${q.period || "week"}'s figures. Everyone else gets ${q.defaults.courses} course uploads and ${q.defaults.solves} Quick Solve questions.` : "Paid plans are on: each plan's own figures apply; extras below still count."),
+      h("div", { class: "lrn-stats" }, line("courses", "course uploads"), line("solves", "Quick Solve")),
+      h("div", { class: "row wrap", style: { gap: "8px", marginTop: "10px" } }, edit, h("a", { class: "btn ghost small", href: "/admin/requests", "data-link": "" }, icon("mail"), "All requests")),
+      mine.length ? h("div", { class: "notice small", style: { marginTop: "10px" } }, `${mine.length} request${mine.length === 1 ? "" : "s"} for more waiting: `, ...mine.map((r) => h("span", null, `${r.amount} ${q.kinds[r.kind]?.many || r.kind}${r.reason ? ` ("${r.reason}")` : ""} `)), h("a", { href: "/admin/requests", "data-link": "" }, "answer in Requests")) : null);
+    return;
+  }
+  if (id === "pathway") {
+    const [{ choiceCards }, d] = await Promise.all([import("./adminLearnerPaths.js"), api.get("/api/admin/learner-paths")]);
+    const l = d.learners.find((x) => x.id === u.id);
+    pane.replaceChildren(
+      l?.pathTitle ? h("p", { class: "small" }, h("b", null, "Pathway: "), l.pathTitle) : h("p", { class: "small muted" }, "No professional pathway chosen."),
+      choiceCards(l?.profile || {}),
+      h("a", { class: "btn ghost small", style: { marginTop: "10px" }, href: "/admin/learner-paths", "data-link": "" }, icon("compass"), "Preview every pathway"));
+    return;
+  }
+  if (id === "uploads") {
+    const d = await api.get(`/api/admin/uploads?user=${encodeURIComponent(u.id)}`);
+    const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(1)} MB`;
+    pane.replaceChildren(
+      h("p", { class: "tiny muted" }, `${d.courses.length} course${d.courses.length === 1 ? "" : "s"} · ${d.uploads.length} file${d.uploads.length === 1 ? "" : "s"} uploaded`),
+      d.uploads.length ? h("ul", { class: "lrn-course-list" }, d.uploads.slice(0, 40).map((f) => h("li", null,
+        h("b", null, f.filename), h("small", null, [f.course, `${f.lessons} lesson${f.lessons === 1 ? "" : "s"}`, mb(f.stored_size || f.size), f.status === "failed" ? `failed: ${f.error || ""}` : null, when(f.created_at)].filter(Boolean).join(" · "))))) : h("p", { class: "small muted" }, "No uploads yet."),
+      h("a", { class: "btn ghost small", style: { marginTop: "10px" }, href: `/admin/uploads?user=${encodeURIComponent(u.id)}`, "data-link": "" }, icon("folder"), "Open their files"));
+  }
 }
 
 /** A learner's estimated AI spending: unpaid period, 30 days, all time, and unpaid cost by task and model. */

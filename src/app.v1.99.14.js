@@ -22,6 +22,7 @@ import { companyName, planLockHit } from "./control.js";
 import { getPlan } from "./plans.js";
 import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequest, refreshAt, touchSeen } from "./ops.js";
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
+import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
 import { passportData, passportHtml } from "./careerkit.js";
@@ -31,7 +32,7 @@ import { recordRoute } from "./perf.js";
 import { cssVersion, fullCss, getCustom } from "./customize.js";
 import { appleAssociation, assetLinks } from "./nativeApps.js";
 import { startDevTimer } from "./devReports.js";
-import { deenPreview, isDeenShare } from "./sharePreviews.js";
+import { deenPreview, isDeenShare, envAuthPreview, isEnvAuth } from "./sharePreviews.js";
 import { seoRoute, seoShell, siteOrigin } from "./seo.js";
 import { canHandOff, maybeHandOff, collect } from "./handoff.js";
 import { noteServerError } from "./liveLog.js";
@@ -55,7 +56,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/brand/haidar-badge-256.png", "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */
@@ -292,6 +293,8 @@ export async function handle(req, res) {
       reqUser = ctx.user;
       if (ctx.user && !organizationApiAllowed(ctx.user, path, req.method))
         throw new HttpError(403, "This account is set up for its organization programme. Add Simrah AI credit or ask an administrator for an allowance to unlock other features.");
+      // v2.65 each administrator only reaches the admin areas their access includes (src/adminAccess.js).
+      if (path.startsWith("/api/admin/")) assertAdminPath(ctx.user, path);
       if (!ctx.user?.acting_admin) touchSeen(ctx.user);
       // v1.24: an administrator signed in as a learner can look and try things, but not touch their account or money.
       if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
@@ -315,6 +318,7 @@ export async function handle(req, res) {
     // Single-page app: every other path renders the app shell.
     // v2.22 shared Deen links (videos, ayahs, hadith) get their own rich preview card (src/sharePreviews.js).
     let shellHtml = seoShell(withPreview(appShell(url, req), path, req), path, siteOrigin(requestOrigin(req)));
+    if (isEnvAuth(path)) shellHtml = envAuthPreview(shellHtml, path, config.origin || requestOrigin(req));
     if (isDeenShare(path)) shellHtml = await deenPreview(shellHtml, path, url, config.origin || requestOrigin(req)).catch(() => shellHtml);
     return send(res, 200, shellHtml, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...securityHeaders(req) });
   } catch (error) {

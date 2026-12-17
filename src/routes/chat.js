@@ -5,18 +5,22 @@
 //   • Simrah remembers stable facts and preferences the person shares (they can see, delete or switch this off);
 //   • administrators set the rules (Administration → Simrah Chat): on/off, extra instructions, blocked topics,
 //     web search, memory and a daily limit; a daily count per person feeds the admin dashboard.
+import { VISUALS } from "../chatVisuals.js";
 import { randomUUID } from "node:crypto";
 import { db, now } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { featureOn } from "../control.js";
 import { aiEnabled, config } from "../config.js";
 import { getSetting, putSetting } from "../settings.js";
-import { completeFull, completeJsonFull } from "../engine/ai.js";
+import { completeFull, completeJsonFull, readImage } from "../engine/ai.js";
+import { agentFor } from "../agentSettings.js";
+import { researchAccess } from "../researchPlans.js";
 import { streamFull } from "../engine/stream.js";
 import { splitReply, scrub, safeRange } from "../engine/replyClean.js";
 import { planOf } from "../plans.js";
 import { billingOn } from "../control.js";
 import { researchChat } from "./research.js";
+import { assertToolOn } from "./researchAdmin.js";
 import { forget, forgetAll, learn, memoryBrief, memoryCount, memoryItems, memoryStats, noteUse } from "../chatMemory.js";
 import { knowledgeEntries } from "../engine/knowledge.js";
 import { getUsdNgn, liveUsdNgn } from "../settings.js";
@@ -24,7 +28,15 @@ import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, 
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
+import { personaLine, personaById, PERSONA_ENV } from "../../public/js/chat/personas.js";
+import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 /** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
+// v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
+const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
+export const styleLine = (v) => STYLE_LINES[v] || "";
+const LANGS = { en: "English", ar: "Arabic", fr: "French", ha: "Hausa", yo: "Yoruba", ig: "Igbo", ff: "Fulfulde", kr: "Kanuri", pcm: "Nigerian Pidgin", sw: "Swahili", ur: "Urdu" };
+export const replyLang = (v) => (LANGS[v] ? `Always reply in ${LANGS[v]}${v === "ar" ? " (Modern Standard Arabic, right-to-left; keep technical terms, citations and code as they are)" : ""}, whatever language the message is in.` : "");
+const QUICK_RESEARCH = "This is a quick research task (formatting, rewording, a short explanation, a citation in a given style, a summary of pasted text). Do it directly and briefly. Never invent sources, page numbers or DOIs; if a real source is needed, say the person should switch to Deep work.";
 const nextLines = (user, b) => { try { return chatLines(user, b); } catch { return []; } };
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
@@ -106,12 +118,12 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   });
   router.delete("/api/admin/chat/memory/:userId", (ctx) => { requireAdmin(ctx); forgetAll(ctx.params.userId); return { ok: true }; });
 
-  const gate = (ctx) => { const user = requireUser(ctx); if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah Chat is switched off by an administrator."); return user; };
+  const gate = (ctx) => { const user = requireUser(ctx); if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator."); return user; };
 
   router.get("/api/chat/prefs", (ctx) => {
     const user = requireUser(ctx); const p = prefsOf(user.id), pol = chatPolicy(), plan = planOf(user), a = plan.allow || {}, unl = !!(plan.unlimited || plan.organizationWallet);
     const used = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id),
+    return { envs: envAccessOf(user), work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id),
       plan: { name: plan.name, tools: unl ? 3 : a.chatTools ?? 1, files: unl || !!a.chatFiles, day: unl ? null : a.chatDay ?? 15, used: used.asks, webLeft: unl ? null : Math.max(0, (a.chatWebDay ?? 0) - used.web), billing: billingOn() } };
   });
   router.put("/api/chat/prefs", async (ctx) => {
@@ -135,14 +147,52 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.delete("/api/chat/memory/:id", (ctx) => { const user = requireUser(ctx); forget(user.id, ctx.params.id); return { ok: true, items: memoryItems(user.id) }; });
   router.delete("/api/chat/memory", (ctx) => { const user = requireUser(ctx); forgetAll(user.id); return { ok: true }; });
   /** The phone tells us when it answered with a tool (no AI): it only adds to the daily count for administrators. */
+  // v2.81 real reminders from any chat: kept on the server and sent as a notification (push, the bell, WhatsApp if
+  // connected) at the person's local time, whether or not the Simrah Next routines switch is on.
+  router.get("/api/chat/reminders", async (ctx) => { const user = requireUser(ctx); const N = await import("../simrahNext.js"); return { list: N.routineList(user) }; });
+  router.post("/api/chat/reminders", async (ctx) => {
+    const user = requireUser(ctx), b = await readJson(ctx.req), N = await import("../simrahNext.js");
+    const text = clip(String(b.text || ""), 140).trim();
+    if (text.length < 2) throw new HttpError(400, "Tell me what to remind you about.");
+    const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter((d) => d >= 0 && d <= 6))] : null;
+    const r = days?.length ? { text, time: /^\d{2}:\d{2}$/.test(b.time) ? b.time : "", days, source: "chat" } : { text, at: b.at, source: "chat" };
+    if (r.days && !r.time) throw new HttpError(400, "Tell me the time, like 7:30am.");
+    if (!r.days && (!b.at || Number.isNaN(Date.parse(b.at)))) throw new HttpError(400, "I couldn't work out when to remind you.");
+    const out = N.routineAdd(user, r, { tz: String(b.tz || "Africa/Lagos") });
+    const row = db.get("SELECT next_at FROM next_routines WHERE id=?", out.id);
+    const push = !!db.get("SELECT 1 FROM push_subs WHERE user_id=? LIMIT 1", user.id);
+    let pushKey = ""; if (!push) { try { pushKey = (await import("../notify/webpush.js")).vapidKeys().publicKey; } catch { /* push not set up */ } }
+    return { ...out, next_at: row?.next_at, push, pushKey };
+  });
+  router.put("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req), N = await import("../simrahNext.js"); return N.routineMove(user, ctx.params.id, { time: String(b.time || ""), at: b.at || null }); });
+  router.delete("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), N = await import("../simrahNext.js"); return N.routineStop(user, ctx.params.id); });
+  // v2.81 with the data saver on, a picture or diagram asked for in chat comes from free, openly licensed sources
+  // (Wikimedia Commons) at a small size, with credit, instead of a generated image or a refusal.
+  router.get("/api/chat/free-pictures", async (ctx) => {
+    requireUser(ctx);
+    const q = clip(String(ctx.query?.q || ctx.url?.searchParams?.get("q") || ""), 100).trim();
+    if (q.length < 2) throw new HttpError(400, "Tell me what the picture should show.");
+    const { commonsImages } = await import("../visualLab.js");
+    const items = (await commonsImages([q, `${q} diagram`], 4)).filter((i) => i.imageUrl && !i.videoUrl)
+      .map((i) => ({ title: i.title, caption: clip(i.caption || "", 160), url: i.imageUrl.replace(/\/\d{3,4}px-/, "/480px-"), full: i.imageUrl, source: i.sourceUrl, credit: i.attribution || `${i.creator} · ${i.license} · Wikimedia Commons`, licenseUrl: i.licenseUrl || "" }));
+    return { q, items };
+  });
   router.post("/api/chat/tool", async (ctx) => { const user = requireUser(ctx); const b = await readJson(ctx.req).catch(() => ({})); bump(user.id, "tools"); if (chatPolicy().memory && prefsOf(user.id).memory) { try { noteUse(user.id, { tool: clip(b.id, 30) }); } catch { /* optional */ } } return { ok: true }; });
 
   /* ---------- v2.41 the AI step: one preparation shared by the streamed and the plain answer ---------- */
+  /** v2.74 tools stay in their workspace: a Research or Business tool outside the person's own needs that paid plan. */
+  const envGate = (user, b) => {
+    const tool = personaById(clip(b.persona, 30)), need = tool ? PERSONA_ENV[tool.group] : "";
+    if (need && !canUseEnv(user, need)) throw new HttpError(403, lockedMessage(need), { code: "ENV_LOCKED", env: need, upgrade: true });
+    if ((b.env === "research" || b.env === "business") && !canUseEnv(user, b.env)) { b.env = ""; b.quick = false; } // answered as general chat
+  };
   const prepare = (user, b) => {
+    envGate(user, b);
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
-    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
+    const pTool = personaById(clip(b.persona, 30)), ag = agentFor(user, b.env || (pTool && PERSONA_ENV[pTool.group]) || ""), tier = ag.tier; // a Research or Business tool picked in plain chat follows that environment's rules // v2.80 the administrator's tier and rules for this environment and person
+    const raw = (Array.isArray(b.messages) ? b.messages : []).slice(-(unr ? 40 : tier.history || pol.maxHistory)).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 6000) })).filter((m) => m.content.trim());
     // Older answers are trimmed (the last one stays whole: follow-ups like "make it shorter" point at it).
     const msgs = unr ? raw : raw.map((m, i) => (m.role === "assistant" && i < raw.length - 2 ? { ...m, content: m.content.length > 1800 ? `${m.content.slice(0, 1800)}…` : m.content } : m));
     while (msgs.length && msgs[0].role !== "user") msgs.shift(); // providers want the conversation to open with the person
@@ -151,25 +201,34 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     if (!unr && pol.blocked.some((w) => w && lower.includes(w))) { bump(user.id, "blocked"); return { blocked: { reply: "I can't help with that here. Is there something else I can do for you?", actions: [], blocked: true } }; }
     if (!unr && pol.dailyLimit > 0) { const n = db.get("SELECT asks FROM chat_daily WHERE day=? AND user_id=?", today(), user.id)?.asks || 0; if (n >= pol.dailyLimit) throw new HttpError(429, `You've reached today's ${pol.dailyLimit} chat messages. Tools still work; chat resets tomorrow.`); }
     // v2.38 Simrah Chat follows the person's plan: AI messages a day, web searches a day, and reading files and photos.
-    const plan = planOf(user), allow = plan.allow || {}, unl = plan.unlimited || plan.organizationWallet;
+    const plan0 = planOf(user), unl = plan0.unlimited || plan0.organizationWallet;
+    // v2.81 in the Research workspace a Research plan (or the free trial) counts, not the learner plan: researchers read
+    // their photos and files, search the web and get the Research plan's daily requests.
+    const rs = b.env === "research" && !unl ? researchAccess(user, { start: false }) : null;
+    const plan = rs?.allowed ? { ...plan0, name: rs.subscription?.active ? rs.subscription.name : "your Research trial", allow: { ...(plan0.allow || {}), chatFiles: true, chatDay: Math.max(plan0.allow?.chatDay ?? 15, rs.dailyCalls ?? 120), chatWebDay: Math.max(plan0.allow?.chatWebDay ?? 0, 30), chatTools: Math.max(plan0.allow?.chatTools ?? 1, 3) } } : plan0;
+    const allow = plan.allow || {};
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah Chat messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
+    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah AI messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
     if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos is part of Plus and higher. Phone tools (compress, convert, PDF) still work on ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`, { upgrade: billingOn() });
-    const web = !!b.web && pol.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
+    const web = !!b.web && pol.web && tier.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
-    const prefs = prefsOf(user.id), generic = !unr && pol.shareAnswers && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
+    const persona = personaLine(clip(b.persona, 30)); // v2.73 the tool the person picked: Simrah answers as it
+    const prefs = prefsOf(user.id), generic = !persona && !unr && pol.shareAnswers && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
     const learned = useMemory ? learn(user.id, localFacts(last.content)) : [];
     const mem = useMemory ? memoryBrief(user.id) : [];
     const first = String(user.name || "").split(" ")[0], envName = b.env === "business" ? "a business owner (Business workspace)" : b.env === "research" ? "an academic researcher (Research workspace)" : b.env === "student" ? `a ${clip(b.level, 60) || "student"}` : "someone using Simrah";
-    const style = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." }[prefs.style] || "";
+    const style = styleLine(b.style ?? prefs.style), langLine = replyLang(b.lang);
+    const quick = b.quick === true && b.env === "research"; // v2.69 Research "Quick task": the everyday model, not the research agent
+    if (quick) assertToolOn(user, "quick", "Quick tasks");
     const tone = { warm: "Be warm, natural and helpful, like a smart friend.", concise: "Be crisp and efficient.", formal: "Be polite and professional.", playful: "Be friendly with a light, playful touch." }[pol.tone] || "";
     const earlier = generic ? "" : clip(b.summary, 2500).trim(), recent = generic ? [] : (Array.isArray(b.recent) ? b.recent : []).slice(0, 6).map((t) => clip(t, 70)).filter(Boolean);
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, ...nextLines(user, b),
+      CORE, FIXED, pol.brief && !unr ? BRIEF : "", unr ? UNRESTRICTED : "", tone, style, langLine, quick ? QUICK_RESEARCH : "", persona, ...nextLines(user, b),
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
+      ag.text,
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
       generic && envName !== "someone using Simrah" ? `They are ${envName}.` : "",
       unr ? accountContext(user, plan) : "",
@@ -186,8 +245,10 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // Speed: short everyday messages think briefly; files, long questions and documents to write think harder.
     const heavy = unr || imgs.length || texts || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
     // Everyday messages on the fast model when the administrator set one ("auto"), files and documents on the main model.
-    const fast = !unr && !!config.ai.fastModel && (pol.model === "fast" || (pol.model === "auto" && !heavy));
-    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, maxTokens: unr ? 8000 : heavy ? 4000 : pol.brief ? 1200 : 2500, generic, key: generic ? shareKey(b, prefs.style) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : b.env === "research" ? "research" : "" };
+    const fast = !unr && !!config.ai.fastModel && tier.model !== "main" && tier.model !== "smart" && (quick || tier.model === "fast" || pol.model === "fast" || (pol.model === "auto" && !heavy));
+    const smart = !unr && tier.model === "smart"; // v2.80 a tier can ask for the stronger model
+    const lenCap = ag.text.includes("Give thorough, detailed") ? 1.5 : 1;
+    return { pol, web, useMemory, learned, system, messages, heavy, fast, unr, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, smart, effort: tier.effort, maxTokens: unr ? 8000 : tier.maxTokens || Math.round((heavy ? 4000 : pol.brief ? 1200 : 2500) * lenCap), generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
   };
   /** After the answer: count it, keep what she should remember, and tidy the reply for the phone. */
   const finish = (user, p, text, sources = []) => {
@@ -210,14 +271,14 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   };
   /** v2.41 free first: the encyclopedia, the dollar rate, news, hadith, then an answer already given to someone else. */
   const freeFirst = async (user, b) => {
-    if (b.fresh || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
+    if (b.fresh || b.persona || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
     const pol = chatPolicy(), msgs = Array.isArray(b.messages) ? b.messages : [], last = msgs[msgs.length - 1];
     if (!last || last.role === "assistant") return null;
     const text = clip(last.content, 600);
     if (pol.blocked.some((w) => w && text.toLowerCase().includes(w))) return null;
     let r = null;
     try { r = await freeAnswer(text, { freeSources: pol.freeSources, user, budget: assertBudget }); } catch { r = null; }
-    if (!r && pol.shareAnswers && shareable(b)) { try { r = savedAnswer(shareKey(b, prefsOf(user.id).style)); } catch { r = null; } }
+    if (!r && pol.shareAnswers && shareable(b)) { try { r = savedAnswer(shareKey(b, `${b.style ?? prefsOf(user.id).style}${b.lang ? `|${b.lang}` : ""}`)); } catch { r = null; } }
     if (!r) return null;
     bump(user.id, "tools"); if (r.cached !== false) bump(user.id, "saved"); // a first translation or recipe is one small AI call, then free for everyone
     return { reply: r.reply, actions: r.actions || [], remembered: [], title: r.title || "", sources: r.sources || [], followups: r.followups || [], do: r.do || null, free: r.free };
@@ -239,7 +300,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const p = prepare(user, b); if (p.blocked) return p.blocked;
     await withPlugins(p);
     let r;
-    try { r = await completeFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, maxSources: 6, system: p.system, messages: p.messages, reasoningEffort: p.heavy ? "" : "minimal" }); }
+    try { r = await completeFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, maxSources: 6, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.heavy ? "" : "minimal" }); }
     catch { throw new HttpError(502, "Simrah couldn't answer just now. Try again in a moment."); }
     return finish(user, p, r.text, r.sources);
   });
@@ -271,7 +332,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       if (h) { hidden = true; line({ t: "s", v: "Finishing…" }); }
     };
     try {
-      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, reasoningEffort: p.heavy ? "" : "minimal", onDelta, signal: stop.signal });
+      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.heavy ? "" : "minimal", onDelta, signal: stop.signal });
       line({ t: "end", ...finish(user, p, r.text, r.sources), streamed: r.streamed });
     } catch (e) {
       line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError ? e.message : "Simrah couldn't answer just now. Try again in a moment.", partial: all.slice(0, sent) });
@@ -281,11 +342,12 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
 
   /* v2.41.2 Simrah Chat in Research: the research agent, with every research tool (search and add papers, write and
      read sections, all the research tools, critique, natural voice, plagiarism, paper reviews, the gap finder, the
-     library and exports). Not held to Simrah Chat's limits or cost savings: the research allowances and settings
+     library and exports). Not held to Simrah AI's limits or cost savings: the research allowances and settings
      apply (Administration → Research), and by default the chat is unlimited there. */
   router.post("/api/chat/research/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet.");
+    envGate(user, b);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, 6000) })).filter((m) => m.content.trim());
     const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Type a message.");
     const files = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && a.text).map((a) => ({ name: clip(a.name, 120), text: String(a.text).slice(0, 400000) }));
@@ -296,7 +358,18 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const beat = setInterval(() => line({ t: "k" }), 15_000); res.once("close", () => clearInterval(beat)); res.once("finish", () => clearInterval(beat));
     line({ t: "s", v: "Thinking like a researcher…" });
     try {
-      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }) });
+      // v2.81 photos sent to Research chat were dropped (only text files reached the agent), so a photographed question
+      // arrived as an empty message. Each photo is now read first and its text goes to the agent like a file.
+      const pics = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && !a.text && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a.image || "") && a.image.length < 6_000_000).slice(0, 4);
+      for (const [i, a] of pics.entries()) {
+        line({ t: "s", v: pics.length > 1 ? `Reading photo ${i + 1} of ${pics.length}…` : "Reading your photo…" });
+        const m = /^data:([^;]+);base64,(.*)$/.exec(a.image);
+        try {
+          const read = String(await readImage(Buffer.from(m[2], "base64"), m[1], user.id) || "").trim();
+          if (read) files.push({ name: clip(a.name, 120) || `photo-${i + 1}.jpg`, text: `[Text and diagrams read from the photo the person sent]\n${read}` });
+        } catch (e) { line({ t: "s", v: `Couldn't read ${clip(a.name, 60) || "the photo"}: ${String(e.message || e).slice(0, 120)}` }); }
+      }
+      const out = await researchChat({ user, projectId: clip(b.projectId, 80), history: msgs.slice(0, -1), message: last.content, files, web: b.web === true, onAction: (v) => line({ t: "s", v }), extra: [personaLine(clip(b.persona, 30)), styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n") });
       bump(user.id, "asks");
       const text = scrub(out.text || "");
       for (let i = 0; i < text.length; i += 400) line({ t: "d", v: text.slice(i, i + 400) });
@@ -328,7 +401,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
         system: ROUTER_SYSTEM, messages: [{ role: "user", content: `Workspace: ${clip(b.env, 20) || "general"}. Files attached or in this chat: ${b.files ? "yes" : "no"}.${b.last ? `\nSimrah's previous answer starts: """${clip(b.last, 500)}"""` : ""}\nMessage: """${text}"""` }] }, 1);
       d = r.data || {};
     } catch { return { tool: "ai", args: {}, why: "router-failed" }; }
-    const tool = ROUTER_TOOLS.includes(d.tool) ? d.tool : "ai";
+    let tool = ROUTER_TOOLS.includes(d.tool) ? d.tool : "ai";
+    if ((tool === "papers" && !canUseEnv(user, "research")) || ((tool === "invoice" || tool === "sales_sheet") && !canUseEnv(user, "business"))) tool = "ai"; // v2.74 another workspace's tool
     const args = d.args && typeof d.args === "object" ? Object.fromEntries(Object.entries(d.args).slice(0, 8).map(([key, v]) => [clip(key, 30), typeof v === "number" ? v : Array.isArray(v) ? v.slice(0, 30) : clip(v, 600)])) : {};
     return { tool, args, web: !!d.web, confidence: Math.max(0, Math.min(1, Number(d.confidence) || 0)) };
   });
@@ -346,6 +420,7 @@ const CORE = [
   "File jobs (compress, resize, convert, PDF, Word, passport photo, remove background, rotate, crop, merge, scan) are done by the app's phone tools when the person asks for them in plain words, e.g. \"compress it to 100 KB\" or \"make it a passport photo\". You cannot do them in a reply: never say a file was compressed, converted, merged or changed unless an earlier message shows the tool did it; instead tell them the exact words to type.",
   "Where files are: a file made in the chat is a card in the chat with Open, Download and Share. Download saves it to the phone's Downloads folder. Scans and PDFs are kept in Simrah Docs (menu → Docs → \"Your documents\") on this phone; Word, Excel and PowerPoint files are in Docs → \"Create and edit\". Files stay on the phone; they are not stored online. Never invent other places, folders or menus.",
   "Never start a reply with a bracketed note such as [Done …].",
+  VISUALS, // v2.82
 ].join("\n");
 const BRIEF = "Keep answers short by default (about 120 words or fewer, a few bullets at most) unless the person asks for detail, steps, a document, slides or a table.";
 const UNRESTRICTED = "This person has been given unrestricted chat by the app's administrators: no length limit, no cost-saving shortcuts. Give complete, detailed, well-structured answers and use all the context you are given (the whole conversation, attached files, what you know about them). Everything above about safety still applies.";
@@ -381,7 +456,7 @@ export function localFacts(text) {
   return out.filter((f) => !/password|pin\b|card number|account number|bvn|nin\b|otp/i.test(f)).slice(0, 3);
 }
 
-const ROUTER_TOOLS = ["ai", "deck", "doc", "sheet", "budget", "sales_sheet", "build_previous", "compress", "pdf", "word", "convert", "scan", "invoice", "calc", "open", "papers", "remember", "image"];
+const ROUTER_TOOLS = ["ai", "deck", "doc", "sheet", "budget", "sales_sheet", "build_previous", "compress", "pdf", "word", "convert", "scan", "invoice", "calc", "open", "papers", "remember", "remind", "image"];
 const ROUTER_SYSTEM = `You route messages in the Simrah phone app. Decide if the message is a job for one of the phone's tools, or needs the AI to answer. Reply ONLY with JSON {"tool": one of ${ROUTER_TOOLS.join("|")}, "args": {...}, "web": true if it needs current information from the internet, "confidence": 0-1}.
 Tools and their args:
 - deck {topic, slides: number or 0} — make a new presentation/slides/PowerPoint about a topic
@@ -395,7 +470,8 @@ Tools and their args:
 - calc {expression} — pure arithmetic written in words
 - open {path} — open a screen: /docs /docs/image /cv /recall /translate /health /law /chef /image-studio /code-studio /deen /library/news /identify /plans /support /me
 - papers {q} — find academic papers (research)
-- remember {fact} — the person asks Simrah to remember something about them
+- remember {fact} — the person asks Simrah to remember something about them (a lasting fact, never a reminder)
+- remind {text, when} — the person wants to be reminded or notified at a time ("remind me tomorrow at 8 to …", "wake me at 6", "alert me in 2 hours"); text is what to remind them about, when is the time in their words
 - image {prompt} — generate a picture, logo or flyer
 - ai {} — everything else: questions, explanations, advice, conversation, translation, writing short replies.
 Prefer "ai" when unsure.`;

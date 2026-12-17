@@ -41,7 +41,7 @@ async function note(clientId, kind, net, saved) {
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=3"];
+    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=4"];
     let hashes = {};
     try {
       const res = await fetch("/asset-manifest.json", { cache: "no-store" });
@@ -130,9 +130,10 @@ async function appFile(request, key, clientId) {
   const cache = await caches.open(SHELL);
   const saved = await cache.match(key);
   try { knownHashes ||= await cache.match("/__asset-hashes").then((r) => (r ? r.json() : {})); } catch { knownHashes = {}; }
-  const hash = knownHashes?.[key], savedHash = saved?.headers.get("x-asset-hash");
-  // v2.42.4 a saved copy is used only when it is this release's file (its fingerprint matches, where one is known)
-  if (saved && savedHash && (!hash || savedHash === hash)) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
+  // v2.71 a file asked for with ?v=… has the fingerprint of its path; a file with no fingerprint at all is never answered
+  // from an old saved copy while online (it was: chat.css stayed old after updates)
+  const hash = knownHashes?.[key] || knownHashes?.[key.split("?")[0]], savedHash = saved?.headers.get("x-asset-hash");
+  if (saved && savedHash && hash && savedHash === hash) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
   // v2.42.3 a file of this release that wasn't saved at install (v2.42.4: or was saved from an old copy, like the
   // administration screens): fetch it by its fingerprint, past every cache, so it can't come back old
   try {
@@ -190,7 +191,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/api/")) {
     // The learner's own data: keep a copy so courses open offline. Admin pages, downloads and one-off calls are never kept.
-    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
+    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket|calls)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
     const kind = kindOf(url);
     // JSON and pictures; and (v1.28) the administrator's My Deen recordings, so azkar play offline.
     const ok = (res) => /json|image\//.test(res.headers.get("content-type") || "") || (/^\/api\/deen\/audio\//.test(url.pathname) && /audio\//.test(res.headers.get("content-type") || ""));
@@ -258,14 +259,20 @@ self.addEventListener("push", (e) => {
     renotify: true,
     requireInteraction: !!d.requireInteraction,
     actions,
+    // v2.89 a call keeps alerting (sound and vibration) each time it is re-sent; "Call ended / answered" notices are silent
+    ...(d.silent ? { silent: true, renotify: false } : {}),
     // v1.25 prayer alarms buzz like an alarm.
     ...(Array.isArray(d.vibrate) ? { vibrate: d.vibrate.slice(0, 16).map((n) => Math.max(0, Math.min(2000, Number(n) || 0))), silent: false } : {}),
-    data: { url: d.url || "/", tag: d.tag || "", done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
-  }));
+    data: { url: d.url || "/", tag: d.tag || "", decline: typeof d.decline === "string" && d.decline.startsWith("/api/calls/") ? d.decline : null, done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
+  }).then(() => (d.closeAfter > 0 ? new Promise((r) => setTimeout(async () => { try { for (const n of await self.registration.getNotifications({ tag: d.tag })) n.close(); } catch { /* gone */ } r(); }, Math.min(10, d.closeAfter) * 1000)) : null)));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const done = e.notification.data?.done;
+  if (e.action === "decline" && e.notification.data?.decline) {
+    e.waitUntil(fetch(e.notification.data.decline, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {}));
+    return;
+  }
   if (e.action === "done" && done) {
     e.waitUntil(fetch(done, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then((r) => { const m = e.notification.data?.doneMsg; return self.registration.showNotification(r.ok ? m?.title || "JazakAllahu khayran 🤍" : "Open the app to confirm", {

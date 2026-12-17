@@ -12,6 +12,11 @@ const on = (k) => superAdmin() || state.config?.features?.[k] !== false;
 const student = () => ["secondary", "university", "tertiary", "both"].includes(learnerType());
 /** [id, label, what it does, icon, path, flag, tone, only] — only: "student" | "business" | "research" | "admin" */
 const CATALOG = [
+  ["Chat, people & money", "Ask Simrah, talk to people, send and pay", [
+    ["chat", "Simrah AI Chat", "Ask anything; Simrah opens the tools for you", "chat", "/chat", "chat", "#0b6e99"],
+    ["gist", "Simchat", "Message, call and share with people on Simrah", "chat", "/messages", "gist", "#0e9f8e"],
+    ["wallet", "Simrah Wallet", "Top up, pay bills and send money", "wallet", "/wallet", "wallet", "#b8860b"],
+  ]],
   // v2.51.2 the player and the reader get their own section at the top (they were easy to miss under Your studies)
   ["Watch, listen & open", "Videos, music, free TV, radio and any document", [
     ["player", "Simrah Player", "Your videos, music and pictures", "play", "/player", "player", "#0b6e99"],
@@ -47,6 +52,8 @@ const CATALOG = [
     ["solve", "Quick Solve", "Snap a question, get the working", "scan", "/solve", "quickSolve", "#be123c", "student"],
     ["gizmo", "Simrah Gizmo", "Flashcards, quizzes, live games", "bolt", "/recall", "recall", "#7c3aed"],
     ["records", "Study records", "Timetable, progress and saved questions", "paper", "/record", null, "#334155", "student"],
+    ["cgpa", "CGPA calculator", "Work out and plan your grade", "calc", "/cgpa", "career", "#0f766e", "student"],
+    ["certs", "Certificates", "Your certificates and achievements", "trophy", "/certs", null, "#b45309", "student"],
     ["focus", "Focus", "Study timer and a calmer reset", "target", "/focus", "focus", "#0b7a5a", "student"],
     ["reads", "Simrah Reads", "Books to read and save offline", "book", "/library/books", "reads", "#9a3412"],
     ["encyclopedia", "Encyclopedia", "Reliable reference articles", "encyclopedia", "/library/encyclopedia", "encyclopedia", "#1f4e79"],
@@ -89,18 +96,26 @@ export const FIND_BY = {
   hausatv: "arewa arewa24 saira sairamovies algaita hausa kannywood northern nigeria tv movies film bbc hausa voa hausa",
   sports: "sport sports football soccer match live score scores league premier league la liga serie a bundesliga ligue champions league caf afcon npfl nba nfl cricket ipl rugby f1 formula tennis boxing ufc golf olympics fixtures results",
   radio: "fm am stations station music talk live",
+  gist: "messages message messaging chat dm inbox text talk call calls voice video call friends people team support gist",
+  wallet: "money pay payment bills airtime data electricity top up topup transfer send money naira balance utilities",
+  chat: "ask simrah ai assistant assistant question questions chatbot",
   reader: "pdf word excel powerpoint doc docx xls xlsx ppt pptx txt csv rtf odt reader viewer open file files document documents",
 };
-const APP_FOR_ENV = { chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", imagestudio: "studio", video: "studio", code: "studio", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
+const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", imagestudio: "studio", video: "studio", code: "studio", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
 const key = (k) => `simrah.apps.${k}.${state.user?.id || "guest"}`;
 const read = (k) => { try { return JSON.parse(localStorage.getItem(key(k))) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v.slice(0, 12))); } catch { /* private */ } };
 export const noteAppUse = (id) => write("recent", [id, ...read("recent").filter((x) => x !== id)]);
 
+/** Every app in the launcher (for Administration → Features → Apps screen). */
+export const appCatalogue = () => CATALOG.flatMap(([section, , items]) => items.map((a) => ({ id: a[0], label: a[1], section, only: a[7] || "" })));
+
 export function visibleApps() {
   const env = envOf(state.user?.profile), admin = superAdmin(), lt = learnerType();
   const ok = (a) => {
     const [, , , , , flag, , only] = a;
+    if (a[0] === "gist" && state.config?.services?.messages === false) return false; // v2.88 switched off in Administration
+    if (a[0] === "wallet" && state.config?.services?.wallet === false) return false;
     if (flag && !on(flag)) return false;
     if (only === "admin") return state.user?.role === "admin";
     if (only === "student") return admin || student();
@@ -112,12 +127,16 @@ export function visibleApps() {
     if (a[0] === "newlife") return state.config?.features?.recovery === true || (state.config?.given || []).includes("recovery");
     return true;
   };
-  return CATALOG.map(([t, s, items]) => [t, s, items.filter(ok)]).filter(([, , items]) => items.length);
+  // v2.88 the administrator's layout: hidden apps leave the screen (administrators still see everything), featured ones lead
+  const screen = state.config?.appsScreen || {}, hidden = new Set(admin ? [] : screen.hidden || []);
+  const groups = CATALOG.map(([t, s, items]) => [t, s, items.filter((a) => ok(a) && !hidden.has(a[0]))]).filter(([, , items]) => items.length);
+  const feat = (screen.featured || []).map((id) => groups.flatMap(([, , items]) => items).find((a) => a[0] === id)).filter(Boolean);
+  return feat.length ? [["Featured", "Picked for you by Simrah", feat], ...groups] : groups;
 }
 
 export async function apps({ main, setTitle }) {
   setTitle("Apps");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.36.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
   main.className = "main ap-main";
   const groups = visibleApps(), all = groups.flatMap(([, , items]) => items), byId = new Map(all.map((a) => [a[0], a]));
   const q = h("input", { class: "input ap-search", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off" });

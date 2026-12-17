@@ -77,6 +77,7 @@ const TOOLS = {
   journey: ["Research journey", "Every step from idea to publication", "route", "/research/journey"],
   resources: ["Research resources", "Databases, statistics, journals and funders", "globe", "/research/resources"],
   plans: ["Plans and billing", "Your trial, plan and benefits", "crown", "/research/plans"],
+  thesis: ["Write my whole thesis", "Chapters 1–5 with a real experiment on data, references and appendices", "cap", { act: "thesis" }],
   critique: ["Critique", "Examiner-style feedback, scores and the questions you will face", "eye", "/research/critique"],
   humanize: ["Natural voice", "Make a draft read like you wrote it", "user", "/research/humanize"],
   plagiarism: ["Plagiarism check", "Library, projects, pasted text and open scholarly papers", "shield", "/research/plagiarism"],
@@ -86,7 +87,7 @@ const TOOLS = {
 };
 // v2.45 Tools lists apps only. Starting a project, a draft or a proposal is on the Projects page; your profile, plan
 // and help are in the header.
-const MORE_GROUPS = [["Find and read", ["discover", "gaps", "resources", "journey"]], ["Analyse", ["lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
+const MORE_GROUPS = [["Write", ["thesis"]], ["Find and read", ["discover", "gaps", "resources", "journey"]], ["Analyse", ["lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
 
 function loadStyles() {
   for (const [id, href] of [["business-style", "/css/business.css?v=2.3.0"], ["business-plus", "/css/business-plus.css?v=2.3.0"], ["business-v3", "/css/business-v3.css?v=2.15.0"]])
@@ -95,6 +96,10 @@ function loadStyles() {
 async function run(act) {
   if (act === "new") { const { newProjectSheet } = await import("./research.js"); newProjectSheet(); }
   else if (act === "proposalNew") { const { newProjectSheet } = await import("./research.js"); newProjectSheet(null, { proposal: true }); }
+  else if (act === "thesis") { // v2.69 it runs inside a project: the latest one, or a new one first
+    const list = await api.get("/api/research/projects").then((r) => r.projects || r || []).catch(() => []);
+    if (Array.isArray(list) && list.length) go(`/research/p/${list[0].id}`); else { const { newProjectSheet } = await import("./research.js"); newProjectSheet(); }
+  }
   else if (act === "import") { const { importDraftSheet } = await import("../research/importDraft.js"); importDraftSheet(); }
   else if (act === "proposal") {
     const list = await api.get("/api/research/projects").then((r) => r.projects || r || []).catch(() => []);
@@ -135,11 +140,11 @@ function chrome(path, root) {
   const pm = /^\/research\/p\/([^/]+)(?:\/([a-z]+))?/.exec(path);
   let projNav = null;
   if (pm) {
-    const b = `/research/p/${pm[1]}`, cur = ["library", "write", "analyse", "simrah"].includes(pm[2]) ? pm[2] : "plan";
+    const b = `/research/p/${pm[1]}`, cur = pm[2] === "analyse" ? "simrah" : ["library", "write", "writer", "simrah"].includes(pm[2]) ? pm[2] : "plan";
     root.classList.add("rw-inproject");
     projNav = h("nav", { class: "bw-nav rw-projnav six", "aria-label": "Project navigation" },
       h("a", { href: "/research", "data-link": "", class: "rw-home-btn", "aria-label": "Back to Research home" }, icon("home"), h("span", null, "Research")),
-      ...[["plan", b, "Plan", "target"], ["library", `${b}/library`, "Library", "book"], ["write", `${b}/write`, "Write", "pen"], ["analyse", `${b}/analyse`, "Analyse", "chart"], ["simrah", `${b}/simrah`, "Simrah", "sparkle"]]
+      ...[["plan", b, "Plan", "target"], ["library", `${b}/library`, "Library", "book"], ["write", `${b}/write`, "Write", "pen"], ["writer", `${b}/writer`, "Paper", "bolt"], ["simrah", `${b}/simrah`, "Simrah", "sparkle"]]
         .map(([k, href, label, ic]) => h("a", { href, "data-link": "", class: k === cur ? "active" : "", "aria-current": k === cur ? "page" : null }, icon(ic), h("span", null, label))));
   }
   return { header, nav, projNav, planBtn };
@@ -228,7 +233,7 @@ export function inResearch(key) {
     const content = shell(ctx.main);
     const setTitle = (text) => { document.title = text ? `${text} · ${state.config?.appName || "Simrah"}` : state.config?.appName || "Simrah"; };
     if (key === "home") { placeCompanion(true, true); const r = await researchHomeBw({ content, setTitle }); content.append(productOf(state.config.company, { cls: "ws-by", size: 128 })); return r; }
-    if (key === "more") { placeCompanion(true, true); researchMore({ content, setTitle }); content.append(productOf(state.config.company, { cls: "ws-by", size: 128 })); return; }
+    if (key === "more") { placeCompanion(true, true); await researchMore({ content, setTitle }); content.append(productOf(state.config.company, { cls: "ws-by", size: 128 })); return; }
     placeCompanion(COMPANION_ON.has(key), true);
     const view = await VIEWS[key]();
     // v2.64 the Projects page has its own compact head, with the projects first (the five "ways in" are now its New menu)
@@ -239,10 +244,12 @@ export function inResearch(key) {
 }
 
 /* ---------------- More (the tile page) ---------------- */
-function researchMore({ content, setTitle }) {
+async function researchMore({ content, setTitle }) {
   setTitle("Tools");
+  // v2.69 tools the administrator switched off are not listed
+  let off = new Set(); if (state.user?.role !== "admin") { try { off = new Set((await api.get("/api/research/off")).off || []); } catch { /* list all */ } }
   content.append(pagehead(HUBS.more.name, HUBS.more.blurb, HUBS.more.icon),
-    ...MORE_GROUPS.map(([g, keys]) => h("section", { class: "bw3-group" }, h("h2", null, g), h("div", { class: "bw3-tiles" }, ...keys.filter((k) => k !== "deen" || deenInNav()).map(tile)))));
+    ...MORE_GROUPS.map(([g, keys]) => [g, keys.filter((k) => (k !== "deen" || deenInNav()) && !off.has(k))]).filter(([, keys]) => keys.length).map(([g, keys]) => h("section", { class: "bw3-group" }, h("h2", null, g), h("div", { class: "bw3-tiles" }, ...keys.map(tile)))));
 }
 
 /* ---------------- Home ---------------- */

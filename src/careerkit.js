@@ -227,7 +227,7 @@ export function passportHtml(d, origin = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(d.name)} · Skill Passport · ${esc(app)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(d.name)} · Skill Passport"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="profile">
-${origin ? `<meta property="og:image" content="${esc(origin)}/brand/og-passport-1200x630.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
+${origin ? `<meta property="og:image" content="${esc(origin)}/brand/og-passport-1200x630.jpg?v=2750"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/brand/favicon.png?v=3">
 <style>
 :root{--ink:#10202d;--muted:#5d6b78;--line:#e2e8ee;--navy:#062a4a;--teal:#0f9f9a;--gold:#f59e0b}

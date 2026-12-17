@@ -96,7 +96,7 @@ export async function adminLive({ main, setTitle, query }) {
           h("button", { class: "btn ghost", type: "button", onclick: async () => { if (await confirmDialog("Sign everyone out?", "Every session except yours ends. People sign in again.", "Sign everyone out", true)) act(() => api.post("/api/admin/ops/signout-all", {}), "Everyone was signed out."); } }, icon("logout"), "Sign everyone out"),
           h("a", { class: "btn ghost", href: "/admin/occasions", "data-link": "" }, icon("mail"), "Message everyone"),
           h("a", { class: "btn ghost", href: "/admin/control", "data-link": "" }, icon("chart"), "Command centre"),
-          h("a", { class: "btn ghost", href: "/admin/settings", "data-link": "" }, icon("sliders"), "App settings and plans"))),
+          h("a", { class: "btn ghost", href: "/admin/plans", "data-link": "" }, icon("star"), "Plans & prices"))),
       h("p", { class: "lv-small muted" }, `Sessions open: ${n(c.sessions)} · ${data.billing ? "Learners pay (plans apply)" : "Billing is off: everyone is on the pilot allowance and per-plan rules wait until billing is on"}.`));
   }
 

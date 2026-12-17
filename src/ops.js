@@ -40,13 +40,33 @@ let lag = 0;
 let lastTick = Date.now();
 setInterval(() => { const t = Date.now(); lag = Math.max(0, t - lastTick - 1000); lastTick = t; }, 1000).unref();
 
+/**
+ * Other running copies of this same app. Some hosts (LiteSpeed's "lsnode") leave the old copy running after a restart,
+ * and every copy costs the account the slots of its threads. `entries` are { pid, cmd } of the account's processes;
+ * a copy is another process whose command line is identical to ours. Pure, so it can be tested without /proc.
+ */
+export function findCopies(selfPid, selfCmd, entries) {
+  const mine = String(selfCmd || "").trim();
+  if (!mine) return [];
+  return (entries || []).filter((e) => e.pid !== selfPid && String(e.cmd || "").trim() === mine).map((e) => e.pid);
+}
+
+/** The command that stops every copy (the host starts one fresh copy on the next visit). */
+export function stopCopiesCommand(selfCmd) {
+  const pattern = String(selfCmd || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "'\\''");
+  return `pkill -TERM -u $(whoami) -f '${pattern}'`;
+}
+
 /** Threads in this app and processes on the account that the hosting limit counts (Linux only). */
 function threadInfo() {
   try {
     const me = readFileSync("/proc/self/status", "utf8");
     const threads = Number(/^Threads:\s*(\d+)/m.exec(me)?.[1]) || 0;
     const uid = /^Uid:\s*(\d+)/m.exec(me)?.[1];
+    const cmdOf = (d) => { try { return readFileSync(`/proc/${d}/cmdline`, "utf8").replace(/\0+/g, " ").trim(); } catch { return ""; } };
+    const selfCmd = cmdOf("self");
     let procs = 0, all = 0, children = 0;
+    const entries = [];
     for (const d of readdirSync("/proc")) {
       if (!/^\d+$/.test(d)) continue;
       try {
@@ -54,9 +74,14 @@ function threadInfo() {
         if (/^Uid:\s*(\d+)/m.exec(st)?.[1] !== uid) continue;
         procs++; all += Number(/^Threads:\s*(\d+)/m.exec(st)?.[1]) || 1;
         if (Number(/^PPid:\s*(\d+)/m.exec(st)?.[1]) === process.pid) children++;
+        entries.push({ pid: Number(d), cmd: cmdOf(d) });
       } catch { /* a process ended while counting */ }
     }
-    return { mine: threads, processes: procs, accountTotal: all, children, pool: Number(process.env.UV_THREADPOOL_SIZE) || 4 };
+    const copies = findCopies(process.pid, selfCmd, entries);
+    return {
+      mine: threads, processes: procs, accountTotal: all, children, pool: Number(process.env.UV_THREADPOOL_SIZE) || 4,
+      copies: copies.length, copyPids: copies.slice(0, 20), ...(copies.length ? { stopCommand: stopCopiesCommand(selfCmd) } : {}),
+    };
   } catch { return null; }
 }
 
