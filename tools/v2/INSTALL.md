@@ -1,3 +1,12 @@
+# Learn with Simrah 2.90.0 — Qur'an reader makeover, 103 reciters with moods, Encyclopedia of Islam, data modes in chat, new notifications
+
+Install `learn-with-simrah-2.90.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
+
+- Nothing to set up. Includes 2.89.5 (the update carries the whole app, so it also installs over older versions).
+- Women's Arabic recitations: add them in Administration → My Deen → Add reciters (an https folder holding 001.mp3 … 114.mp3; test with al-Fātiḥah, then Add).
+- Each person chooses how much data Simrah uses (Automatic, Full, Data saver, Offline first) from the top of the chat or Data use. Nothing changes for anyone until they choose; Automatic switches to Data saver on mobile data.
+- Notifications get their new look from the server as soon as it restarts. Phones that cached the old app pick up the new icons after their next visit.
+
 # Learn with Simrah 2.89.0 — Simchat, calls that ring, contact sync and invites, one phone number per person, faith and prayer setup, Deen on the main bar
 
 Install `learn-with-simrah-2.89.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.
