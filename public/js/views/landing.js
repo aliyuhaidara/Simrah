@@ -7,7 +7,7 @@ import { downloadButtons, installApp, isStandalone, platform } from "../install.
 // v2.16 "Learn. Earn. Live." The home page of one app for everything: three worlds and one companion.
 const WORLDS = {
   learn: { name: "Learn", tone: "teal", line: "School, exams and skills, explained until you get it.", tiles: [
-    ["chat", "Simrah Chat", "Ask anything. She uses the app's tools for you, remembers you, and works offline."],
+    ["chat", "Simrah AI Chat", "Ask anything. She uses the app's tools for you, remembers you, and works offline."],
     ["scan", "Simrah Docs", "Scan, sign, merge, compress and convert PDF, Word, Excel and pictures on your phone."],
     ["school", "School, JAMB and IJMB", "JSS 1 to SS 3, WAEC, NECO, BECE, JAMB and IJMB, with labelled diagrams in every lesson."],
     ["flask", "Practical Hub", "A real lab workbench: diagrams, procedures, readings, graphs and exam drills."],
@@ -28,7 +28,7 @@ const WORLDS = {
     ["compass", "CV Studio", "14 designs, tailored to each job, with a cover letter and interview practice."],
     ["scale", "Simrah Law", "Plain-language guidance on contracts, rights and paperwork."]] },
   live: { name: "Live", tone: "white", line: "Faith, health and home, looked after daily.", tiles: [
-    ["quran", "The Qur'an", "Uthmani and IndoPak calligraphy, Mushaf mode and 44 world-renowned reciters."],
+    ["quran", "The Qur'an", "Uthmani and IndoPak calligraphy, Mushaf mode and 100+ world-renowned reciters."],
     ["library", "Islamic Library", "Books on fiqh, seerah, aqidah and character, two tafsirs, the hadith collections and lectures, by subject."],
     ["mosque", "Deen Academy and Deen Tools", "Every Islamic subject with certificates; qibla, zakat, tasbih and duas."],
     ["heart", "Medical Desk", "Symptom checks, medicines, lab results and nursing tools in plain words."],
@@ -86,7 +86,7 @@ export async function landing({ main }) {
         productOf(state.config.company, { cls: "hero-by", size: 128 }), // v2.43 the Haidar IT Solutions badge, back on top
         h("h1", { "aria-label": "Ask. Create. Done." }, h("span", { class: "w1" }, "Ask."), h("span", { class: "w2" }, "Create."), h("span", { class: "w3" }, "Done.")),
         h("p", { class: "sm-one" }, "One chat. Every tool. Even offline."),
-        h("p", { class: "sm-lead" }, `Tell ${who} what you need. She scans and signs your documents, makes your passport photo, drafts your letters, builds your CV, answers your questions and runs your business tools, all in one chat that remembers you. Plus school and JAMB, Academic Research, a Business workspace, and the Qur'an with 90+ reciters.`),
+        h("p", { class: "sm-lead" }, `Tell ${who} what you need. She scans and signs your documents, makes your passport photo, drafts your letters, builds your CV, answers your questions and runs your business tools, all in one chat that remembers you. Plus school and JAMB, Academic Research, a Business workspace, and the Qur'an with 100+ reciters.`),
         h("div", { class: "sm-cta" }, h("a", { class: "btn big sm-primary", href: "/join", "data-link": "" }, join, icon("next")), getApp("big sm-ghost")),
         h("ul", { class: "sm-trust" }, ["Free to start", "Tools work offline", "Files stay on your phone", "Made for Nigeria"].map((x) => h("li", null, icon("check"), x)))),
       h("div", { class: "sm-stage" },

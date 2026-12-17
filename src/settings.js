@@ -87,10 +87,10 @@ export const SHARE_CARDS = {
   // New file names, so WhatsApp, Facebook and others fetch it instead of showing their saved copy of the old card.
   // v2.45.1 Simrah in a circular frame with her name beside her (tools/make-og-v2451.mjs), and a second card with only
   // her best apps and features.
-  wide: { path: "/brand/og-simrah-1200x630-v2452.jpg", width: 1200, height: 630 },
-  square: { path: "/brand/og-simrah-1200x1200-v2452.jpg", width: 1200, height: 1200 },
-  best: { path: "/brand/og-simrah-best-1200x630-v2452.jpg", width: 1200, height: 630 },
-  bestSquare: { path: "/brand/og-simrah-best-1200x1200-v2452.jpg", width: 1200, height: 1200 },
+  wide: { path: "/brand/og-simrah-1200x630-v2750.jpg", width: 1200, height: 630 },
+  square: { path: "/brand/og-simrah-1200x1200-v2750.jpg", width: 1200, height: 1200 },
+  best: { path: "/brand/og-simrah-best-1200x630-v2750.jpg", width: 1200, height: 630 },
+  bestSquare: { path: "/brand/og-simrah-best-1200x1200-v2750.jpg", width: 1200, height: 1200 },
 };
 export const getShareCard = () => {
   const c = get("shareCard", "wide");

@@ -127,8 +127,10 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   if (S.script === "indopak" && !(await loadIndopak())) S.script = "uthmani";
 
   // ---------- audio ----------
-  const audio = new Audio(); audio.preload = "none";
-  const ahead = new Audio(); ahead.preload = dataMode() === "offline" ? "none" : "auto"; ahead.muted = true; // only the next ayah is fetched ahead
+  // v2.89.5 two players take turns: while one recites, the other already holds the next ayah, so recitation flows
+  // from ayah to ayah with no pause. Only the next ayah is fetched ahead (none in Offline first).
+  let audio = new Audio(); audio.preload = "auto";
+  let ahead = new Audio(); ahead.preload = dataMode() === "offline" ? "none" : "auto"; ahead.muted = true;
   let playing = 0, played = 0, timing = null, surahLoaded = false, blobUrl = "";
   let range = null; // { from, to } repeats a passage, for memorising
   let sleepAt = 0, sleepEnd = false, sleepTimer = 0;
@@ -164,6 +166,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   async function playFrom(a) {
     a = Math.max(1, Math.min(meta.ayahs, a));
     if (navigator.onLine === false && reciter.mode === "surah" && !(await surahSaved())) { toast("You're offline and this surah isn't saved. Save it offline next time you're connected."); return; }
+    clearHo(); audio.muted = false;
     playing = a; played = 0; mark(a); setPlayUi(true);
     audio.playbackRate = S.rate;
     if (reciter.mode === "surah") {
@@ -177,7 +180,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     }
     try { await audio.play(); } catch (e) { if (e?.name !== "AbortError") { toast(navigator.onLine === false ? "You're offline. Save this surah to listen without a connection." : "The recitation couldn't start. Check the connection."); stop(); } }
   }
-  function stop() { audio.pause(); setPlayUi(false); }
+  function stop() { clearHo(); audio.pause(); setPlayUi(false); }
   function toggle() { if (!audio.paused) return stop(); if (playing) { audio.play().then(() => setPlayUi(true)).catch(() => playFrom(playing)); } else playFrom(firstVisible()); }
   const atRangeEnd = () => range && playing >= range.to;
   const next = () => {
@@ -190,16 +193,41 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     stop();
     if (S.autonext && n < 114 && !sleepEnd) { toast(`On to ${SURAHS[n].name}…`); go(`/deen/quran/${n + 1}?play=1`); }
   }
-  audio.addEventListener("ended", () => {
+  // Events count only from the player that is reciting (the other one is silently loading the next ayah).
+  const on = (type, fn) => { for (const el of [audio, ahead]) el.addEventListener(type, (e) => { if (e.target === audio) fn(e); }); };
+  let hoTimer = 0;
+  function clearHo() { clearTimeout(hoTimer); hoTimer = 0; }
+  function handoff() {
+    clearHo();
+    if (reciter.mode !== "ayah" || !playing || playing >= meta.ayahs || audio.paused || atRangeEnd()) return false;
+    if (!ahead.getAttribute("src") || ahead.readyState < 2) return false;
+    const old = audio; audio = ahead; ahead = old;
+    audio.muted = false; audio.playbackRate = S.rate; audio.currentTime = 0;
+    audio.play().catch(() => {});
+    old.muted = true; old.pause();
+    playing += 1; played = 0; mark(playing);
+    if (playing < meta.ayahs && dataMode() !== "offline") { ahead.src = urlFor(playing + 1); ahead.load(); } else ahead.removeAttribute("src");
+    return true;
+  }
+  on("ended", () => {
+    clearHo();
     if (reciter.mode === "surah") { if (range && timing) return playFrom(range.from); endOfSurah(); return; }
     if (!playing) return;
     played++;
     if (played < S.repeat) { audio.currentTime = 0; audio.play().catch(() => stop()); return; }
     next();
   });
-  audio.addEventListener("timeupdate", () => {
+  on("timeupdate", () => {
     paintTime();
-    if (reciter.mode !== "surah" || !timing) return;
+    if (reciter.mode === "ayah") {
+      // Start the next ayah a hair before this one ends, once it has been repeated as often as asked.
+      if (!hoTimer && played + 1 >= S.repeat && !atRangeEnd() && audio.duration && !audio.paused) {
+        const left = ((audio.duration - audio.currentTime) / (audio.playbackRate || 1)) * 1000;
+        if (left < 600) hoTimer = setTimeout(handoff, Math.max(0, left - 45));
+      }
+      return;
+    }
+    if (!timing) return;
     const ms = audio.currentTime * 1000;
     const cur = timing.find((x) => ms >= x.s && ms < x.e);
     if (cur && cur.a !== playing) {
@@ -209,9 +237,9 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
       played = 0; playing = cur.a; mark(cur.a);
     }
   });
-  audio.addEventListener("play", () => setPlayUi(true));
-  audio.addEventListener("pause", () => setPlayUi(false));
-  audio.addEventListener("error", () => {
+  on("play", () => setPlayUi(true));
+  on("pause", () => setPlayUi(false));
+  on("error", () => {
     if (!audio.getAttribute("src")) return;
     // A missing lighter file: try the fuller one once, then fall back to Alafasy.
     if (reciter.mode === "ayah" && light() && !audio.dataset.fb) { audio.dataset.fb = "1"; audio.src = ayahFile(reciter, { g: globalAyah(n, playing), surah: n, ayah: playing }); audio.play().catch(() => {}); return; }

@@ -3,7 +3,7 @@ import { db, now } from "../db.js";
 import { getSetting, putSetting } from "../settings.js";
 
 /*
- * Emails to the administrators when something needs them: a new learner, a payment, a failed course build, the AI
+ * Emails (and, since v2.81, in-app notifications in the bell) to the administrators when something needs them: a new learner, a payment, a failed course build, the AI
  * stopping, a server error, or anything the command centre flags as serious. Each kind can be switched off in
  * Administration → Command centre. Repeats of the same alert are held back (`every`), so a problem that lasts all day
  * sends one email, not hundreds. Nothing here ever throws: an alert that can't be sent is simply dropped.
@@ -56,10 +56,20 @@ function due(key, every) {
  */
 export async function alertAdmins(kind, { title, lines = [], href = "/admin", key = "", every = 0, facts = null, tone = "" }) {
   try {
+    if (alertSettings()[kind] === false) return false;
+    const everyone = db.all("SELECT id, email FROM users WHERE role='admin' AND COALESCE(suspended,0)=0");
+    if (!everyone.length || !due(key, every)) return false;
+    // v2.81 every alert also lands in each administrator's bell in the app; incidents (errors, security, the AI
+    // stopping, failed builds, serious command-centre items) also pop up on their phones. This works with no email set up.
+    try {
+      const { notifyUser } = await import("../inbox.js");
+      const urgent = ["error", "security", "ai", "build", "attention"].includes(kind);
+      const body = [...lines, ...(facts || []).filter((r) => r && r[1] !== undefined && r[1] !== null && r[1] !== "").map(([k, v]) => `${k}: ${v}`)].join(" · ").slice(0, 600);
+      for (const a of everyone) await notifyUser(a.id, { kind: `admin-${kind}`, title: `${urgent ? "⚠️ " : ""}${TAGS[kind] || "Admin alert"}: ${title}`.slice(0, 140), body, url: href || "/admin" }, { push: urgent }).catch(() => {});
+    } catch (e) { console.warn("[alert] in-app", kind, e.message); }
     const { mailEnabled, sendMail } = await import("./mailer.js");
-    if (!mailEnabled() || alertSettings()[kind] === false) return false;
-    const admins = db.all("SELECT email FROM users WHERE role='admin' AND COALESCE(suspended,0)=0 AND email<>''");
-    if (!admins.length || !due(key, every)) return false;
+    const admins = everyone.filter((a) => a.email);
+    if (!mailEnabled() || !admins.length) return true;
     const { letter } = await import("./letter.js");
     const link = config.origin ? config.origin + href : "";
     const note = "You get this because you are an administrator. Choose which alerts you get in Administration → Command centre → Email alerts.";

@@ -253,7 +253,7 @@ async function pngOf(src, px) {
 }
 
 export async function build(meta) {
-  const [logo, face, badge] = await Promise.all([pngOf("/brand/mark.svg?v=3", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf("/brand/haidar-badge-256.png", 200)]);
+  const [logo, face, badge] = await Promise.all([pngOf("/brand/mark.svg?v=4", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf("/brand/haidar-badge-256.png", 200)]);
   // v1.64 pictures in the document ({t:"photo", src}): fetched here, placed by the block's key.
   const images = { logo, face, badge };
   const blocks = await Promise.all((meta.blocks || []).map(async (b, i) => {

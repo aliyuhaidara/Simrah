@@ -45,8 +45,8 @@ export const ALLOW_KEYS = {
   aiGameDay: { label: "AI brain-training turns a day (Twenty Questions, Explain It)", max: 500 },
   // v2.38 Simrah Chat by plan: AI messages a day, web searches a day, and the tool level (1 everyday tools, 2 adds
   // documents: PDF, Word and Docs, 3 adds everything: presentations written by Simrah and every background tool).
-  chatDay: { label: "Simrah Chat messages a day", max: 5000 },
-  chatWebDay: { label: "Web searches in Simrah Chat a day", max: 500 },
+  chatDay: { label: "Simrah AI messages a day", max: 5000 },
+  chatWebDay: { label: "Web searches in Simrah AI a day", max: 500 },
   chatTools: { label: "Chat tool level (1 everyday, 2 + documents, 3 everything)", max: 3 },
 };
 // v1.24: My Deen is on every plan. What costs AI money in it is limited by plan: questions to Simrah about the deen
@@ -56,7 +56,7 @@ const DEFAULTS = {
   free: {
     id: "free", name: "Starter", price: 0, yearly: 0, tagline: "Try it out. No card needed.", visible: true, highlight: false,
     allow: { courses: 2, solves: 8, past: 1, assistantDay: 5, school: 1, promo: 2, deenDay: 3, uni: 1, webDay: 1, idDay: 2, trDay: 5, chalDay: 3, aiGameDay: 10, chatDay: 15, chatWebDay: 0, chatTools: 1, chatFiles: false, photos: true, recordings: false, deenNote: false },
-    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 90+ reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
+    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 100+ reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
   },
   plus: {
     id: "plus", name: "Plus", price: 3500, yearly: 35000, tagline: "For students in exam season.", visible: true, highlight: true,
@@ -191,7 +191,7 @@ export function featuresOf(p) {
     p.id === "school" ? school : null,
     `${n(a.courses, "course upload", "course uploads")} a month, turned into lessons`,
     `${n(a.solves, "Quick Solve question", "Quick Solve questions")} a month`,
-    a.chatDay ? `${n(a.chatDay, "Simrah Chat message", "Simrah Chat messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
+    a.chatDay ? `${n(a.chatDay, "Simrah AI message", "Simrah AI messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
     a.chatTools ? ["", "Chat tools: calculations, photo compress and convert, scan, budgets and new files", "Chat tools plus documents: PDF, Word and Simrah Docs from the chat", "Every chat tool, including presentations written by Simrah"][a.chatTools] : null,
     a.chatFiles ? "Simrah reads your files and photos in chat" : null,
     `${n(a.assistantDay, "question", "questions")} to ${config.assistantName} a day`,
@@ -221,7 +221,7 @@ const INCLUDED = [
   ["Grow", [["futureReady", "Future-ready: skills, jobs and gigs, career kit"], ["career", "Certification suggestions and a My Path matched to your goal"], ["law", "Simrah Law, the legal assistant"], ["helpers", "Simrah Helpers"], ["", "Build Lab: goals, ideas, sprints, habits and a portfolio"], ["coding", "Studio · Coding Studio with a code tutor"], ["images", "Studio · Image Studio and Video Studio (generation uses AI credit)"], ["talk", "Talk to Simrah"], ["knowMe", "Get to know me"], ["checkIn", "How are you feeling? check-ins"]]],
   ["Read and reference", [["encyclopedia", "Simrah Encyclopedia: simple, detailed explanations you can save as PDF"], ["", "Simrah Reads, including public-domain books from Project Gutenberg"], ["", "Save supported materials as PDF, Word or image"], ["", "Reading settings, bookmarks and saved reading progress"]]],
   ["Brain training and tools", [["games", "20+ games, with clear rules and an accessible game start screen"], ["games", "Offline puzzles and exercises including Odd One Out, Pattern Pulse, Picture Words, Code Breaker, Nonogram, Sudoku and more"], ["games", "Challenges and live sessions with colleagues, and a weekly table"], ["aiGames", "AI brain training: Twenty Questions, Explain It, Reasoning Puzzles"], ["translate", "Simrah Translate: type, speak or snap, 24 languages"], ["identify", "Identify with Simrah: plants, insects and fish"]]],
-  ["My Deen", [["myDeen", "Prayer times, alarms, azkar and duas"], ["myDeen", "The Qur'an in Uthmani or IndoPak script, Mushaf and verse modes, 44 world-renowned reciters"], ["myDeen", "Hadith library: Bukhari, Muslim, the four Sunan, Muwatta Malik, Riyad as-Salihin, the Forty and more"], ["myDeen", "Deen Academy, Knowledge Library and certificates"], ["myDeen", "Ramadan, Nikah and Usrah circles"], ["islamicBooks", "Islamic books explained by Simrah"]]],
+  ["My Deen", [["myDeen", "Prayer times, alarms, azkar and duas"], ["myDeen", "The Qur'an in Uthmani or IndoPak script, Mushaf and verse modes, 100+ world-renowned reciters"], ["myDeen", "Hadith library: Bukhari, Muslim, the four Sunan, Muwatta Malik, Riyad as-Salihin, the Forty and more"], ["myDeen", "Deen Academy, Knowledge Library and certificates"], ["myDeen", "Ramadan, Nikah and Usrah circles"], ["islamicBooks", "Islamic books explained by Simrah"]]],
   ["Also", [["whatsapp", "Simrah on WhatsApp"], ["parentReports", "Weekly reports for parents"], ["share", "Share pictures of your progress"], ["", "Works offline, with a data saver"]]],
 ];
 export function includedFeatures(user = null) {

@@ -362,7 +362,7 @@ export function openExport(getDoc, { only } = {}) {
       mini.classList.toggle("framed", p.frame === "line");
       mini.classList.toggle("compact", p.layout === "compact");
       mini.replaceChildren(
-        h("div", { class: "ex-mini-band" }, p.brand ? h("img", { src: "/brand/mark.svg?v=3", alt: "" }) : null, h("b", null, p.brand ? docMeta(doc, p).app : doc.title), h("small", null, doc.kind || "")),
+        h("div", { class: "ex-mini-band" }, p.brand ? h("img", { src: "/brand/mark.svg?v=4", alt: "" }) : null, h("b", null, p.brand ? docMeta(doc, p).app : doc.title), h("small", null, doc.kind || "")),
         h("div", { class: "ex-mini-title" }, doc.title),
         p.name && state.user?.name ? h("div", { class: "ex-mini-meta" }, `Prepared for ${state.user.name}`) : h("div", { class: "ex-mini-meta" }, new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })),
         h("i", { class: "ex-mini-rule" }),

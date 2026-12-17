@@ -80,11 +80,11 @@ export const RECITERS = [
   mt("mq.hashim", "salah-hashim/r1", 44, "Salah al-Hashim", "صلاح الهاشم", "Saudi Arabia · calm and heartfelt", "calm emotional"),
   mt("mq.qasim", "abdulmohsen-qasim/r1", 67, "Abdulmohsen al-Qasim", "عبدالمحسن القاسم", "Imam of the Prophet's Mosque, Madinah", "haram calm"),
   mt("mq.mousa", "abdullah-mousa/r1", 243, "Abdullah al-Mousa", "عبدالله الموسى", "Saudi Arabia · melodious", "melodious"),
-  mt("mq.bturki", "badr-turki/r1", 254, "Bader at-Turki", "بدر التركي", "Saudi Arabia · soft and calming", "calm melodious"),
+  mt("mq.turki", "badr-turki/r1", 254, "Bader at-Turki", "بدر التركي", "Saudi Arabia · soft and calming", "calm melodious"),
   mt("mq.zahrani", "abdulaziz-zahrani/r1", 56, "Abdulaziz az-Zahrani", "عبدالعزيز الزهراني", "Saudi Arabia · moving", "emotional"),
   mt("mq.waer", "hatem-waer/r1", 163, "Hatem Fareed al-Waer", "حاتم فريد الواعر", "Iraq · emotional Iraqi maqam", "emotional melodious"),
   mt("mq.ashshahat", "abdulrahman-shahat/r1", 302, "Abdulrahman ash-Shahat", "عبدالرحمن الشحات", "Egypt · melodious", "melodious"),
-  mt("mq.duraiwiz", "omar-duraiwiz/r1", 260, "Omar ad-Duraiwiz", "عمر الدريويز", "Saudi Arabia · gentle", "calm melodious"),
+  mt("mq.darweez", "omar-duraiwiz/r1", 260, "Omar ad-Duraiwiz", "عمر الدريويز", "Saudi Arabia · gentle", "calm melodious"),
   mt("mq.deban", "ahmad-deeban/r1", 265, "Ahmad Deban", "أحمد ديبان", "Saudi Arabia · melodious", "melodious"),
   mt("mq.zamil", "majed-zamil/r1", 139, "Majed az-Zamil", "ماجد الزامل", "Saudi Arabia · emotive", "emotional"),
   mt("mq.hawashi", "ahmad-hawashi/r1", 6, "Ahmad al-Hawashi", "أحمد الحواشي", "Saudi Arabia · melodious", "melodious"),
@@ -112,13 +112,21 @@ export const RECITERS = [
   { id: "mq.yassin.warsh", src: "mq", mode: "surah", server: `${M}yassen-jazairi/r1/`, timing: 0, riwayah: "Warsh", name: "Yassin al-Jazairi (Warsh)", ar: "ياسين الجزائري (ورش)", note: "Algeria · Warsh 'an Nafi'", tags: "warsh westafrica" },
   { id: "mq.basit.warsh", src: "mq", mode: "surah", server: `${M}abdulbasit-abdulsamad/r2/`, timing: 0, riwayah: "Warsh", name: "Abdul Basit (Warsh)", ar: "عبد الباسط (ورش)", note: "Egypt · Warsh 'an Nafi'", tags: "warsh melodious" },
   // More ayah-by-ayah voices (everyayah)
-  T("melodious", ea("ea.salamah", "Yaser_Salamah_128kbps", "", "Yaser Salamah", "ياسر سلامة", "Saudi Arabia · melodious")),
-  T("emotional", ea("ea.suesy", "Ali_Hajjaj_AlSuesy_128kbps", "", "Ali Hajjaj as-Suesy", "علي حجاج السويسي", "Egypt · emotive")),
+  T("melodious", ea("ea.yasersalamah", "Yaser_Salamah_128kbps", "", "Yaser Salamah", "ياسر سلامة", "Saudi Arabia · melodious")),
+  T("emotional", ea("ea.hajjaj", "Ali_Hajjaj_AlSuesy_128kbps", "", "Ali Hajjaj as-Suesy", "علي حجاج السويسي", "Egypt · emotive")),
   T("calm", ea("ea.abdulkareem", "Muhammad_AbdulKareem_128kbps", "", "Muhammad Abdulkareem", "محمد عبدالكريم", "Calm and clear")),
   T("teaching", ea("ea.sowaid", "Ayman_Sowaid_64kbps", "", "Ayman Suwayd (ayah by ayah)", "أيمن سويد", "Syria · a tajweed teacher")),
   // The meanings read aloud (translation audio): not the Qur'an itself, for understanding while listening.
   T("translation", { ...ea("ea.en.walk", "English/Sahih_Intnl_Ibrahim_Walk_192kbps", "", "English meaning · Ibrahim Walk", "الترجمة الإنجليزية", "Saheeh International, read in English"), kind: "translation" }),
   T("translation", { ...ea("ea.ur.hashmi", "translations/urdu_farhat_hashmi", "", "Dr. Farhat Hashmi · Urdu meaning", "د. فرحت هاشمي", "Woman's voice · the meanings in Urdu"), kind: "translation", gender: "f" }),
+  // v2.89.5 voices not in the v2.65 list (every link checked by 2.89.5), tagged for the mood picker
+  T("haram melodious", mq("mq.okasha", "https://cdn.mp3quran.net/audio/okasha-kameny/r2/", 296, "Okasha Kameny", "عكاشة كميني", "Makkah-trained · full surahs · reads al-Bazzi 'an Ibn Kathir (not Hafs), so some words differ from the text on screen")),
+  T("melodious emotional", mq("mq.nabilrifai", "https://cdn.mp3quran.net/audio/nabil-rifai/r1/", 87, "Nabil ar-Rifai", "نبيل الرفاعي", "Syria · warm and melodious · full surahs")),
+  T("calm", mq("mq.majed", "https://cdn.mp3quran.net/audio/abdulrahman-majed/r1/", 236, "Abdulrahman al-Majed", "عبد الرحمن الماجد", "Kuwait · calm and clear · full surahs")),
+  T("melodious", mq("mq.abdulhakam", "https://cdn.mp3quran.net/audio/mahmoud-abdulhakam/r1/", 277, "Mahmoud Abdul Hakam", "محمود عبد الحكم", "Egypt · full surahs")),
+  T("emotional melodious", mq("mq.peshawa", "https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/", 268, "Peshawa Qadr al-Kurdi", "بيشةوا قادر الكردي", "Kurdistan · tender and widely shared · full surahs")),
+  T("melodious", mq("mq.osfor", "https://cdn.mp3quran.net/audio/nasser-asfour/r1/", 248, "Nasser al-Osfor", "ناصر العصفور", "Saudi Arabia · full surahs")),
+  T("melodious calm", mq("mq.maliki", "https://cdn.mp3quran.net/audio/nadhir-maliki/r1/", 271, "Nathier al-Malki", "ناظر المالكي", "Saudi Arabia · full surahs")),
 ];
 export const DEFAULT_RECITER = "ar.alafasy";
 export const reciterById = (id) => RECITERS.find((r) => r.id === id) || extra.find((r) => r.id === id) || RECITERS[0];

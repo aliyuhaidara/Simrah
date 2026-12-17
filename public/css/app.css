@@ -8321,6 +8321,46 @@ body.ch-on .ws-quick, .ws-quick-slot { display: none; }
 .el-card { width: 100%; }
 .el-hero .btn.el-go { background: #ffd76a; background-image: none; color: #2a1300; box-shadow: 0 8px 18px -10px #000a; }
 .ws-quick.bw-quick { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; } .ws-quick.bw-quick span { display: none; } .ws-quick.bw-quick svg { width: 18px; height: 18px; }
+/* v2.69 sign-up links for Research and Business */
+.env-links { display: grid; gap: 10px; }
+.env-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line, #e2e8f0); }
+.env-link > span { flex: 1; min-width: 200px; display: grid; gap: 2px; } .env-link code { font-size: 12.5px; color: var(--muted, #64748b); word-break: break-all; }
+.env-og { width: 100%; max-width: 420px; border-radius: 12px; border: 1px solid var(--line, #e2e8f0); }
+
+/* ───────── v2.73 Simrah premium pass ─────────
+   One quiet layer over every screen, matching the new documents and cards: the serif "Simrah" voice for page titles,
+   a thin gold accent, deeper navy-to-teal buttons, softer glassy cards that lift when tappable, calm focus rings,
+   refined tables, sheets, toasts and scrollbars. Colours and layouts underneath are unchanged. */
+:root { --gold: #c9a24a; --gold-soft: #f6eedb; --navy: #0b2a45; --teal-deep: #0b7a8f; --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --shadow-soft: 0 1px 1px rgba(11, 42, 69, .04), 0 12px 32px -18px rgba(11, 42, 69, .28); --ease: cubic-bezier(.2, .8, .2, 1); }
+::selection { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01", "ss03"; }
+.page-title { font-family: var(--serif); font-weight: 600; letter-spacing: -.012em; }
+.page-title::after { content: ""; display: block; width: 38px; height: 3px; margin-top: 8px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), color-mix(in srgb, var(--gold) 30%, transparent)); }
+.card { box-shadow: var(--shadow-soft); transition: box-shadow .25s var(--ease), transform .25s var(--ease), border-color .25s; }
+a.card:hover, button.card:hover, .card.tap:hover { transform: translateY(-2px); box-shadow: 0 2px 2px rgba(11, 42, 69, .05), 0 22px 44px -24px rgba(11, 42, 69, .45); border-color: color-mix(in srgb, var(--teal-deep) 28%, var(--border)); }
+.card h2, .card h3 { letter-spacing: -.01em; }
+.btn:where(:not(.soft, .ghost, .good, .danger, .link)) { background: linear-gradient(135deg, var(--navy) 0%, #0b4f72 55%, var(--teal-deep) 120%); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.16) inset, 0 10px 22px -14px rgba(11, 42, 69, .7); }
+.btn:where(:not(.soft, .ghost, .good, .danger, .link)):hover { filter: brightness(1.07) saturate(1.05); }
+.btn:active { transform: scale(.975); }
+.btn.ghost { background: color-mix(in srgb, var(--surface) 70%, transparent); backdrop-filter: blur(6px); }
+.btn.ghost:hover { border-color: color-mix(in srgb, var(--teal-deep) 35%, var(--border)); }
+:where(a, button, [role="tab"], [role="radio"], summary, .btn):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 12px; }
+.input:focus { border-color: var(--teal-deep); box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal-deep) 16%, transparent); }
+.pill { border-radius: 999px; }
+.table th { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.table tr:hover td { background: color-mix(in srgb, var(--primary-soft) 45%, transparent); }
+.modal { border-top: 3px solid var(--gold); box-shadow: 0 -20px 60px -20px rgba(5, 26, 46, .45); }
+.modal h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+#toast { border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(5, 26, 46, .6), inset 3px 0 0 var(--gold); }
+.empty h3 { font-family: var(--serif); font-weight: 600; }
+.notice { border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent); }
+.topbar h1 { letter-spacing: -.01em; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+.rp-head .btn:where(:not(.soft, .ghost)) { box-shadow: inset 0 0 0 1.5px var(--gold), 0 10px 22px -14px rgba(0,0,0,.6); }
+.rp-head .muted { color: color-mix(in srgb, #fff 80%, transparent); } /* the dark report header: readable sub-line */
+@media (prefers-reduced-motion: reduce) { .card, .btn { transition: none; } a.card:hover, button.card:hover { transform: none; } }
 
 /* v2.65 data modes (Data use page): Automatic, Full, Data saver, Offline first */
 .du-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }

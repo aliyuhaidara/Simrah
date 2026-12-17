@@ -4,6 +4,7 @@
 // redactions. Nothing here needs the network.
 
 import { detectPage } from "./detect.js";
+import { drawPortrait, drawBadge, SLOGAN } from "./brand.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
 
@@ -290,10 +291,12 @@ export function drawMarks(canvas, marks = []) {
 
 /** Text → A4 page pictures (150 dpi), wrapping words, with headings, lists, tables and right-to-left scripts.
  *  Returns [{ canvas, words: [{ s, x, y, h }] }] where words are whole lines (for the PDF's invisible text layer). */
-export function typeset(md, { title = "", brand = false } = {}) {
+export function typeset(md, { title = "", brand = false, portrait = null, badge = null, forWhom = "" } = {}) {
   const W = 1240, H = 1754, M = 110, pages = []; let c, x, y, words;
+  // v2.81 with the template, the navy header band and the footer band take the page's top and foot
+  const TOP = brand ? 190 : M, BOT = brand ? H - 150 : H - M;
   const FONT = '"Segoe UI", Roboto, "Noto Sans", "Noto Naskh Arabic", Arial, sans-serif';
-  const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = M; words = []; pages.push({ canvas: c, words }); };
+  const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = TOP; words = []; pages.push({ canvas: c, words }); };
   const rtl = (s) => /[֐-ࣿ]/.test(s);
   const wrap = (text, size, weight, maxW) => {
     x.font = `${weight} ${size}px ${FONT}`; const out = []; let line = "";
@@ -307,7 +310,7 @@ export function typeset(md, { title = "", brand = false } = {}) {
   const write = (text, { size = 25, weight = 400, indent = 0, colour = "#111", gap = 0.45 } = {}) => {
     const lh = Math.round(size * 1.45);
     for (const l of wrap(text, size, weight, W - 2 * M - indent)) {
-      if (y + lh > H - M) newPage();
+      if (y + lh > BOT) newPage();
       x.font = `${weight} ${size}px ${FONT}`; x.fillStyle = colour;
       const r = rtl(l); x.direction = r ? "rtl" : "ltr"; x.textAlign = r ? "right" : "left";
       x.fillText(l, r ? W - M : M + indent, y); words.push({ s: l, x: M + indent, y, h: size }); y += lh;
@@ -315,9 +318,16 @@ export function typeset(md, { title = "", brand = false } = {}) {
     y += Math.round(size * gap);
   };
   newPage();
-  if (brand) { x.fillStyle = "#0b7a8f"; x.fillRect(0, 0, W, 70); x.fillStyle = "#fff"; x.font = `700 26px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; x.fillText("SIMRAH", M, 22); y = M + 40; }
-  if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: brand ? "#0b2a45" : "#111" });
-  if (brand && title) { x.fillStyle = "#0b7a8f"; x.fillRect(M, y - 8, W - 2 * M, 4); y += 24; }
+  // v2.73 the Simrah cover: a soft teal wash, her portrait in a gold ring, the word "Simrah", a short gold rule,
+  // the title in a serif, and "Prepared for … · date". Later pages get a slim header with a small portrait.
+  const SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
+  if (brand) { // v2.81 the body opens with the title, a short gold rule and who it is for; the branding is in the bands
+    if (title) { for (const l of wrap(title, 50, 700, W - 2 * M)) { x.font = `700 50px ${SERIF}`; x.fillStyle = "#0b2a45"; x.textAlign = "left"; x.direction = "ltr"; x.fillText(l, M, y); words.push({ s: l, x: M, y, h: 50 }); y += 64; } }
+    x.fillStyle = "#c9a24a"; x.fillRect(M, y + 4, 120, 4); y += 30;
+    const who = [forWhom ? `Prepared for ${forWhom}` : "", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join("   ·   ");
+    x.font = `22px ${FONT}`; x.fillStyle = "#5b6b80"; x.textAlign = "left"; x.fillText(who, M, y); y += 46;
+    x.fillStyle = "#d7e6ea"; x.fillRect(M, y, W - 2 * M, 2); y += 40;
+  } else if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: "#111" });
   const lines = String(md || "").replace(/\r/g, "").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -328,21 +338,37 @@ export function typeset(md, { title = "", brand = false } = {}) {
         x.font = `${ri ? 400 : 700} ${size}px ${FONT}`;
         const cells = Array.from({ length: cols }, (_, k) => wrap(r[k] || "", size, ri ? 400 : 700, cw - 14).slice(0, 6));
         const rh = Math.max(1, ...cells.map((cl) => cl.length)) * lh + 12;
-        if (y + rh > H - M) newPage();
-        if (!ri) { x.fillStyle = "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); }
-        x.strokeStyle = "#9aa7b8"; x.lineWidth = 1;
-        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
+        if (y + rh > BOT) newPage();
+        if (!ri) { x.fillStyle = brand ? "#0b2a45" : "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); } else if (brand && ri % 2 === 0) { x.fillStyle = "#f3f9fa"; x.fillRect(M, y, W - 2 * M, rh); }
+        x.strokeStyle = brand ? "#d7e6ea" : "#9aa7b8"; x.lineWidth = 1;
+        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = brand && !ri ? "#fff" : "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
         words.push({ s: r.join("  "), x: M, y: y + 6, h: size }); y += rh;
       });
       y += 20; continue;
     }
     const hd = /^(#{1,6})\s+(.*)/.exec(l);
-    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? "#0b7a8f" : "#0b2a45", gap: 0.35 }); continue; }
+    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? (lvl === 1 ? "#0b2a45" : "#0b7a8f") : "#0b2a45", gap: brand && lvl < 3 ? 0.2 : 0.35 }); if (brand && lvl < 3) { x.fillStyle = "#c9a24a"; x.fillRect(M, y - 4, 56, 3); y += 18; } continue; }
     const bl = /^\s*[-*•]\s+(.*)/.exec(l); if (bl) { write("•  " + bl[1], { indent: 24, gap: 0.15 }); continue; }
     const nl = /^\s*(\d+[.)])\s+(.*)/.exec(l); if (nl) { write(`${nl[1]}  ${nl[2]}`, { indent: 24, gap: 0.15 }); continue; }
     if (!l.trim()) { y += 10; continue; }
     write(l.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"));
   }
-  pages.forEach((p, i) => { if (brand) { const px = ctx2d(p.canvas); if (i) { px.fillStyle = "#0b7a8f"; px.fillRect(0, 0, W, 14); } px.fillStyle = "#0b7a8f"; px.fillRect(M, H - 100, W - 2 * M, 2); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "left"; px.direction = "ltr"; px.fillText("Prepared with Simrah", M, H - 84); } if (pages.length > 1) { const px = ctx2d(p.canvas); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = brand ? "right" : "center"; px.direction = "ltr"; px.fillText(`${i + 1} / ${pages.length}`, brand ? W - M : W / 2, brand ? H - 84 : H - 70); } });
+  pages.forEach((p, i) => {
+    const px = ctx2d(p.canvas); px.direction = "ltr";
+    if (brand) {
+      // header band: navy, her portrait in its gold ring, "Simrah", the Haidar IT Solutions badge, a gold strip
+      px.fillStyle = "#0b2a45"; px.fillRect(0, 0, W, 120); px.fillStyle = "#c9a24a"; px.fillRect(0, 120, W, 6);
+      drawPortrait(px, portrait, M + 36, 60, 38);
+      px.textBaseline = "middle"; px.textAlign = "left"; px.fillStyle = "#ffffff"; px.font = `700 36px ${SERIF}`; px.fillText("Simrah", M + 92, 62);
+      if (badge) drawBadge(px, badge, W - M - 84, 18, 84); else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
+      // footer band: teal hairline, "Simrah · A product of Haidar IT Solutions", the slogan, "Page n of N", a navy strip
+      px.fillStyle = "#e6f3f6"; px.fillRect(0, H - 104, W, 76); px.fillStyle = "#0b7a8f"; px.fillRect(0, H - 106, W, 3); px.fillStyle = "#0b2a45"; px.fillRect(0, H - 28, W, 28);
+      px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `700 22px ${SERIF}`; px.fillText("Simrah", M, H - 66); const fw = px.measureText("Simrah").width;
+      px.fillStyle = "#5b6b80"; px.font = `18px ${FONT}`; px.fillText("·  A product of Haidar IT Solutions", M + fw + 12, H - 65);
+      px.textAlign = "center"; px.fillStyle = "#c9a24a"; px.font = `italic 700 19px ${SERIF}`; px.fillText(SLOGAN, W * 0.62, H - 65);
+      px.textAlign = "right"; px.font = `18px ${FONT}`; px.fillStyle = "#0b2a45"; px.fillText(`Page ${i + 1} of ${pages.length}`, W - M, H - 65);
+      px.textBaseline = "top";
+    } else if (pages.length > 1) { px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "center"; px.fillText(`${i + 1} / ${pages.length}`, W / 2, H - 70); }
+  });
   return pages;
 }

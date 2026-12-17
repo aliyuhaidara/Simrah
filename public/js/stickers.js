@@ -1,0 +1,46 @@
+// v2.84 Simrah stickers: her portrait with an expression, a few small touches and a word, for Messages and for
+// Simrah's own chat replies. The pictures are made by tools/v2/make-stickers.mjs into /brand/stickers/<id>.webp.
+// Plain data, so the server (src/messages.js, src/chatVisuals.js) reads the same list.
+export const STICKERS = [
+  { id: "hello", text: "Hello!", emoji: "👋", deco: ["✨", "✨"] },
+  { id: "salam", text: "Assalamu alaikum", emoji: "🤲", deco: ["🌙", "✨"] },
+  { id: "sannu", text: "Sannu!", emoji: "😊", deco: ["👋", "✨"] },
+  { id: "morning", text: "Good morning", emoji: "☀️", deco: ["🌤️", "✨"] },
+  { id: "night", text: "Good night", emoji: "🌙", deco: ["💤", "⭐"] },
+  { id: "thanks", text: "Thank you", emoji: "🙏", deco: ["💙", "✨"] },
+  { id: "nagode", text: "Na gode", emoji: "🙏", deco: ["💚", "✨"] },
+  { id: "eseun", text: "Ẹ ṣeun", emoji: "🙏", deco: ["💛", "✨"] },
+  { id: "daalu", text: "Daalụ", emoji: "🙏", deco: ["❤️", "✨"] },
+  { id: "welldone", text: "Well done!", emoji: "👏", deco: ["⭐", "🌟"] },
+  { id: "congrats", text: "Congrats!", emoji: "🎉", deco: ["🎊", "🥳"] },
+  { id: "love", text: "Love it", emoji: "😍", deco: ["❤️", "💕"] },
+  { id: "haha", text: "Haha!", emoji: "😂", deco: ["😆", "✨"] },
+  { id: "wow", text: "Wow!", emoji: "😮", deco: ["❗", "✨"] },
+  { id: "think", text: "Let me think…", emoji: "🤔", deco: ["❓", "💭"] },
+  { id: "okay", text: "Okay!", emoji: "👍", deco: ["✅", "✨"] },
+  { id: "study", text: "Study time", emoji: "📚", deco: ["✏️", "💡"] },
+  { id: "fire", text: "On fire!", emoji: "🔥", deco: ["💯", "⚡"] },
+  { id: "sorry", text: "Sorry", emoji: "🥺", deco: ["💙", "🌧️"] },
+  { id: "done", text: "Done!", emoji: "✅", deco: ["🎯", "✨"] },
+  // v2.87 more reactions; her face makes the expression (tools/v2/make-stickers.mjs)
+  { id: "yes", text: "Yes!", emoji: "🙌", deco: ["✨", "⭐"] },
+  { id: "no", text: "No no no", emoji: "🙅", deco: ["❌", "💦"] },
+  { id: "cool", text: "Cool", emoji: "😎", deco: ["✨", "🆒"] },
+  { id: "cry", text: "So sad", emoji: "😭", deco: ["💧", "💔"] },
+  { id: "angry", text: "Hmph!", emoji: "😠", deco: ["💢", "🔥"] },
+  { id: "shy", text: "Shy", emoji: "😳", deco: ["🙈", "💕"] },
+  { id: "sleepy", text: "So sleepy", emoji: "😴", deco: ["💤", "🌙"] },
+  { id: "idea", text: "Idea!", emoji: "💡", deco: ["✨", "🧠"] },
+  { id: "bye", text: "Bye!", emoji: "👋", deco: ["💙", "✨"] },
+  { id: "welcome", text: "Welcome!", emoji: "🤗", deco: ["🎈", "✨"] },
+  { id: "wink", text: "Wink", emoji: "😉", deco: ["✨", "💫"] },
+  { id: "proud", text: "So proud", emoji: "🥹", deco: ["🌟", "💙"] },
+  { id: "hungry", text: "Hungry", emoji: "🤤", deco: ["🍲", "🍛"] },
+  { id: "sick", text: "Not well", emoji: "🤒", deco: ["💊", "🌡️"] },
+  { id: "mindblown", text: "Mind blown", emoji: "🤯", deco: ["💥", "✨"] },
+  { id: "kiss", text: "Muah!", emoji: "😘", deco: ["💋", "💕"] },
+  { id: "cheers", text: "Cheers!", emoji: "🥳", deco: ["🎉", "🥂"] },
+  { id: "serious", text: "Focus", emoji: "🧐", deco: ["🎯", "📖"] },
+];
+export const STICKER_IDS = new Set(STICKERS.map((s) => s.id));
+export const stickerUrl = (id) => `/brand/stickers/${id}.webp?v=2`;

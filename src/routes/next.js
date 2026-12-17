@@ -8,6 +8,8 @@ import {
   routineList, routineStop, saveNextAdmin, savePrefs, settle, startPay, tables,
 } from "../simrahNext.js";
 
+import { answerWord, bookCard, routinesCard, todayFor, wordCard } from "../nextDaily.js";
+
 const tzOf = (v) => (typeof v === "string" && /^[A-Za-z_]+\/[A-Za-z_/+-]+$/.test(v) ? v.slice(0, 40) : "Africa/Lagos");
 
 /**
@@ -21,6 +23,9 @@ export async function answerNext(user, text, { tz = "Africa/Lagos" } = {}) {
     const last = ledgerList(user, { limit: 1 })[0];
     if (last && Date.now() - Date.parse(last.created_at) < 3600_000) { ledgerUndo(user, last.id); return { kind: "ledger", md: `Removed: ${last.kind} of ₦${Number(last.amount).toLocaleString("en-NG")}${last.item ? ` (${last.item})` : ""}.` }; }
   }
+  // v2.72 the + menu's tools answer as cards in the chat
+  if (/^(?:open )?my book\??$/i.test(t) && nextOn("business", user)) return { kind: "book", card: bookCard(user, tz) };
+  if (/^(?:(?:the |today'?s )?word of the day|teach me a word|a word a day)\??$/i.test(t) && nextOn("dailyWord", user)) return { kind: "word", card: wordCard(user, tz) };
   if (nextOn("business", user)) {
     const e = parseLedger(t);
     if (e) return { kind: "ledger", card: ledgerAdd(user, e, { tz }) };
@@ -28,6 +33,7 @@ export async function answerNext(user, text, { tz = "Africa/Lagos" } = {}) {
   if (nextOn("routines", user)) {
     if (/^(?:my |show (?:my )?|list (?:my )?)(?:routines|reminders)\??$/i.test(t)) {
       const list = routineList(user);
+      if (list.length) return { kind: "routines", list, card: routinesCard(user) };
       return { kind: "routines", list, md: list.length ? `**Your routines**\n\n${list.map((r) => `- ${r.text}: ${r.days ? r.when : new Date(r.once_at).toLocaleString("en-NG", { timeZone: r.tz || tz })}`).join("\n")}` : "You have no routines yet. Try: \"remind me every weekday at 6:30am to pray\"." };
     }
     const r = parseRoutine(t);
@@ -67,6 +73,10 @@ export function registerNext(router, { requireUser, requireAdmin, adminLog }) {
     if (!Object.keys(nextFor(user).on).length) return { answer: null };
     return { answer: await answerNext(user, String(b.text || "").slice(0, 400), { tz: tzOf(b.tz) }) };
   });
+
+  // v2.72 the Today card and the word of the day
+  router.get("/api/next/today", (ctx) => { const user = gate(ctx, "today"); return todayFor(user, tzOf(ctx.url.searchParams.get("tz"))); });
+  router.post("/api/next/word", async (ctx) => { const user = gate(ctx, "dailyWord"), b = await readJson(ctx.req); return answerWord(user, b.choice, tzOf(b.tz)); });
 
   // The trader's book
   router.get("/api/next/ledger", (ctx) => { const user = gate(ctx, "business"); return { rows: ledgerList(user) }; });
@@ -149,6 +159,6 @@ export function registerNext(router, { requireUser, requireAdmin, adminLog }) {
     adminLog(admin, "next-vtpass-sandbox", "", `${r.service} ${r.ok ? "ok" : "failed"} ${r.requestId}`);
     return r;
   });
-  router.post("/api/admin/next/vtpass-check", async (ctx) => { requireAdmin(ctx); const { checkVendKeys, vendReady } = await import("../simrahNext.js"); if (!vendReady()) throw new HttpError(409, "Save your VTpass keys first."); return checkVendKeys(); });
+  router.post("/api/admin/next/vtpass-check", async (ctx) => { requireAdmin(ctx); const { checkVendKeys, vendReady } = await import("../simrahNext.js"); if (!vendReady()) throw new HttpError(409, "Save your bill-payment keys first."); return checkVendKeys(); });
   router.get("/api/admin/next/payments", (ctx) => { requireAdmin(ctx); return { list: adminPayments() }; });
 }

@@ -216,19 +216,48 @@ export function instruction(item) {
 }
 
 /**
- * The words of a reminder notification (v1.24: in Arabic, as Haidar asked): the session's Arabic name, then the Arabic
- * of the first thing to recite, clipped at a word so it fits a phone's notification, and a short line to tap.
+ * v2.89 The words of a reminder notification. No Arabic any more: each session tells the learner why it matters, what
+ * it is worth and what it earns, then offers "Let's do it together" (opens the guided session) and "I've done it"
+ * (ticks it in My Deen and answers with a dua).
  */
+const WHY = {
+  morning: {
+    why: "Your morning azkar are your shield for the day: they set your heart toward Allah before the world pulls at it.",
+    sig: "The Prophet \ufdfa taught them as a daily habit: 100 times of Subhanallahi wa bihamdihi, Ayat al-Kursi and the three Quls.",
+    reward: "Whoever says Subhanallahi wa bihamdihi 100 times in the morning and evening, no one brings anything better on the Day of Rising (Muslim 2692). The Quls three times suffice you against everything (Abu Dawud 5082).",
+    dua: "May Allah accept your azkar, protect you today, and put barakah in everything you do. Ameen.",
+  },
+  afternoon: {
+    why: "Right after prayer is when the heart is closest to its Lord, so the dhikr after salah is never skipped.",
+    sig: "SubhanAllah 33, Alhamdulillah 33, Allahu Akbar 34, then La ilaha illallah wahdahu la sharika lah.",
+    reward: "Whoever says them after every prayer, his sins are forgiven even if they are like the foam of the sea (Muslim 597).",
+    dua: "May Allah forgive your sins, accept your prayer, and raise your rank. Ameen.",
+  },
+  evening: {
+    why: "Evening azkar close the day under Allah's protection, as the morning ones open it.",
+    sig: "Say the Quls, Ayat al-Kursi, and A'udhu bikalimatillahit-tammati min sharri ma khalaq three times.",
+    reward: "Whoever says A'udhu bikalimatillahit-tammati three times in the evening, no harm reaches him that night (at-Tirmidhi 3604).",
+    dua: "May Allah keep you safe tonight, forgive you, and wake you to a better day. Ameen.",
+  },
+  night: {
+    why: "Sleep is a small death, so the Prophet \ufdfa never slept without remembering Allah.",
+    sig: "Ayat al-Kursi, the Quls blown into your hands, and the last two ayahs of al-Baqarah.",
+    reward: "Whoever recites Ayat al-Kursi before sleeping, Allah keeps a guardian over him until morning (al-Bukhari 2311).",
+    dua: "May Allah guard you through the night, forgive you, and let you wake in iman. Ameen.",
+  },
+};
+export const REMINDER_ACTIONS = [{ action: "together", title: "Let's do it together" }, { action: "done", title: "I've done it \u2713" }];
 export function reminderWords(id, first = "") {
   const s = SESSIONS[id];
   if (!s) return null;
-  const item = s.items[0];
-  const clip = (t, n) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(" ", n) > 40 ? t.lastIndexOf(" ", n) : n)} …`);
-  const times = item.n > 1 ? ` (×${NUM(item.n)})` : "";
+  const w = WHY[id] || WHY.morning;
   return {
-    // v1.25 the heading in English (the Arabic of the first dhikr follows in the body).
-    title: `🤲 ${s.name}${first ? ` · ${first}` : ""}`,
-    body: `${clip(item.ar, 170)}${times}\n${first ? `${first}, tap` : "Tap"} to recite all ${s.items.length}, one at a time 🤲`,
+    title: `\ud83e\udd32 ${s.name}${first ? ` \u00b7 ${first}` : ""}`,
+    body: `${w.why}\n${w.sig}\nReward: ${w.reward}`,
     url: `/deen/azkar/${id}`,
+    actions: REMINDER_ACTIONS,
+    requireInteraction: false,
+    done: `/api/deen/azkar/${id}/done`,
+    doneMsg: { title: "Alhamdulillah \ud83e\udd0d", body: w.dua },
   };
 }

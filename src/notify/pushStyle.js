@@ -17,7 +17,8 @@ export const PUSH_KINDS = {
   quran: { label: "Qur'an", color: "#b98b1f" },
   azkar: { label: "Azkar", color: "#0e7c86" },
   deen: { label: "My Deen", color: "#0b6b4f" },
-  chat: { label: "Simrah", color: "#7c3aed" },
+  chat: { label: "Messages", color: "#7c3aed" },
+  call: { label: "Calls", color: "#16a34a" }, // v2.90 Simchat calls (2.89): keep Answer / Decline, no extra buttons
   business: { label: "Business", color: "#147d72" },
   money: { label: "Payments", color: "#b45309" },
   news: { label: "Simrah", color: "#0f172a" },
@@ -27,14 +28,15 @@ export const PUSH_KINDS = {
 export function pushKind(d = {}) {
   const tag = String(d.tag || "").toLowerCase(), url = String(d.url || "").toLowerCase(), text = `${d.title || ""} ${d.body || ""}`.toLowerCase();
   if (d.kind && PUSH_KINDS[d.kind]) return d.kind;
+  if (tag.startsWith("call-") || /[?&]call=/.test(url)) return "call";
   if (/prayer|adhan|deen-p-|salah|iqamah/.test(tag) || /\b(fajr|dhuhr|zuhr|asr|maghrib|isha)\b/.test(text)) return "prayer";
   if (/kahf|quran|verse/.test(tag) || url.startsWith("/deen/quran")) return "quran";
   if (/azkar|adhkar|dhikr/.test(tag) || url.startsWith("/deen/azkar")) return "azkar";
-  if (tag.startsWith("deen") || url.startsWith("/deen")) return "deen";
-  if (/pay|wallet|invoice|billing|plan/.test(tag) || /^\/(plans|wallet|billing)/.test(url)) return "money";
+  if (tag.startsWith("deen") || tag.startsWith("usrah") || url.startsWith("/deen")) return "deen";
+  if (/pay|wallet|invoice|billing|plan|referral|topup|refund/.test(tag) || /^\/(plans|wallet|billing)/.test(url)) return "money";
   if (tag.startsWith("biz") || url.startsWith("/business")) return "business";
-  if (/chat|inbox|message/.test(tag) || /^\/(chat|inbox)/.test(url)) return "chat";
-  if (/slot|study|nudge|streak|review|lesson|exam/.test(tag) || /^\/(today|study|topic|review|quiz|module)/.test(url)) return "study";
+  if (/chat|inbox|message|circle|support|sticker/.test(tag) || /^\/(chat|inbox|messages)/.test(url)) return "chat";
+  if (/slot|study|nudge|streak|review|lesson|exam|reminder|challenge|games/.test(tag) || /^\/(today|study|topic|review|quiz|module)/.test(url)) return "study";
   return "news";
 }
 

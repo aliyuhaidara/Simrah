@@ -8,6 +8,10 @@ import { mdToHtml, htmlToMd } from "../research/editor.js";
 import { summarise } from "../research/stats.js";
 import { exportBar, mailFile, makeFile } from "../research/exportBar.js";
 import { cleanPaper, cleanBody, describeReport } from "../research/cleanPaper.js";
+import { layoutSheet, bars } from "../research/layout.js";
+import { isPlain, hasCover } from "../research/layoutModel.js";
+import { writerPage, writerPromo } from "../research/writerPage.js";
+import { anchorCard, anchorItems } from "../research/anchors.js";
 
 const clip = (s, n) => (String(s || "").length > n ? String(s || "").slice(0, n - 1) + "…" : String(s || ""));
 const words = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
@@ -16,9 +20,29 @@ const plainPreview = (md) => String(md || "").split("\n").map((l) => l.trim()).f
   .map((l) => (/^\|.*\|$/.test(l) ? l.replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(" · ") : l))
   .join(" ").replace(/^#{1,6}\s+|(\s)#{1,6}\s+/g, "$1").replace(/(\*\*|__|\*|_|`)(.+?)\1/g, "$2").replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/\[(S?\d+)\]/g, "[$1]").replace(/\s+/g, " ").trim();
 const ago = (at) => { const m = Math.round((Date.now() - new Date(at)) / 60000); return isNaN(m) ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-NG", { day: "numeric", month: "short" }); };
-const STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
+let STAGES = [["idea", "Idea"], ["proposal", "Proposal"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Writing"], ["revision", "Revision"], ["done", "Done"]];
+const BASE_STAGES = STAGES;
+// v2.77 a journal article or other publication has its own stages, sections and tools
+const ARTICLE_STAGES = [["idea", "Idea"], ["proposal", "Study design"], ["literature", "Literature"], ["data", "Data"], ["analysis", "Analysis"], ["writing", "Drafting"], ["revision", "Check and revise"], ["done", "Submit and review"]];
+const ARTICLE_TEMPLATES = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "Declarations"];
+const ARTICLE_SKELETON = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "Declarations"];
+// v2.78.6 the rest of a real thesis or article, one tap from "Other".
+const THESIS_MORE = ["Title page and front pages", "Theoretical framework", "Recommendations", "Limitations", "Declarations", "References", "Appendices"];
+const ARTICLE_MORE = ["Keywords", "Highlights", "Limitations", "Acknowledgements", "References", "Appendices"];
 const TEMPLATES = ["Introduction", "Literature review", "Methodology", "Results", "Discussion", "Conclusion", "Abstract"];
-const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["analyse", "Analyse", "chart"], ["simrah", "Simrah", "sparkle"]];
+const TABS = [["plan", "Plan", "target"], ["library", "Library", "book"], ["write", "Write", "pen"], ["writer", "Whole paper", "bolt"], ["analyse", "Analyse", "chart"], ["simrah", "Tools", "sparkle"]];
+const WRITER_LINK = { link: ["Write my whole paper", "bolt", "@writer", "Plans the study, finds real papers, writes every section with citations and checks them. Set up its engine on its own page."] };
+const ARTICLE_STAGE_TOOLS = {
+  idea: ["topics", "question", "objectives", "plan", "journal", "vet"],
+  proposal: ["framework", "strategy", "sampling", "ethics", "guideline", "dmp"],
+  literature: ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "review", { link: ["Gap Finder", "target", "/research/gaps", "Review papers and find the gap your study fills."] }],
+  data: ["instrument", "sampling", "ethics", "dmp", "method"],
+  analysis: ["analysis", "results", "discussion", { link: ["Research lab", "flask", "/research/lab", "Statistics, sample size and citation tools."] }],
+  writing: ["draft", "abstract", "conclusion", "limitations", "fromthesis", "keywords", WRITER_LINK, { link: ["Critique", "eye", "/research/critique", "Examiner-style scores and what to fix first."] }],
+  revision: ["guideline", "submitcheck", "proofread", "rewrite", "refcheck", "declaration", { link: ["Plagiarism check", "shield", "/research/plagiarism", "Check your text against papers and your library."] }],
+  done: ["vet", "journal", "cover", "response", "keywords", "submitcheck", "slides", "poster"],
+};
+const ARTICLE_BLURB = { idea: "A publishable question, and the right journal to aim at.", proposal: "Design the study and pick the reporting guideline it must follow.", literature: "Read, compare and find the gap the article fills.", data: "Collect and manage data properly.", analysis: "Analyse and report it.", writing: "Draft the article, section by section, or turn a thesis into articles.", revision: "Check it against the guideline and the journal's rules, then polish.", done: "Check the journal is genuine, submit, and reply to reviewers." };
 const WHO = { learner: "You", simrah: "Simrah", both: "Together" };
 // Where each Simrah tool files its answer in Write (v2.33).
 const SLOT_BY_TASK = { review: "literature", method: "methodology", abstract: "abstract", framework: "framework", results: "results", discussion: "discussion", conclusion: "conclusion", limitations: "limitations", autopilot: "whole", proposal: "plan" };
@@ -48,6 +72,10 @@ const TOOLS = {
   cover: { label: "Cover letter to the editor", ic: "send", desc: "A short, confident submission letter for your target journal.", fields: [["venue", "Journal or outlet", "text"], ["text", "Paste your abstract", "textarea"]], save: "note" },
   response: { label: "Reply to reviewers", ic: "quote", desc: "Point-by-point response to reviewer comments, with what changed and where.", fields: [["text", "Paste the reviewers' comments", "textarea"]], save: "note" },
   proofread: { label: "Proofread", ic: "check", desc: "Fixes grammar, spelling and punctuation without changing your style.", fields: [["text", "Paste your text", "textarea"]] },
+  fromthesis: { label: "Turn my thesis into articles", ic: "file", desc: "Shows how many articles your thesis can yield, then writes the main one in IMRaD form, condensed, not copied.", fields: [["venue", "Target journal (optional)", "text"], ["limit", "Word limit (optional)", "text"], ["text", "Paste the thesis text (leave empty to use this project's sections)", "textarea"]], save: "note" },
+  guideline: { label: "Reporting-guideline checklist", ic: "check", desc: "Picks CONSORT, STROBE, PRISMA, COREQ or the one that fits, then checks your text item by item.", fields: [["design", "Study design (optional)", "text"], ["text", "Paste the text (leave empty to use this project's sections)", "textarea"]], save: "note" },
+  vet: { label: "Check a journal is genuine", ic: "shield", desc: "Indexing, publisher, fees and waivers, predatory-journal warning signs, and whether it is likely to count at your university.", fields: [["venue", "Journal name or website", "text"]], save: "note" },
+  submitcheck: { label: "Submission readiness check", ic: "check", desc: "Structure, length, references, ethics, funding, data availability, CRediT, AI disclosure and cover letter, with a readiness score.", fields: [["venue", "Target journal (optional)", "text"], ["limit", "Word limit (optional)", "text"], ["text", "Paste the manuscript (leave empty to use this project's sections)", "textarea"]], save: "note" },
   autopilot: { label: "Run the whole pipeline", ic: "bolt", desc: "Question, plan, strategy, literature, method and Chapters 1 to 3 in one run.", save: "section", title: "Autopilot draft" },
   // v2.30 the rest of the journey, start to finish.
   topics: { label: "Find a research topic", ic: "bulb", desc: "Eight original, researchable topics in your field, each with its gap and method.", fields: [["context", "Your interests or a rough idea (optional)", "textarea"]], save: "note" },
@@ -70,19 +98,19 @@ const TOOLS = {
   paraphrase: { label: "Paraphrase with citation", ic: "edit", desc: "Fresh academic wording of a passage, with the in-text citation.", fields: [["text", "The passage", "textarea"], ["source", "Its source (optional)", "text", "e.g. Okafor (2021), p. 14"]] },
   grant: { label: "Grant or funding proposal", ic: "coins", desc: "A funder-ready proposal, and funders that support this kind of work.", fields: [["funder", "Funder or call (optional)", "text", "e.g. TETFund IBR, Wellcome, Gates"]], save: "note" },
 };
-const GROUPS = [["Start", ["topics", "question", "objectives", "plan", "proposal", "timeline", "budget"]], ["Read", ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "framework"]], ["Method", ["strategy", "method", "sampling", "instrument", "ethics", "dmp"]], ["Analyse", ["analysis", "results", "discussion"]], ["Write", ["draft", "review", "abstract", "conclusion", "limitations", "rewrite", "humanize", "paraphrase", "critique", "proofread", "refcheck"]], ["Publish and present", ["outline", "keywords", "journal", "cover", "response", "slides", "poster", "grant"]], ["Do it with me", ["defence", "autopilot"]]];
+const GROUPS = [["Start", ["topics", "question", "objectives", "plan", "proposal", "timeline", "budget"]], ["Read", ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "framework"]], ["Method", ["strategy", "method", "sampling", "instrument", "ethics", "dmp"]], ["Analyse", ["analysis", "results", "discussion"]], ["Write", ["draft", "review", "abstract", "conclusion", "limitations", "rewrite", "humanize", "paraphrase", "critique", "proofread", "refcheck"]], ["Publish and present", ["outline", "fromthesis", "keywords", "journal", "vet", "guideline", "submitcheck", "cover", "response", "slides", "poster", "grant"]], ["Do it with me", ["defence", WRITER_LINK]]];
 
 /* v2.64 each tool also sits at the stage of the research where it is needed (Simrah → Tools still lists them all).
    A link is a page of its own: [label, icon, path, description]. */
 const STAGE_TOOLS = {
-  idea: ["topics", "question", "objectives", "plan", "autopilot"],
+  idea: ["topics", "question", "objectives", "plan", WRITER_LINK],
   proposal: ["proposal", "framework", "strategy", "sampling", "ethics", "timeline", "budget"],
   literature: ["deepsearch", "summarise", "matrix", "evidence", "claimcheck", "review", { link: ["Gap Finder", "target", "/research/gaps", "Review papers and find the gap your study fills."] }],
   data: ["instrument", "sampling", "ethics", "dmp", "method"],
   analysis: ["analysis", "results", "discussion", { link: ["Research lab", "flask", "/research/lab", "Statistics, sample size and citation tools."] }],
   writing: ["draft", "abstract", "conclusion", "limitations", "humanize", { link: ["Critique", "eye", "/research/critique", "Examiner-style scores and what to fix first."] }],
   revision: ["proofread", "rewrite", "paraphrase", "refcheck", "response", { link: ["Plagiarism check", "shield", "/research/plagiarism", "Check your text against papers and your library."] }],
-  done: ["journal", "keywords", "cover", "slides", "poster", "defence", "grant"],
+  done: ["journal", "vet", "fromthesis", "keywords", "cover", "slides", "poster", "defence", "grant"],
 };
 const STAGE_BLURB = { idea: "Find and sharpen your question.", proposal: "Turn the idea into a plan your supervisor can approve.", literature: "Read, compare and find the gap.", data: "Design your instrument and collect data properly.", analysis: "Analyse your data and report it.", writing: "Write the chapters with Simrah.", revision: "Polish, check and answer feedback.", done: "Publish, present and defend." };
 
@@ -95,6 +123,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   onCleanup?.(() => { leaveEditor?.({ save: true }); });
   const load = async () => { const d = await api.get(`/api/research/projects/${params.id}`); items = d.items || []; log = d.log || []; delete d.items; delete d.log; proj = d; };
   try { await load(); } catch (e) { main.replaceChildren(h("div", { class: "rs-empty" }, icon("book"), h("b", null, "Project not found"), h("span", null, e.message))); return; }
+  // v2.69 tools the administrator switched off are not shown (administrators see every tool)
+  let off = new Set(); if (state.user?.role !== "admin") { try { off = new Set((await api.get("/api/research/off")).off || []); } catch { /* show all */ } }
   setTitle(clip(proj.title, 30), "/research/projects");
   const profile = () => state.user?.profile || {};
   const style = () => proj.meta?.citeStyle || profile().researchStyle || "APA7";
@@ -104,7 +134,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const docs = () => allDocs().filter(inPaper);
   const resources = () => allDocs().filter((i) => !inPaper(i));
   const paperItems = () => items.filter((i) => !(i.kind === "section" || i.kind === "draft") || inPaper(i));
-  let tab = ["plan", "library", "write", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = new URLSearchParams(location.search).get("tools") ? "tools" : "chat", chat = []; carry = null;
+  let tab = ["plan", "library", "write", "writer", "analyse", "simrah"].includes(params.tab) ? params.tab : "plan", editing = carry,  simrahMode = new URLSearchParams(location.search).get("tools") ? "tools" : "chat", chat = []; carry = null;
   const toTab = (t, ed = null) => { carry = ed; go(t === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${t}`); };
   try { chat = JSON.parse(localStorage.getItem(`rs-chat-${proj.id}`) || "[]"); } catch { chat = []; }
   const saveChat = () => { try { localStorage.setItem(`rs-chat-${proj.id}`, JSON.stringify(chat.filter((m) => !m.err).slice(-40))); } catch { /* private mode */ } };
@@ -144,7 +174,12 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       h("a", { href: id === "plan" ? `/research/p/${proj.id}` : `/research/p/${proj.id}/${id}`, "data-link": "", class: "rs-seg-b" + (tab === id ? " on" : ""), "aria-current": tab === id ? "page" : null },
         icon(ic), h("span", null, label), id === "library" && sources().length ? h("i", { class: "rs-seg-n" }, String(sources().length)) : null)));
   }
-  function draw() { root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
+  const isArticle = () => ["journal", "publication"].includes(proj.meta?.kind);
+  function draw() { STAGES = isArticle() ? ARTICLE_STAGES : BASE_STAGES; root.replaceChildren(header(), tabs(), content); ({ plan: drawPlan, library: drawLibrary, write: drawWrite, writer: drawWriter, analyse: drawAnalyse, simrah: drawSimrah })[tab](); }
+
+  // v2.85 the anchor papers (Master's and PhD): the same card on the Plan page, the Library and the Whole paper tab
+  const anchors = (opts) => anchorCard({ proj, items: () => items, reload, redraw: () => draw() }, opts);
+  function drawWriter() { content.replaceChildren(...[anchors({ compact: true }), writerPage(proj, { reload })].filter(Boolean)); }
 
   /* ---------- sheets: stage, settings, export ---------- */
   function stageSheet() {
@@ -178,20 +213,21 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     sheet("Export your research", (close) => {
       const st = h("select", { class: "input" }, ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"].map((s) => h("option", { value: s, selected: style() === s }, s)));
       const decl = h("input", { type: "checkbox", checked: true, id: "rs-decl" });
-      const info = () => buildExport({ project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" });
+      const info = () => buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "", layout });
       const c = info().counts, base = fileSafe(proj.title);
       const opt = (ic, title, sub, fn) => h("button", { type: "button", class: "rs-exp", onclick: async () => { try { await fn(info()); } catch (e) { toast(e.message); } } }, h("span", { class: "rs-act-ic" }, icon(ic)), h("span", { class: "rs-act-t" }, h("b", null, title), h("small", null, sub)));
       return h("div", { class: "stack" },
         h("p", { class: "small muted" }, `${c.sections} section${c.sections === 1 ? "" : "s"} · ${c.words.toLocaleString("en-NG")} words · ${c.sources} reference${c.sources === 1 ? "" : "s"}. [S1]-style citations become real in-text citations and a reference list.`),
         h("label", { class: "field" }, h("span", null, "Citation style"), st),
         h("label", { class: "rs-check" }, decl, h("span", null, "Include a declaration of AI use")),
+        h("button", { type: "button", class: "rs-exp", onclick: () => { close(); editLayout(exportSheet); } }, h("span", { class: "rs-act-ic" }, icon("sliders")), h("span", { class: "rs-act-t" }, h("b", null, isPlain(layout) ? "Logo, header, footer, watermark" : "Paper layout: on"), h("small", null, isPlain(layout) ? "Add your institution's logo, headers, footers and a watermark" : [layout.logo ? "Logo" : "", layout.headerText ? "Header" : "", layout.footerText ? "Footer" : "", layout.watermark !== "none" ? "Watermark" : ""].filter(Boolean).join(" · ") || "Tap to change"))),
         opt("file", "Word document (.docx)", "A real Word file: opens in Word, Google Docs and phones", (e) => { download(`${base}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", e.docx()); toast("Word file saved."); }),
-        opt("download", "PDF", "Opens the print dialog; choose Save as PDF", (e) => printHtml(e.html)),
+        opt("download", "PDF", isPlain(layout) ? "Opens the print dialog; choose Save as PDF" : "Opens the print dialog; choose Save as PDF and turn on Background graphics so the header logo prints", (e) => printHtml(e.html)),
         opt("edit", "Markdown (.md)", "Plain text for notes, GitHub or Obsidian", (e) => { download(`${base}.md`, "text/markdown", e.md); toast("Markdown saved."); }),
         opt("quote", "References for Zotero or EndNote", "BibTeX (.bib) for LaTeX and Zotero", (e) => { if (!e.bib) return toast("Add sources to your library first."); download(`${base}.bib`, "application/x-bibtex", e.bib); }),
+        opt("list", "References as RIS (.ris)", "For EndNote, Mendeley and RefWorks", (e) => { if (!e.ris) return toast("Add sources to your library first."); download(`${base}.ris`, "application/x-research-info-systems", e.ris); }),
         h("div", { class: "rs-mailrow" }, (() => { const f = h("select", { class: "input", "aria-label": "Format to email" }, [["docx", "Word (.docx)"], ["md", "Markdown (.md)"], ["txt", "Text (.txt)"], ["bib", "BibTeX (.bib)"], ["ris", "RIS (.ris)"]].map(([v, l]) => h("option", { value: v }, l)));
-          return h("div", { class: "lv-row wrap" }, h("b", null, "Send to mail"), f, h("button", { type: "button", class: "btn small", onclick: async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await mailFile(await makeFile(f.value, { title: proj.title, project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" }), proj.title); } catch (er) { toast(er.message); } finally { b.disabled = false; } } }, icon("mail"), "Send")); })()),
-        opt("list", "References as RIS (.ris)", "For EndNote, Mendeley and RefWorks", (e) => { if (!e.ris) return toast("Add sources to your library first."); download(`${base}.ris`, "application/x-research-info-systems", e.ris); }));
+          return h("div", { class: "lv-row wrap" }, h("b", null, "Send to mail"), f, h("button", { type: "button", class: "btn small", onclick: async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await mailFile(await makeFile(f.value, { title: proj.title, project: proj, items: paperItems(), style: st.value, user: state.user?.name || "", declaration: decl.checked ? declaration() : "" }), proj.title); } catch (er) { toast(er.message); } finally { b.disabled = false; } } }, icon("mail"), "Send")); })()));
     });
   }
 
@@ -236,18 +272,18 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
   const HUE = { humanize: 3, proofread: 3, outline: 1, keywords: 4, cover: 4, response: 4, question: 1, plan: 1, strategy: 1, evidence: 1, deepsearch: 2, matrix: 2, claimcheck: 2, draft: 3, review: 3, method: 3, abstract: 3, rewrite: 3, critique: 3, instrument: 4, analysis: 4, journal: 4, defence: 4, autopilot: 4,
     topics: 1, objectives: 1, proposal: 1, timeline: 1, budget: 1, summarise: 2, framework: 2, sampling: 3, ethics: 3, dmp: 3, results: 4, discussion: 4, conclusion: 3, limitations: 3, paraphrase: 3, refcheck: 3, slides: 4, poster: 4, grant: 4 };
   const toolTile = (task, preset) => { const t = TOOLS[task]; return h("button", { type: "button", class: `rx-tile hue${HUE[task] || 1}`, onclick: () => compose(task, preset) }, h("span", { class: "rx-tile-ic" }, icon(t.ic)), h("b", null, t.label), h("small", null, t.desc)); };
-  const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
-  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
+  const linkTile = ([label, ic, path, desc]) => h("a", { class: "rx-tile hue2 rx-tile-link", href: path === "@writer" ? `/research/p/${proj.id}/writer` : `${path}${path.includes("?") ? "&" : "?"}p=${proj.id}`, "data-link": "" }, h("span", { class: "rx-tile-ic" }, icon(ic)), h("b", null, label), h("small", null, desc));
+  const toolGrid = (keys) => h("div", { class: "rx-tiles" }, keys.filter((k) => typeof k === "object" || !off.has(k)).map((k) => (typeof k === "object" ? linkTile(k.link) : toolTile(k))));
   /** v2.64 the tools for one stage, with the other stages one tap away (the project's stage is not changed). */
   function stageTools() {
-    let at = STAGE_TOOLS[proj.stage] ? proj.stage : "idea";
+    const ST = isArticle() ? ARTICLE_STAGE_TOOLS : STAGE_TOOLS; let at = ST[proj.stage] ? proj.stage : "idea";
     const box = h("section", { class: "rs-stagetools" });
     const paint = () => {
       const label = STAGES.find(([k]) => k === at)?.[1] || at;
       box.replaceChildren(
-        h("div", { class: "rs-st-head" }, h("h4", null, at === proj.stage ? `Tools for your ${label.toLowerCase()} stage` : `Tools for the ${label.toLowerCase()} stage`), h("small", null, STAGE_BLURB[at] || "")),
+        h("div", { class: "rs-st-head" }, h("h4", null, at === proj.stage ? `Tools for your ${label.toLowerCase()} stage` : `Tools for the ${label.toLowerCase()} stage`), h("small", null, (isArticle() ? ARTICLE_BLURB : STAGE_BLURB)[at] || "")),
         h("div", { class: "rs-st-chips", role: "tablist", "aria-label": "Stages" }, ...STAGES.map(([k, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === at), class: (k === at ? "on" : "") + (k === proj.stage ? " cur" : ""), onclick: () => { at = k; paint(); } }, l))),
-        toolGrid(STAGE_TOOLS[at] || []),
+        toolGrid(ST[at] || []),
         h("a", { class: "rs-st-all", href: `/research/p/${proj.id}/simrah?tools=1`, "data-link": "" }, icon("grid"), "All research tools"));
     };
     paint();
@@ -278,6 +314,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rs-plan-grid" },
       h("div", { class: "rs-stack rs-plan-main" }, q,
         h("button", { type: "button", class: "rs-next", onclick: next[2] }, h("span", { class: "rs-act-ic on" }, icon(next[3])), h("span", { class: "rs-act-t" }, h("small", null, "Next step"), h("b", null, next[0]), h("small", null, next[1])), h("span", { class: "rs-go" }, icon("next"))),
+        anchors(),
+        writerPromo(proj, {}),
         stageTools()),
       h("aside", { class: "rs-stack rs-plan-side" },
         h("div", { class: "rs-stats" }, [["Sources", sources().length, "library"], ["Sections", docs().length, "write"], ["Words", words(docs().map((d) => d.body).join(" ")), "write"]].map(([l, v, t]) => h("button", { type: "button", class: "rs-stat", onclick: () => toTab(t) }, h("b", null, v.toLocaleString("en-NG")), h("span", null, l)))),
@@ -402,8 +440,8 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       catch (er) { box.replaceChildren(h("p", { class: "rs-ai-err" }, er.message)); } finally { b.disabled = false; } };
     const saved = h("div", { class: "rs-saved" });
     function drawSaved() { const s = sources();
-      saved.replaceChildren(h("h4", null, `Your library · ${s.length}`), ...(s.length ? s.map((it, i) => h("article", { class: "rs-src-card" }, h("span", { class: "rs-sn" }, `S${i + 1}`),
-        h("div", { class: "grow" }, h("b", null, it.title), h("small", null, [it.data?.authors?.slice(0, 2).join(", "), it.data?.year, it.data?.venue].filter(Boolean).join(" · ") || "Added by you")),
+      saved.replaceChildren(h("h4", null, `Your library · ${s.length}`), ...(s.length ? s.map((it, i) => h("article", { class: `rs-src-card${it.data?.anchor ? " is-anchor" : ""}` }, h("span", { class: "rs-sn" }, `S${i + 1}`),
+        h("div", { class: "grow" }, h("b", null, it.title), it.data?.anchor ? h("span", { class: "rs-anchor-tag" }, icon("award"), `Anchor ${it.data.anchor.rank}`) : null, h("small", null, [it.data?.authors?.slice(0, 2).join(", "), it.data?.year, it.data?.venue].filter(Boolean).join(" · ") || "Added by you")),
         h("button", { class: "rs-icon-btn sm", type: "button", "aria-label": `Open source S${i + 1}`, onclick: () => sheet(`S${i + 1} · ${clip(it.title, 40)}`, (close) => { const rel = h("div", { class: "rs-related" });
           return h("div", { class: "stack" }, h("p", { class: "small muted" }, [it.data?.authors?.join(", "), it.data?.year, it.data?.venue, it.data?.doi ? `doi:${it.data.doi}` : ""].filter(Boolean).join(" · ")), mdEl(it.body || "No abstract saved."),
             h("div", { class: "rs-acts-row" }, it.data?.doi ? h("a", { class: "btn soft small", href: `https://doi.org/${it.data.doi}`, target: "_blank", rel: "noopener" }, icon("eye"), "Open paper") : null,
@@ -424,7 +462,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const power = h("div", { class: "rs-lib-power" },
       h("button", { type: "button", class: "rs-power ask", onclick: () => askSheet() }, h("span", { class: "rs-power-ic" }, icon("sparkle")), h("span", null, h("b", null, "Ask your library"), h("small", null, "Questions answered from your papers, with [S#] citations"))),
       h("a", { class: "rs-power gap", href: `/research/gaps?p=${proj.id}`, "data-link": "" }, h("span", { class: "rs-power-ic" }, icon("target")), h("span", null, h("b", null, "Find the gaps"), h("small", null, "Review papers, compare with published work, build your study"))));
-    content.replaceChildren(h("div", { class: "rs-stack" }, power, h("div", { class: "rs-searchbar" }, q, go2),
+    content.replaceChildren(h("div", { class: "rs-stack" }, anchors(), power, h("div", { class: "rs-searchbar" }, q, go2),
       h("div", { class: "rs-filters" }, sortSel, h("label", { class: "rs-check" }, oaBox, h("span", null, "Open access only"))),
       h("p", { class: "small muted" }, "Search by topic, or paste a DOI. Results come from OpenAlex, with millions of papers. Or upload papers you already have."), found, saved, h("div", { class: "rs-acts-row" }, uploadBtn, manual),
       h("h4", null, "Work with your library"), toolGrid(["summarise", "matrix", "evidence", "deepsearch", "claimcheck", "refcheck", "paraphrase"])));
@@ -450,7 +488,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     const list = docs();
     const mk = async (title) => { try { const it = await addItem("section", title, "", "learner"); editing = it.id; draw(); } catch (e) { toast(e.message); } };
     content.replaceChildren(h("div", { class: "rs-stack" },
-      h("div", { class: "rs-chips" }, TEMPLATES.map((t) => h("button", { type: "button", class: "rs-chip", onclick: () => mk(t) }, icon("plus"), t)), h("button", { type: "button", class: "rs-chip", onclick: () => sheet("New section", (close) => { const t = h("input", { class: "input", maxlength: 200, placeholder: "Section title" }); const ok = h("button", { class: "btn big", type: "button" }, "Create"); ok.addEventListener("click", () => { close(); mk(t.value.trim() || "Untitled"); }); return h("div", { class: "stack" }, t, ok); }) }, icon("plus"), "Other"),
+      h("div", { class: "rs-chips" }, (isArticle() ? ARTICLE_TEMPLATES : TEMPLATES).map((t) => h("button", { type: "button", class: "rs-chip", onclick: () => mk(t) }, icon("plus"), t)), isArticle() ? h("button", { type: "button", class: "rs-chip", onclick: async () => { const have = new Set(docs().map((d) => d.title.toLowerCase())); for (const t of ARTICLE_SKELETON) if (!have.has(t.toLowerCase())) await addItem("section", t, "", "learner"); draw(); toast("The article layout is ready."); } }, icon("list"), "Add all article sections") : null, h("button", { type: "button", class: "rs-chip", onclick: () => sheet("New section", (close) => { const have = new Set(docs().map((d) => d.title.toLowerCase())); const t = h("input", { class: "input", maxlength: 200, placeholder: "Or type your own title" }); const ok = h("button", { class: "btn big", type: "button" }, "Create"); ok.addEventListener("click", () => { close(); mk(t.value.trim() || "Untitled"); }); const more = (isArticle() ? ARTICLE_MORE : THESIS_MORE).filter((x) => !have.has(x.toLowerCase())); return h("div", { class: "stack" }, more.length ? h("div", { class: "rs-chips" }, more.map((x) => h("button", { type: "button", class: "rs-chip", onclick: () => { close(); mk(x); } }, icon("plus"), x))) : null, t, ok); }) }, icon("plus"), "Other"),
         // v2.25 a draft already written elsewhere: its sections land here, in order, and the work carries on.
         h("button", { type: "button", class: "rs-chip rs-chip-import", onclick: async () => { const { importDraftSheet } = await import("../research/importDraft.js"); importDraftSheet({ projectId: proj.id, kind: proj.meta?.kind || "research", onDone: async () => { await reload(); writeView = "sections"; draw(); } }); } }, icon("upload"), "Import my draft (Word or PDF)")),
       // v2.22 sections can be put in order (it is the order of the paper and of every export).
@@ -526,7 +564,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     leaveEditor?.({ save: true });
     if (!it) { editing = null; return drawDocs(); }
     const title = h("input", { class: "rx-ed-title", value: it.title || "", maxlength: 300, placeholder: "Section title", "aria-label": "Section title" });
-    const doc = h("div", { class: "rx-doc", contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
+    const doc = h("div", { class: "rx-doc", dir: /^(Arabic|Urdu)$/.test(profile().researchLanguage || "") ? "rtl" : "auto", lang: { Arabic: "ar", Urdu: "ur", French: "fr", Hausa: "ha", Yoruba: "yo", Igbo: "ig" }[profile().researchLanguage] || null, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
     doc.innerHTML = mdToHtml(it.body || "");
     const status = h("button", { class: "rx-ed-status", type: "button", title: "Save now (Ctrl+S)" }, "Saved"), count = h("span", null);
     const result = h("div", { class: "rx-ed-result hidden" });
@@ -666,6 +704,10 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     content.replaceChildren(h("div", { class: "rx-editor" }, h("div", { class: "rs-ed-top" }, back, h("span", { class: "rs-who " + it.author }, WHO[it.author] || "You"), h("span", { class: "grow" }), count, status, del), notice, h("div", { class: "rx-tools" }, fmtBar, bar), result, h("div", { class: "rx-paperwrap" }, title, doc)));
     upd();
   }
+  /* v2.79 the paper's logo, header, footer and watermark: loaded once, used by the preview and every export */
+  let layout = null, layoutInherited = false;
+  const loadLayout = async () => { try { const r = await api.get(`/api/research/projects/${proj.id}/layout`); layout = r.layout; layoutInherited = !!r.inherited; } catch { layout = null; } };
+  const editLayout = (after) => layoutSheet({ projectId: proj.id, layout: layout || undefined, inherited: layoutInherited, title: proj.title, author: state.user?.name || "", onSave: (l) => { layout = l; layoutInherited = false; if (after) after(); else if (tab === "write") draw(); } });
   function drawPaper() {
     const raw = docs(), src = sources(), st = style();
     // v2.50 Paper preview shows the paper as it will be exported: clean, without repeats, in order.
@@ -679,14 +721,21 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       h("div", { class: "rs-check-row" }, h("button", { type: "button", class: "btn small", onclick: () => tidyNow(tidy, raw) }, icon("check"), "Apply to my sections"))))
       : (raw.length ? h("div", { class: "rx-tidy ok" }, h("span", null, icon("check")), h("div", null, h("b", null, "Paper cleaner"), h("small", null, "Clean: nothing to remove, sections in order."))) : null);
     const first = list[0] && (list[0].ids?.[0] || list[0].id);
+    const lay = isPlain(layout) ? null : layout;
+    const layoutBar = h("div", { class: "rx-layoutbar" }, h("span", { class: "t" }, h("b", null, lay ? "Logo, header, footer and watermark" : "Add your institution's logo"), lay ? "Shown below and in every Word and PDF export." : "Upload it once. Simrah places and aligns it on the title page, and adds headers, footers, page numbers and a watermark."), h("button", { type: "button", class: "btn small soft", onclick: () => editLayout() }, icon("sliders"), lay ? "Edit layout" : "Set up layout"));
     const checks = raw.length ? h("div", { class: "rs-check-row" }, [["critique", "Critique", "eye"], ["humanize", "Natural voice", "user"], ["plagiarism", "Plagiarism", "shield"]].map(([k, l, ic]) => h("a", { class: "btn soft small", href: `/research/${k}?p=${proj.id}${first ? `&item=${first}` : ""}`, "data-link": "" }, icon(ic), l))) : null;
     content.replaceChildren(h("div", { class: "rx-stack" }, tidyCard, checks,
       h("div", { class: "rx-paperhead" }, h("span", null, `${KIND}${proj.meta?.venue ? " · " + proj.meta.venue : ""}`), h("b", null, `${total.toLocaleString("en-NG")} words · ${list.length} section${list.length === 1 ? "" : "s"} · ${src.length} source${src.length === 1 ? "" : "s"}`)),
+      layoutBar,
       h("article", { class: "rx-sheet" },
+        ...(lay ? [lay.watermark === "text" ? h("div", { class: "pl-wm text " + lay.watermarkStrength }, lay.watermarkText || "DRAFT") : lay.watermark === "logo" && lay.logo ? h("img", { class: "pl-wm logo " + lay.watermarkStrength, src: lay.logo, alt: "" }) : null, ...(hasCover(lay) ? [] : bars(lay).filter((b) => b.className === "pl-hd"))] : []),
+        lay && hasCover(lay) ? h("div", { class: "rx-cover" }, lay.logo && lay.titleLogo !== "off" ? h("img", { class: `pl-logo ${lay.titleLogo} ${lay.titleLogoSize}`, src: lay.logo, alt: "Logo" }) : null, lay.institution ? h("div", { class: "pl-inst" }, lay.institution) : null, lay.department ? h("div", { class: "pl-dept" }, lay.department) : null) : null,
         h("h1", null, proj.title), proj.question ? h("p", { class: "rx-q2" }, proj.question) : null,
         h("p", { class: "rx-by" }, [state.user?.name, proj.field].filter(Boolean).join(" · ")),
+        ...(lay && hasCover(lay) ? bars(lay).filter((b) => b.className === "pl-hd") : []),
         ...(sec.length ? sec : [h("div", { class: "rs-empty tight" }, icon("pen"), h("b", null, "Your paper appears here"), h("span", null, "Write or draft a section and it shows up in the paper straight away, with citations and references in place."))]),
-        refs.length ? h("section", { class: "rx-psec refs" }, h("h2", null, "References"), h("ol", { html: refs.map((r) => `<li>${r}</li>`).join("") })) : null),
+        refs.length ? h("section", { class: "rx-psec refs" }, h("h2", null, "References"), h("ol", { html: refs.map((r) => `<li>${r}</li>`).join("") })) : null,
+        ...(lay ? bars(lay).filter((b) => b.className === "pl-ft") : [])),
       h("button", { type: "button", class: "btn big", onclick: exportSheet }, icon("download"), "Export (Word, PDF…)")));
   }
 
@@ -695,14 +744,15 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     if (!(await confirmDialog("Apply the clean-up to your sections?", "Simrah's notes, placeholders and repeated parts are removed from your sections, extra copies are deleted and the sections are put in paper order."))) return;
     try {
       const keepIds = [];
-      for (const s of tidy.sections) {
+      for (const s of tidy.all || tidy.sections) {
         const main = raw.find((d) => d.id === (s.ids || [s.id])[0]) || raw.find((d) => d.id === s.id);
         if (!main) continue;
         keepIds.push(main.id);
-        if (main.body !== s.body || main.title !== s.title) { const r = await api.patch(`/api/research/items/${main.id}`, { body: s.body, title: s.title }); Object.assign(main, { body: r.body, title: r.title ?? s.title, updated_at: r.updated_at }); }
+        // an empty section stays exactly as it is (the researcher may be about to write it)
+        if (!s.dropped && (main.body !== s.body || main.title !== s.title)) { const r = await api.patch(`/api/research/items/${main.id}`, { body: s.body, title: s.title }); Object.assign(main, { body: r.body, title: r.title ?? s.title, updated_at: r.updated_at }); }
         for (const id of (s.ids || []).slice(1)) if (id !== main.id) { try { await api.delete(`/api/research/items/${id}`); } catch {} }
       }
-      for (const d of raw) if (!keepIds.includes(d.id) && !tidy.sections.some((s) => (s.ids || []).includes(d.id))) { try { await api.delete(`/api/research/items/${d.id}`); } catch {} }
+      for (const d of raw) if (!keepIds.includes(d.id) && !(tidy.all || tidy.sections).some((s) => (s.ids || []).includes(d.id))) { try { await api.delete(`/api/research/items/${d.id}`); } catch {} }
       const rest = allDocs().filter((d) => !inPaper(d)).map((d) => d.id);
       await post(`/api/research/projects/${proj.id}/order`, { ids: [...keepIds, ...rest] });
       await reload(); draw(); toast("Paper cleaned.");
@@ -733,7 +783,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       const base = fileSafe(scope === "answer" ? clip(m?.q || "Simrah answer", 60) : proj.title);
       const e = scope === "answer"
         ? buildExport({ project: { ...proj, title: clip(m?.q || "Simrah", 120), question: "" }, items: [{ kind: "section", title: "Simrah", body: m.content, author: "simrah", data: {} }, ...sources()], style: style(), user: state.user?.name || "", declaration: "" })
-        : buildExport({ project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration() });
+        : buildExport({ rtl: /^(Arabic|Urdu)$/.test(profile().researchLanguage || ""), project: proj, items: paperItems(), style: style(), user: state.user?.name || "", declaration: declaration(), layout });
       if (fmt === "docx") download(`${base}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", e.docx());
       else if (fmt === "pdf") printHtml(e.html);
       else if (fmt === "md") download(`${base}.md`, "text/markdown", e.md);
@@ -746,40 +796,17 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
 
   /* ---------- Simrah: chat and tools ---------- */
   function drawSimrah() {
-    const nTools = GROUPS.reduce((n, g) => n + g[1].length, 0);
-    const seg = h("div", { class: "rx-switch big", role: "tablist" }, [["chat", "Chat", "send"], ["tools", `Tools · ${nTools}`, "layers"]].map(([k, l, ic]) => h("button", { type: "button", role: "tab", "aria-selected": String(simrahMode === k), class: (simrahMode === k ? "on " : "") + "sw-" + k, onclick: () => { simrahMode = k; drawSimrah(); } }, icon(ic), l)));
-    if (simrahMode === "tools") return content.replaceChildren(h("div", { class: "rs-stack" }, seg, ...GROUPS.flatMap(([g, ks]) => [h("h4", null, g), toolGrid(ks)])));
-    let web = false;
-    const thread = h("div", { class: "rs-thread", "aria-live": "polite" });
-    // v2.22 a failed answer is shown with Try again, and is never sent back to Simrah as if she had said it.
-    const bubble = (m) => m.err ? h("div", { class: "rs-msg assistant err" }, h("p", { class: "rs-ai-err" }, `I couldn't answer: ${m.content}`),
-      h("div", { class: "rs-msg-acts" }, h("button", { type: "button", onclick: () => { const i = chat.indexOf(m); if (i > 0 && chat[i - 1].role === "user") chat.splice(i - 1, 2); else chat.splice(i, 1); render(); ask(m.q); } }, icon("refresh"), "Try again")))
-      : h("div", { class: "rs-msg " + m.role }, m.role === "assistant" ? mdEl(m.content) : h("p", null, m.content),
-      // v2.31 what Simrah did in the app, and the buttons she offered
-      m.actions?.length ? h("ul", { class: "rs-did" }, ...m.actions.map((a) => h("li", null, icon("check"), a.summary))) : null,
-      m.links?.length || m.exports?.length ? h("div", { class: "rs-msg-offer" }, ...(m.links || []).map((l) => h("a", { class: "btn soft small", href: l.href, "data-link": "" }, icon("next"), l.label)),
-        ...(m.exports || []).map((x) => { const [scope, fmt] = x.split(":"); return h("button", { class: "btn small", type: "button", onclick: () => exportAs(scope, fmt, m) }, icon("download"), `${scope === "project" ? "Project" : "This answer"} · ${FMT[fmt] || fmt}`); })) : null,
-      m.role === "assistant" ? h("div", { class: "rs-msg-acts" }, h("button", { type: "button", onclick: async () => { try { const it = await addItem("note", "From chat: " + clip(m.q || "Simrah", 40), m.content, "simrah"); toast(it.how === "same" ? "Already in your notes." : `Saved in “${clip(it.title, 40)}”.`); } catch (e) { toast(e.message); } } }, icon("check"), "Save as note"),
-        h("button", { type: "button", onclick: () => sheet("Download this answer", (close) => h("div", { class: "stack" }, ...["docx", "pdf", "md", "txt"].map((fmt) => h("button", { class: "rs-exp", type: "button", onclick: () => { close(); exportAs("answer", fmt, m); } }, h("span", { class: "rs-act-ic" }, icon(fmt === "pdf" ? "download" : "file")), h("span", { class: "rs-act-t" }, h("b", null, FMT[fmt]), h("small", null, fmt === "docx" ? "Opens in Word and Google Docs" : fmt === "pdf" ? "Print dialog: choose Save as PDF" : fmt === "md" ? "Markdown" : "Plain text")))),
-          h("button", { class: "rs-exp", type: "button", onclick: async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await mailFile(await makeFile("docx", { title: clip(m?.q || "Simrah answer", 60), text: m.content, user: state.user?.name || "" }), clip(m?.q || "Simrah answer", 60)); close(); } catch (er) { toast(er.message); b.disabled = false; } } }, h("span", { class: "rs-act-ic" }, icon("mail")), h("span", { class: "rs-act-t" }, h("b", null, "Send to mail"), h("small", null, "Word file to your own email"))))) }, icon("download"), "Download"),
-        h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(m.content); toast("Copied."); } catch { toast("Select the text to copy it."); } } }, icon("copy"), "Copy")) : null);
-    const render = () => { thread.replaceChildren(...(chat.length ? chat.map(bubble) : [h("div", { class: "rs-chat-empty" }, h("span", { class: "rs-hero-ic sm" }, icon("sparkle")), h("b", null, "Ask Simrah anything, or ask her to do it"), h("small", null, "She can search the literature, add papers to your library, write and update sections, change your project or profile, run any tool and export your work."))])); thread.scrollTop = thread.scrollHeight; };
-    const input = h("textarea", { class: "rs-chat-in", rows: 1, maxlength: 3000, placeholder: "Ask Simrah anything…", "aria-label": "Message to Simrah", enterkeyhint: "send" });
-    const send = h("button", { class: "rs-send", type: "button", "aria-label": "Send" }, icon("send"));
-    const ask = async (text) => { text = (text || input.value).trim(); if (!text || send.disabled) return; input.value = ""; input.style.height = "auto";
-      const history = chat.filter((m) => !m.err).slice(-10).map((m) => ({ role: m.role, content: m.content })); chat.push({ role: "user", content: text }); render(); send.disabled = true;
-      const wait = h("div", { class: "rs-msg assistant" }, h("div", { class: "rs-working" }, h("span", { class: "rs-dots3" }, h("i"), h("i"), h("i")), web ? "Searching and thinking…" : "Thinking…")); thread.append(wait); thread.scrollTop = thread.scrollHeight;
-      try { const r = await post(`/api/research/projects/${proj.id}/ai`, { task: "converse", message: text, history, web }); chat.push({ role: "assistant", content: r.text, q: text, actions: r.actions || [], exports: r.exports || [], links: r.links || [] }); saveChat(); await reload(); if (r.actions?.some((a) => ["update_project", "update_profile"].includes(a.tool))) { root.replaceChildren(header(), tabs(), content); } }
-      catch (e) { chat.push({ role: "assistant", content: e.message, q: text, err: true }); } finally { send.disabled = false; render(); input.focus(); } };
-    send.addEventListener("click", () => ask()); input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(min-width: 700px)").matches) { e.preventDefault(); ask(); } });
-    const webBtn = h("button", { type: "button", class: "rs-chip", "aria-pressed": "false", onclick: () => { web = !web; webBtn.setAttribute("aria-pressed", String(web)); webBtn.classList.toggle("on", web); } }, icon("search"), "Search the web");
-    const chips = h("div", { class: "rs-chips" }, ["Find 5 recent papers for my question and add the best to my library", "What should I do next?", "Find gaps in my library", "Write my introduction in Write", "Critique my research question", "Export my project as Word"].map((c) => h("button", { type: "button", class: "rs-chip", onclick: () => ask(c) }, c)), webBtn);
-    const clear = chat.length ? h("button", { class: "btn ghost small", type: "button", onclick: () => { chat = []; saveChat(); render(); } }, icon("trash"), "Clear chat") : null;
-    content.replaceChildren(h("div", { class: "rs-chat" }, seg, chips, thread, clear, h("div", { class: "rs-composer" }, input, send))); render();
+    const nTools = GROUPS.reduce((n, g) => n + g[1].filter((k) => !off.has(k)).length, 0);
+    // v2.69 one place to chat: the Research chat (it works in this project). Projects keep the tools.
+    const toChat = h("button", { type: "button", class: "rs-next rs-tochat", onclick: () => { try { sessionStorage.setItem("simrah.research.chatProject", JSON.stringify({ id: proj.id, title: proj.title })); } catch { /* storage blocked */ } go("/research/chat"); } },
+      h("span", { class: "rs-act-ic on" }, icon("chat")), h("span", { class: "rs-act-t" }, h("small", null, "Talk it through"), h("b", null, "Chat with Simrah about this project"), h("small", null, "Opens the Research chat, working in this project: she can read and write its sections and library.")), h("span", { class: "rs-go" }, icon("next")));
+    const toAnalyse = h("a", { href: `/research/p/${proj.id}/analyse`, "data-link": "", class: "rs-next rs-tochat" },
+      h("span", { class: "rs-act-ic on" }, icon("chart")), h("span", { class: "rs-act-t" }, h("small", null, "Numbers and data"), h("b", null, "Analyse your data"), h("small", null, "Clean, describe and test your data, then write it up.")), h("span", { class: "rs-go" }, icon("next")));
+    return content.replaceChildren(h("div", { class: "rs-stack" }, toChat, toAnalyse, h("p", { class: "small muted" }, `${nTools} tools. Tap one to run it on this project.`), ...GROUPS.flatMap(([g, ks]) => { const list = ks.filter((k) => !off.has(k)); return list.length ? [h("h4", null, g), toolGrid(list)] : []; })));
   }
 
   draw();
+  loadLayout().then(() => { if (tab === "write" && writeView === "paper") draw(); });
   // v2.30 a tool opened from the research journey (?tool=…) starts straight away.
   const wantTool = new URLSearchParams(location.search).get("tool");
   if (wantTool && TOOLS[wantTool]) { history.replaceState(history.state, "", location.pathname); setTimeout(() => compose(wantTool), 60); }

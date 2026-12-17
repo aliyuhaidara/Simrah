@@ -221,7 +221,7 @@ function portals(d) {
   const q = d.settings.quran, last = q?.last ? SURAHS[q.last.s - 1] : null;
   const door = (href, ic, title, sub, tone) => h("a", { class: `dn3-door tone-${tone}`, href, "data-link": "" }, h("span", { class: "dn3-door-ic" }, icon(ic)), h("b", null, title), h("small", null, sub));
   return h("nav", { class: "dn3-doors", "aria-label": "My Deen" },
-    door(last ? `/deen/quran/${q.last.s}?a=${q.last.a}` : "/deen/quran", "quran", "The Qur'an", last ? `Continue ${last.name}` : "90+ reciters, tafsir", "gold"),
+    door(last ? `/deen/quran/${q.last.s}?a=${q.last.a}` : "/deen/quran", "quran", "The Qur'an", last ? `Continue ${last.name}` : "100+ reciters, tafsir", "gold"),
     door("/deen/library", "library", "Islamic Library", "Books by subject, tafsir, videos", "emerald"),
     door("/deen/books", "scroll", "Hadith Collections", "Bukhari, Muslim, the Sunan…", "teal"),
     door("/deen/school", "cap", "Deen Academy", "Lessons and certificates", "blue"),

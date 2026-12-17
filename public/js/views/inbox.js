@@ -12,6 +12,11 @@ const KIND = {
   badge: { group: "study", icon: "news", label: "Achievement" }, billing: { group: "money", icon: "money", label: "Payments" },
   broadcast: { group: "news", icon: "news", label: "From Simrah" }, message: { group: "news", icon: "chat", label: "Message" },
   deen: { group: "deen", icon: "deen", label: "My Deen" }, business: { group: "news", icon: "business", label: "Business" },
+  // v2.90 kinds from 2.66–2.89: the wallet, games, circles, support and reminders
+  wallet: { group: "money", icon: "money", label: "Wallet" }, referral: { group: "money", icon: "money", label: "Referral" },
+  reminder: { group: "study", icon: "study", label: "Reminder" }, challenge: { group: "study", icon: "study", label: "Challenge" }, games: { group: "study", icon: "study", label: "Games" },
+  circle: { group: "news", icon: "chat", label: "Study circle" }, usrah: { group: "deen", icon: "deen", label: "Usrah" },
+  support: { group: "news", icon: "chat", label: "Support" }, admin: { group: "news", icon: "news", label: "Administration" }, recovery: { group: "news", icon: "news", label: "Account" },
 };
 const kindOf = (n) => KIND[n.kind] || (String(n.url || "").startsWith("/deen") ? KIND.deen : { group: "news", icon: "news", label: "Simrah" });
 const FILTERS = [["all", "All"], ["study", "Study"], ["deen", "My Deen"], ["money", "Payments"], ["news", "Messages"]];
@@ -60,11 +65,24 @@ export async function inbox({ main, setTitle }) {
     for (const n of items) { const g = dayGroup(n.createdAt); (groups.get(g) || groups.set(g, []).get(g)).push(n); }
     listBox.replaceChildren(...[...groups].map(([label, list]) => h("section", { class: "nt-group" }, h("h3", { class: "nt-gtitle" }, label), h("div", { class: "nt-card" }, list.map(item)))));
   };
+  // v2.90 uses the same push state as the sign-in card (2.89): shown only while push is really off on this phone
   const pushCard = () => {
-    if (!("Notification" in window) || Notification.permission === "granted") return null;
-    const btn = h("button", { type: "button", class: "btn small" }, icon("bell"), "Turn on");
-    btn.addEventListener("click", async () => { btn.disabled = true; try { const { enablePush } = await import("../push.js"); const t = await api.get("/api/timetable"); await enablePush(t.channels?.pushKey); toast("Phone notifications are on."); btn.closest(".nt-push")?.remove(); } catch (e) { toast(e.message); btn.disabled = false; } });
-    return h("div", { class: "nt-push" }, h("span", { class: "nt-push-ic" }, icon("bell")), h("span", { class: "grow" }, h("b", null, "Get these on your phone"), h("small", null, "Prayer times, study reminders and al-Kahf on Friday, even when the app is closed. They use almost no data.")), btn);
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
+    const slot = h("div", { hidden: true });
+    api.get("/api/push/state", { quiet: true, noOffline: true }).then((st) => {
+      if (st.on || !st.key) return;
+      const denied = Notification.permission === "denied";
+      const btn = h("button", { type: "button", class: "btn small" }, icon("bell"), "Turn on");
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try { const { enablePush } = await import("../push.js"); await enablePush(st.key); toast("Phone notifications are on."); slot.remove(); }
+        catch (e) { toast(e.message); btn.disabled = false; if (/Google.s notification service/.test(e.message || "")) { try { localStorage.setItem("simrah.pushfail", String(Date.now())); } catch { /* ignore */ } } }
+      });
+      slot.replaceChildren(h("div", { class: "nt-push" }, h("span", { class: "nt-push-ic" }, icon("bell")), h("span", { class: "grow" }, h("b", null, "Get these on your phone"),
+        h("small", null, denied ? "Notifications are blocked for Simrah. Allow them in your browser's site settings, then tap Turn on." : "Messages, calls, prayer times, study reminders and al-Kahf on Friday, even when the app is closed. They use almost no data.")), btn));
+      slot.hidden = false;
+    }).catch(() => {});
+    return slot;
   };
   main.className = "main nt-main";
   if (!d.items.length) {

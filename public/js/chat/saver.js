@@ -21,16 +21,17 @@ const write = (uid, list) => { try { localStorage.setItem(KEY(uid), JSON.stringi
 const PERSONAL = /\b(my|mine|me|i|today|tonight|tomorrow|yesterday|now|current|latest|news|price|rate|weather|score|this week|remind|schedule)\b/i;
 export const cacheable = (q, md) => !!q && !!md && normQ(q).split(" ").length >= 2 && !PERSONAL.test(q) && md.length <= MAX_LEN && !/\*Stopped\.\*/.test(md);
 
-export function remember(uid, q, md) {
+/** `scope` keeps answers apart that were given in a different setting (tool persona, language, style, environment). */
+export function remember(uid, q, md, scope = "") {
   if (!cacheable(q, md)) return false;
-  const k = normQ(q), list = read(uid).filter((x) => x.k !== k);
-  list.unshift({ k, q: String(q).slice(0, 200), md, at: Date.now() });
+  const k = normQ(q), sc = String(scope || ""), list = read(uid).filter((x) => !(x.k === k && (x.s || "") === sc));
+  list.unshift({ k, s: sc, q: String(q).slice(0, 200), md, at: Date.now() });
   write(uid, list); return true;
 }
 /** A saved answer for the same question (same important words), at most 60 days old. */
-export function recall(uid, q) {
-  const k = normQ(q); if (!k || k.split(" ").length < 2) return null;
-  const hit = read(uid).find((x) => x.k === k && Date.now() - x.at < 60 * 86400000);
+export function recall(uid, q, scope = "") {
+  const k = normQ(q), sc = String(scope || ""); if (!k || k.split(" ").length < 2) return null;
+  const hit = read(uid).find((x) => x.k === k && (x.s || "") === sc && Date.now() - x.at < 60 * 86400000);
   return hit || null;
 }
 export const savedCount = (uid) => read(uid).length;

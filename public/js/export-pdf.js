@@ -607,7 +607,7 @@ export async function build(meta) {
   const keys = Object.keys(FONT_FILES);
   const [fontList, logo, face, badge] = await Promise.all([
     Promise.all(keys.map(loadFont)),
-    picture("/brand/mark.svg?v=3", 160),
+    picture("/brand/mark.svg?v=4", 160),
     picture("/brand/companion-256.jpg?v=6", 160, { round: true }),
     picture("/brand/haidar-badge-256.png", 160),
   ]);

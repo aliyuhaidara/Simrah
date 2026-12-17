@@ -3,7 +3,7 @@ import { db, now, parse } from "../db.js";
 import { createReadStream, statSync } from "node:fs";
 import { HttpError, readJson, requestOrigin, saveBody, securityHeaders } from "../http.js";
 import * as auth from "../auth.js";
-import { ENV_APP_CATALOGUE, getEnvApps, saveEnvApps, FEATURES, SIGNUP_MODES, billingOn, companyName, getAnnouncement, getDefaultLook, getHomeLayout, saveHomeLayout, getFeatures, saveAnnouncement, saveDefaultLook, saveBilling, saveFeatures, saveSignupMode, signupMode } from "../control.js";
+import { ENV_APP_CATALOGUE, getAppsScreen, saveAppsScreen, getEnvApps, saveEnvApps, FEATURES, SIGNUP_MODES, billingOn, companyName, getAnnouncement, getDefaultLook, getHomeLayout, saveHomeLayout, getFeatures, saveAnnouncement, saveDefaultLook, saveBilling, saveFeatures, saveSignupMode, signupMode } from "../control.js";
 import { ALLOW_KEYS, PLAN_IDS, featuresOf, getPlans, resetPlans, savePlans } from "../plans.js";
 import { unitCosts } from "../cost.js";
 import { cancelSubscription, checkConnection, paymentsSummary, paystackMode, paystackReady } from "../paystack.js";
@@ -59,6 +59,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
     signupModes: SIGNUP_MODES,
     features: getFeatures(),
     featureList: Object.entries(FEATURES).map(([id, f]) => ({ id, ...f })),
+    appsScreen: getAppsScreen(), // v2.88
     envApps: getEnvApps(), // v2.22 Business & Research access to every Simrah feature
     envCatalogue: ENV_APP_CATALOGUE(),
     announcement: getAnnouncement(),
@@ -93,6 +94,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
       if (b.billing !== undefined) { saveBilling(!!b.billing); changed.push(`billing=${!!b.billing}`); }
       if (b.signup !== undefined) { saveSignupMode(b.signup); changed.push(`signup=${b.signup}`); }
       if (b.features) { saveFeatures(b.features); changed.push("features"); }
+      if (b.appsScreen && typeof b.appsScreen === "object") { saveAppsScreen(b.appsScreen); changed.push("appsScreen"); }
       if (b.envApps && typeof b.envApps === "object") { saveEnvApps(b.envApps); changed.push("envApps"); }
       if (b.announcement) { saveAnnouncement(b.announcement); changed.push("announcement"); }
       if (b.plans) { savePlans(b.plans); changed.push("plans"); }

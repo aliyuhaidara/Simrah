@@ -403,6 +403,7 @@ export async function handleEvent(event) {
   const d = event?.data || {};
   switch (event?.event) {
     case "charge.success": {
+      if (/^swt_/.test(String(d.reference || ""))) { const { settleTopup } = await import("./wallet.js"); return settleTopup(d.reference).catch((e) => ({ ignored: e.message })); } // v2.81 wallet top-ups
       if (/^snx_/.test(String(d.reference || ""))) { const { settle } = await import("./simrahNext.js"); return settle(d.reference).catch((e) => ({ ignored: e.message })); } // v2.64 Simrah Next
       const meta = typeof d.metadata === "object" && d.metadata ? d.metadata : {};
       const recorded = db.get("SELECT * FROM payments WHERE reference=?", d.reference);

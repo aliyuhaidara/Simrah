@@ -30,10 +30,13 @@ export async function ask(text) {
   try { return (await api.post("/api/next/ask", { text, tz: tz() }, { noOffline: true })).answer || null; } catch { return null; }
 }
 let P = null;
+/** v2.72 with routines on, a reminder goes to Simrah's routines (kept on the server and sent on time), not the phone's calendar file. */
+export async function claimsRoutine(text) { if (!on("routines") || navigator.onLine === false) return false; P ||= await import("./parse.js"); return !!P.parseRoutine(String(text || "").trim()); }
 async function mightBeNext(text) {
   P ||= await import("./parse.js");
   const t = String(text || "").trim();
-  return (on("business") && (/^undo\b/i.test(t) || !!P.parseLedger(t)))
+  return (on("business") && (/^undo\b/i.test(t) || /^(?:open )?my book\??$/i.test(t) || !!P.parseLedger(t)))
+    || (on("dailyWord") && /^(?:(?:the |today'?s )?word of the day|teach me a word|a word a day)\??$/i.test(t))
     || (on("routines") && (/^(?:my |show (?:my )?|list (?:my )?)(?:routines|reminders)\??$/i.test(t) || !!P.parseRoutine(t)))
     || ((on("payments") || on("transfers")) && !!P.parsePay(t))
     || (on("localInfo") && !!P.localAsk(t));
@@ -47,8 +50,9 @@ export function apply(bot, a) {
 }
 const payIntro = (p) => ({ airtime: "Let's buy the airtime. Check the details, then pay.", data: "Let's get the data. Pick a plan, then pay.", electricity: "Let's pay the light bill. I'll check the meter first.", transfer: "Let's send it. I'll check the name on the account first.", tv: "Let's pay the TV subscription. I'll check the smartcard first.", jamb: "Let's get your JAMB PIN. I'll check your profile code first.", waec: "Let's get the WAEC result checker PIN." }[p.kind] || "Let's do it.");
 function followupsFor(a) {
+  if (a.kind === "book") return ["Who owes me?", "My profit this month"];
   if (a.kind === "ledger") return a.card?.debtors ? [] : ["My profit this week", "Who owes me?", "Sales today"];
-  if (a.kind === "routine" || a.kind === "routines") return ["My routines"];
+  if (a.kind === "routine") return ["My routines"];
   if (a.card?.type === "fx") return ["Convert ₦50,000 to dollars"];
   return [];
 }
@@ -59,10 +63,16 @@ export function cardEl(m, { send, draw }) {
   const c = m.card || (m.pay ? { type: "payask" } : null); if (!c) return null;
   if (c.type === "payask") return h("div", { class: "nx-card pay" }, h("div", { class: "nx-card-h" }, icon("wallet"), h("b", null, payTitle(m.pay))),
     h("button", { class: "btn small", type: "button", onclick: () => payFlow(m.pay) }, icon("wallet"), "Continue"));
-  const ic = { fx: "trend", fuel: "bolt", weather: "cloud", exams: "calendar", notice: "info", traffic: "map", ledger: "receipt", routine: "clock", pay: "wallet" }[c.type] || "info";
+  if (c.type === "word") return wordEl(m, { draw });
+  if (c.type === "routines") return h("div", { class: "nx-card routines" }, h("div", { class: "nx-card-h" }, h("span", { class: "nx-card-ic" }, icon("clock")), h("b", null, c.title)),
+    h("ul", { class: "nx-rlist" }, ...(c.items || []).map((r) => h("li", { class: r.stopped ? "off" : "" }, h("span", null, h("b", null, r.text), h("small", null, r.stopped ? "Stopped" : r.when)),
+      r.stopped ? null : h("button", { class: "btn ghost small", type: "button", onclick: async (e) => { e.currentTarget.disabled = true; try { await api.del(`/api/next/routines/${r.id}`); r.stopped = true; draw(); } catch (err) { toast(err.message); } } }, "Stop")))),
+    c.note ? h("p", { class: "nx-card-note" }, c.note) : null,
+    h("div", { class: "nx-card-acts" }, h("button", { class: "btn small ghost", type: "button", onclick: () => routinesSheet() }, icon("plus"), "Add a routine")));
+  const ic = { book: "receipt", fx: "trend", fuel: "bolt", weather: "cloud", exams: "calendar", notice: "info", traffic: "map", ledger: "receipt", routine: "clock", pay: "wallet" }[c.type] || "info";
   const acts = [];
   if (c.type === "ledger" && m.card.id) acts.push(h("button", { class: "btn small ghost", type: "button", onclick: async (e) => { e.currentTarget.disabled = true; try { await api.del(`/api/next/ledger/${m.card.id}`); m.card = { ...m.card, id: "", title: "Removed from your book", rows: [], note: "" }; m.content = "Removed from your book."; draw(); } catch (er) { toast(er.message); } } }, icon("undo"), "Undo"));
-  if (c.type === "ledger") acts.push(h("button", { class: "btn small ghost", type: "button", onclick: () => bookSheet() }, icon("receipt"), "My book"));
+  if (c.type === "ledger" || c.type === "book") acts.push(h("button", { class: "btn small ghost", type: "button", onclick: () => bookSheet() }, icon("receipt"), c.type === "book" ? "Open the full book" : "My book"));
   if (c.type === "routine") acts.push(h("button", { class: "btn small ghost", type: "button", onclick: () => routinesSheet() }, icon("clock"), "My routines"));
   if (c.type === "fx") acts.push(h("button", { class: "btn small ghost", type: "button", onclick: () => send("Convert ₦100,000 to dollars") }, "Convert"));
   return h("div", { class: `nx-card ${c.type}` },
@@ -90,11 +100,10 @@ export function chipsEl(m, { send, saveAnswer, question }) {
     chip("Save to Docs", () => saveAnswer(m, "writer"), "file"),
     on("viral") && question ? chip("Share", () => shareAnswer(m, question), "share") : null);
 }
-/** An "Ask Simrah" link (opens the same question for a friend) and a picture card of the answer. */
+/** An "Ask Simrah" link (opens the same question for a friend) (the picture card now sits under every reply). */
 export async function shareAnswer(m, question) {
   const link = `${location.origin}/chat?q=${encodeURIComponent(String(question).slice(0, 300))}&ref=share`;
   sheet("Share this answer", (close) => h("div", { class: "stack" },
-    h("button", { class: "rs-exp", type: "button", onclick: async () => { close(); try { const S = await import("../share-card.js"); const pic = await S.solveCard({ question, answer: "", solution: m.content, subject: "Asked Simrah", name: "" }); await S.sharePicture(pic, { filename: "ask-simrah.png", text: `Ask Simrah: ${link}` }); } catch (e) { toast(e.message || "Couldn't make the card."); } } }, h("span", { class: "rs-act-ic" }, icon("image")), h("span", { class: "rs-act-t" }, h("b", null, "Picture card"), h("small", null, "A tidy card of the answer to post or send"))),
     h("button", { class: "rs-exp", type: "button", onclick: async () => { close(); try { if (navigator.share) await navigator.share({ title: "Ask Simrah", text: question, url: link }); else { await navigator.clipboard.writeText(link); toast("Link copied."); } } catch { /* cancelled */ } } }, h("span", { class: "rs-act-ic" }, icon("link")), h("span", { class: "rs-act-t" }, h("b", null, "Ask Simrah link"), h("small", null, "Your friend opens Simrah with the same question"))),
     h("button", { class: "rs-exp", type: "button", onclick: () => { close(); window.open(`https://wa.me/?text=${encodeURIComponent(`${plain(m.content).slice(0, 1500)}\n\nAsk Simrah yourself: ${link}`)}`, "_blank", "noopener"); } }, h("span", { class: "rs-act-ic" }, icon("whatsapp")), h("span", { class: "rs-act-t" }, h("b", null, "WhatsApp"), h("small", null, "The answer and the link, to a chat or group")))));
 }
@@ -108,8 +117,10 @@ export function plusItems({ close, opt, send, input, fit, addFiles, pick, startT
   if (on("voiceChat") && startTalk) items.push(opt("mic", "Talk to Simrah", "In Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv and more", () => startTalk()));
   if (on("payments")) items.push(opt("wallet", "Pay bills", "Airtime, data, light, TV, JAMB/WAEC PINs", () => payFlow({ kind: "airtime" })));
   if (on("transfers")) items.push(opt("send", "Send money", "To any bank account", () => payFlow({ kind: "transfer" })));
-  if (on("business")) items.push(opt("receipt", "My book", "Sales, expenses, who owes you", () => bookSheet()));
-  if (on("routines")) items.push(opt("clock", "Routines", "Reminders that repeat", () => routinesSheet({ put })));
+  // v2.72 these answer in the chat as cards you can act on
+  if (on("business")) items.push(opt("receipt", "My book", "Today, this week, who owes you", () => send("My book")));
+  if (on("routines")) items.push(opt("clock", "Routines", "Reminders that repeat", () => send("My routines")));
+  if (on("dailyWord")) items.push(opt("globe", "A word a day", "Hausa, Yoruba, Igbo or Pidgin", () => send("Word of the day")));
   if (on("family")) items.push(opt("users", "Family", "One plan for the family", () => familySheet()));
   if (on("passes")) items.push(opt("ticket", "Day & week passes", "Pay small, use more", () => passesSheet()));
   if (on("memory")) items.push(opt("brain", "What Simrah remembers", "See, edit or delete", () => memorySheet()));
@@ -436,4 +447,37 @@ export async function handleUrl({ send, input, fit, startTalk, snap, addCard }) 
   if (u.searchParams.has("talk") && on("voiceChat")) { clean(); startTalk(); return; }
   if (u.searchParams.has("snap") && on("snap")) { clean(); snap(); return; }
   if (u.searchParams.has("quick")) { clean(); input.focus(); }
+}
+
+/* ---------------------------------------------------------------- v2.72 the word of the day and the Today card */
+
+function wordEl(m, { draw }) {
+  const c = m.card;
+  const pickAns = async (i) => {
+    try { const r = await api.post("/api/next/word", { choice: i, tz: tz() }, { noOffline: true }); Object.assign(c, { picked: i, right: r.right, meaning: r.meaning, words: r.words }); draw(); }
+    catch (e) { toast(e.message); }
+  };
+  return h("div", { class: "nx-card word" },
+    h("div", { class: "nx-card-h" }, h("span", { class: "nx-card-ic" }, icon("globe")), h("b", null, c.title)),
+    h("p", { class: "nx-word" }, c.word),
+    h("div", { class: "nx-choices", role: "group", "aria-label": "What does it mean?" }, ...c.choices.map((x, i) => h("button", { type: "button", disabled: c.picked != null,
+      class: c.picked == null ? "" : x === c.meaning ? "right" : i === c.picked ? "wrong" : "", onclick: () => pickAns(i) }, x))),
+    h("p", { class: "nx-card-note" }, c.picked == null ? c.note : c.right ? `Correct! ${c.words} word${c.words === 1 ? "" : "s"} learned so far. Come back tomorrow for the next one.` : `It means "${c.meaning}". A new word comes tomorrow.`));
+}
+
+/** The Today card at the top of a new chat: streak, the word of the day, today's book and the next reminder. */
+export function todayEl({ send }) {
+  if (!on("today")) return null;
+  const box = h("section", { class: "nx-today", "aria-label": "Today with Simrah" });
+  api.get(`/api/next/today?tz=${encodeURIComponent(tz())}`, { noOffline: true }).then((t) => {
+    const tiles = [];
+    if (t.word) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("Word of the day") }, icon("globe"), h("span", null, h("small", null, `${t.word.language} word`), h("b", null, t.word.done ? `${t.word.word} ✓` : t.word.word))));
+    if (t.book) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("My book") }, icon("receipt"), h("span", null, h("small", null, "Sales today"), h("b", null, naira(t.book.sales)))));
+    if (t.routine) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("My routines") }, icon("clock"), h("span", null, h("small", null, new Date(t.routine.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })), h("b", null, t.routine.text))));
+    box.replaceChildren(
+      h("div", { class: "nx-today-h" }, h("span", { class: "nx-streak" }, icon("bolt"), h("b", null, String(t.streak)), t.streak === 1 ? " day" : " days in a row"),
+        t.best > t.streak ? h("small", null, `Best: ${t.best}`) : t.streak > 1 ? h("small", null, "Your best yet") : h("small", null, "Come back tomorrow to keep it going")),
+      tiles.length ? h("div", { class: "nx-today-tiles" }, ...tiles) : null);
+  }).catch(() => box.remove());
+  return box;
 }
