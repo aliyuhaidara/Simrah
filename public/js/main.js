@@ -5,6 +5,7 @@ import { avatar, brand, brandMark, h, icon, productOf, stopSpeaking, toast } fro
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
 import "./install.js";
+import "./oneAudio.js";
 import { installMailOffer } from "./mailOffer.js";
 import { setNaturalVoice } from "./voice.js";
 import { setHearing } from "./listen.js";

@@ -1,3 +1,9 @@
+## 2.90.2 — A cleaner full-screen Qur'an player, and only one sound at a time
+
+- **Full-screen player fixed on phones.** The surah picture no longer sits on top of the ayah, the ayah has room at the sides instead of running to the edge, and the stray bar beside the text is gone. The picture shrinks on small phones and for long ayahs (like 2:282), which now fade out at the bottom and scroll smoothly. The reciter's note says "full surah" once and is kept to two lines. The data-use pill and Simrah's bubble stay out of the way while the player is open. Tested on 320, 360 and 412-pixel-wide phones.
+- **No more two recitations at once.** Whatever starts sounding (a recitation, a reciter preview, a lesson, azkar, a voice note, Simrah's voice) pauses whatever else was playing. Listening to a reciter in "Choose a reciter" pauses the recitation, and it carries on when the sheet closes if you keep the same reciter. A call that connects also pauses a recitation. Previews stop downloading as soon as the sheet closes, to save data.
+- The "End of surah" sleep timer now also works with full-surah reciters (it stopped the next surah but stayed switched on).
+
 ## 2.90.1 — The Qur'an opens after an update, and Simrah's portrait is back on notifications
 
 - **Fixed: "This screen couldn't be opened … '../datameter.js' does not provide an export named 'dataMode'".** A phone that still held some of 2.89's saved files (or got one from a cache on the way) mixed them with 2.90's new Qur'an reader. The new reader, Data use and the reciter moods now take their new features only from new files (dataMode.js, deen/reciterMoods.js), which can't exist anywhere in an older copy, so a stale file can no longer stop a screen from opening.

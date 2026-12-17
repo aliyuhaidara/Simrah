@@ -1,3 +1,10 @@
+# Learn with Simrah 2.90.2 — A cleaner full-screen Qur'an player, and only one sound at a time
+
+Install `learn-with-simrah-2.90.2-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- **Restart the app after installing** (if the page doesn't restart it for you: cPanel → Setup Node.js App → Restart). Check Administration → Developer shows "running 2.90.2" before testing on a phone.
+- Includes everything in 2.90.0 and 2.90.1, so it can be installed straight over 2.89.5.
+
 # Learn with Simrah 2.90.1 — The Qur'an opens after an update, and Simrah's portrait is back on notifications
 
 Install `learn-with-simrah-2.90.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart.

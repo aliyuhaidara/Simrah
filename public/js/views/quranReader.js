@@ -45,6 +45,13 @@ const toggleFav = (id) => { const f = favs(); const on = f.includes(id); setPref
 const pushRecent = (id) => setPref("recent", JSON.stringify([id, ...listPref("recent").filter((x) => x !== id)].slice(0, 6)));
 
 /** Picks a reciter: mood chips, search, favourites and recent at the top, each with Listen. Resolves with an id or null. */
+/** The reciter line under the name: their note plus how they play, said once. */
+export function recNote(r) {
+  const note = (r.note || "").trim();
+  const how = r.mode === "surah" ? "full surah" : "ayah by ayah";
+  return /full surah|ayah by ayah/i.test(note) ? note : [note, how].filter(Boolean).join(" · ");
+}
+
 export function reciterSheet(current) {
   css();
   setExtraReciters(state.config?.extraReciters);
@@ -89,7 +96,7 @@ export function reciterSheet(current) {
     q.addEventListener("input", draw); drawChips(); draw();
     return h("div", { class: "stack" }, q, chips, list,
       h("p", { class: "tiny muted" }, lowData() ? "Data saver is on: recitations stream at the lighter quality, and only the next ayah is fetched ahead." : "Audio streams as you listen; only the next ayah is fetched ahead, to save data."));
-  }, { cls: "qr-sheet qp-sheet" }).then((v) => { sample?.pause(); if (v) pushRecent(v); return v || null; });
+  }, { cls: "qr-sheet qp-sheet" }).then((v) => { if (sample) { sample.pause(); sample.removeAttribute("src"); sample.load(); } if (v) pushRecent(v); return v || null; });
 }
 
 export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
@@ -171,6 +178,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     playing = a; played = 0; mark(a); setPlayUi(true);
     audio.playbackRate = S.rate;
     if (reciter.mode === "surah") {
+      ahead.removeAttribute("src");
       if (!surahLoaded) { audio.src = await surahSrc(); surahLoaded = true; timing = await loadTiming(); }
       const at = timing?.find((x) => x.a === a);
       const seek = () => { if (at) audio.currentTime = at.s / 1000; else if (a > 1) toast(reciter.riwayah ? `This is the ${reciter.riwayah} recitation of the whole surah; it starts from the beginning.` : "This reciter plays the whole surah; ayah timings aren't available, so it starts from the beginning."); };
@@ -186,13 +194,14 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   const atRangeEnd = () => range && playing >= range.to;
   const next = () => {
     if (atRangeEnd()) return playFrom(range.from);
-    if (sleepEnd && playing >= meta.ayahs) { sleepEnd = false; stop(); toast("Sleep timer: the surah has ended."); return; }
+    if (sleepEnd && playing >= meta.ayahs) { sleepEnd = false; stop(); paintSleep(); toast("Sleep timer: the surah has ended."); return; }
     return playing < meta.ayahs ? playFrom(playing + 1) : endOfSurah();
   };
   const prev = () => playFrom(Math.max(1, (playing || 1) - 1));
   function endOfSurah() {
     stop();
-    if (S.autonext && n < 114 && !sleepEnd) { toast(`On to ${SURAHS[n].name}…`); go(`/deen/quran/${n + 1}?play=1`); }
+    if (sleepEnd) { sleepEnd = false; paintSleep(); toast("Sleep timer: the surah has ended."); return; }
+    if (S.autonext && n < 114) { toast(`On to ${SURAHS[n].name}…`); go(`/deen/quran/${n + 1}?play=1`); }
   }
   // Events count only from the player that is reciting (the other one is silently loading the next ayah).
   const on = (type, fn) => { for (const el of [audio, ahead]) el.addEventListener(type, (e) => { if (e.target === audio) fn(e); }); };
@@ -354,7 +363,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   // full player
   const fNow = h("p", { class: "qp-f-now" });
   const fName = h("b", null, reciter.name);
-  const fRecNote = h("small", null, reciter.note || "");
+  const fRecNote = h("small", { class: "qp-f-note" }, recNote(reciter));
   const seek = h("input", { type: "range", class: "qp-seek", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Seek" });
   const tCur = h("small", null, "0:00"), tEnd = h("small", null, "");
   const fPlay = h("button", { type: "button", class: "qp-f-play", "aria-label": "Play" }, icon("play"));
@@ -436,7 +445,9 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     miniTitle.textContent = playing ? `${meta.name} · ${n}:${playing}` : meta.name;
     fNow.textContent = playing ? `Ayah ${playing} of ${meta.ayahs}` : `${meta.ayahs} ayahs · ${meta.type}`;
     fAr.textContent = a ? arabicOf(a) : "";
-    fAr.classList.toggle("long", (a?.ar || "").length > 220);
+    const len = (a?.ar || "").length;
+    fAr.classList.toggle("long", len > 220); fAr.classList.toggle("xlong", len > 600);
+    fullEl?.classList.toggle("qp-longtext", len > 220); fAr.scrollTop = 0;
     paintTime();
   }
   const setPlayUi = (on) => {
@@ -446,16 +457,17 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     for (const b of main.querySelectorAll(".qr-ap")) b.replaceChildren(icon(on && Number(b.closest("[data-a]")?.dataset.a) === playing ? "pause" : "play"));
   };
   const drawReciter = () => {
-    miniSub.textContent = reciter.name; fName.textContent = reciter.name; fRecNote.textContent = [reciter.note, reciter.mode === "surah" ? "full surah" : "ayah by ayah"].filter(Boolean).join(" · ");
+    miniSub.textContent = reciter.name; fName.textContent = reciter.name; fRecNote.textContent = recNote(reciter);
     changeRec.querySelector(".qp-avatar").textContent = initials(reciter.name);
     if (heroRec) heroRec.lastChild.textContent = reciter.name;
     saveBtn.classList.remove("on"); saveBtn.lastChild.textContent = "Save offline";
     surahSaved().then((on) => { if (on) { saveBtn.classList.add("on"); saveBtn.lastChild.textContent = "Saved offline"; } });
   };
   async function pickReciter() {
-    const id = await reciterSheet(reciter.id);
-    if (!id || id === reciter.id) return;
+    // A preview in the sheet pauses the recitation (one sound at a time); it picks up again if the reciter stays.
     const was = playing && !audio.paused;
+    const id = await reciterSheet(reciter.id);
+    if (!id || id === reciter.id) { if (was && audio.paused) audio.play().catch(() => {}); return; }
     audio.pause(); reciter = reciterById(id); setPref("reciter", id); surahLoaded = false; timing = null; drawReciter();
     toast(`Reciter: ${reciter.name}`);
     if (was) playFrom(playing);

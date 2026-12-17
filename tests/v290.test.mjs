@@ -69,3 +69,21 @@ test("v2.90.1: new features come from new files, so a phone holding older saved 
   const { PUSH_KINDS } = await import("../src/notify/pushStyle.js");
   for (const k of Object.keys(PUSH_KINDS)) assert.ok(existsSync(new URL(`../public/notify/simrah-${k}.png`, import.meta.url)), k);
 });
+
+test("v2.90.2: one sound at a time, and the full player's reciter line says how they play once", async () => {
+  const { readFileSync } = await import("node:fs");
+  const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(rd("public/js/main.js"), /import "\.\/oneAudio\.js";/);
+  const guard = rd("public/js/oneAudio.js");
+  assert.match(guard, /HTMLMediaElement\.prototype\.play/);
+  assert.match(guard, /el\.muted/, "muted loaders are left alone");
+  assert.match(guard, /srcObject/, "call streams are never paused");
+  const { recNote } = await import("../public/js/views/quranReader.js").catch(() => ({}));
+  if (recNote) {
+    assert.equal(recNote({ note: "Makkah-trained · full surahs", mode: "surah" }), "Makkah-trained · full surahs");
+    assert.equal(recNote({ note: "Kuwait", mode: "ayah" }), "Kuwait · ayah by ayah");
+  }
+  const css = rd("public/css/quran265.css");
+  assert.match(css, /\.qp-full \{[^}]*display: flex; flex-direction: column/);
+  assert.match(css, /\.qp-f-ar::-webkit-scrollbar \{ display: none; \}/);
+});

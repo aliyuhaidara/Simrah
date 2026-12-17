@@ -86,20 +86,28 @@
 @media (max-width: 420px) { .qp-m-row > .qp-m-btn:not(.qp-m-exp) { display: none; } }
 
 /* full player */
-.qp-full { position: fixed; inset: 0; z-index: 60; display: grid; align-content: start; justify-items: center; gap: 14px; padding: calc(14px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom)); overflow-y: auto;
+.qp-full { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
   color: #fff; background: radial-gradient(120% 90% at 50% 0%, #136a52 0%, #0b3b2f 45%, #041611 100%); transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1); visibility: hidden; }
+.qp-full > * { flex-shrink: 0; max-width: 100%; }
 .qp-full.open { transform: none; visibility: visible; }
 body.qp-lock { overflow: hidden; }
+body.qp-lock .data-pill, body.qp-lock .chat-fab, body.qp-lock .admin-fab { display: none !important; }
 .qp-f-top { width: min(560px, 100%); display: flex; align-items: center; justify-content: space-between; } .qp-f-top small { opacity: .7; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
-.qp-art { position: relative; width: min(300px, 72vw); aspect-ratio: 1; border-radius: 34px; display: grid; place-items: center; align-content: center; gap: 8px; overflow: hidden;
+.qp-art { position: relative; width: min(280px, 64vw, 34vh); width: min(280px, 64vw, 34dvh); aspect-ratio: 1; flex-shrink: 0; transition: width .3s ease; border-radius: 34px; display: grid; place-items: center; align-content: center; gap: 8px; overflow: hidden;
   background: linear-gradient(145deg, #e0b44c, #8a6414 70%, #3d2c06); box-shadow: 0 30px 60px -28px rgba(0,0,0,.8); color: #1c1404; }
 .qp-art-star { position: absolute; inset: 14%; border: 3px solid rgba(28,20,4,.22); border-radius: 18%; }
 .qp-art-star::after { content: ""; position: absolute; inset: 0; border: 3px solid rgba(28,20,4,.22); border-radius: 18%; transform: rotate(45deg); }
-.qp-art-ar { position: relative; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: clamp(36px, 11vw, 58px); line-height: 1.5; }
+.qp-art-ar { position: relative; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: clamp(28px, 9vw, 54px); line-height: 1.5; }
 .qp-art small { position: relative; font-weight: 700; opacity: .75; }
 .qp-mini.on ~ .qp-full .qp-art, .qp-full .qp-art { transition: transform .4s ease; }
-.qp-f-ar { width: min(560px, 100%); margin: 0; direction: rtl; text-align: center; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: 24px; line-height: 2; color: #f3e3b8; max-height: 30vh; overflow-y: auto; }
-.qp-f-ar.long { font-size: 20px; }
+.qp-f-ar { box-sizing: border-box; width: min(560px, 100%); margin: 0; padding: 6px 10px; direction: rtl; text-align: center; font-family: "Simrah Amiri Quran", "Amiri Quran", serif; font-size: clamp(21px, 6vw, 26px); line-height: 2.05; color: #f3e3b8;
+  overflow-wrap: break-word; max-height: 32vh; max-height: 32dvh; overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.qp-f-ar::-webkit-scrollbar { display: none; }
+.qp-f-ar.long { font-size: clamp(19px, 5.2vw, 22px); line-height: 2; max-height: 40vh; max-height: 40dvh; -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent); mask-image: linear-gradient(180deg, #000 85%, transparent); padding-bottom: 22px; }
+.qp-f-ar.xlong { font-size: clamp(18px, 4.8vw, 21px); }
+.qp-full.qp-longtext .qp-art { width: min(150px, 38vw, 18vh); width: min(150px, 38vw, 18dvh); border-radius: 24px; }
+.qp-full.qp-longtext .qp-art-ar { font-size: clamp(22px, 6vw, 30px); }
+.qp-full.qp-longtext .qp-art small { font-size: 11px; }
 .qp-f-now { margin: 0; opacity: .75; font-size: 13px; }
 .qp-seekrow { width: min(560px, 100%); display: grid; gap: 4px; } .qp-seekrow small { opacity: .7; font-variant-numeric: tabular-nums; }
 .qp-seek { --p: 0%; width: 100%; appearance: none; -webkit-appearance: none; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #e0b44c var(--p), rgba(255,255,255,.18) var(--p)); outline: none; }
@@ -112,10 +120,12 @@ body.qp-lock { overflow: hidden; }
 .qp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; font: 600 13px var(--font); }
 .qp-pill svg { width: 16px; height: 16px; } .qp-pill.on { background: #e0b44c; color: #1c1404; border-color: #e0b44c; }
 .qp-f-reciter { width: min(560px, 100%); display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; text-align: left; font: inherit; }
-.qp-f-reciter b { display: block; } .qp-f-reciter small { display: block; opacity: .7; font-size: 12px; } .qp-f-reciter > svg { width: 18px; height: 18px; opacity: .7; }
+.qp-f-reciter b { display: block; } .qp-f-reciter small { display: block; opacity: .7; font-size: 12px; } .qp-f-reciter .grow { min-width: 0; flex: 1; }
+.qp-f-note { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; } .qp-f-reciter > svg { width: 18px; height: 18px; opacity: .7; }
 .qp-full[data-qr-theme="sepia"] { background: radial-gradient(120% 90% at 50% 0%, #6b4e1d 0%, #3b2a10 55%, #1b1306 100%); }
 .qp-full[data-qr-theme="night"] { background: #000; }
 @media (min-width: 900px) { .qp-full { padding-top: 40px; } }
+@media (max-height: 640px) { .qp-full { gap: 8px; } .qp-c-btn { width: 48px; height: 48px; } .qp-f-play { width: 66px; height: 66px; } .qp-pill { padding: 7px 11px; } }
 @media (prefers-reduced-motion: reduce) { .qp-full { transition: none; } .qp-mini.on .qp-m-art { animation: none; } }
 @media print { .qp-mini, .qp-full, .qr-progress, .qr-hero-acts { display: none !important; } }
 /* v2.90.1 the floating Simrah bubble and the admin button sit above the mini player instead of covering its Play button */
