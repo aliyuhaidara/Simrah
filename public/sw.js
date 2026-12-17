@@ -256,7 +256,7 @@ self.addEventListener("push", (e) => {
   const kind = /^[a-z]{3,10}$/.test(d.kind || "") ? d.kind : "news";
   e.waitUntil(self.registration.showNotification(d.title || "Simrah", {
     body: d.body || "",
-    icon: typeof d.icon === "string" && d.icon.startsWith("/notify/") ? d.icon : `/notify/${kind}.png`,
+    icon: typeof d.icon === "string" && d.icon.startsWith("/notify/") ? d.icon : `/notify/simrah-${kind}.png`,
     badge: "/notify/badge.png",
     tag: d.tag || `simrah-${kind}`,
     renotify: true,
@@ -281,7 +281,7 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(fetch(done, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then((r) => { const m = e.notification.data?.doneMsg; return self.registration.showNotification(r.ok ? m?.title || "JazakAllahu khayran 🤍" : "Open the app to confirm", {
         body: r.ok ? m?.body || "Noted. A light between the two Fridays, in sha' Allah." : "We couldn't reach the app just now. Tap to open it and confirm there.",
-        icon: "/notify/quran.png", badge: "/notify/badge.png", tag: e.notification.data?.tag || "deen-kahf", timestamp: Date.now(), data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
+        icon: "/notify/simrah-quran.png", badge: "/notify/badge.png", tag: e.notification.data?.tag || "deen-kahf", timestamp: Date.now(), data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
       }); })
       .catch(() => {}));
     return;

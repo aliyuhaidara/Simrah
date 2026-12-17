@@ -12,7 +12,7 @@ test("polishPush: clean titles, no quotes or emoji, kind icons and actions", asy
   const p = polishPush({ title: "📖 Time for your evening study session, Aliyu", body: "“Even one page tonight, Aliyu.” 💪", url: "/study", tag: "study-evening" });
   assert.equal(p.kind, "study");
   assert.ok(!/[📖💪“”]/u.test(p.title + p.body));
-  assert.equal(p.icon, "/notify/study.png"); assert.equal(p.badge, "/notify/badge.png");
+  assert.equal(p.icon, "/notify/simrah-study.png"); assert.equal(p.badge, "/notify/badge.png");
   assert.ok(p.actions.some((a) => a.action === "dismiss"));
   assert.equal(pushKind({ url: "/deen/quran/18", title: "Surat al-Kahf" }), "quran");
   const long = polishPush({ title: "A very long title that goes on and on — and carries a second part that belongs in the body", body: "" });
@@ -20,15 +20,15 @@ test("polishPush: clean titles, no quotes or emoji, kind icons and actions", asy
 });
 
 test("reciters: unique ids, moods, women's voices from the administrator", async () => {
-  const R = await import("../public/js/deen/reciters.js");
+  const R = await import("../public/js/deen/reciters.js"); const RM = await import("../public/js/deen/reciterMoods.js");
   const ids = R.RECITERS.map((r) => r.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(R.RECITERS.length >= 90);
-  for (const m of R.MOODS) assert.ok(m.id === "women" || R.RECITERS.some((r) => R.inMood(r, m.id)), `mood ${m.id} has reciters`);
+  for (const m of RM.MOODS) assert.ok(m.id === "women" || R.RECITERS.some((r) => RM.inMood(r, m.id)), `mood ${m.id} has reciters`);
   assert.ok(R.AYAH_RECITERS.every((r) => r.kind !== "translation"));
-  R.setExtraReciters([{ id: "test", name: "Test Qariah", server: "https://example.org/q/", gender: "f" }]);
-  const x = R.reciterById("x.test"); assert.ok(x && R.isFemale(x) && R.inMood(x, "women"));
-  R.setExtraReciters([]);
+  RM.setExtraReciters([{ id: "test", name: "Test Qariah", server: "https://example.org/q/", gender: "f" }]);
+  const x = RM.reciterById("x.test"); assert.ok(x && RM.isFemale(x) && RM.inMood(x, "women"));
+  RM.setExtraReciters([]);
 });
 
 test("cleanExtraReciters keeps only safe https entries", async () => {
@@ -56,4 +56,16 @@ test("data modes and the saved-answer cache", async () => {
   assert.equal(S.recall("u1", "explain photosynthesis in plants please")?.md, "Plants make food from light.");
   assert.equal(S.remember("u1", "What is my balance today?", "₦500"), false, "personal questions are not reused");
   assert.equal(S.recall("u2", "Explain photosynthesis in plants"), null, "per person");
+});
+
+test("v2.90.1: new features come from new files, so a phone holding older saved files can't break a screen", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const reader = rd("public/js/views/quranReader.js"), dataUse = rd("public/js/views/dataUse.js");
+  assert.doesNotMatch(reader, /import \{[^}]*\b(dataMode|MOODS|inMood|isFemale|allReciters|setExtraReciters)\b[^}]*\} from "\.\.\/(datameter|deen\/reciters)\.js"/);
+  assert.doesNotMatch(dataUse, /import \{[^}]*\bDATA_MODES\b[^}]*\} from "\.\.\/datameter\.js"/);
+  assert.doesNotMatch(rd("public/js/deen/reciters.js"), /export (const|function) (MOODS|inMood|isFemale|allReciters|setExtraReciters)\b/);
+  // every kind has Simrah's portrait icon
+  const { PUSH_KINDS } = await import("../src/notify/pushStyle.js");
+  for (const k of Object.keys(PUSH_KINDS)) assert.ok(existsSync(new URL(`../public/notify/simrah-${k}.png`, import.meta.url)), k);
 });

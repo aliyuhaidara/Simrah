@@ -1,3 +1,11 @@
+# Learn with Simrah 2.90.1 — The Qur'an opens after an update, and Simrah's portrait is back on notifications
+
+Install `learn-with-simrah-2.90.1-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- Includes 2.90.0. Installs over 2.89.5, 2.90.0 or older.
+- **Restart the app after installing** (if the page doesn't restart it for you: cPanel → Setup Node.js App → Restart). Check Administration → Developer shows "running 2.90.1" before testing on a phone. Until the app restarts, the server keeps telling phones the old version.
+- A phone that already shows "This screen couldn't be opened": tap **Refresh app and try again** once after the restart.
+
 # Learn with Simrah 2.90.0 — Qur'an reader makeover, 103 reciters with moods, Encyclopedia of Islam, data modes in chat, new notifications
 
 Install `learn-with-simrah-2.90.0-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart when prompted.

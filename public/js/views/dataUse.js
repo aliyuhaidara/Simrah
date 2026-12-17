@@ -4,7 +4,8 @@
 import { state, syncNow } from "../main.js";
 import { seesIslamic } from "../profileRules.js";
 import { confirmDialog, h, icon, plural, toast } from "../ui.js";
-import { DATA_MODES, dataPrefs, dataSummary, fmtData, lowData, onWifi, setDataPrefs } from "../datameter.js";
+import { dataSummary, fmtData, onWifi } from "../datameter.js";
+import { DATA_MODES, dataPrefs, lowData, setDataPrefs } from "../dataMode.js"; // v2.90 new file: never stale
 import { online, pending, savedCourses } from "../offline.js";
 import { SURAHS } from "../deen/quran.js";
 import { clearDeenAudio, deenOfflineStatus, pendingDeen, removeSurahAudio, saveAzkarAudio, saveQuranText, saveSurahAudio, surahAudioSize } from "../deenOffline.js";

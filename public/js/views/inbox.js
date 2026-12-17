@@ -45,7 +45,7 @@ export async function inbox({ main, setTitle }) {
   const item = (n) => {
     const k = kindOf(n);
     return h("a", { class: "nt-item" + (n.read ? "" : " unread"), href: n.url || "/", ...(file(n.url) ? { target: "_blank", rel: "noopener" } : { "data-link": "" }) },
-      h("span", { class: "nt-ico" }, n.kind === "nudge" ? companionFace(44) : h("img", { src: `/notify/${k.icon}.png`, alt: "", width: 44, height: 44, loading: "lazy" })),
+      h("span", { class: "nt-ico" }, n.kind === "nudge" ? companionFace(44) : h("img", { src: `/notify/simrah-${k.icon}.png`, alt: "", width: 44, height: 44, loading: "lazy" })),
       h("span", { class: "nt-body" },
         h("span", { class: "nt-meta" }, h("small", { class: "nt-kind" }, k.label), h("small", null, "·"), h("small", null, ago(n.createdAt))),
         h("b", null, n.title),

@@ -1,3 +1,8 @@
+## 2.90.1 — The Qur'an opens after an update, and Simrah's portrait is back on notifications
+
+- **Fixed: "This screen couldn't be opened … '../datameter.js' does not provide an export named 'dataMode'".** A phone that still held some of 2.89's saved files (or got one from a cache on the way) mixed them with 2.90's new Qur'an reader. The new reader, Data use and the reciter moods now take their new features only from new files (dataMode.js, deen/reciterMoods.js), which can't exist anywhere in an older copy, so a stale file can no longer stop a screen from opening.
+- **Simrah's portrait is back on notifications**, round, with a small coloured badge for the kind (study, Qur'an, prayer, azkar, messages, calls, payments…). The same pictures are used in the Notifications screen.
+
 ## 2.90.0 — Qur'an reader makeover, 103 reciters with moods, Encyclopedia of Islam, data modes in chat, new notifications
 
 - **Reciters: 103, browsable by mood.** On top of 2.89.5's new voices, more emotional and melodious reciters (Haram imams, Egyptian mujawwad masters, West African and Sudanese reciters, Warsh recitations). Every reciter is tagged, and the picker has moods (Emotional, Melodious, Calm, Haram imams, Mujawwad, For learning, West Africa, Warsh, Women's voices, Translations), search, favourites and recently played. The ids 2.89.5 introduced are kept, so saved choices still work.

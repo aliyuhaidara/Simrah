@@ -2,7 +2,7 @@
 // the app wrote it (study reminders, nudges, prayer alarms, al-Kahf, the inbox, the verse of the day), it arrives looking
 // the same and reading well on a lock screen:
 //   - a kind (study, prayer, quran, azkar, deen, chat, business, money, news) chosen from the tag and the link, which picks
-//     a clean round icon in the kind's colour (/notify/<kind>.png) and a monochrome status-bar badge (/notify/badge.png),
+//     Simrah's round portrait with the kind as a small coloured badge (/notify/simrah-<kind>.png) and a monochrome status-bar badge (/notify/badge.png),
 //     in place of the old full portrait that took half the card;
 //   - short titles: a leading emoji is dropped (Android already shows the icon), long titles are cut at a word and the
 //     rest moves to the body, so "📖 Time for your 9pm study, Aliyu" no longer shows as "📖 Time for…";
@@ -77,7 +77,7 @@ export function polishPush(input = {}) {
   const actions = Array.isArray(d.actions) && d.actions.length ? d.actions : DEFAULT_ACTIONS[kind] || [];
   return {
     ...d, kind, title, body,
-    icon: `/notify/${kind}.png`, badge: "/notify/badge.png",
+    icon: `/notify/simrah-${kind}.png`, badge: "/notify/badge.png", // v2.90 Simrah herself, with the kind as a small badge
     actions: actions.filter((a) => a && a.action && a.title).slice(0, 2).map((a) => ({ action: String(a.action).slice(0, 20), title: clipWords(a.title, 20) })),
     group: kind, timestamp: Number(d.timestamp) || Date.now(),
   };

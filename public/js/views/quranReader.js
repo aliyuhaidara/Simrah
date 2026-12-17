@@ -17,8 +17,9 @@ import { h, icon, sheet, toast } from "../ui.js";
 import { openExport } from "../export.js";
 import { stop as stopVoice } from "../voice.js";
 import { JUZ, SURAHS, globalAyah, juzOf } from "../deen/quran.js";
-import { MOODS, allReciters, ayahFile, inMood, isFemale, reciterById, setExtraReciters, surahFile } from "../deen/reciters.js";
-import { lowData, dataMode } from "../datameter.js";
+import { ayahFile, surahFile } from "../deen/reciters.js";
+import { MOODS, allReciters, inMood, isFemale, reciterById, setExtraReciters } from "../deen/reciterMoods.js"; // v2.90 new file: never stale
+import { lowData, dataMode } from "../dataMode.js"; // v2.90 new file: never stale
 import { quranStoryButton } from "../deen/storyVideo.js";
 import { shareQuranVerse } from "../deen/quranCard.js";
 import { deenData, forgetDeen, now } from "./deen.js";

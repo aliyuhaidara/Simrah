@@ -987,7 +987,7 @@ function maintenanceScreen(m) {
 export async function refreshUser({ fresh = true } = {}) {
   const cfg = await api.get("/api/config" + (fresh ? "?fresh=" + Date.now() : ""));
   state.config = cfg;
-  if (cfg?.extraReciters?.length) import("./deen/reciters.js").then((m) => m.setExtraReciters(cfg.extraReciters)).catch(() => {}); // v2.65
+  if (cfg?.extraReciters?.length) import("./deen/reciterMoods.js").then((m) => m.setExtraReciters(cfg.extraReciters)).catch(() => {}); // v2.65
   setNaturalVoice(!!cfg.voice?.natural);
   setHearing(!!cfg.voice?.hear); // v1.56 Hausa speech is written down on the server
   // v1.24: an administrator can view the app as a kind of learner, on this phone only (Developer → View as).
