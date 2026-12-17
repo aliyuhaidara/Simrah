@@ -601,3 +601,20 @@ export function companionFace(size = 40, cls = "") {
   img.style.setProperty("--s", size + "px");
   return img;
 }
+
+// v2.90.3 When the on-screen keyboard opens, sheets and dialogs shrink to the part of the screen that is still visible
+// (it used to slide over the lower half of a sheet, hiding the results of a search), and the field being typed in stays in view.
+if (typeof window !== "undefined" && window.visualViewport) {
+  const vv = window.visualViewport, root = document.documentElement;
+  let raf = 0;
+  const fit = () => {
+    raf = 0;
+    const open = vv.height < window.innerHeight - 90;
+    if (open) { root.style.setProperty("--vvh", `${Math.round(vv.height)}px`); root.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`); }
+    else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
+    root.classList.toggle("kb-open", open);
+    if (open) { const el = document.activeElement; if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.scrollIntoView({ block: "nearest" }); }
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  vv.addEventListener("resize", queue); vv.addEventListener("scroll", queue);
+}

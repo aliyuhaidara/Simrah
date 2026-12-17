@@ -85,5 +85,44 @@ test("v2.90.2: one sound at a time, and the full player's reciter line says how 
   }
   const css = rd("public/css/quran265.css");
   assert.match(css, /\.qp-full \{[^}]*display: flex; flex-direction: column/);
-  assert.match(css, /\.qp-f-ar::-webkit-scrollbar \{ display: none; \}/);
+  assert.match(css, /\.qp-cur::-webkit-scrollbar \{ display: none; \}/);
+});
+
+test("v2.90.3: ayahs line up with a recording that counts them another way", async () => {
+  const { alignTiming, letters } = await import("../public/js/deen/alignTiming.js");
+  // 10 ayahs of varying length, spoken at a steady pace with a short pause after each
+  const chars = [40, 12, 90, 33, 60, 25, 150, 45, 18, 70], ms = 90, pause = 400;
+  let t = 5000; const truth = chars.map((c) => { const s = t, e = s + c * ms; t = e + pause; return { s, e }; });
+  assert.deepEqual(alignTiming(truth, chars).map((x) => x.a), chars.map((_, i) => i + 1), "same count: taken as it is");
+  // the recording joins ayahs 3 and 4 into one
+  const merged = [...truth.slice(0, 2), { s: truth[2].s, e: truth[3].e }, ...truth.slice(4)];
+  const a = alignTiming(merged, chars);
+  assert.equal(a.length, 10);
+  for (const i of [0, 1, 2, 4, 5, 6, 7, 8, 9]) assert.ok(Math.abs(a[i].s - truth[i].s) < 600, `ayah ${i + 1} starts about where it really does`);
+  assert.ok(a[3].s > a[2].s && a[3].s < truth[3].s + 200, "the joined recording is shared out by length");
+  // the recording splits ayah 7 in two
+  const split = [...truth.slice(0, 6), { s: truth[6].s, e: truth[6].s + 70 * ms }, { s: truth[6].s + 70 * ms + 200, e: truth[6].e }, ...truth.slice(7)];
+  const b = alignTiming(split, chars);
+  assert.equal(b.length, 10); assert.ok(Math.abs(b[7].s - truth[7].s) < 600 && Math.abs(b[9].s - truth[9].s) < 600, "ayahs after a split are still right");
+  assert.equal(alignTiming([], chars), null);
+  assert.ok(letters("بِسْمِ ٱللَّهِ") === letters("بسم الله"), "vowel marks are not counted");
+});
+
+test("v2.90.3: the word light moves forward with the recitation and costs nothing to look up", async () => {
+  const { wordEnds, wordIndex } = await import("../public/js/deen/followWords.js");
+  const ends = wordEnds(["الحمد", "لله", "رب", "العالمين"]);
+  assert.equal(ends.at(-1), 1);
+  let prev = -1; for (let p = 0; p <= 1.0001; p += 0.02) { const i = wordIndex(ends, p); assert.ok(i >= prev && i < 4); prev = i; }
+  assert.equal(wordIndex(ends, 0), 0); assert.equal(wordIndex(ends, 1), 3);
+});
+
+test("v2.90.3: the home, the player and sheets are wired up", async () => {
+  const { readFileSync } = await import("node:fs");
+  const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const reader = rd("public/js/views/quranReader.js"), home = rd("public/js/views/deenQuran.js");
+  assert.match(reader, /alignTiming\(/); assert.match(reader, /requestAnimationFrame\(loop\)/); assert.match(reader, /segAt\(/);
+  assert.match(reader, /createFollower\(\)/); assert.match(reader, /qp-stage/);
+  assert.match(home, /qh-hero/); assert.match(home, /qh-medal/); assert.match(home, /\/deen\/quran\/\$\{n\}/);
+  assert.match(rd("public/js/ui.js"), /visualViewport/); assert.match(rd("public/css/app.css"), /html\.kb-open \.modal-back/);
+  assert.doesNotMatch(rd("public/css/quran265.css"), /\.qp-art\b/, "the big picture is gone from the full player");
 });

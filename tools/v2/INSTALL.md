@@ -1,3 +1,10 @@
+# Learn with Simrah 2.90.3 — Recitation that stays with the reader, a simpler player, and a new Qur'an home
+
+Install `learn-with-simrah-2.90.3-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.2, so the app must already be running 2.90.2.
+- **Restart the app after installing** (cPanel → Setup Node.js App → Restart). Check Administration → Developer shows "running 2.90.3" before testing on a phone.
+
 # Learn with Simrah 2.90.2 — A cleaner full-screen Qur'an player, and only one sound at a time
 
 Install `learn-with-simrah-2.90.2-in-app-update.tar.gz` from Administration → Developer → Install an update, then restart.

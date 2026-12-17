@@ -17,6 +17,8 @@ import { h, icon, sheet, toast } from "../ui.js";
 import { openExport } from "../export.js";
 import { stop as stopVoice } from "../voice.js";
 import { JUZ, SURAHS, globalAyah, juzOf } from "../deen/quran.js";
+import { alignTiming, letters } from "../deen/alignTiming.js";
+import { createFollower } from "../deen/followWords.js";
 import { ayahFile, surahFile } from "../deen/reciters.js";
 import { MOODS, allReciters, inMood, isFemale, reciterById, setExtraReciters } from "../deen/reciterMoods.js"; // v2.90 new file: never stale
 import { lowData, dataMode } from "../dataMode.js"; // v2.90 new file: never stale
@@ -145,14 +147,27 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   let playerEl = null, fullEl = null;
   onCleanup(() => {
     audio.pause(); audio.removeAttribute("src"); ahead.removeAttribute("src"); stopVoice(); clearTimeout(sleepTimer);
-    playerEl?.remove(); fullEl?.remove(); document.body.classList.remove("has-qplayer"); if (blobUrl) URL.revokeObjectURL(blobUrl);
+    cancelAnimationFrame(raf); window.removeEventListener("wheel", userScrolled); window.removeEventListener("touchmove", userScrolled); document.removeEventListener("visibilitychange", onVisible);
+    playerEl?.remove(); fullEl?.remove(); catchUp.remove(); document.body.classList.remove("has-qplayer", "qp-lock"); if (blobUrl) URL.revokeObjectURL(blobUrl);
     try { navigator.mediaSession.metadata = null; } catch { /* fine */ }
   });
   const light = () => lowData();
   const urlFor = (a) => ayahFile(reciter, { g: globalAyah(n, a), surah: n, ayah: a, light: light() });
   async function loadTiming() {
     if (reciter.mode !== "surah" || !reciter.timing) return null;
-    try { const r = await api.get(`/api/deen/quran-timing/${reciter.timing}/${n}`); return r.ayahs?.length ? r.ayahs : null; } catch { return null; }
+    try {
+      const r = await api.get(`/api/deen/quran-timing/${reciter.timing}/${n}`);
+      let list = r.ayahs?.length ? r.ayahs.slice().sort((x, y) => x.s - y.s) : null;
+      // A reader who counts the ayahs another way (Makki, for example) has more or fewer ayahs in the recording than
+      // the text has: match them by length so the right ayah lights up, instead of drifting by one after the first.
+      // (Even with the same count, a recording can join one pair and split another, so the match is always checked.)
+      if (list) {
+        const matched = alignTiming(list.map((x) => ({ s: x.s, e: x.e })), ayahs.map((x) => letters(x.ar)));
+        if (!matched && list.length !== meta.ayahs) toast(`${reciter.name} divides this surah's ayahs differently from the text, so it can't follow ayah by ayah here.`);
+        list = matched || (list.length === meta.ayahs ? list : null);
+      }
+      return list;
+    } catch { return null; }
   }
   /** A whole surah saved on this phone plays from a blob (range requests can't be answered from the cache). */
   async function surahSrc() {
@@ -163,12 +178,33 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     } catch { /* no caches: stream */ }
     return url;
   }
+  // The soft word-by-word light (one for the page, one for the full player); see deen/followWords.js.
+  const folR = createFollower(), folF = createFollower();
+  /** How far through the ayah that is playing the recitation is (0..1). */
+  function curP() {
+    if (reciter.mode === "surah") { const g = timing?.find((x) => x.a === playing); return g && g.e > g.s ? Math.min(1, Math.max(0, (audio.currentTime * 1000 - g.s) / (g.e - g.s))) : 0; }
+    return audio.duration ? audio.currentTime / audio.duration : 0;
+  }
+  // Following: the page scrolls to the ayah being recited only when it has left the screen, and not while you are scrolling yourself.
+  let lastScroll = 0;
+  const userScrolled = () => { lastScroll = Date.now(); };
+  window.addEventListener("wheel", userScrolled, { passive: true }); window.addEventListener("touchmove", userScrolled, { passive: true });
+  const catchUp = h("button", { type: "button", class: "qp-catch", hidden: true, onclick: () => { lastScroll = 0; catchUp.hidden = true; main.querySelector(`.qr-ayah[data-a="${playing}"], .qr-m-ayah[data-a="${playing}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); } }, icon("down"), "Back to the recitation");
+  document.body.append(catchUp);
+  function follow(el) {
+    if (!S.follow || !el || fullEl?.classList.contains("open")) { catchUp.hidden = true; return; }
+    const r = el.getBoundingClientRect();
+    if (r.top >= 96 && r.bottom <= innerHeight - 190) { catchUp.hidden = true; return; }
+    if (Date.now() - lastScroll > 3500) { catchUp.hidden = true; el.scrollIntoView({ behavior: "smooth", block: "center" }); } else catchUp.hidden = false;
+  }
   function mark(a) {
     for (const x of main.querySelectorAll(".qr-playing")) x.classList.remove("qr-playing");
     for (const el of main.querySelectorAll(`[data-a="${a}"]`)) el.classList.add("qr-playing");
     const el = main.querySelector(`.qr-ayah[data-a="${a}"], .qr-m-ayah[data-a="${a}"]`);
-    if (S.follow && el && !fullEl?.classList.contains("open")) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    paintNow();
+    folR.clear();
+    if (el && !S.hide) folR.bind(el.matches(".qr-m-ayah") ? el : el.querySelector(".qr-ar"));
+    paintNow(); folR.set(curP());
+    follow(el);
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: `${meta.name} · ayah ${a}`, artist: reciter.name, album: "The Noble Qur'an", artwork: [{ src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }] }); } catch { /* not supported */ }
   }
   async function playFrom(a) {
@@ -179,7 +215,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     audio.playbackRate = S.rate;
     if (reciter.mode === "surah") {
       ahead.removeAttribute("src");
-      if (!surahLoaded) { audio.src = await surahSrc(); surahLoaded = true; timing = await loadTiming(); }
+      if (!surahLoaded) { audio.preload = "metadata"; audio.src = await surahSrc(); surahLoaded = true; timing = await loadTiming(); }
       const at = timing?.find((x) => x.a === a);
       const seek = () => { if (at) audio.currentTime = at.s / 1000; else if (a > 1) toast(reciter.riwayah ? `This is the ${reciter.riwayah} recitation of the whole surah; it starts from the beginning.` : "This reciter plays the whole surah; ayah timings aren't available, so it starts from the beginning."); };
       if (audio.readyState >= 1) seek(); else audio.addEventListener("loadedmetadata", seek, { once: true });
@@ -219,6 +255,38 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     if (playing < meta.ayahs && dataMode() !== "offline") { ahead.src = urlFor(playing + 1); ahead.load(); } else ahead.removeAttribute("src");
     return true;
   }
+  // ---- keeping the page in step with the recording ----
+  // The recording is the clock: the ayah is found from the audio's own time (a binary search of the timings), on every
+  // frame while it plays, so the text never trails the voice by a timeupdate tick (about a quarter of a second).
+  const segAt = (ms) => { let lo = 0, hi = timing.length - 1, ans = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (timing[m].s <= ms) { ans = m; lo = m + 1; } else hi = m - 1; } return ans; };
+  function trackSurah() {
+    if (reciter.mode !== "surah" || !timing) return;
+    const ms = audio.currentTime * 1000, i = segAt(ms);
+    if (i < 0) return; // still in the opening words before the first ayah
+    const cur = timing[i];
+    if (cur.a !== playing) {
+      // Repeat in surah mode: jump back to the start of the ayah until it has played S.repeat times; a range loops too.
+      if (S.repeat > 1 && playing && cur.a === playing + 1 && ++played < S.repeat) { const at = timing.find((x) => x.a === playing); if (at) { audio.currentTime = at.s / 1000; return; } }
+      if (range && playing === range.to && cur.a === range.to + 1) { const at = timing.find((x) => x.a === range.from); if (at) { audio.currentTime = at.s / 1000; playing = range.from; mark(range.from); return; } }
+      played = 0; playing = cur.a; mark(cur.a);
+    }
+    const p = cur.e > cur.s ? Math.min(1, Math.max(0, (ms - cur.s) / (cur.e - cur.s))) : 0;
+    folR.set(p); folF.set(p);
+  }
+  let raf = 0, skip = 0;
+  function frame() {
+    if (reciter.mode === "surah") trackSurah();
+    else { const p = audio.duration ? audio.currentTime / audio.duration : 0; folR.set(p); folF.set(p); }
+  }
+  function loop() {
+    raf = 0;
+    if (audio.paused || document.hidden) return;
+    if (dataMode() === "full" || ++skip % 3 === 0) frame(); // on a saver or offline setting the check runs a third as often
+    raf = requestAnimationFrame(loop);
+  }
+  const wake = () => { if (!raf && !audio.paused && !document.hidden) raf = requestAnimationFrame(loop); };
+  const onVisible = () => { if (!document.hidden) { frame(); wake(); } };
+  document.addEventListener("visibilitychange", onVisible);
   on("ended", () => {
     clearHo();
     if (reciter.mode === "surah") { if (range && timing) return playFrom(range.from); endOfSurah(); return; }
@@ -237,17 +305,11 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
       }
       return;
     }
-    if (!timing) return;
-    const ms = audio.currentTime * 1000;
-    const cur = timing.find((x) => ms >= x.s && ms < x.e);
-    if (cur && cur.a !== playing) {
-      // Repeat in surah mode: jump back to the start of the ayah until it has played S.repeat times; a range loops too.
-      if (S.repeat > 1 && playing && cur.a === playing + 1 && ++played < S.repeat) { const at = timing.find((x) => x.a === playing); if (at) { audio.currentTime = at.s / 1000; return; } }
-      if (range && playing === range.to && cur.a === range.to + 1) { const at = timing.find((x) => x.a === range.from); if (at) { audio.currentTime = at.s / 1000; playing = range.from; mark(range.from); return; } }
-      played = 0; playing = cur.a; mark(cur.a);
-    }
+    trackSurah();
   });
-  on("play", () => setPlayUi(true));
+  on("play", () => { setPlayUi(true); wake(); });
+  on("playing", wake);
+  on("seeked", () => { frame(); wake(); });
   on("pause", () => setPlayUi(false));
   on("error", () => {
     if (!audio.getAttribute("src")) return;
@@ -268,10 +330,10 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
       return !!(await c.match(ayahFile(reciter, { g: globalAyah(n, meta.ayahs), surah: n, ayah: meta.ayahs, light: true })) || await c.match(ayahFile(reciter, { g: globalAyah(n, meta.ayahs), surah: n, ayah: meta.ayahs })));
     } catch { return false; }
   }
-  async function saveOffline(btn) {
+  async function saveOffline(label) {
     if (!("caches" in self)) return toast("This phone can't save files for offline use.");
     if (navigator.onLine === false) return toast("Connect to save this surah.");
-    const label = btn?.querySelector("span"); const was = label?.textContent;
+    const was = label?.textContent;
     try {
       if (reciter.mode === "surah") {
         if (label) label.textContent = "Saving…";
@@ -286,7 +348,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
         if (r.failed) throw new Error(`${r.failed} ayahs couldn't be saved. Try again to finish.`);
       }
       toast(`${meta.name} by ${reciter.name} is saved. It plays with no connection.`);
-      if (label) label.textContent = "Saved offline"; btn?.classList.add("on");
+      if (label) label.textContent = "Saved offline"; isSaved = true;
     } catch (e) { toast(e.message || "Couldn't save just now."); if (label) label.textContent = was; }
   }
 
@@ -360,33 +422,38 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
       h("button", { type: "button", class: "qp-m-btn", "aria-label": "Next ayah", onclick: next }, icon("skipnext")),
       h("button", { type: "button", class: "qp-m-btn qp-m-exp", "aria-label": "Open the player", onclick: () => openFull() }, icon("up"))));
 
-  // full player
-  const fNow = h("p", { class: "qp-f-now" });
+  // full player: a quiet stage that shows the ayah being recited (with the one before and after), a seek bar,
+  // five controls, and one row for the reciter, sleep timer and the rest.
+  let isSaved = false;
+  const fNow = h("small", { class: "qp-f-now" });
+  const fTitle = h("b", { class: "qp-f-sar", dir: "rtl", lang: "ar" }, meta.ar);
   const fName = h("b", null, reciter.name);
   const fRecNote = h("small", { class: "qp-f-note" }, recNote(reciter));
   const seek = h("input", { type: "range", class: "qp-seek", min: 0, max: 1000, value: 0, step: 1, "aria-label": "Seek" });
   const tCur = h("small", null, "0:00"), tEnd = h("small", null, "");
   const fPlay = h("button", { type: "button", class: "qp-f-play", "aria-label": "Play" }, icon("play"));
   fPlay.addEventListener("click", toggle);
-  const rateBtn = h("button", { type: "button", class: "qp-pill", "aria-label": "Playback speed" }, `${S.rate}×`);
+  const rateBtn = h("button", { type: "button", class: "qp-pill qp-side", "aria-label": "Playback speed" }, `${S.rate}×`);
   rateBtn.addEventListener("click", () => { const R = [0.75, 1, 1.25, 1.5]; S.rate = R[(R.indexOf(S.rate) + 1) % R.length] || 1; audio.playbackRate = S.rate; setPref("rate", S.rate); rateBtn.textContent = `${S.rate}×`; });
-  const repBtn = h("button", { type: "button", class: "qp-pill", "aria-label": "Repeat each ayah" }, icon("repeat"), h("span", null, S.repeat > 1 ? `×${S.repeat}` : "Off"));
-  repBtn.addEventListener("click", () => { S.repeat = S.repeat === 1 ? 3 : S.repeat === 3 ? 5 : S.repeat === 5 ? 10 : S.repeat === 10 ? 20 : 1; setPref("repeat", S.repeat); repBtn.classList.toggle("on", S.repeat > 1); repBtn.lastChild.textContent = S.repeat > 1 ? `×${S.repeat}` : "Off"; toast(S.repeat > 1 ? `Each ayah ${S.repeat} times, for memorising.` : "Repeat off."); });
+  const repBtn = h("button", { type: "button", class: "qp-pill qp-side", "aria-label": "Repeat each ayah" }, icon("repeat"), h("span", null, S.repeat > 1 ? `×${S.repeat}` : ""));
+  repBtn.addEventListener("click", () => { S.repeat = S.repeat === 1 ? 3 : S.repeat === 3 ? 5 : S.repeat === 5 ? 10 : S.repeat === 10 ? 20 : 1; setPref("repeat", S.repeat); repBtn.classList.toggle("on", S.repeat > 1); repBtn.lastChild.textContent = S.repeat > 1 ? `×${S.repeat}` : ""; toast(S.repeat > 1 ? `Each ayah ${S.repeat} times, for memorising.` : "Repeat off."); });
   repBtn.classList.toggle("on", S.repeat > 1);
-  const rangeBtn = h("button", { type: "button", class: "qp-pill" }, icon("layers"), h("span", null, "Range"));
-  const paintRange = () => { rangeBtn.classList.toggle("on", !!range); rangeBtn.lastChild.textContent = range ? `${range.from}–${range.to}` : "Range"; };
-  rangeBtn.addEventListener("click", () => sheet("Repeat a passage", (close) => {
-    const from = h("input", { class: "input", type: "number", min: 1, max: meta.ayahs, value: range?.from || playing || 1, "aria-label": "From ayah" });
-    const to = h("input", { class: "input", type: "number", min: 1, max: meta.ayahs, value: range?.to || Math.min(meta.ayahs, (playing || 1) + 4), "aria-label": "To ayah" });
-    return h("div", { class: "stack" },
-      h("p", { class: "small muted" }, "The passage plays again and again, for memorising. Combine it with Repeat to hear each ayah several times."),
-      h("div", { class: "row", style: { gap: "8px" } }, h("label", { class: "field grow" }, h("span", null, "From ayah"), from), h("label", { class: "field grow" }, h("span", null, "To ayah"), to)),
-      h("div", { class: "row", style: { gap: "8px" } },
-        h("button", { type: "button", class: "btn", onclick: () => { const a = Math.max(1, Math.min(meta.ayahs, +from.value || 1)), b = Math.max(a, Math.min(meta.ayahs, +to.value || a)); range = { from: a, to: b }; paintRange(); close(); playFrom(a); } }, icon("repeat"), "Repeat it"),
-        range ? h("button", { type: "button", class: "btn ghost", onclick: () => { range = null; paintRange(); close(); toast("Range off."); } }, "Turn off") : null));
-  }, { cls: "qr-sheet" }));
-  const sleepBtn = h("button", { type: "button", class: "qp-pill" }, icon("moon"), h("span", null, "Sleep"));
-  const paintSleep = () => { const on = sleepAt || sleepEnd; sleepBtn.classList.toggle("on", !!on); sleepBtn.lastChild.textContent = sleepEnd ? "End of surah" : sleepAt ? `${Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min` : "Sleep"; };
+  const moreBtn = h("button", { type: "button", class: "qp-chipbtn", "aria-label": "More options" }, icon("more"));
+  const paintRange = () => moreBtn.classList.toggle("on", !!range);
+  function rangeSheet() {
+    sheet("Repeat a passage", (close) => {
+      const from = h("input", { class: "input", type: "number", min: 1, max: meta.ayahs, value: range?.from || playing || 1, "aria-label": "From ayah" });
+      const to = h("input", { class: "input", type: "number", min: 1, max: meta.ayahs, value: range?.to || Math.min(meta.ayahs, (playing || 1) + 4), "aria-label": "To ayah" });
+      return h("div", { class: "stack" },
+        h("p", { class: "small muted" }, "The passage plays again and again, for memorising. Combine it with Repeat to hear each ayah several times."),
+        h("div", { class: "row", style: { gap: "8px" } }, h("label", { class: "field grow" }, h("span", null, "From ayah"), from), h("label", { class: "field grow" }, h("span", null, "To ayah"), to)),
+        h("div", { class: "row", style: { gap: "8px" } },
+          h("button", { type: "button", class: "btn", onclick: () => { const a = Math.max(1, Math.min(meta.ayahs, +from.value || 1)), b = Math.max(a, Math.min(meta.ayahs, +to.value || a)); range = { from: a, to: b }; paintRange(); close(); playFrom(a); } }, icon("repeat"), "Repeat it"),
+          range ? h("button", { type: "button", class: "btn ghost", onclick: () => { range = null; paintRange(); close(); toast("Range off."); } }, "Turn off") : null));
+    }, { cls: "qr-sheet" });
+  }
+  const sleepBtn = h("button", { type: "button", class: "qp-chipbtn", "aria-label": "Sleep timer" }, icon("moon"), h("span", null, ""));
+  const paintSleep = () => { const on = sleepAt || sleepEnd; sleepBtn.classList.toggle("on", !!on); sleepBtn.lastChild.textContent = sleepEnd ? "End" : sleepAt ? `${Math.max(1, Math.round((sleepAt - Date.now()) / 60000))}m` : ""; };
   sleepBtn.addEventListener("click", () => sheet("Sleep timer", (close) => {
     const pick = (mins, label) => h("button", { type: "button", class: "qr-jump-row", onclick: () => {
       clearTimeout(sleepTimer); sleepAt = 0; sleepEnd = false;
@@ -398,30 +465,45 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   }, { cls: "qr-sheet" }));
   const sleepTick = setInterval(() => { if (sleepAt && fullEl?.isConnected) paintSleep(); }, 30000);
   onCleanup(() => clearInterval(sleepTick));
-  const nextBtn = h("button", { type: "button", class: "qp-pill" + (S.autonext ? " on" : ""), "aria-pressed": String(S.autonext) }, icon("next"), h("span", null, "Next surah"));
-  nextBtn.addEventListener("click", () => { S.autonext = !S.autonext; setPref("autonext", S.autonext ? 1 : 0); nextBtn.classList.toggle("on", S.autonext); nextBtn.setAttribute("aria-pressed", String(S.autonext)); toast(S.autonext ? "The next surah will start when this one ends." : "Stops at the end of the surah."); });
-  const saveBtn = h("button", { type: "button", class: "qp-pill" }, icon("download"), h("span", null, "Save offline"));
-  saveBtn.addEventListener("click", () => saveOffline(saveBtn));
-  const followBtn = h("button", { type: "button", class: "qp-pill" + (S.follow ? " on" : ""), "aria-pressed": String(S.follow) }, icon("eye"), h("span", null, "Follow"));
-  followBtn.addEventListener("click", () => { S.follow = !S.follow; setPref("follow", S.follow ? 1 : 0); followBtn.classList.toggle("on", S.follow); followBtn.setAttribute("aria-pressed", String(S.follow)); });
-  const fAr = h("p", { class: "qp-f-ar", dir: "rtl", lang: "ar" });
-  const changeRec = h("button", { type: "button", class: "qp-f-reciter", "aria-label": "Change reciter" }, h("span", { class: "qp-avatar big" }, initials(reciter.name)), h("span", { class: "grow" }, fName, fRecNote), icon("down"));
+  moreBtn.addEventListener("click", () => sheet("Player", (close) => {
+    const body = h("div", { class: "qp-opts" });
+    const opt = (ic, label, sub, fn, on) => h("button", { type: "button", class: "qp-opt" + (on ? " on" : ""), onclick: fn }, icon(ic), h("span", { class: "grow" }, h("b", null, label), sub ? h("small", null, sub) : null));
+    const sw = (ic, label, sub, get, set) => { const b = h("button", { type: "button", role: "switch", "aria-checked": String(!!get()), class: "qp-opt qp-opt-sw" + (get() ? " on" : ""), onclick: () => { set(!get()); b.classList.toggle("on", !!get()); b.setAttribute("aria-checked", String(!!get())); } }, icon(ic), h("span", { class: "grow" }, h("b", null, label), h("small", null, sub)), h("i", { class: "qp-sw", "aria-hidden": "true" })); return b; };
+    const saveLabel = h("b", null, isSaved ? "Saved offline" : "Save this surah offline");
+    const save = h("button", { type: "button", class: "qp-opt" + (isSaved ? " on" : ""), onclick: () => saveOffline(saveLabel) }, icon("download"), h("span", { class: "grow" }, saveLabel, h("small", null, "Plays with no data")));
+    body.append(
+      opt("layers", "Repeat a passage", range ? `Ayahs ${range.from}–${range.to}` : "Loop some ayahs, for memorising", () => { close(); rangeSheet(); }, !!range),
+      sw("eye", "Scroll with the recitation", "The page follows the ayah", () => S.follow, (v) => { S.follow = v; setPref("follow", v ? 1 : 0); }),
+      sw("next", "Go on to the next surah", "When this one ends", () => S.autonext, (v) => { S.autonext = v; setPref("autonext", v ? 1 : 0); }),
+      save,
+      opt("sliders", "Reading settings", "Script, size, theme, meanings", () => { close(); settingsSheet(); }));
+    return body;
+  }, { cls: "qr-sheet" }));
+  const fPrev = h("button", { type: "button", class: "qp-line prev", dir: "rtl", lang: "ar", "aria-label": "Previous ayah", onclick: () => prev() });
+  const fCur = h("p", { class: "qp-line cur", dir: "rtl", lang: "ar" });
+  const fTr = h("p", { class: "qp-tr" });
+  const fNext = h("button", { type: "button", class: "qp-line next", dir: "rtl", lang: "ar", "aria-label": "Next ayah", onclick: () => next() });
+  const stage = h("div", { class: "qp-stage" }, fPrev, h("div", { class: "qp-cur" }, fCur, fTr), fNext);
+  let sx = 0, sy = 0;
+  stage.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  stage.addEventListener("touchend", (e) => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) (dx < 0 ? next : prev)(); }, { passive: true });
+  const changeRec = h("button", { type: "button", class: "qp-f-reciter", "aria-label": "Change reciter" }, h("span", { class: "qp-avatar" }, initials(reciter.name)), h("span", { class: "grow" }, fName, fRecNote), icon("down"));
   changeRec.addEventListener("click", () => pickReciter());
   const closeFull = () => { fullEl?.classList.remove("open"); document.body.classList.remove("qp-lock"); };
   fullEl = h("div", { class: "qp-full", role: "dialog", "aria-modal": "true", "aria-label": "Qur'an player", "data-qr-theme": S.theme },
     h("div", { class: "qp-f-top" },
       h("button", { type: "button", class: "qp-m-btn", "aria-label": "Close the player", onclick: closeFull }, icon("down")),
-      h("small", null, "Now reciting"),
+      h("div", { class: "qp-f-head" }, fTitle, fNow),
       h("button", { type: "button", class: "qp-m-btn", "aria-label": "Reading settings", onclick: () => settingsSheet() }, icon("sliders"))),
-    h("div", { class: "qp-art" }, h("span", { class: "qp-art-star", "aria-hidden": "true" }), h("span", { class: "qp-art-ar", dir: "rtl", lang: "ar" }, meta.ar), h("small", null, `${meta.n} · ${meta.name}`)),
-    fAr, fNow,
+    stage,
     h("div", { class: "qp-seekrow" }, seek, h("div", { class: "row between" }, tCur, tEnd)),
     h("div", { class: "qp-ctl" },
-      h("button", { type: "button", class: "qp-c-btn", "aria-label": "Previous ayah", onclick: prev }, icon("skipprev")),
+      repBtn,
+      h("button", { type: "button", class: "qp-c-btn", "aria-label": "Previous ayah", onclick: () => prev() }, icon("skipprev")),
       fPlay,
-      h("button", { type: "button", class: "qp-c-btn", "aria-label": "Next ayah", onclick: next }, icon("skipnext"))),
-    h("div", { class: "qp-pills" }, rateBtn, repBtn, rangeBtn, sleepBtn, nextBtn, followBtn, saveBtn),
-    changeRec);
+      h("button", { type: "button", class: "qp-c-btn", "aria-label": "Next ayah", onclick: () => next() }, icon("skipnext")),
+      rateBtn),
+    h("div", { class: "qp-foot" }, changeRec, sleepBtn, moreBtn));
   fullEl.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFull(); });
   function openFull() { paintNow(); paintTime(); fullEl.dataset.qrTheme = S.theme; fullEl.classList.add("open"); document.body.classList.add("qp-lock"); fPlay.focus(); }
   let seeking = false;
@@ -441,18 +523,23 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     else { tCur.textContent = playing ? `Ayah ${playing}` : "Ayah 1"; tEnd.textContent = `of ${meta.ayahs}`; }
   }
   function paintNow() {
-    const a = ayahs.find((x) => x.a === (playing || 1));
+    const at = (k) => ayahs.find((x) => x.a === k), k = playing || 1, a = at(k), pa = at(k - 1), na = at(k + 1);
     miniTitle.textContent = playing ? `${meta.name} · ${n}:${playing}` : meta.name;
-    fNow.textContent = playing ? `Ayah ${playing} of ${meta.ayahs}` : `${meta.ayahs} ayahs · ${meta.type}`;
-    fAr.textContent = a ? arabicOf(a) : "";
-    const len = (a?.ar || "").length;
-    fAr.classList.toggle("long", len > 220); fAr.classList.toggle("xlong", len > 600);
-    fullEl?.classList.toggle("qp-longtext", len > 220); fAr.scrollTop = 0;
+    fNow.textContent = playing ? `${meta.name} · ayah ${playing} of ${meta.ayahs}` : `${meta.name} · ${meta.ayahs} ayahs`;
+    fPrev.textContent = pa ? arabicOf(pa) : ""; fPrev.hidden = !pa;
+    fNext.textContent = na ? arabicOf(na) : ""; fNext.hidden = !na;
+    folF.clear();
+    const txt = a ? arabicOf(a) : "", len = txt.length;
+    fCur.textContent = txt; fCur.scrollTop = 0;
+    fCur.dataset.len = len > 600 ? "xl" : len > 300 ? "l" : len > 150 ? "m" : "s";
+    const tr = (S.en && a?.en) || (S.ha && a?.ha) || "";
+    fTr.textContent = tr; fTr.hidden = !tr;
+    if (!S.hide) { folF.bind(fCur); folF.set(curP()); }
     paintTime();
   }
   const setPlayUi = (on) => {
     for (const b of [miniPlay, fPlay]) { b.replaceChildren(icon(on ? "pause" : "play")); b.setAttribute("aria-label", on ? "Pause" : "Play"); }
-    mini.classList.toggle("on", on);
+    mini.classList.toggle("on", on); if (!on) catchUp.hidden = true;
     heroPlay?.replaceChildren(icon(on ? "pause" : "play"), h("span", null, on ? "Pause" : playing ? "Resume" : "Play surah"));
     for (const b of main.querySelectorAll(".qr-ap")) b.replaceChildren(icon(on && Number(b.closest("[data-a]")?.dataset.a) === playing ? "pause" : "play"));
   };
@@ -460,8 +547,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
     miniSub.textContent = reciter.name; fName.textContent = reciter.name; fRecNote.textContent = recNote(reciter);
     changeRec.querySelector(".qp-avatar").textContent = initials(reciter.name);
     if (heroRec) heroRec.lastChild.textContent = reciter.name;
-    saveBtn.classList.remove("on"); saveBtn.lastChild.textContent = "Save offline";
-    surahSaved().then((on) => { if (on) { saveBtn.classList.add("on"); saveBtn.lastChild.textContent = "Saved offline"; } });
+    isSaved = false; surahSaved().then((on) => { isSaved = on; });
   };
   async function pickReciter() {
     // A preview in the sheet pauses the recitation (one sound at a time); it picks up again if the reciter stays.
@@ -475,6 +561,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
 
   // ---------- reading settings and Go to ----------
   const seg = (opts, cur, onPick, label) => h("div", { class: "seg qr-seg", role: "radiogroup", "aria-label": label }, opts.map(([v, l]) => h("button", { type: "button", role: "radio", "aria-checked": String(v === cur), class: v === cur ? "on" : "", onclick: () => onPick(v) }, l)));
+  const switchRow = (label, on, set) => h("label", { class: "qr-switch" }, h("span", null, label), h("input", { type: "checkbox", role: "switch", checked: on, onchange: (e) => set(e.target.checked) }));
   function settingsSheet() {
     sheet("Reading settings", (close) => {
       const body = h("div", { class: "stack qr-settings" });
@@ -490,9 +577,10 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
         h("label", { class: "field" }, h("span", null, "Meanings"), h("div", { class: "row wrap" },
           h("button", { type: "button", class: "chip" + (S.en ? " on" : ""), "aria-pressed": String(S.en), onclick: () => { S.en = !S.en; setPref("en", S.en ? 1 : 0); main.querySelectorAll(".qr-en").forEach((x) => (x.hidden = !S.en)); if (S.mode === "mushaf") drawAyahs(); paint(); } }, "English"),
           ayahs.some((a) => a.ha) ? h("button", { type: "button", class: "chip" + (S.ha ? " on" : ""), "aria-pressed": String(S.ha), onclick: () => { S.ha = !S.ha; setPref("ha", S.ha ? 1 : 0); main.querySelectorAll(".qr-ha").forEach((x) => (x.hidden = !S.ha)); if (S.mode === "mushaf") drawAyahs(); paint(); } }, "Hausa") : null)),
-        h("label", { class: "tdl-check" }, h("input", { type: "checkbox", checked: S.follow, onchange: (e) => { S.follow = e.target.checked; setPref("follow", S.follow ? 1 : 0); followBtn.classList.toggle("on", S.follow); } }), h("span", null, "Scroll with the recitation")),
-        h("label", { class: "tdl-check" }, h("input", { type: "checkbox", checked: S.hide, onchange: (e) => { S.hide = e.target.checked; apply(); if (S.hide) toast("Recite from memory, then tap the Arabic to check it."); } }), h("span", null, "Memorise (hide the Arabic until tapped)")),
-        h("label", { class: "tdl-check" }, h("input", { type: "checkbox", checked: S.autonext, onchange: (e) => { S.autonext = e.target.checked; setPref("autonext", S.autonext ? 1 : 0); nextBtn.classList.toggle("on", S.autonext); } }), h("span", null, "Go on to the next surah when one ends")),
+        h("div", { class: "qr-switches" },
+          switchRow("Scroll with the recitation", S.follow, (v) => { S.follow = v; setPref("follow", v ? 1 : 0); }),
+          switchRow("Memorise: hide the Arabic until tapped", S.hide, (v) => { S.hide = v; apply(); if (v) toast("Recite from memory, then tap the Arabic to check it."); }),
+          switchRow("Go on to the next surah when one ends", S.autonext, (v) => { S.autonext = v; setPref("autonext", v ? 1 : 0); })),
         h("button", { type: "button", class: "btn soft", onclick: () => { close(); pickReciter(); } }, icon("speaker"), `Reciter: ${reciter.name}`));
       paint();
       return body;
