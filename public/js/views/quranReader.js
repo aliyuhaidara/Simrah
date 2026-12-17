@@ -138,7 +138,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   let playerEl = null, fullEl = null;
   onCleanup(() => {
     audio.pause(); audio.removeAttribute("src"); ahead.removeAttribute("src"); stopVoice(); clearTimeout(sleepTimer);
-    playerEl?.remove(); fullEl?.remove(); if (blobUrl) URL.revokeObjectURL(blobUrl);
+    playerEl?.remove(); fullEl?.remove(); document.body.classList.remove("has-qplayer"); if (blobUrl) URL.revokeObjectURL(blobUrl);
     try { navigator.mediaSession.metadata = null; } catch { /* fine */ }
   });
   const light = () => lowData();
@@ -551,7 +551,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
       h("div", { class: "row between dn-surah-nav" }, prevS, nextS),
       h("p", { class: "tiny muted center dn-reader-credit" }, `Text: Madinah Uthmani (Tanzil) and IndoPak (Quran.com). Meanings: Saheeh International (English) and Abubakar Mahmud Gumi (Hausa). Audio: everyayah.com, islamic.network and mp3quran.net. A translation gives the meaning; only the Arabic is the Qur'an. Ask ${who} for tafsir from any ayah.`)));
   for (const el of document.querySelectorAll(".qr-player, .qp-full")) el.remove();
-  playerEl = mini; document.body.append(mini, fullEl);
+  playerEl = mini; document.body.append(mini, fullEl); document.body.classList.add("has-qplayer"); // v2.90.1 Simrah's bubble moves above the player
   drawReciter(); paintNow(); paintRange();
   const jump = Number(query.get("a"));
   if (jump > 1) requestAnimationFrame(() => main.querySelector(`[data-a="${jump}"]`)?.scrollIntoView({ block: "center" }));

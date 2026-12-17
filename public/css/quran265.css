@@ -118,3 +118,5 @@ body.qp-lock { overflow: hidden; }
 @media (min-width: 900px) { .qp-full { padding-top: 40px; } }
 @media (prefers-reduced-motion: reduce) { .qp-full { transition: none; } .qp-mini.on .qp-m-art { animation: none; } }
 @media print { .qp-mini, .qp-full, .qr-progress, .qr-hero-acts { display: none !important; } }
+/* v2.90.1 the floating Simrah bubble and the admin button sit above the mini player instead of covering its Play button */
+body.has-qplayer .chat-fab, body.has-qplayer .admin-fab { transform: translateY(-80px); transition: transform .2s ease; }
