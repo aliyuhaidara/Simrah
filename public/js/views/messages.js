@@ -185,7 +185,24 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
         h("button", { class: "btn", type: "button", onclick: () => { const nums = ta.value.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean); close(); matchNumbers(nums.map((tel) => ({ name: tel, tel }))); } }, icon("search"), "Find them on Simchat"));
     });
   }
-  async function syncContacts() {
+  // v2.90.4 "Mark all": the phone's contact picker cannot tick everyone, so this brings in the whole address book in one go from the
+  // contacts file the phone itself exports (Contacts → Settings → Export). It is read on this phone and only the numbers are compared.
+  function markAll() {
+    sheet("Mark all contacts", (close) => h("div", { class: "stack" },
+      h("p", { class: "muted small" }, "Your phone's picker has to be ticked one contact at a time. To bring in everyone at once, export your contacts and choose the file here:"),
+      h("ol", { class: "small", style: { margin: 0, paddingLeft: "1.2em", display: "grid", gap: "4px" } },
+        h("li", null, "Open your phone's Contacts app."), h("li", null, "Menu (⋮ or Settings) → Export contacts (or Manage contacts → Export)."), h("li", null, "Save as a .vcf file to your phone."), h("li", null, "Come back here and press the button below.")),
+      h("button", { class: "btn", type: "button", onclick: () => { close(); importFile(); } }, icon("users"), "Choose the contacts file"),
+      h("button", { class: "btn ghost", type: "button", onclick: () => { close(); pickContacts(); } }, "Pick contacts one by one instead"),
+      h("small", { class: "muted" }, "Simrah only checks which numbers have an account and shows those people. The file is not stored.")));
+  }
+  function syncContacts() {
+    sheet("Find friends from my contacts", (close) => h("div", { class: "stack" },
+      h("button", { class: "btn", type: "button", onclick: () => { close(); markAll(); } }, icon("check"), "Mark all my contacts"),
+      pickerOk() ? h("button", { class: "btn ghost", type: "button", onclick: () => { close(); pickContacts(); } }, icon("users"), "Pick contacts myself") : h("button", { class: "btn ghost", type: "button", onclick: () => { close(); typeNumbers(); } }, "Type phone numbers"),
+      h("small", { class: "muted" }, "Contacts on Simrah then appear under Contacts, and the list is refreshed automatically.")));
+  }
+  async function pickContacts() {
     if (!pickerOk()) return typeNumbers();
     let picked;
     try { picked = await navigator.contacts.select(["name", "tel"], { multiple: true }); }

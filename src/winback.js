@@ -27,15 +27,16 @@ const first = (name) => String(name || "").trim().split(/\s+/)[0] || "there";
 /** The wording an administrator can change. {name}, {days}, {app} and {detail} are filled in for each person. */
 export const DEFAULT_WINBACK = {
   on: false, afterDays: 7, repeatDays: 30, maxEmails: 3, perRun: 40,
-  subject: "{name}, your place on {app} is saved",
-  headline: "We've kept your place, {name}",
-  intro: "It's been {days} days since you were last on {app}. No pressure: everything you did is right where you left it, and a few minutes today is enough to get going again.",
+  subject: "{name}, your work on {app} is saved",
+  headline: "Welcome back, {name}",
+  intro: "It has been {days} days since your last visit. Everything you did is saved exactly as you left it, and a short session today is enough to pick up the thread.",
   button: "Open {app}",
-  note: "You get this because you have an account on {app}. We only write when you've been away for a while.",
+  note: "You are receiving this because you have an account on {app}. We write only when you have been away for a while.",
   deenHeading: "A reminder from My Deen",
   // v2.90.4 what Simrah is now: a chat like ChatGPT that does more, and an assistant that works offline
-  chatHeading: "Just chat with {app}",
-  chatText: "You can now simply chat with {app} the way you chat with ChatGPT: ask anything in plain words, by typing or by speaking. And {app} can do even more. She knows your course, your exams, your work and your faith. She turns notes into lessons, flashcards and quizzes, solves a question from a photo, writes and fixes documents, makes slides and spreadsheets, and answers in Nigerian languages too.",
+  chatHeading: "Talk to {app} the way you would to ChatGPT",
+  featuresHeading: "The best of {app}",
+  chatText: "You can now simply chat with {app}: ask anything in plain language, by typing or by voice. {app} goes further, because she knows your course, your exams, your work and your faith. She prepares study material from your notes, works through a problem from a photograph, drafts and corrects documents, builds presentations and spreadsheets, and answers in Nigerian languages.",
   offlineHeading: "And it keeps working with no data",
   // v2.90.4 promotional exams for professionals (shown to professionals; an exam with certs is for people preparing for those first)
   examsHeading: "Practice exams for professionals",
@@ -44,24 +45,21 @@ export const DEFAULT_WINBACK = {
     { title: "Promotion and interview exams", text: "Practise the aptitude and written tests used for promotion, with feedback on every answer.", path: "/promotion", certs: [], offer: "", on: true },
   ],
   offline: [
-    { text: "Pocket Simrah: a small assistant that lives on your phone and answers short questions with no connection. It downloads in the background, even if you close the app.", muslim: false },
-    { text: "Simrah Docs: write documents, make slides and spreadsheets, and scan pages to PDF, all on your phone, offline.", muslim: false },
-    { text: "Chat without a connection: sums, dates, drafts, rewrites, slides from your notes and your saved answers are handled by the phone itself, and only what truly needs the AI waits for the network.", muslim: false },
-    { text: "Lessons, flashcards and study notes you have opened stay available for offline study.", muslim: false },
-    { text: "Brain games: every board game and puzzle plays offline, and the scores sync later.", muslim: false },
-    { text: "Qur'an reading, azkar, prayer times and the Deen library you saved work with no data.", muslim: true },
-    { text: "Low-data and Offline modes: you choose how much data Simrah may use, and calls and the Qur'an player follow it.", muslim: false },
+    { text: "Pocket Simrah: a compact assistant on your phone that answers questions with no connection. It downloads in the background, even if you close the app.", muslim: false },
+    { text: "Simrah Docs: write documents, build presentations and spreadsheets, and scan pages to PDF, all on your phone.", muslim: false },
+    { text: "Chat offline: calculations, dates, drafts, rewrites and saved answers are handled by the phone itself. Lessons and notes you have opened, and every board game and puzzle, work offline too.", muslim: false },
+    { text: "Qur'an reading, azkar, prayer times and your saved Deen library work with no data.", muslim: true },
   ],
   // a segment's line follows the intro; {detail} is the person's course, exams, job or field when they gave one
   segments: {
-    secondary: "Your subjects are waiting{detail}. Snap a question you're stuck on, or practise a few past-question style problems. Ten focused minutes beats two panicked hours before the exam.",
-    university: "Your courses are waiting{detail}. Upload this week's lecture notes and Simrah turns them into lessons, flashcards and a quick quiz.",
-    tertiary: "Your courses are waiting{detail}. Upload your notes and Simrah turns them into lessons, flashcards and practice questions.",
-    professional: "Your study plan is waiting{detail}. A short daily session adds up faster than weekend cramming, and Simrah keeps track of what to revise.",
-    both: "Work and study at the same time is a lot{detail}. Even one short lesson today keeps you moving, and Simrah picks the right one for you.",
-    "self-employed": "Your business tools are waiting{detail}: your daily book, prices, customers and Simrah's help with messages and planning.",
-    researcher: "Your research is where you left it{detail}: your project, sources and drafts are saved, and Simrah can pick up the next step with you.",
-    default: "Your lessons, tools and chat are right where you left them. A few minutes today is a good way back in.",
+    secondary: "Your subjects are waiting{detail}. Photograph a question you are stuck on, or work through past-paper style problems. Short, regular sessions serve you better than last-minute revision.",
+    university: "Your courses are waiting{detail}. Upload this week's lecture notes and Simrah will turn them into structured lessons and practice questions.",
+    tertiary: "Your courses are waiting{detail}. Upload your notes and Simrah will turn them into structured lessons and practice questions.",
+    professional: "Your preparation is waiting{detail}. A short daily session compounds faster than weekend cramming, and Simrah keeps track of what to revise.",
+    both: "Balancing work and study is demanding{detail}. One focused lesson today keeps you moving, and Simrah selects the right one for you.",
+    "self-employed": "Your business tools are waiting{detail}: your daily records, pricing and customers, with help on messages and planning.",
+    researcher: "Your research is where you left it{detail}: your project, sources and drafts are saved, and Simrah can take the next step with you.",
+    default: "Your lessons, tools and chat are where you left them. A few minutes today is a good way back in.",
   },
   // short My Deen reminders for a Muslim (one is chosen by day, so people don't all get the same)
   deen: [
@@ -74,13 +72,15 @@ export const DEFAULT_WINBACK = {
   ],
   // the interesting things to try; `for` is a list of profile types, or empty for everyone; `muslim` shows it to Muslims only
   features: [
-    { title: "Simchat: play and study with friends", text: "Message people on Simrah, then play Chess, Ludo, Draughts or Ayo together, challenge a friend to the same puzzle, or open a study room with one shared timer.", path: "/messages", on: true, for: [] },
-    { title: "Qur'an together", text: "Listen, read or take turns reciting ayah by ayah with a friend or family member, in sync, from any Simchat conversation.", path: "/messages", on: true, for: [], muslim: true },
-    { title: "Pocket Simrah: works with no data", text: "A small assistant that lives on your phone and answers short questions even with no connection. It downloads in the background.", path: "/chat", on: true, for: [] },
-    { title: "Brain games", text: "Quick, fun exercises for memory, maths and words. Your daily score, a weekly league, and challenges that cost no data.", path: "/games", on: true, for: [] },
-    { title: "Turn any notes into a course", text: "Upload notes, slides or a photo and get lessons, flashcards, quizzes and a mock exam.", path: "/new", on: true, for: ["secondary", "university", "tertiary", "professional", "both"] },
-    { title: "Simrah Docs", text: "Write, make slides, spreadsheets and scan documents to PDF, free, right inside Simrah.", path: "/docs", on: true, for: [] },
-    { title: "Your daily book", text: "Record sales and expenses in seconds and see your profit for the week, in Simrah Business.", path: "/business", on: true, for: ["self-employed", "professional", "both"] },
+    { title: "Chat that does the work", text: "Ask in plain language and Simrah answers, drafts, calculates, translates and opens the right tool for you. Much of it works even offline.", path: "/chat", on: true, for: [] },
+    { title: "Turn your material into a course", text: "Upload notes, slides or a photograph and receive structured lessons, practice questions and a timed mock exam.", path: "/new", on: true, for: ["secondary", "university", "tertiary", "professional", "both"] },
+    { title: "Simrah Docs", text: "Write documents, build presentations and spreadsheets, and scan pages to PDF, free and inside Simrah.", path: "/docs", on: true, for: [] },
+    { title: "Your daily business records", text: "Record sales and expenses in seconds and see your weekly profit in Simrah Business.", path: "/business", on: true, for: ["self-employed", "professional", "both"] },
+    { title: "Simrah Maps", text: "Accurate directions by car or on foot from your live position, and nearby pharmacies, hospitals, fuel stations and more, right inside chat.", path: "/maps", on: true, for: [] },
+    { title: "Pocket Simrah: works without data", text: "A compact assistant that lives on your phone and answers questions with no connection. It downloads in the background.", path: "/chat", on: true, for: [] },
+    { title: "Reminders that ring", text: "Tell Simrah what to remind you about and when. It arrives as an alarm on your phone, and can be added to your calendar.", path: "/chat", on: true, for: [] },
+    { title: "Simchat", text: "Message people on Simrah, call them, study together with a shared timer, or play and challenge each other in live games.", path: "/messages", on: true, for: [] },
+    { title: "Qur'an together", text: "Listen, read or recite ayah by ayah with family or friends, in sync, from any Simchat conversation.", path: "/messages", on: true, for: [], muslim: true },
     { title: "Your Deen library and academy", text: "Hadith, tafsir, a growing Islamic library and step-by-step lessons for every level.", path: "/deen", on: true, for: [], muslim: true },
   ],
 };
@@ -91,12 +91,12 @@ export function winbackSettings() {
   const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || d)));
   const features = Array.isArray(s.features) ? s.features.map(cleanFeature).filter(Boolean).slice(0, 20) : D.features;
   return {
-    on: s.on !== false && D.on, afterDays: num(s.afterDays, D.afterDays, 3, 90), repeatDays: num(s.repeatDays, D.repeatDays, 7, 365), maxEmails: num(s.maxEmails, D.maxEmails, 1, 12), perRun: num(s.perRun, D.perRun, 1, 300),
+    on: typeof s.on === "boolean" ? s.on : D.on, afterDays: num(s.afterDays, D.afterDays, 3, 90), repeatDays: num(s.repeatDays, D.repeatDays, 7, 365), maxEmails: num(s.maxEmails, D.maxEmails, 1, 12), perRun: num(s.perRun, D.perRun, 1, 300),
     subject: clip(s.subject, 140) || D.subject, headline: clip(s.headline, 140) || D.headline, intro: clip(s.intro, 700) || D.intro, button: clip(s.button, 40) || D.button, note: clip(s.note, 300) || D.note, deenHeading: clip(s.deenHeading, 80) || D.deenHeading,
     segments: Object.fromEntries(Object.keys(D.segments).map((k) => [k, clip(s.segments?.[k], 600) || D.segments[k]])),
     chatHeading: clip(s.chatHeading, 80) || D.chatHeading, chatText: clip(s.chatText, 900) || D.chatText, offlineHeading: clip(s.offlineHeading, 80) || D.offlineHeading,
     offline: Array.isArray(s.offline) && s.offline.length ? s.offline.map((x) => ({ text: clip(x?.text ?? x, 300), muslim: !!x?.muslim })).filter((x) => x.text).slice(0, 14) : D.offline,
-    examsHeading: clip(s.examsHeading, 80) || D.examsHeading,
+    examsHeading: clip(s.examsHeading, 80) || D.examsHeading, featuresHeading: clip(s.featuresHeading, 80) || D.featuresHeading,
     exams: Array.isArray(s.exams) ? s.exams.map(cleanExam).filter(Boolean).slice(0, 12) : D.exams,
     deen: Array.isArray(s.deen) && s.deen.some((x) => clip(x, 1)) ? s.deen.map((x) => clip(x, 600)).filter(Boolean).slice(0, 40) : D.deen,
     features,
@@ -119,7 +119,7 @@ export function saveWinback(b = {}) {
   const cur = winbackSettings(), next = { ...cur };
   for (const k of ["on"]) if (typeof b[k] === "boolean") next[k] = b[k];
   for (const k of ["afterDays", "repeatDays", "maxEmails", "perRun"]) if (b[k] !== undefined) next[k] = Number(b[k]);
-  for (const k of ["subject", "headline", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading", "examsHeading"]) if (typeof b[k] === "string") next[k] = b[k];
+  for (const k of ["subject", "headline", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading", "examsHeading", "featuresHeading"]) if (typeof b[k] === "string") next[k] = b[k];
   if (b.segments && typeof b.segments === "object") next.segments = { ...cur.segments, ...b.segments };
   if (Array.isArray(b.deen)) next.deen = b.deen;
   if (Array.isArray(b.offline)) next.offline = b.offline;
@@ -174,7 +174,7 @@ export function composeWinback(user, days, s = winbackSettings()) {
   const feats = s.features.filter((f) => f.on && (!f.for.length || f.for.includes(type)) && (!f.muslim || muslim));
   // a stable but varied choice: three features, the person's own kind of feature first
   const own = feats.filter((f) => f.for.includes(type)), rest = feats.filter((f) => !f.for.includes(type));
-  const chosen = [...own.slice(0, 1), ...rest].filter((f, i, a) => a.indexOf(f) === i).slice(0, 3);
+  const chosen = [...own.slice(0, 1), ...rest].filter((f, i, a) => a.indexOf(f) === i).slice(0, 4);
   const deenText = muslim && s.deen.length ? fill(pick(s.deen, `${user.id}:${new Date().toISOString().slice(0, 10)}`), vars) : "";
   const lines = [intro, seg];
   if (deenText) lines.push({ heading: fill(s.deenHeading, vars) }, deenText);
@@ -185,7 +185,7 @@ export function composeWinback(user, days, s = winbackSettings()) {
   const cert = String(p.certification || "").toLowerCase(), pro = type === "professional" || type === "both" || !!cert;
   const exams = pro ? s.exams.filter((e) => e.on).map((e) => ({ e, mine: !!cert && e.certs.some((c) => cert.includes(c.toLowerCase())) })).filter((x) => x.mine || !x.e.certs.length || !cert).sort((a, b) => b.mine - a.mine).slice(0, 3).map((x) => x.e) : [];
   if (exams.length) { lines.push({ heading: fill(s.examsHeading, vars) }); for (const e of exams) lines.push(`${e.title}. ${e.text}${e.offer ? ` ${e.offer}.` : ""} ${mailOrigin()}${e.path}`.replace(/\.\./g, ".")); }
-  if (chosen.length) { lines.push({ heading: "Worth trying" }); for (const f of chosen) lines.push(`${f.title}. ${f.text}`); }
+  if (chosen.length) { lines.push({ heading: fill(s.featuresHeading, vars) }); for (const f of chosen) lines.push(`${f.title}. ${f.text}`); }
   const origin = mailOrigin(), unsub = unsubscribeLink(user.id);
   const subject = fill(s.subject, vars), title = fill(s.headline, vars);
   const html = letter({ title, lines, link: `${origin}/`, label: fill(s.button, vars), tag: "We miss you", preheader: seg.slice(0, 120), note: `${fill(s.note, vars)} Don't want these? Unsubscribe: ${unsub}` });

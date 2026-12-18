@@ -71,7 +71,7 @@ export async function adminWinback({ main, setTitle }) {
       h("small", { class: "muted" }, "Shown to professionals (and anyone with a certification on their profile). One exam per line: Title | What it is | /page | certifications it is for (comma separated, or leave empty for everyone) | offer wording (optional). People preparing for a listed certification see theirs first."), examBox),
     h("div", { class: "card stack" }, h("h3", null, "Line for each kind of learner"), seg),
     h("div", { class: "card stack" }, h("h3", null, "My Deen reminders"), h("small", { class: "muted" }, "Only Muslims get these (from their profile). Separate them with a blank line; one is chosen each day."), deen),
-    h("div", { class: "card stack" }, h("h3", null, "Apps and features to suggest"), h("small", { class: "muted" }, "Three are chosen for each person: one for their own kind of learner first, then others."), featBox, add),
+    h("div", { class: "card stack" }, h("h3", null, "Apps and features to suggest"), field("Heading", "featuresHeading"), h("small", { class: "muted" }, "Four are chosen for each person: one for their own kind of learner first, then others."), featBox, add),
     h("div", { class: "card stack" }, h("h3", null, "Preview"), h("div", { class: "row", style: { gap: "10px", flexWrap: "wrap" } }, typeSel, muslimSel), h("div", null, h("small", { class: "muted" }, "Subject: "), subj), frame,
       h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
         h("button", { class: "btn", type: "button", onclick: save }, icon("check"), "Save"),

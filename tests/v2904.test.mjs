@@ -11,7 +11,7 @@ test("winback: an email for a Muslim university student has a Deen part and own-
   const s = winbackSettings();
   const muslim = composeWinback({ id: "u_1", name: "Aisha Bello", profile: JSON.stringify({ role: "university", religion: "islam", programme: "Biochemistry" }) }, 9, s);
   assert.match(muslim.subject, /Aisha/); assert.match(muslim.html, /My Deen/); assert.match(muslim.html, /for Biochemistry/); assert.match(muslim.text, /Unsubscribe: http/);
-  assert.ok(muslim.sections.features.length === 3 && muslim.sections.muslim);
+  assert.ok(muslim.sections.features.length === 4 && muslim.sections.muslim);
   const trader = composeWinback({ id: "u_2", name: "Chidi", profile: JSON.stringify({ role: "self-employed", religion: "christianity", industry: "fashion" }) }, 14, s);
   assert.ok(!/My Deen/.test(trader.html)); assert.match(trader.html, /business tools/i); assert.ok(!trader.sections.features.some((f) => /Qur'an|Deen/.test(f)));
   // unsubscribe: a wrong token is refused

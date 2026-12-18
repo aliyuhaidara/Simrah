@@ -1,3 +1,9 @@
+## 2.90.7 — Mark all contacts, a more mature come-back email (includes 2.90.6)
+
+- **Mark all contacts.** Find friends from my contacts now offers "Mark all my contacts": export your contacts from the phone's Contacts app (one .vcf file) and choose it once, and everyone is checked against Simchat. The phone's own picker still works for choosing one by one. (Browsers cannot tick everyone in the phone's picker, so the file is the way to do it.)
+- **A shorter, more mature come-back email.** Plainer, professional wording for every kind of user (students, professionals, business owners, researchers), no "flashcards" or "quizzes", a shorter offline list, and a new "The best of Simrah" block with four highlights (chat that does the work, courses from your material, Docs, Maps, Pocket Simrah, ringing reminders, Simchat; Qur'an together and the Deen library for Muslims). The heading is editable.
+- **Fix:** an administrator can now switch come-back emails on (they stay off until you do).
+
 ## 2.90.6 — Promotional exams for professionals in the come-back email
 
 - **Promotional exams for professionals** in the come-back email: a new block (heading editable) that professionals, and anyone with a certification on their profile, see. Each exam has a title, a sentence, a page to open, the certifications it is for, and optional offer wording. People preparing for a listed certification (ICAN, ACCA, CIMA, CFA…) see theirs first; students never see it. Edit it under Administration → People → Come-back emails → "Promotional exams for professionals".

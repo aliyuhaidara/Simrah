@@ -1,3 +1,13 @@
+# Learn with Simrah 2.90.7 — Mark all contacts, a more mature come-back email (includes 2.90.6)
+
+Install `learn-with-simrah-2.90.7-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains every file changed since 2.90.5, so it includes 2.90.6 (promotional exams for professionals). The app must be running 2.90.5 or 2.90.6.
+- **Restart the app after installing**, then check Administration → Developer shows "running 2.90.7".
+- **Mark all contacts.** Find friends from my contacts now offers "Mark all my contacts": export your contacts from the phone's Contacts app (one .vcf file) and choose it once, and everyone is checked against Simchat. The phone's own picker still works for choosing one by one. (Browsers cannot tick everyone in the phone's picker, so the file is the way to do it.)
+- **A shorter, more mature come-back email.** Plainer, professional wording for every kind of user (students, professionals, business owners, researchers), no "flashcards" or "quizzes", a shorter offline list, and a new "The best of Simrah" block with four highlights (chat that does the work, courses from your material, Docs, Maps, Pocket Simrah, ringing reminders, Simchat; Qur'an together and the Deen library for Muslims). The heading is editable.
+- **Fix:** an administrator can now switch come-back emails on (they stay off until you do).
+
 # Learn with Simrah 2.90.6 — Promotional exams for professionals in the come-back email
 
 Install `learn-with-simrah-2.90.6-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
