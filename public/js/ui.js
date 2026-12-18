@@ -606,14 +606,15 @@ export function companionFace(size = 40, cls = "") {
 // (it used to slide over the lower half of a sheet, hiding the results of a search), and the field being typed in stays in view.
 if (typeof window !== "undefined" && window.visualViewport) {
   const vv = window.visualViewport, root = document.documentElement;
-  let raf = 0;
+  let raf = 0, wasOpen = false;
   const fit = () => {
     raf = 0;
-    const open = vv.height < window.innerHeight - 90;
+    const open = vv.scale <= 1.01 && vv.height < window.innerHeight - 90; // a pinch-zoomed page is not a keyboard
     if (open) { root.style.setProperty("--vvh", `${Math.round(vv.height)}px`); root.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`); }
     else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
     root.classList.toggle("kb-open", open);
-    if (open) { const el = document.activeElement; if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.scrollIntoView({ block: "nearest" }); }
+    if (open && !wasOpen) { const el = document.activeElement; if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.scrollIntoView({ block: "nearest" }); }
+    wasOpen = open;
   };
   const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
   vv.addEventListener("resize", queue); vv.addEventListener("scroll", queue);

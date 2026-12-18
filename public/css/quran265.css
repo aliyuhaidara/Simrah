@@ -233,3 +233,4 @@ body.has-qplayer .chat-fab, body.has-qplayer .admin-fab { transform: translateY(
 .qh-juz:hover { text-decoration: none; border-color: var(--qh-gold); } .qh-juz small { color: var(--muted); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
 .qh-juz b { font: 400 26px/1.5 "Simrah Amiri Quran", "Amiri Quran", serif; color: color-mix(in srgb, var(--qh-gold) 75%, var(--text)); } .qh-juz span { color: var(--muted); font-size: 12.5px; }
 @media (min-width: 700px) { .qh { max-width: 720px; margin-inline: auto; } .qh-list.juz { grid-template-columns: repeat(3, 1fr); } }
+.qh-searchbox[hidden]{display:none}

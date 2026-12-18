@@ -191,6 +191,8 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
   window.addEventListener("wheel", userScrolled, { passive: true }); window.addEventListener("touchmove", userScrolled, { passive: true });
   const catchUp = h("button", { type: "button", class: "qp-catch", hidden: true, onclick: () => { lastScroll = 0; catchUp.hidden = true; main.querySelector(`.qr-ayah[data-a="${playing}"], .qr-m-ayah[data-a="${playing}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); } }, icon("down"), "Back to the recitation");
   document.body.append(catchUp);
+  // scrolling back to the ayah by hand also dismisses the button
+  window.addEventListener("scroll", () => { if (catchUp.hidden) return; const el = main.querySelector(`.qr-ayah[data-a="${playing}"], .qr-m-ayah[data-a="${playing}"]`); if (!el) return; const r = el.getBoundingClientRect(); if (r.top >= 96 && r.bottom <= innerHeight - 190) catchUp.hidden = true; }, { passive: true });
   function follow(el) {
     if (!S.follow || !el || fullEl?.classList.contains("open")) { catchUp.hidden = true; return; }
     const r = el.getBoundingClientRect();

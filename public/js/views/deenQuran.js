@@ -89,7 +89,7 @@ export async function deenQuran({ main, setTitle }) {
   function draw() {
     for (const b of tabs.children) b.setAttribute("aria-selected", String(b.dataset.v === tab));
     for (const b of kinds.children) b.setAttribute("aria-pressed", String(b.dataset.v === kind));
-    kinds.hidden = tab !== "surahs"; search.hidden = tab !== "surahs";
+    kinds.hidden = tab !== "surahs"; search.hidden = tab !== "surahs"; if (search.parentElement?.classList.contains("qh-searchbox")) search.parentElement.hidden = tab !== "surahs";
     if (tab === "juz") {
       list.className = "qh-list juz";
       list.replaceChildren(...JUZ.map(([surah, ayah], i) => h("a", { class: "qh-juz", href: `/deen/quran/${surah}?a=${ayah}`, "data-link": "" }, h("small", null, `Juz ${i + 1}`), h("b", { dir: "rtl", lang: "ar" }, SURAHS[surah - 1].ar), h("span", null, `${SURAHS[surah - 1].name} · ${ayah}`))));

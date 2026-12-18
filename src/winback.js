@@ -26,7 +26,7 @@ const first = (name) => String(name || "").trim().split(/\s+/)[0] || "there";
 
 /** The wording an administrator can change. {name}, {days}, {app} and {detail} are filled in for each person. */
 export const DEFAULT_WINBACK = {
-  on: true, afterDays: 7, repeatDays: 30, maxEmails: 3, perRun: 40,
+  on: false, afterDays: 7, repeatDays: 30, maxEmails: 3, perRun: 40,
   subject: "{name}, your place on {app} is saved",
   headline: "We've kept your place, {name}",
   intro: "It's been {days} days since you were last on {app}. No pressure: everything you did is right where you left it, and a few minutes today is enough to get going again.",
