@@ -28,10 +28,10 @@ const first = (name) => String(name || "").trim().split(/\s+/)[0] || "there";
 /** The wording an administrator can change. {name}, {days}, {app} and {detail} are filled in for each person. */
 export const DEFAULT_WINBACK = {
   on: false, afterDays: 7, repeatDays: 30, maxEmails: 3, perRun: 40,
-  subject: "{name}, your work on {app} is saved",
-  headline: "Your place is saved, {name}",
+  subject: "{name}, we miss you on {app}",
+  headline: "We miss you, {name}",
   headlineMuslim: "Assalamu Alaikum, {name}",
-  intro: "It has been {days} days since your last visit, and we have missed you. Everything you did is saved exactly as you left it, and a short session today is enough to pick up the thread.",
+  intro: "It has been {days} days since your last visit. Everything you did is saved exactly as you left it, and a short session today is enough to pick up the thread.",
   button: "Open {app}",
   note: "You are receiving this because you have an account on {app}. We write only when you have been away for a while.",
   deenHeading: "A reminder from My Deen",
@@ -192,7 +192,7 @@ export function composeWinback(user, days, s = winbackSettings()) {
   const subject = fill(s.subject, vars), title = fill(muslim ? s.headlineMuslim : s.headline, vars);
   const href = `${origin}/`, abs = (path) => `${origin}${path}`;
   const html = winbackHtml({
-    title, sub: `${vars.days} days since your last visit`, intro, segment: seg, preheader: seg.slice(0, 120), href, button: fill(s.button, vars), note: fill(s.note, vars), unsub,
+    title, sub: "We miss you, and your work is saved", intro, segment: seg, preheader: seg.slice(0, 120), href, button: fill(s.button, vars), note: fill(s.note, vars), unsub,
     deen: deenText ? { heading: fill(s.deenHeading, vars), text: deenText } : null,
     chat: { heading: fill(s.chatHeading, vars), text: fill(s.chatText, vars) },
     offline: off.length ? { heading: fill(s.offlineHeading, vars), items: off.map((x) => fill(x.text, vars)) } : null,

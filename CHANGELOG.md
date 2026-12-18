@@ -1,3 +1,7 @@
+## 2.90.10 — Come-back email: "We miss you"
+
+- **"We miss you."** The come-back email headline is now "We miss you, {name}" (Muslims still open with "Assalamu Alaikum, {name}"), the subject is "{name}, we miss you on Simrah", and the masthead says "We miss you, and your work is saved". Reset to defaults under Administration → People → Come-back emails if you saved wording earlier.
+
 ## 2.90.9 — Come-back email: a warmer opening, Assalamu Alaikum for Muslims
 
 - **No more "Welcome back".** The come-back email now opens "Your place is saved, {name}" and says in the first line that they have been missed. Muslim users are greeted **"Assalamu Alaikum, {name}"** as the headline. Both are editable under Administration → People → Come-back emails (a new "Headline for Muslims" field). If you saved wording there earlier, press Reset to defaults to see the new text.
