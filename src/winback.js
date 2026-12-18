@@ -17,6 +17,7 @@ import { db, now, parse, json } from "./db.js";
 import { HttpError, readJson } from "./http.js";
 import { getSetting, putSetting } from "./settings.js";
 import { letter, mailOrigin } from "./notify/letter.js";
+import { winbackHtml } from "./winbackTemplate.js";
 import { mailEnabled, sendMail } from "./notify/mailer.js";
 import { learnerType } from "./engine/profile.js";
 import { localParts, zoneOf } from "./timetable.js";
@@ -188,7 +189,15 @@ export function composeWinback(user, days, s = winbackSettings()) {
   if (chosen.length) { lines.push({ heading: fill(s.featuresHeading, vars) }); for (const f of chosen) lines.push(`${f.title}. ${f.text}`); }
   const origin = mailOrigin(), unsub = unsubscribeLink(user.id);
   const subject = fill(s.subject, vars), title = fill(s.headline, vars);
-  const html = letter({ title, lines, link: `${origin}/`, label: fill(s.button, vars), tag: "We miss you", preheader: seg.slice(0, 120), note: `${fill(s.note, vars)} Don't want these? Unsubscribe: ${unsub}` });
+  const href = `${origin}/`, abs = (path) => `${origin}${path}`;
+  const html = winbackHtml({
+    title, sub: `${vars.days} days since your last visit`, intro, segment: seg, preheader: seg.slice(0, 120), href, button: fill(s.button, vars), note: fill(s.note, vars), unsub,
+    deen: deenText ? { heading: fill(s.deenHeading, vars), text: deenText } : null,
+    chat: { heading: fill(s.chatHeading, vars), text: fill(s.chatText, vars) },
+    offline: off.length ? { heading: fill(s.offlineHeading, vars), items: off.map((x) => fill(x.text, vars)) } : null,
+    exams: exams.length ? { heading: fill(s.examsHeading, vars), items: exams.map((e) => ({ title: e.title, text: e.text, offer: e.offer, href: abs(e.path) })) } : null,
+    features: chosen.length ? { heading: fill(s.featuresHeading, vars), items: chosen.map((f) => ({ title: f.title, text: f.text, href: abs(f.path) })) } : null,
+  });
   const text = [title, "", ...lines.map((l) => (l.heading ? `\n${String(l.heading).toUpperCase()}` : l)), "", `${fill(s.button, vars)}: ${origin}/`, "", fill(s.note, vars), `Unsubscribe: ${unsub}`].join("\n");
   return { subject, html, text, sections: { intro, segment: seg, deen: deenText, chat: true, offline: off.length, exams: exams.map((e) => e.title), features: chosen.map((f) => f.title), type, muslim } };
 }

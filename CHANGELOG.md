@@ -1,7 +1,8 @@
-## 2.90.7 — Mark all contacts, a more mature come-back email (includes 2.90.6)
+## 2.90.7 — Mark all contacts, a more mature, redesigned come-back email (includes 2.90.6)
 
 - **Mark all contacts.** Find friends from my contacts now offers "Mark all my contacts": export your contacts from the phone's Contacts app (one .vcf file) and choose it once, and everyone is checked against Simchat. The phone's own picker still works for choosing one by one. (Browsers cannot tick everyone in the phone's picker, so the file is the way to do it.)
 - **A shorter, more mature come-back email.** Plainer, professional wording for every kind of user (students, professionals, business owners, researchers), no "flashcards" or "quizzes", a shorter offline list, and a new "The best of Simrah" block with four highlights (chat that does the work, courses from your material, Docs, Maps, Pocket Simrah, ringing reminders, Simchat; Qur'an together and the Deen library for Muslims). The heading is editable.
+- **A redesigned come-back email.** A navy masthead with Simrah's portrait and a serif headline, a calm welcome card with one clear button, a cream My Deen card for Muslims, a deep-blue "talk to Simrah" panel, numbered highlights, a gold-edged exams panel for professionals, a checklist of what works offline, and a quiet footer with the Haidar badge. It reads well on phones and in Gmail, Apple Mail and Outlook. The admin preview shows the same design.
 - **Fix:** an administrator can now switch come-back emails on (they stay off until you do).
 
 ## 2.90.6 — Promotional exams for professionals in the come-back email
