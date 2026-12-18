@@ -231,7 +231,8 @@ export async function gamesChallenge({ main, setTitle, params }) {
   const g = gameById(c.game);
   const box = h("section", { class: "card stack bg-result" }, markOf(g, true));
   if (c.mine) box.append(h("h2", null, `Your ${g.name} challenge`), h("div", { class: "bg-code" }, c.code), c.played ? h("p", null, `${c.playedBy} scored ${c.toScore} against your ${c.fromScore}.`) : h("p", { class: "muted" }, "Not taken yet. Send the code to someone."),
-    h("button", { class: "btn soft", type: "button", onclick: () => share(`I scored ${c.fromScore} in ${g.name} on Simrah. Can you do better? ${appUrl(`/games/challenge/${c.code}`)} (code ${c.code})`) }, icon("whatsapp"), "Send on WhatsApp"));
+    h("button", { class: "btn soft", type: "button", onclick: () => share(`I scored ${c.fromScore} in ${g.name} on Simrah. Can you do better? ${appUrl(`/games/challenge/${c.code}`)} (code ${c.code})`) }, icon("whatsapp"), "Send on WhatsApp"),
+    h("button", { class: "btn", type: "button", onclick: async () => { const m = await import("../chatApps.js"); m.sendInSimchat({ label: `Beat my ${c.fromScore} in ${g.name}`, path: `/games/challenge/${c.code}`, text: `I scored ${c.fromScore} in ${g.name}. Can you do better?`, icon: "trophy" }); } }, icon("chat"), "Send in Simchat"));
   else if (c.played) box.append(h("h2", null, c.iPlayed ? "You've taken this one" : "Already taken"), h("p", null, `${c.from} ${c.fromScore} · ${c.playedBy} ${c.toScore}`));
   else if (!c.toMe) box.append(h("h2", null, "This challenge is for someone else"));
   else box.append(h("h2", null, `${c.from} challenged you`), h("p", { class: "lead" }, `${c.from} scored ${c.fromScore} in ${g.name}. You get exactly the same exercise.`),
@@ -337,7 +338,8 @@ export async function gamesRoom({ main, setTitle, params, onCleanup }) {
   };
   const waiting = () => h("section", { class: "card stack bg-result" }, markOf(g, true), h("h2", null, `${g.name}: waiting for the other person`), h("div", { class: "bg-code" }, room.code),
     h("p", { class: "muted" }, "They open Brain training → Live session → Join, and type this code."),
-    h("button", { class: "btn soft", type: "button", onclick: () => share(`Join me for a live ${g.name} session on Simrah. Code ${room.code}: ${appUrl(`/games/live/${room.code}`)}`) }, icon("whatsapp"), "Send on WhatsApp"));
+    h("button", { class: "btn soft", type: "button", onclick: () => share(`Join me for a live ${g.name} session on Simrah. Code ${room.code}: ${appUrl(`/games/live/${room.code}`)}`) }, icon("whatsapp"), "Send on WhatsApp"),
+    h("button", { class: "btn", type: "button", onclick: async () => { const m = await import("../chatApps.js"); m.sendInSimchat({ label: `Join my ${g.name} session`, path: `/games/live/${room.code}`, text: `Join me for a live ${g.name} session.` }); } }, icon("chat"), "Send in Simchat"));
   const tick = async () => {
     try { room = await api.get(`/api/games/rooms/${room.code}`); } catch { return; }
     drawBar();

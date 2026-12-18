@@ -16,7 +16,7 @@ export function inviteCard(f, m) {
   return h("div", { class: `sc-card ${f.app}` },
     h("span", { class: "sc-ic" }, icon(ic)),
     h("span", { class: "grow" }, h("b", null, f.title), h("small", null, f.sub || "")),
-    h("button", { type: "button", class: "sc-go", onclick: () => go(f.path) }, verb));
+    h("button", { type: "button", class: "sc-go", onclick: () => go(f.path) }, /^\/games\/live\//.test(f.path || "") ? "Join" : /^\/games\/challenge\//.test(f.path || "") ? "Play" : verb));
 }
 
 const post = (threadId, body) => api.post(`/api/messages/${encodeURIComponent(threadId)}/invite`, body);
@@ -111,3 +111,21 @@ export async function sendPendingChallenge(code) {
   try { await post(p.thread, { app: "challenge", code }); sessionStorage.removeItem("simchat.challenge"); toast("Challenge sent in Simchat."); return p.thread; } catch (e) { toast(e.message); return false; }
 }
 export const pendingChallenge = () => { try { const p = JSON.parse(sessionStorage.getItem("simchat.challenge") || "null"); return p && Date.now() - p.at < 3 * 3600_000 ? p : null; } catch { return null; } };
+
+/**
+ * v2.90.4 "Send in Simchat": pick a conversation and drop a Join card into it. Opening the card joins the live session
+ * directly (the page joins on open), so nobody has to type a code. `path` is an app page like /games/live/UJQ37.
+ */
+export async function sendInSimchat({ label, path, text = "", icon: ic = "puzzle" }) {
+  css();
+  if (!document.getElementById("maps-style")) document.head.append(h("link", { id: "maps-style", rel: "stylesheet", href: "/css/maps.css?v=2.90.4" }));
+  let data;
+  try { data = await api.get("/api/messages", { quiet: true }); } catch (e) { return toast(e.message || "Simchat isn't available."); }
+  const threads = (data.threads || []).filter((t) => !t.other?.team);
+  sheet("Send in Simchat", (close) => h("div", { class: "stack" },
+    h("p", { class: "muted small" }, "They get a card with a Join button. Tapping it opens the session and puts them straight in."),
+    threads.length ? h("ul", { class: "mp-list" }, ...threads.slice(0, 40).map((t) => h("li", null, h("button", { type: "button", onclick: async () => {
+      try { await post(t.id, { app: "link", path, label, icon: ic, text }); close(); toast(`Sent to ${t.other.name}`); } catch (e) { toast(e.message); }
+    } }, h("b", null, t.other.name))))) : h("p", { class: "muted" }, "You have no conversations yet. Start one in Simchat, then send the invitation."),
+    h("a", { class: "btn ghost", href: "/messages", "data-link": "", onclick: close }, "Open Simchat")));
+}

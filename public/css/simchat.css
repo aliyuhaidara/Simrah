@@ -3,7 +3,7 @@
 .sc-card .sc-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--brand, #0e7c86); color: #fff; flex: none; }
 .sc-card .sc-ic svg { width: 22px; height: 22px; }
 .sc-card.game .sc-ic { background: #7c3aed; } .sc-card.challenge .sc-ic { background: #d97706; } .sc-card.quran .sc-ic { background: #0b6b4f; } .sc-card.study .sc-ic { background: #2563eb; }
-.sc-card b, .sc-card small { display: block; } .sc-card small { opacity: .72; font-size: .8em; margin-top: 1px; }
+.sc-card { color: #0f172a; } .sc-card b, .sc-card small { display: block; color: #0f172a; } .sc-card small { opacity: .72; font-size: .8em; margin-top: 1px; color: #334155; }
 .sc-go { border: 0; border-radius: 999px; padding: 8px 14px; min-height: 36px; font-weight: 700; background: var(--brand, #0e7c86); color: #fff; cursor: pointer; flex: none; }
 .sc-list { display: grid; gap: 8px; }
 .sc-opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; text-align: left; cursor: pointer; width: 100%; min-height: 52px; }

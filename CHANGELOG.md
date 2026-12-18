@@ -1,3 +1,8 @@
+## 2.90.5 — Join a game straight from Simchat
+
+- **Send in Simchat.** The live-session and challenge screens have a new "Send in Simchat" button next to WhatsApp: pick a conversation and it drops a card with a **Join** (or Play) button. Tapping it opens the session and puts the person straight in, with no code to type.
+- **Readable cards in your own messages.** The invitation card's title and text were white on white inside your own (green) bubbles. Fixed.
+
 ## 2.90.4 — Calls that connect, Simchat apps together, ringing reminders, come-back emails
 
 - **Simchat does more together.** From any conversation, "Do something together" opens: play a live game (Chess, Ludo, Draughts, Whot, Ayo and more), challenge a friend to the same puzzle, a shared study room (one focus timer, tasks, quiz each other), the Qur'an together, share a card, or share any page. The Qur'an room has Listen, Read, Turns, and Together (everyone recites or reads the same ayah aloud at the same time).

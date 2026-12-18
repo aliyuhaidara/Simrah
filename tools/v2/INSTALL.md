@@ -1,3 +1,12 @@
+# Learn with Simrah 2.90.5 — Join a game straight from Simchat
+
+Install `learn-with-simrah-2.90.5-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.4, so the app must already be running 2.90.4.
+- **Restart the app after installing**, then check Administration → Developer shows "running 2.90.5".
+- **Send in Simchat.** The live-session and challenge screens have a new "Send in Simchat" button next to WhatsApp: pick a conversation and it drops a card with a **Join** (or Play) button. Tapping it opens the session and puts the person straight in, with no code to type.
+- **Readable cards in your own messages.** The invitation card's title and text were white on white inside your own (green) bubbles. Fixed.
+
 # Learn with Simrah 2.90.4 — Calls that connect, Simchat apps together, ringing reminders, come-back emails
 
 Install `learn-with-simrah-2.90.4-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
