@@ -1,3 +1,7 @@
+## 2.90.14 — Come-back emails: a stuck send can no longer block every later one
+
+- **Fix.** If the mail server dropped or stopped answering mid-send, the send waited forever, held the "already running" lock, and every later press quietly did nothing (no log, no error). Sends now fail within a minute with the reason (shown in Recent sends), the lock frees itself after 5 minutes, a press during a run says so, sends are paced 0.4 s apart for shared mail hosts, and a run stops after 3 failures.
+
 ## 2.90.13 — Recent sends list
 
 - **Come-back emails** now lists the last 25 sends (who, when, how long away, and the error if one failed) under the counts, and refreshes it after "Send due emails now".

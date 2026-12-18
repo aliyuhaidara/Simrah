@@ -223,13 +223,15 @@ export function dueUsers(s = winbackSettings(), limit = 500) {
   return out;
 }
 
-let running = false;
+let running = 0; // when the run started (0 = idle); a run that hangs can never block the next one for more than 5 minutes
 /** Sends what is due (a few per run, only in the person's daytime). Safe to call as often as you like. */
 export async function runWinback({ force = false, at = new Date(), limit = 0 } = {}) {
   tables();
   const s = winbackSettings();
-  if (running || (!s.on && !force) || !mailEnabled()) return { sent: 0, skipped: !mailEnabled() ? "Email isn't set up." : "" };
-  running = true; let sent = 0, failed = 0;
+  if (!mailEnabled()) return { sent: 0, skipped: "Email isn't set up." };
+  if (!s.on && !force) return { sent: 0, skipped: "" };
+  if (running && Date.now() - running < 300_000) return { sent: 0, skipped: "A send is already running; wait a minute and reload." };
+  running = Date.now(); let sent = 0, failed = 0;
   try {
     for (const u of dueUsers(s, 400)) {
       if (sent >= (limit ? Math.min(limit, s.perRun) : s.perRun)) break;
@@ -238,9 +240,10 @@ export async function runWinback({ force = false, at = new Date(), limit = 0 } =
         const m = composeWinback(u, u.days, s);
         await sendMail({ to: u.email, subject: m.subject, text: m.text, html: m.html });
         db.run("INSERT INTO winback_log (user_id, sent_at, days, ok) VALUES (?,?,?,1)", u.id, now(), u.days); sent++;
-      } catch (e) { db.run("INSERT INTO winback_log (user_id, sent_at, days, ok, note) VALUES (?,?,?,0,?)", u.id, now(), u.days, clip(e.message, 200)); failed++; if (failed >= 5) break; }
+      } catch (e) { db.run("INSERT INTO winback_log (user_id, sent_at, days, ok, note) VALUES (?,?,?,0,?)", u.id, now(), u.days, clip(e.message, 200)); failed++; if (failed >= 3) break; }
+      await new Promise((r) => setTimeout(r, 400)); // gentle on the mail server (shared hosts limit how fast mail may go out)
     }
-  } finally { running = false; }
+  } finally { running = 0; }
   return { sent, failed };
 }
 

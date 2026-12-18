@@ -42,8 +42,12 @@ function reader(sock) {
   };
   const onData = (d) => { buf += d.toString("utf8"); flush(); };
   sock.on("data", onData);
+  // v2.90.14: a dropped or silent connection used to leave the send waiting forever; now it fails with a clear reason.
+  let closed = false;
+  const onEnd = () => { closed = true; while (waiting.length) waiting.shift()({ code: 0, text: "the mail server closed the connection or stopped answering" }); };
+  sock.on("close", onEnd); sock.on("error", onEnd);
   return {
-    next: () => new Promise((ok) => waiting.push(ok)),
+    next: () => new Promise((ok) => (closed ? ok({ code: 0, text: "the mail server closed the connection" }) : waiting.push(ok))),
     detach: () => sock.off("data", onData),
   };
 }
@@ -83,6 +87,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   html ||= letter({ title: subject, lines: String(text || "").split(/\n{2,}/).filter(Boolean), label: "" });
   const { host, user, pass, from, secure } = config.mail;
   let sock = await connect();
+  const hardStop = setTimeout(() => sock.destroy(new Error("SMTP took too long")), 60000); hardStop.unref?.();
   let rd = reader(sock);
   const expect = async (codes, step) => {
     const r = await rd.next();
@@ -118,6 +123,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
     await expect([250], "message");
     sock.write("QUIT\r\n");
   } finally {
+    clearTimeout(hardStop);
     setTimeout(() => sock.destroy(), 500).unref?.();
   }
 }
