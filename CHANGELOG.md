@@ -1,3 +1,8 @@
+## 2.90.8 — The come-back email fits phones
+
+- **The come-back email now fits a phone screen.** The margins no longer stack (they used to squeeze the text into a narrow column), the button spans the width for easy tapping, and the layout no longer depends on style rules that Gmail's app ignores for some accounts. It looks the same in Gmail, Outlook and Apple Mail.
+- If you saved the come-back email wording in the editor before 2.90.7, your saved words still show. Press **Reset to defaults** under Administration → People → Come-back emails to use the new wording.
+
 ## 2.90.7 — Mark all contacts, a more mature, redesigned come-back email (includes 2.90.6)
 
 - **Mark all contacts.** Find friends from my contacts now offers "Mark all my contacts": export your contacts from the phone's Contacts app (one .vcf file) and choose it once, and everyone is checked against Simchat. The phone's own picker still works for choosing one by one. (Browsers cannot tick everyone in the phone's picker, so the file is the way to do it.)

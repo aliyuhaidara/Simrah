@@ -1,3 +1,11 @@
+# Learn with Simrah 2.90.8 — The come-back email fits phones
+
+Install `learn-with-simrah-2.90.8-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.7, so the app must already be running 2.90.7.
+- **The come-back email now fits a phone screen.** The margins no longer stack (they used to squeeze the text into a narrow column), the button spans the width for easy tapping, and the layout no longer depends on style rules that Gmail's app ignores for some accounts. It looks the same in Gmail, Outlook and Apple Mail.
+- If you saved the come-back email wording in the editor before 2.90.7, your saved words still show. Press **Reset to defaults** under Administration → People → Come-back emails to use the new wording.
+
 # Learn with Simrah 2.90.7 — Mark all contacts, a more mature, redesigned come-back email (includes 2.90.6)
 
 Install `learn-with-simrah-2.90.7-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
