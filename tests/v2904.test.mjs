@@ -47,3 +47,15 @@ test("reminders ring: repeating push, in-app alarm, Qur'an together mode", () =>
   assert.match(rf(new URL("../public/js/main.js", import.meta.url), "utf8"), /initReminderRing/);
   assert.match(rf(new URL("../src/simRooms.js", import.meta.url), "utf8"), /QURAN_MODES = \["listen", "read", "recite", "together"\]/);
 });
+
+test("win-back email carries promotional exams for professionals only", async () => {
+  const { composeWinback, winbackSettings } = await import("../src/winback.js");
+  const s = winbackSettings();
+  const pro = composeWinback({ id: "p1", name: "Ada Obi", profile: JSON.stringify({ role: "professional", certification: "ACCA" }) }, 10, s);
+  assert.match(pro.text, /PRACTICE EXAMS FOR PROFESSIONALS/); assert.match(pro.text, /ICAN, ACCA, CIMA and CFA mock exams/);
+  assert.ok(pro.text.indexOf("mock exams") < pro.text.indexOf("Promotion and interview"));
+  const stu = composeWinback({ id: "s1", name: "Sam", profile: JSON.stringify({ role: "university" }) }, 10, s);
+  assert.doesNotMatch(stu.text, /PRACTICE EXAMS/);
+  const off = composeWinback({ id: "p1", name: "Ada", profile: JSON.stringify({ role: "professional" }) }, 10, { ...s, exams: [] });
+  assert.doesNotMatch(off.text, /PRACTICE EXAMS/);
+});

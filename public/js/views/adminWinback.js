@@ -37,6 +37,9 @@ export async function adminWinback({ main, setTitle }) {
   const offlineBox = h("textarea", { class: "input", rows: 8, "aria-label": "Offline capabilities" });
   offlineBox.value = (S.offline || []).map((x) => (x.muslim ? "[deen] " : "") + x.text).join("\n");
   offlineBox.addEventListener("input", () => { S.offline = offlineBox.value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ muslim: /^\[deen\]/i.test(l), text: l.replace(/^\[deen\]\s*/i, "") })); schedule(); });
+  const examBox = h("textarea", { class: "input", rows: 6, "aria-label": "Promotional exams" });
+  examBox.value = (S.exams || []).map((e) => [e.title, e.text, e.path, (e.certs || []).join(", "), e.offer || ""].join(" | ")).join("\n");
+  examBox.addEventListener("input", () => { S.exams = examBox.value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [title = "", text = "", path = "/certs", certs = "", offer = ""] = l.split("|").map((x) => x.trim()); return { title, text, path, certs: certs.split(",").map((c) => c.trim()).filter(Boolean), offer, on: true }; }); schedule(); });
   const featBox = h("div", { class: "stack" });
   const drawFeat = () => featBox.replaceChildren(...S.features.map((f, i) => {
     const on = h("input", { type: "checkbox", checked: f.on, "aria-label": "Show" }); on.addEventListener("change", () => { f.on = on.checked; schedule(); });
@@ -64,6 +67,8 @@ export async function adminWinback({ main, setTitle }) {
       field("Subject", "subject"), field("Headline", "headline"), field("Opening paragraph", "intro", { area: true, max: 700 }), field("Button", "button"), field("Small print", "note", { area: true, max: 300 }), field("Heading of the My Deen part", "deenHeading")),
     h("div", { class: "card stack" }, h("h3", null, "Chat with Simrah, and what works offline"), field("Heading: chat", "chatHeading"), field("Chat paragraph", "chatText", { area: true, max: 900 }), field("Heading: offline", "offlineHeading"),
       h("small", { class: "muted" }, "One offline capability per line. Start a line with [deen] to show it to Muslims only."), offlineBox),
+    h("div", { class: "card stack" }, h("h3", null, "Promotional exams for professionals"), field("Heading", "examsHeading"),
+      h("small", { class: "muted" }, "Shown to professionals (and anyone with a certification on their profile). One exam per line: Title | What it is | /page | certifications it is for (comma separated, or leave empty for everyone) | offer wording (optional). People preparing for a listed certification see theirs first."), examBox),
     h("div", { class: "card stack" }, h("h3", null, "Line for each kind of learner"), seg),
     h("div", { class: "card stack" }, h("h3", null, "My Deen reminders"), h("small", { class: "muted" }, "Only Muslims get these (from their profile). Separate them with a blank line; one is chosen each day."), deen),
     h("div", { class: "card stack" }, h("h3", null, "Apps and features to suggest"), h("small", { class: "muted" }, "Three are chosen for each person: one for their own kind of learner first, then others."), featBox, add),

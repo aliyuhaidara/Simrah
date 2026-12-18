@@ -1,3 +1,10 @@
+# Learn with Simrah 2.90.6 — Promotional exams for professionals in the come-back email
+
+Install `learn-with-simrah-2.90.6-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.5, so the app must already be running 2.90.5.
+- **Promotional exams for professionals** in the come-back email: a new block (heading editable) that professionals, and anyone with a certification on their profile, see. Each exam has a title, a sentence, a page to open, the certifications it is for, and optional offer wording. People preparing for a listed certification (ICAN, ACCA, CIMA, CFA…) see theirs first; students never see it. Edit it under Administration → People → Come-back emails → "Promotional exams for professionals".
+
 # Learn with Simrah 2.90.5 — Join a game straight from Simchat
 
 Install `learn-with-simrah-2.90.5-update-only.tar.gz` from Administration → Developer → Install an update, then restart.

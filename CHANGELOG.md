@@ -1,3 +1,7 @@
+## 2.90.6 — Promotional exams for professionals in the come-back email
+
+- **Promotional exams for professionals** in the come-back email: a new block (heading editable) that professionals, and anyone with a certification on their profile, see. Each exam has a title, a sentence, a page to open, the certifications it is for, and optional offer wording. People preparing for a listed certification (ICAN, ACCA, CIMA, CFA…) see theirs first; students never see it. Edit it under Administration → People → Come-back emails → "Promotional exams for professionals".
+
 ## 2.90.5 — Join a game straight from Simchat
 
 - **Send in Simchat.** The live-session and challenge screens have a new "Send in Simchat" button next to WhatsApp: pick a conversation and it drops a card with a **Join** (or Play) button. Tapping it opens the session and puts the person straight in, with no code to type.

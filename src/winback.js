@@ -37,6 +37,12 @@ export const DEFAULT_WINBACK = {
   chatHeading: "Just chat with {app}",
   chatText: "You can now simply chat with {app} the way you chat with ChatGPT: ask anything in plain words, by typing or by speaking. And {app} can do even more. She knows your course, your exams, your work and your faith. She turns notes into lessons, flashcards and quizzes, solves a question from a photo, writes and fixes documents, makes slides and spreadsheets, and answers in Nigerian languages too.",
   offlineHeading: "And it keeps working with no data",
+  // v2.90.4 promotional exams for professionals (shown to professionals; an exam with certs is for people preparing for those first)
+  examsHeading: "Practice exams for professionals",
+  exams: [
+    { title: "ICAN, ACCA, CIMA and CFA mock exams", text: "Timed mock exams in the real format, marked at once, with a list of what to revise.", path: "/certs", certs: ["ICAN", "ACCA", "CIMA", "CFA"], offer: "", on: true },
+    { title: "Promotion and interview exams", text: "Practise the aptitude and written tests used for promotion, with feedback on every answer.", path: "/promotion", certs: [], offer: "", on: true },
+  ],
   offline: [
     { text: "Pocket Simrah: a small assistant that lives on your phone and answers short questions with no connection. It downloads in the background, even if you close the app.", muslim: false },
     { text: "Simrah Docs: write documents, make slides and spreadsheets, and scan pages to PDF, all on your phone, offline.", muslim: false },
@@ -90,9 +96,17 @@ export function winbackSettings() {
     segments: Object.fromEntries(Object.keys(D.segments).map((k) => [k, clip(s.segments?.[k], 600) || D.segments[k]])),
     chatHeading: clip(s.chatHeading, 80) || D.chatHeading, chatText: clip(s.chatText, 900) || D.chatText, offlineHeading: clip(s.offlineHeading, 80) || D.offlineHeading,
     offline: Array.isArray(s.offline) && s.offline.length ? s.offline.map((x) => ({ text: clip(x?.text ?? x, 300), muslim: !!x?.muslim })).filter((x) => x.text).slice(0, 14) : D.offline,
+    examsHeading: clip(s.examsHeading, 80) || D.examsHeading,
+    exams: Array.isArray(s.exams) ? s.exams.map(cleanExam).filter(Boolean).slice(0, 12) : D.exams,
     deen: Array.isArray(s.deen) && s.deen.some((x) => clip(x, 1)) ? s.deen.map((x) => clip(x, 600)).filter(Boolean).slice(0, 40) : D.deen,
     features,
   };
+}
+function cleanExam(e) {
+  if (!e || typeof e !== "object") return null;
+  const path = String(e.path || "");
+  if (!clip(e.title, 1) || !/^\/[A-Za-z0-9/_\-.?=&%]{0,120}$/.test(path) || path.startsWith("//") || /^\/(admin|api)(\/|$)/.test(path)) return null;
+  return { title: clip(e.title, 80), text: clip(e.text, 260), path, offer: clip(e.offer, 120), certs: (Array.isArray(e.certs) ? e.certs : []).map((x) => clip(x, 40)).filter(Boolean).slice(0, 10), on: e.on !== false };
 }
 function cleanFeature(f) {
   if (!f || typeof f !== "object") return null;
@@ -105,11 +119,12 @@ export function saveWinback(b = {}) {
   const cur = winbackSettings(), next = { ...cur };
   for (const k of ["on"]) if (typeof b[k] === "boolean") next[k] = b[k];
   for (const k of ["afterDays", "repeatDays", "maxEmails", "perRun"]) if (b[k] !== undefined) next[k] = Number(b[k]);
-  for (const k of ["subject", "headline", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading"]) if (typeof b[k] === "string") next[k] = b[k];
+  for (const k of ["subject", "headline", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading", "examsHeading"]) if (typeof b[k] === "string") next[k] = b[k];
   if (b.segments && typeof b.segments === "object") next.segments = { ...cur.segments, ...b.segments };
   if (Array.isArray(b.deen)) next.deen = b.deen;
   if (Array.isArray(b.offline)) next.offline = b.offline;
   if (Array.isArray(b.features)) next.features = b.features;
+  if (Array.isArray(b.exams)) next.exams = b.exams;
   putSetting("winback", next);
   return winbackSettings();
 }
@@ -166,12 +181,16 @@ export function composeWinback(user, days, s = winbackSettings()) {
   lines.push({ heading: fill(s.chatHeading, vars) }, fill(s.chatText, vars));
   const off = s.offline.filter((x) => !x.muslim || muslim);
   if (off.length) { lines.push({ heading: fill(s.offlineHeading, vars) }); for (const x of off) lines.push(`• ${fill(x.text, vars)}`); }
+  // promotional exams, for professionals: those for the person's own certification first
+  const cert = String(p.certification || "").toLowerCase(), pro = type === "professional" || type === "both" || !!cert;
+  const exams = pro ? s.exams.filter((e) => e.on).map((e) => ({ e, mine: !!cert && e.certs.some((c) => cert.includes(c.toLowerCase())) })).filter((x) => x.mine || !x.e.certs.length || !cert).sort((a, b) => b.mine - a.mine).slice(0, 3).map((x) => x.e) : [];
+  if (exams.length) { lines.push({ heading: fill(s.examsHeading, vars) }); for (const e of exams) lines.push(`${e.title}. ${e.text}${e.offer ? ` ${e.offer}.` : ""} ${mailOrigin()}${e.path}`.replace(/\.\./g, ".")); }
   if (chosen.length) { lines.push({ heading: "Worth trying" }); for (const f of chosen) lines.push(`${f.title}. ${f.text}`); }
   const origin = mailOrigin(), unsub = unsubscribeLink(user.id);
   const subject = fill(s.subject, vars), title = fill(s.headline, vars);
   const html = letter({ title, lines, link: `${origin}/`, label: fill(s.button, vars), tag: "We miss you", preheader: seg.slice(0, 120), note: `${fill(s.note, vars)} Don't want these? Unsubscribe: ${unsub}` });
   const text = [title, "", ...lines.map((l) => (l.heading ? `\n${String(l.heading).toUpperCase()}` : l)), "", `${fill(s.button, vars)}: ${origin}/`, "", fill(s.note, vars), `Unsubscribe: ${unsub}`].join("\n");
-  return { subject, html, text, sections: { intro, segment: seg, deen: deenText, chat: true, offline: off.length, features: chosen.map((f) => f.title), type, muslim } };
+  return { subject, html, text, sections: { intro, segment: seg, deen: deenText, chat: true, offline: off.length, exams: exams.map((e) => e.title), features: chosen.map((f) => f.title), type, muslim } };
 }
 
 const daysAgo = (iso) => Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
