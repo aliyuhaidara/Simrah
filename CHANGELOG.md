@@ -1,3 +1,7 @@
+## 2.90.13 — Recent sends list
+
+- **Come-back emails** now lists the last 25 sends (who, when, how long away, and the error if one failed) under the counts, and refreshes it after "Send due emails now".
+
 ## 2.90.12 — Send now: live counts, 12 at a time
 
 - **Send due emails now** updates the Sent / Due now / Failed numbers straight after sending (they stayed stale before, which looked like nothing happened) and sends 12 per press so the request can't time out on slow mail servers; press again for the next batch.

@@ -250,6 +250,7 @@ export function winbackAdmin() {
   return {
     settings: s, defaults: DEFAULT_WINBACK, mail: mailEnabled(),
     stats: { sent: db.get("SELECT COUNT(*) n FROM winback_log WHERE ok=1").n, last30: db.get("SELECT COUNT(*) n FROM winback_log WHERE ok=1 AND sent_at>?", new Date(Date.now() - 30 * 86_400_000).toISOString()).n, failed: db.get("SELECT COUNT(*) n FROM winback_log WHERE ok=0 AND sent_at>?", new Date(Date.now() - 30 * 86_400_000).toISOString()).n, due: due.length, optedOut: db.all("SELECT notify FROM users WHERE notify LIKE '%\"winback\":false%'").length },
+    recent: db.all("SELECT l.sent_at, l.ok, l.note, l.days, u.name, u.email FROM winback_log l LEFT JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 25").map((r) => ({ at: r.sent_at, ok: !!r.ok, note: r.note || "", days: r.days, name: r.name || "", email: r.email || "" })),
     dueSample: due.slice(0, 8).map((u) => ({ id: u.id, name: u.name, days: u.days })),
   };
 }
