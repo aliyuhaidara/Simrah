@@ -1,3 +1,7 @@
+## 2.90.9 — Come-back email: a warmer opening, Assalamu Alaikum for Muslims
+
+- **No more "Welcome back".** The come-back email now opens "Your place is saved, {name}" and says in the first line that they have been missed. Muslim users are greeted **"Assalamu Alaikum, {name}"** as the headline. Both are editable under Administration → People → Come-back emails (a new "Headline for Muslims" field). If you saved wording there earlier, press Reset to defaults to see the new text.
+
 ## 2.90.8 — The come-back email fits phones
 
 - **The come-back email now fits a phone screen.** The margins no longer stack (they used to squeeze the text into a narrow column), the button spans the width for easy tapping, and the layout no longer depends on style rules that Gmail's app ignores for some accounts. It looks the same in Gmail, Outlook and Apple Mail.

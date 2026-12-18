@@ -1,3 +1,10 @@
+# Learn with Simrah 2.90.9 — Come-back email: a warmer opening, Assalamu Alaikum for Muslims
+
+Install `learn-with-simrah-2.90.9-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.8, so the app must already be running 2.90.8.
+- **No more "Welcome back".** The come-back email now opens "Your place is saved, {name}" and says in the first line that they have been missed. Muslim users are greeted **"Assalamu Alaikum, {name}"** as the headline. Both are editable under Administration → People → Come-back emails (a new "Headline for Muslims" field). If you saved wording there earlier, press Reset to defaults to see the new text.
+
 # Learn with Simrah 2.90.8 — The come-back email fits phones
 
 Install `learn-with-simrah-2.90.8-update-only.tar.gz` from Administration → Developer → Install an update, then restart.

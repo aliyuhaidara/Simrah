@@ -29,8 +29,9 @@ const first = (name) => String(name || "").trim().split(/\s+/)[0] || "there";
 export const DEFAULT_WINBACK = {
   on: false, afterDays: 7, repeatDays: 30, maxEmails: 3, perRun: 40,
   subject: "{name}, your work on {app} is saved",
-  headline: "Welcome back, {name}",
-  intro: "It has been {days} days since your last visit. Everything you did is saved exactly as you left it, and a short session today is enough to pick up the thread.",
+  headline: "Your place is saved, {name}",
+  headlineMuslim: "Assalamu Alaikum, {name}",
+  intro: "It has been {days} days since your last visit, and we have missed you. Everything you did is saved exactly as you left it, and a short session today is enough to pick up the thread.",
   button: "Open {app}",
   note: "You are receiving this because you have an account on {app}. We write only when you have been away for a while.",
   deenHeading: "A reminder from My Deen",
@@ -93,7 +94,7 @@ export function winbackSettings() {
   const features = Array.isArray(s.features) ? s.features.map(cleanFeature).filter(Boolean).slice(0, 20) : D.features;
   return {
     on: typeof s.on === "boolean" ? s.on : D.on, afterDays: num(s.afterDays, D.afterDays, 3, 90), repeatDays: num(s.repeatDays, D.repeatDays, 7, 365), maxEmails: num(s.maxEmails, D.maxEmails, 1, 12), perRun: num(s.perRun, D.perRun, 1, 300),
-    subject: clip(s.subject, 140) || D.subject, headline: clip(s.headline, 140) || D.headline, intro: clip(s.intro, 700) || D.intro, button: clip(s.button, 40) || D.button, note: clip(s.note, 300) || D.note, deenHeading: clip(s.deenHeading, 80) || D.deenHeading,
+    subject: clip(s.subject, 140) || D.subject, headline: clip(s.headline, 140) || D.headline, headlineMuslim: clip(s.headlineMuslim, 140) || D.headlineMuslim, intro: clip(s.intro, 700) || D.intro, button: clip(s.button, 40) || D.button, note: clip(s.note, 300) || D.note, deenHeading: clip(s.deenHeading, 80) || D.deenHeading,
     segments: Object.fromEntries(Object.keys(D.segments).map((k) => [k, clip(s.segments?.[k], 600) || D.segments[k]])),
     chatHeading: clip(s.chatHeading, 80) || D.chatHeading, chatText: clip(s.chatText, 900) || D.chatText, offlineHeading: clip(s.offlineHeading, 80) || D.offlineHeading,
     offline: Array.isArray(s.offline) && s.offline.length ? s.offline.map((x) => ({ text: clip(x?.text ?? x, 300), muslim: !!x?.muslim })).filter((x) => x.text).slice(0, 14) : D.offline,
@@ -120,7 +121,7 @@ export function saveWinback(b = {}) {
   const cur = winbackSettings(), next = { ...cur };
   for (const k of ["on"]) if (typeof b[k] === "boolean") next[k] = b[k];
   for (const k of ["afterDays", "repeatDays", "maxEmails", "perRun"]) if (b[k] !== undefined) next[k] = Number(b[k]);
-  for (const k of ["subject", "headline", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading", "examsHeading", "featuresHeading"]) if (typeof b[k] === "string") next[k] = b[k];
+  for (const k of ["subject", "headline", "headlineMuslim", "intro", "button", "note", "deenHeading", "chatHeading", "chatText", "offlineHeading", "examsHeading", "featuresHeading"]) if (typeof b[k] === "string") next[k] = b[k];
   if (b.segments && typeof b.segments === "object") next.segments = { ...cur.segments, ...b.segments };
   if (Array.isArray(b.deen)) next.deen = b.deen;
   if (Array.isArray(b.offline)) next.offline = b.offline;
@@ -188,7 +189,7 @@ export function composeWinback(user, days, s = winbackSettings()) {
   if (exams.length) { lines.push({ heading: fill(s.examsHeading, vars) }); for (const e of exams) lines.push(`${e.title}. ${e.text}${e.offer ? ` ${e.offer}.` : ""} ${mailOrigin()}${e.path}`.replace(/\.\./g, ".")); }
   if (chosen.length) { lines.push({ heading: fill(s.featuresHeading, vars) }); for (const f of chosen) lines.push(`${f.title}. ${f.text}`); }
   const origin = mailOrigin(), unsub = unsubscribeLink(user.id);
-  const subject = fill(s.subject, vars), title = fill(s.headline, vars);
+  const subject = fill(s.subject, vars), title = fill(muslim ? s.headlineMuslim : s.headline, vars);
   const href = `${origin}/`, abs = (path) => `${origin}${path}`;
   const html = winbackHtml({
     title, sub: `${vars.days} days since your last visit`, intro, segment: seg, preheader: seg.slice(0, 120), href, button: fill(s.button, vars), note: fill(s.note, vars), unsub,

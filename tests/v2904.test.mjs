@@ -59,3 +59,11 @@ test("win-back email carries promotional exams for professionals only", async ()
   const off = composeWinback({ id: "p1", name: "Ada", profile: JSON.stringify({ role: "professional" }) }, 10, { ...s, exams: [] });
   assert.doesNotMatch(off.text, /PRACTICE EXAMS/);
 });
+
+test("win-back opens with Assalamu Alaikum for Muslims and never says welcome", async () => {
+  const { composeWinback } = await import("../src/winback.js");
+  const m = composeWinback({ id: "m1", name: "Aliyu Haidar", profile: JSON.stringify({ role: "professional", religion: "islam" }) }, 9);
+  const o = composeWinback({ id: "o1", name: "Ada Obi", profile: JSON.stringify({ role: "professional" }) }, 9);
+  assert.match(m.text, /^Assalamu Alaikum, Aliyu/); assert.match(m.html, />Assalamu Alaikum, Aliyu</);
+  assert.doesNotMatch(o.text, /^Assalamu/); assert.doesNotMatch(m.text + o.text, /welcome/i);
+});
