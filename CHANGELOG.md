@@ -1,3 +1,7 @@
+## 2.90.12 — Send now: live counts, 12 at a time
+
+- **Send due emails now** updates the Sent / Due now / Failed numbers straight after sending (they stayed stale before, which looked like nothing happened) and sends 12 per press so the request can't time out on slow mail servers; press again for the next batch.
+
 ## 2.90.11 — "Send due emails now" says what happened; Simrah no longer sticks to Pidgin
 
 - **Come-back emails.** Pressing "Send due emails now" now shows a result right beside the buttons that stays on screen: how many were sent, how many failed, or "Nothing was sent: email isn't set up" with what to add (SMTP_HOST, SMTP_USER, SMTP_PASS). A warning is also shown at the top of the page whenever email isn't set up (it was built but never displayed).

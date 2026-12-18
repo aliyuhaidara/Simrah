@@ -1,3 +1,7 @@
+# Learn with Simrah 2.90.12 — Send now shows live counts
+
+Install `learn-with-simrah-2.90.12-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.11.
+
 # Learn with Simrah 2.90.11 — Clear "send now" result; no more stuck Pidgin
 
 Install `learn-with-simrah-2.90.11-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.10.

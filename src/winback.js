@@ -225,14 +225,14 @@ export function dueUsers(s = winbackSettings(), limit = 500) {
 
 let running = false;
 /** Sends what is due (a few per run, only in the person's daytime). Safe to call as often as you like. */
-export async function runWinback({ force = false, at = new Date() } = {}) {
+export async function runWinback({ force = false, at = new Date(), limit = 0 } = {}) {
   tables();
   const s = winbackSettings();
   if (running || (!s.on && !force) || !mailEnabled()) return { sent: 0, skipped: !mailEnabled() ? "Email isn't set up." : "" };
   running = true; let sent = 0, failed = 0;
   try {
     for (const u of dueUsers(s, 400)) {
-      if (sent >= s.perRun) break;
+      if (sent >= (limit ? Math.min(limit, s.perRun) : s.perRun)) break;
       if (!force) { const { minutes } = localParts(at, zoneOf(u)); if (minutes < 8 * 60 || minutes > 19 * 60) continue; } // mornings and afternoons, never at night
       try {
         const m = composeWinback(u, u.days, s);
@@ -276,7 +276,7 @@ export function registerWinback(router, { requireAdmin, adminLog }) {
     try { await sendMail({ to: admin.email, subject: `[Test] ${m.subject}`, text: m.text, html: m.html }); } catch (e) { throw new HttpError(502, `The test email couldn't be sent: ${e.message}`); }
     return { ok: true, to: admin.email };
   });
-  router.post("/api/admin/winback/run", async (ctx) => { const admin = requireAdmin(ctx); adminLog?.(admin, "winback-run", "", "sent now"); return { ...(await runWinback({ force: true })), ...winbackAdmin() }; });
+  router.post("/api/admin/winback/run", async (ctx) => { const admin = requireAdmin(ctx); adminLog?.(admin, "winback-run", "", "sent now"); return { ...(await runWinback({ force: true, limit: 12 })), ...winbackAdmin() }; });
   router.get("/api/unsubscribe", (ctx) => {
     unsubscribe(ctx.url.searchParams.get("u"), ctx.url.searchParams.get("t"));
     ctx.res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
