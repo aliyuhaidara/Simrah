@@ -1,3 +1,7 @@
+# Learn with Simrah 2.90.11 — Clear "send now" result; no more stuck Pidgin
+
+Install `learn-with-simrah-2.90.11-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.10.
+
 # Learn with Simrah 2.90.10 — Come-back email: "We miss you"
 
 Install `learn-with-simrah-2.90.10-update-only.tar.gz` from Administration → Developer → Install an update, then restart.

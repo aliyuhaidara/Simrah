@@ -1,3 +1,8 @@
+## 2.90.11 — "Send due emails now" says what happened; Simrah no longer sticks to Pidgin
+
+- **Come-back emails.** Pressing "Send due emails now" now shows a result right beside the buttons that stays on screen: how many were sent, how many failed, or "Nothing was sent: email isn't set up" with what to add (SMTP_HOST, SMTP_USER, SMTP_PASS). A warning is also shown at the top of the page whenever email isn't set up (it was built but never displayed).
+- **Chat language.** Simrah answers in clear English by default and only uses Pidgin, Hausa, Yoruba or Igbo when the latest message is written in it or the person asks. A remembered "language" note no longer locks her into one language, and she switches straight back to English.
+
 ## 2.90.10 — Come-back email: "We miss you"
 
 - **"We miss you."** The come-back email headline is now "We miss you, {name}" (Muslims still open with "Assalamu Alaikum, {name}"), the subject is "{name}, we miss you on Simrah", and the masthead says "We miss you, and your work is saved". Reset to defaults under Administration → People → Come-back emails if you saved wording earlier.
