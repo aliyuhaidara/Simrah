@@ -2,7 +2,7 @@
 
 Install `learn-with-simrah-2.90.10-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
 
-- It contains only the files changed since 2.90.9, so the app must already be running 2.90.9.
+- It contains every file changed since 2.90.8, so it includes 2.90.9 (Assalamu Alaikum for Muslims) as well. The app must be running 2.90.8, 2.90.9 or later.
 - **"We miss you."** The come-back email headline is now "We miss you, {name}" (Muslims still open with "Assalamu Alaikum, {name}"), the subject is "{name}, we miss you on Simrah", and the masthead says "We miss you, and your work is saved". Reset to defaults under Administration → People → Come-back emails if you saved wording earlier.
 
 # Learn with Simrah 2.90.9 — Come-back email: a warmer opening, Assalamu Alaikum for Muslims
