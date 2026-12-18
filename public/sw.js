@@ -254,7 +254,15 @@ self.addEventListener("push", (e) => {
   // v2.65 the made-over notification (src/notify/pushStyle.js): a round icon in the kind's colour, a monochrome badge,
   // a short title, buttons, a timestamp, and notifications of one kind stacked under one tag group.
   const kind = /^[a-z]{3,10}$/.test(d.kind || "") ? d.kind : "news";
-  e.waitUntil(self.registration.showNotification(d.title || "Simrah", {
+  // v2.90.4 a message for the conversation that is open and on screen right now needs no notification
+  const skipIfOpen = async () => {
+    if (d.silent || !/^\/messages\/[^/?]+/.test(d.url || "")) return false;
+    try {
+      const path = new URL(d.url, self.location.origin).pathname, list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      return list.some((c) => c.visibilityState === "visible" && new URL(c.url).pathname === path);
+    } catch { return false; }
+  };
+  e.waitUntil(skipIfOpen().then((skip) => skip ? null : self.registration.showNotification(d.title || "Simrah", {
     body: d.body || "",
     icon: typeof d.icon === "string" && d.icon.startsWith("/notify/") ? d.icon : `/notify/simrah-${kind}.png`,
     badge: "/notify/badge.png",
@@ -268,7 +276,7 @@ self.addEventListener("push", (e) => {
     // v1.25 prayer alarms buzz like an alarm.
     ...(Array.isArray(d.vibrate) ? { vibrate: d.vibrate.slice(0, 16).map((n) => Math.max(0, Math.min(2000, Number(n) || 0))), silent: false } : {}),
     data: { url: d.url || "/", kind, tag: d.tag || "", decline: typeof d.decline === "string" && d.decline.startsWith("/api/calls/") ? d.decline : null, done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
-  }).then(() => (d.closeAfter > 0 ? new Promise((r) => setTimeout(async () => { try { for (const n of await self.registration.getNotifications({ tag: d.tag })) n.close(); } catch { /* gone */ } r(); }, Math.min(10, d.closeAfter) * 1000)) : null)));
+  }).then(() => (d.closeAfter > 0 ? new Promise((r) => setTimeout(async () => { try { for (const n of await self.registration.getNotifications({ tag: d.tag })) n.close(); } catch { /* gone */ } r(); }, Math.min(10, d.closeAfter) * 1000)) : null))));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
@@ -288,10 +296,32 @@ self.addEventListener("notificationclick", (e) => {
   }
   if (e.action === "dismiss") return; // v2.65 "Not now"
   let to = e.notification.data?.url || "/";
+  if (e.action === "answer" && /[?&]call=/.test(to)) to += "&answer=1"; // v2.90.4 "Answer" on a call notification answers it when the app opens
   if (e.action === "listen" && /^\/deen\/quran\/\d+/.test(to)) to += `${to.includes("?") ? "&" : "?"}play=1`; // v2.65 "Listen"
   const url = new URL(to, self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate?.(url); return c.focus(); }
     return self.clients.openWindow(url);
   }));
+});
+
+// v2.90.4 Pocket Simrah's model downloads in the background (public/js/pocket/background.js): the browser fetches it with the
+// page closed; when it is done the file is kept here until the app is opened (or is already open) and saves it for the engine.
+self.addEventListener("backgroundfetchsuccess", (e) => {
+  const bgf = e.registration;
+  if (!/^simrah-pocket-/.test(bgf.id)) return;
+  e.waitUntil((async () => {
+    try {
+      const cache = await caches.open("simrah-pocket-bg");
+      for (const rec of await bgf.matchAll()) { const res = await rec.responseReady; if (res && res.ok) await cache.put(rec.request.url, res); }
+      e.updateUI?.({ title: "Pocket Simrah is on its way to your phone: open Simrah to finish" });
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      list.forEach((c) => c.postMessage({ type: "pocket-bg", state: "done" }));
+    } catch (err) { e.updateUI?.({ title: "Pocket Simrah couldn't be saved. Open Simrah and try again." }); }
+  })());
+});
+self.addEventListener("backgroundfetchfail", (e) => { if (/^simrah-pocket-/.test(e.registration.id)) e.updateUI?.({ title: "Pocket Simrah didn't finish downloading. Open Simrah to try again." }); });
+self.addEventListener("backgroundfetchclick", (e) => {
+  if (!/^simrah-pocket-/.test(e.registration.id)) return;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => { for (const c of list) if ("focus" in c) return c.focus(); return self.clients.openWindow("/chat"); }));
 });

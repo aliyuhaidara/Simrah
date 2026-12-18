@@ -165,6 +165,25 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     return { ...out, next_at: row?.next_at, push, pushKey };
   });
   router.put("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req), N = await import("../simrahNext.js"); return N.routineMove(user, ctx.params.id, { time: String(b.time || ""), at: b.at || null }); });
+  // v2.90.4 ringing reminders: the app asks what is ringing, then stops or snoozes it
+  router.get("/api/chat/reminders/ring", async (ctx) => { const user = requireUser(ctx); return { rings: (await import("../reminderRing.js")).activeRings(user.id) }; });
+  router.post("/api/chat/reminders/ring/:rid/stop", async (ctx) => { const user = requireUser(ctx); return { ok: (await import("../reminderRing.js")).stopRing(user.id, ctx.params.rid) }; });
+  router.post("/api/chat/reminders/ring/:rid/snooze", async (ctx) => { const user = requireUser(ctx); const r = await (await import("../reminderRing.js")).snoozeRing(user, ctx.params.rid, 10); return { ok: !!r, next_at: r?.next_at || null }; });
+  // v2.90.4 "add to my calendar": an .ics with a real alarm, so the phone's own calendar rings it even when Simrah is closed
+  router.get("/api/chat/reminders/:id/ics", async (ctx) => {
+    const user = requireUser(ctx), r = db.get("SELECT * FROM next_routines WHERE id=? AND user_id=?", ctx.params.id, user.id);
+    if (!r) throw new HttpError(404, "That reminder was not found.");
+    const stamp = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const esc = (t) => String(t).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+    const start = new Date(r.next_at), end = new Date(start.getTime() + 15 * 60_000);
+    let days = []; try { days = JSON.parse(r.days || "[]"); } catch { /* one-off */ }
+    const BY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Simrah//Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT", `UID:${r.id}@simrah`, `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
+      ...(days.length ? [`RRULE:FREQ=WEEKLY;BYDAY=${days.map((d) => BY[d % 7]).join(",")}`] : []),
+      `SUMMARY:${esc("⏰ " + r.text)}`, "DESCRIPTION:Reminder from Simrah", "BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:PT0S", "END:VALARM", "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(r.text)}`, "TRIGGER:-PT5M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    ctx.res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="simrah-reminder.ics"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    ctx.res.end(ics); return undefined;
+  });
   router.delete("/api/chat/reminders/:id", async (ctx) => { const user = requireUser(ctx), N = await import("../simrahNext.js"); return N.routineStop(user, ctx.params.id); });
   // v2.81 with the data saver on, a picture or diagram asked for in chat comes from free, openly licensed sources
   // (Wikimedia Commons) at a small size, with credit, instead of a generated image or a refusal.

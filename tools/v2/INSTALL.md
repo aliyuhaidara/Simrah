@@ -1,3 +1,23 @@
+# Learn with Simrah 2.90.4 — Calls that connect, Simchat apps together, ringing reminders, come-back emails
+
+Install `learn-with-simrah-2.90.4-update-only.tar.gz` from Administration → Developer → Install an update, then restart.
+
+- It contains only the files changed since 2.90.3, so the app must already be running 2.90.3.
+- **Restart the app after installing** (cPanel → Setup Node.js App → Restart). Check Administration → Developer shows "running 2.90.4".
+- **Simchat does more together.** From any conversation, "Do something together" opens: play a live game (Chess, Ludo, Draughts, Whot, Ayo and more), challenge a friend to the same puzzle, a shared study room (one focus timer, tasks, quiz each other), the Qur'an together, share a card, or share any page. The Qur'an room has Listen, Read, Turns, and Together (everyone recites or reads the same ayah aloud at the same time).
+- **Voice and video calls connect.** The callee's early network candidates were being dropped, which stopped many calls from connecting. Fixed, with more STUN servers, a 30-second connect timeout with a clear message, a polling fallback when a network buffers live connections, and a **loudspeaker button** on voice and video calls. Calls ring through repeating high-priority notifications when the app is closed; "Answer" on the notification answers the call. Web apps cannot ring exactly like a native call, and some mobile networks need a TURN relay (Administration → Keys & services).
+- **Notifications clear when you read.** Opening a Simchat conversation marks its messages read and removes their notifications from the phone and the bell. No notification is shown for the conversation that is open.
+- **Reminders ring.** A reminder you ask Simrah for now arrives as a repeating high-priority notification on every phone (even if general notifications were never switched on), with Stop. An open app shows a full-screen alarm with a tone, Stop and Snooze 10 min. Each reminder has an "Add to my phone calendar as an alarm" link (.ics with an alarm) and a Google Calendar link, so the phone's own calendar can ring it too.
+- **Voice-note mic no longer disappears** after sending a message.
+- **Pocket Simrah downloads in the background** on browsers that support Background Fetch (Chrome, Edge); elsewhere it resumes where it stopped.
+- **Come-back emails** to people away for more than a week, written for their profile, with a My Deen reminder for Muslims, "just chat with Simrah" and what works offline, and other features. Administration → People → Come-back emails edits every part, previews, sends a test, and sets frequency. Every email has an unsubscribe link.
+- **Simrah Maps.** A new Maps page (and a live map right inside Simrah's chat: ask "directions to Wuse Market" or "nearest pharmacy"): OpenStreetMap, your live position with its accuracy, place search, nearby shortcuts (pharmacy, hospital, fuel, ATM, food, mosque, market), turn-by-turn directions by car or on foot with "In 300 m turn left" from your position, and Open in Google or Apple Maps. Search and routes come from free OpenStreetMap services and need a connection.
+- **Share screen in Simchat calls** on computers (phone browsers don't allow screen capture). Either person can share in a voice or video call; the other sees it full screen.
+- **A calmer chat.** The starter suggestions are tucked behind one "Ideas" chip (remembered), and the badge no longer crowds the empty chat.
+- **"A product of Haidar IT Solutions" badge** on the updating screen, the maintenance and error screens and the processing cards.
+- Contacts sync is unchanged: Simchat already matches your contacts (picker, contacts file or typed numbers) and re-checks them every 30 minutes; the browser only lets a page read contacts that you choose.
+- The Today card (days in a row, word, sales) was removed from Simrah Chat.
+
 # Learn with Simrah 2.90.3 — Recitation that stays with the reader, a simpler player, and a new Qur'an home
 
 Install `learn-with-simrah-2.90.3-update-only.tar.gz` from Administration → Developer → Install an update, then restart.

@@ -59,6 +59,7 @@ const describe = ({ days, time }) => {
   const [H, M] = time.split(":").map(Number);
   return `${on} at ${new Date(2000, 0, 1, H, M).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 };
+const gcal = (plan, r) => { const f = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""), st = new Date(r.next_at || plan.at); return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("⏰ " + plan.text)}&dates=${f(st)}/${f(new Date(st.getTime() + 900000))}${plan.days?.length ? `&recur=RRULE:FREQ%3DWEEKLY%3BBYDAY%3D${plan.days.map((d) => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][d % 7]).join(",")}` : ""}`; };
 const LAST = "simrah.lastReminder";
 export const lastReminder = () => { try { const v = JSON.parse(localStorage.getItem(LAST) || "null"); return v && Date.now() - v.ts < 36 * 3600_000 ? v : null; } catch { return null; } };
 const keep = (r) => { try { localStorage.setItem(LAST, JSON.stringify({ id: r.id, text: r.text, ts: Date.now() })); } catch { /* private mode */ } };
@@ -79,7 +80,7 @@ export async function setReminder(api, text) {
   const next = plan.days && r.next_at ? ` First one: **${whenText(r.next_at)}**.` : "";
   const how = r.push ? "I'll send it to your phone as a notification, and it shows under the bell in the app."
     : "It will show under the bell in the app. Turn on notifications below so it also pops up on your phone.";
-  const md = `⏰ **Reminder set:** ${plan.text}\n\n**${when}**.${next}\n\n${how} Say "adjust the time to 7:30" to move it, or "my reminders" to see them all.`;
+  const md = `⏰ **Reminder set:** ${plan.text}\n\n**${when}**.${next}\n\n${how} \n\n[📅 Add to my phone calendar as an alarm](/api/chat/reminders/${r.id}/ics) · [Google Calendar](${gcal(plan, r)})\n\nSay "adjust the time to 7:30" to move it, or "my reminders" to see them all.`;
   return { md, id: r.id, push: r.push, pushKey: r.pushKey || "" };
 }
 

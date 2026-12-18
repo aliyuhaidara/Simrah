@@ -465,19 +465,5 @@ function wordEl(m, { draw }) {
     h("p", { class: "nx-card-note" }, c.picked == null ? c.note : c.right ? `Correct! ${c.words} word${c.words === 1 ? "" : "s"} learned so far. Come back tomorrow for the next one.` : `It means "${c.meaning}". A new word comes tomorrow.`));
 }
 
-/** The Today card at the top of a new chat: streak, the word of the day, today's book and the next reminder. */
-export function todayEl({ send }) {
-  if (!on("today")) return null;
-  const box = h("section", { class: "nx-today", "aria-label": "Today with Simrah" });
-  api.get(`/api/next/today?tz=${encodeURIComponent(tz())}`, { noOffline: true }).then((t) => {
-    const tiles = [];
-    if (t.word) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("Word of the day") }, icon("globe"), h("span", null, h("small", null, `${t.word.language} word`), h("b", null, t.word.done ? `${t.word.word} ✓` : t.word.word))));
-    if (t.book) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("My book") }, icon("receipt"), h("span", null, h("small", null, "Sales today"), h("b", null, naira(t.book.sales)))));
-    if (t.routine) tiles.push(h("button", { type: "button", class: "nx-tt", onclick: () => send("My routines") }, icon("clock"), h("span", null, h("small", null, new Date(t.routine.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })), h("b", null, t.routine.text))));
-    box.replaceChildren(
-      h("div", { class: "nx-today-h" }, h("span", { class: "nx-streak" }, icon("bolt"), h("b", null, String(t.streak)), t.streak === 1 ? " day" : " days in a row"),
-        t.best > t.streak ? h("small", null, `Best: ${t.best}`) : t.streak > 1 ? h("small", null, "Your best yet") : h("small", null, "Come back tomorrow to keep it going")),
-      tiles.length ? h("div", { class: "nx-today-tiles" }, ...tiles) : null);
-  }).catch(() => box.remove());
-  return box;
-}
+/** v2.90.4 The Today card (streak, word of the day, sales) was removed from the top of a new chat. */
+export function todayEl() { return null; }

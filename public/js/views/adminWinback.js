@@ -1,0 +1,78 @@
+// v2.90.4 Administration → People → Come-back emails: the "we miss you" email sent to people away for a week.
+// Everything it says can be edited here, with a live preview as a Muslim or not and for each kind of learner.
+import { api } from "../api.js";
+import { h, icon, toast, confirmDialog } from "../ui.js";
+
+const TYPES = [["secondary", "School learner"], ["university", "University student"], ["tertiary", "Polytechnic / college"], ["professional", "Professional"], ["both", "Working student"], ["self-employed", "Trader / self-employed"], ["researcher", "Researcher"], ["default", "Anyone else"]];
+
+export async function adminWinback({ main, setTitle }) {
+  setTitle("Come-back emails", "/admin");
+  main.className = "main";
+  let d;
+  try { d = await api.get("/api/admin/winback"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
+  const S = JSON.parse(JSON.stringify(d.settings));
+  let pType = "university", pMuslim = true;
+
+  const field = (label, key, { area = false, hint = "", max = 400 } = {}) => {
+    const el = h(area ? "textarea" : "input", { class: "input", rows: area ? 3 : null, maxlength: max, value: S[key] || "", "aria-label": label });
+    if (area) el.value = S[key] || "";
+    el.addEventListener("input", () => { S[key] = el.value; schedule(); });
+    return h("label", { class: "stack" }, h("b", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+  };
+  const num = (label, key, min, max, hint) => { const el = h("input", { class: "input", type: "number", min, max, value: S[key], "aria-label": label }); el.addEventListener("input", () => { S[key] = Number(el.value); }); return h("label", { class: "stack" }, h("b", null, label), el, h("small", { class: "muted" }, hint)); };
+
+  const frame = h("iframe", { title: "Email preview", class: "wb-frame", sandbox: "" });
+  const subj = h("b", null);
+  let t = null;
+  const schedule = () => { clearTimeout(t); t = setTimeout(preview, 500); };
+  async function preview() {
+    try { const r = await api.post("/api/admin/winback/preview", { settings: S, type: pType === "default" ? "" : pType, muslim: pMuslim, days: 9 }, { quiet: true }); subj.textContent = r.subject; frame.srcdoc = r.html; } catch (e) { subj.textContent = e.message; }
+  }
+  const save = async () => { try { d = await api.put("/api/admin/winback", S); toast("Saved."); } catch (e) { toast(e.message); } };
+
+  const seg = h("div", { class: "stack" }, ...TYPES.map(([k, label]) => { const el = h("textarea", { class: "input", rows: 3, maxlength: 600, "aria-label": label }); el.value = S.segments[k] || ""; el.addEventListener("input", () => { S.segments[k] = el.value; pType = k; schedule(); }); return h("label", { class: "stack" }, h("b", null, label), el); }));
+  const deen = h("textarea", { class: "input", rows: 8, "aria-label": "My Deen reminders" }); deen.value = (S.deen || []).join("\n\n");
+  deen.addEventListener("input", () => { S.deen = deen.value.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean); schedule(); });
+
+  const offlineBox = h("textarea", { class: "input", rows: 8, "aria-label": "Offline capabilities" });
+  offlineBox.value = (S.offline || []).map((x) => (x.muslim ? "[deen] " : "") + x.text).join("\n");
+  offlineBox.addEventListener("input", () => { S.offline = offlineBox.value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ muslim: /^\[deen\]/i.test(l), text: l.replace(/^\[deen\]\s*/i, "") })); schedule(); });
+  const featBox = h("div", { class: "stack" });
+  const drawFeat = () => featBox.replaceChildren(...S.features.map((f, i) => {
+    const on = h("input", { type: "checkbox", checked: f.on, "aria-label": "Show" }); on.addEventListener("change", () => { f.on = on.checked; schedule(); });
+    const t1 = h("input", { class: "input", value: f.title, maxlength: 80, "aria-label": "Title" }), t2 = h("textarea", { class: "input", rows: 2, maxlength: 260, "aria-label": "Text" }), t3 = h("input", { class: "input", value: f.path, maxlength: 120, "aria-label": "Page link, like /games" });
+    t2.value = f.text;
+    t1.addEventListener("input", () => { f.title = t1.value; schedule(); }); t2.addEventListener("input", () => { f.text = t2.value; schedule(); }); t3.addEventListener("input", () => { f.path = t3.value; schedule(); });
+    return h("div", { class: "card stack" }, h("label", { class: "row" }, on, " Show this", f.muslim ? h("small", { class: "pill" }, "Muslims only") : null, f.for.length ? h("small", { class: "pill" }, f.for.join(", ")) : null,
+      h("button", { type: "button", class: "btn ghost small", style: { marginLeft: "auto" }, onclick: () => { S.features.splice(i, 1); drawFeat(); schedule(); } }, icon("trash"))), t1, t2, t3);
+  }));
+  drawFeat();
+  const add = h("button", { class: "btn ghost", type: "button", onclick: () => { S.features.push({ title: "New feature", text: "What it does, in a sentence.", path: "/", on: true, for: [], muslim: false }); drawFeat(); schedule(); } }, icon("plus"), "Add a feature");
+
+  const typeSel = h("select", { class: "input", "aria-label": "Preview as", onchange: (e) => { pType = e.target.value; preview(); } }, ...TYPES.map(([k, l]) => h("option", { value: k, selected: k === pType || null }, l)));
+  const muslimSel = h("label", { class: "row" }, h("input", { type: "checkbox", checked: true, onchange: (e) => { pMuslim = e.target.checked; preview(); } }), " Muslim (adds the My Deen reminder)");
+
+  const mailWarn = d.mail ? null : h("p", { class: "notice" }, "Email isn't set up on this server (SMTP settings under Server settings), so nothing can be sent yet.");
+  const stats = h("div", { class: "row", style: { gap: "10px", flexWrap: "wrap" } }, ...[["Sent", d.stats.sent], ["Last 30 days", d.stats.last30], ["Due now", d.stats.due], ["Failed (30 d)", d.stats.failed], ["Unsubscribed", d.stats.optedOut]].map(([l, v]) => h("div", { class: "card", style: { minWidth: "110px" } }, h("small", { class: "muted" }, l), h("b", { style: { display: "block", fontSize: "1.4rem" } }, String(v)))));
+
+  const onBox = h("input", { type: "checkbox", checked: S.on, "aria-label": "Send come-back emails" }); onBox.addEventListener("change", () => { S.on = onBox.checked; });
+  main.replaceChildren(h("div", { class: "stack", style: { maxWidth: "820px" } },
+    h("div", { class: "card stack" }, h("h2", null, "Come-back emails"), h("p", { class: "muted" }, "A warm email to people who haven't opened the app for a while. It reads differently for each kind of learner, adds a My Deen reminder for Muslims, and suggests a few apps and features to try. No AI is used."), mailWarn, stats,
+      h("label", { class: "row" }, onBox, " Send these emails automatically (the daily scheduler call sends a few at a time, in the person's morning and afternoon)"),
+      h("div", { class: "row", style: { gap: "10px", flexWrap: "wrap" } }, num("Away for (days)", "afterDays", 3, 90, "Send after this many days away"), num("At most one every (days)", "repeatDays", 7, 365, "Gap between emails"), num("Most emails per person", "maxEmails", 1, 12, "Then they're left alone"), num("Per scheduler run", "perRun", 1, 300, "Keeps the mail server calm"))),
+    h("div", { class: "card stack" }, h("h3", null, "Wording"), h("small", { class: "muted" }, "Use {name} for their first name, {days} for days away, {app} for the app's name, and {detail} (in the lines for each kind of learner) for their course, exams or job."),
+      field("Subject", "subject"), field("Headline", "headline"), field("Opening paragraph", "intro", { area: true, max: 700 }), field("Button", "button"), field("Small print", "note", { area: true, max: 300 }), field("Heading of the My Deen part", "deenHeading")),
+    h("div", { class: "card stack" }, h("h3", null, "Chat with Simrah, and what works offline"), field("Heading: chat", "chatHeading"), field("Chat paragraph", "chatText", { area: true, max: 900 }), field("Heading: offline", "offlineHeading"),
+      h("small", { class: "muted" }, "One offline capability per line. Start a line with [deen] to show it to Muslims only."), offlineBox),
+    h("div", { class: "card stack" }, h("h3", null, "Line for each kind of learner"), seg),
+    h("div", { class: "card stack" }, h("h3", null, "My Deen reminders"), h("small", { class: "muted" }, "Only Muslims get these (from their profile). Separate them with a blank line; one is chosen each day."), deen),
+    h("div", { class: "card stack" }, h("h3", null, "Apps and features to suggest"), h("small", { class: "muted" }, "Three are chosen for each person: one for their own kind of learner first, then others."), featBox, add),
+    h("div", { class: "card stack" }, h("h3", null, "Preview"), h("div", { class: "row", style: { gap: "10px", flexWrap: "wrap" } }, typeSel, muslimSel), h("div", null, h("small", { class: "muted" }, "Subject: "), subj), frame,
+      h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
+        h("button", { class: "btn", type: "button", onclick: save }, icon("check"), "Save"),
+        h("button", { class: "btn soft", type: "button", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api.post("/api/admin/winback/test", { settings: S, type: pType === "default" ? "" : pType, muslim: pMuslim, days: 9 }); toast(`Test sent to ${r.to}`); } catch (err) { toast(err.message); } b.disabled = false; } }, icon("mail"), "Send me a test"),
+        h("button", { class: "btn ghost", type: "button", onclick: async (e) => { if (!(await confirmDialog("Send to everyone due now?", `${d.stats.due} people are due an email. This sends up to ${S.perRun} right now.`, "Send now"))) return; const b = e.currentTarget; b.disabled = true; try { const r = await api.post("/api/admin/winback/run", {}); d = r; toast(r.skipped || `Sent ${r.sent}${r.failed ? `, ${r.failed} failed` : ""}.`); } catch (err) { toast(err.message); } b.disabled = false; } }, icon("send"), "Send due emails now"),
+        h("button", { class: "btn ghost danger", type: "button", onclick: async () => { if (!(await confirmDialog("Reset all wording?", "Everything goes back to the original text.", "Reset", true))) return; try { await api.put("/api/admin/winback", { reset: true }); location.reload(); } catch (err) { toast(err.message); } } }, "Reset wording")))));
+  if (!document.getElementById("wb-style")) document.head.append(h("style", { id: "wb-style" }, ".wb-frame{width:100%;height:560px;border:1px solid #dbe4eb;border-radius:14px;background:#fff}"));
+  preview();
+}

@@ -10,6 +10,7 @@ import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 import { STICKERS, stickerUrl } from "../stickers.js";
 import { enablePush } from "../push.js";
 import { callsOn, callsReady, startCall, callFromLink } from "../calls.js";
+import { appsSheet, inviteCard } from "../chatApps.js"; // v2.90.4 Simchat apps (a new file)
 
 const when = (iso) => { const d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
 const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -47,6 +48,15 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const tailOf = (v) => String(v || "").replace(/\D/g, "").slice(-9);
 const pickerOk = () => "contacts" in navigator && "ContactsManager" in window;
 const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+/** v2.90.4 Reading a conversation removes its notification from the phone's notification shade (and the bell count follows). */
+async function clearShade(id) {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration(); if (!reg?.getNotifications) return;
+    for (const n of await reg.getNotifications({ tag: `message-${String(id).slice(3, 11)}` })) n.close();
+    window.dispatchEvent(new CustomEvent("simrah-bell"));
+  } catch { /* no notifications here */ }
+}
 
 export async function messages({ main, setTitle, params = {}, onCleanup }) {
   if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
@@ -244,7 +254,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; sync(); });
     const send = async () => {
       const body = ta.value.trim(); if (!body) return;
-      ta.value = ""; ta.style.height = "auto";
+      ta.value = ""; ta.style.height = "auto"; sync(); // v2.90.4 the microphone comes back as soon as the box is empty (it stayed hidden after sending)
       try { const r = await api.post(`/api/messages/${t.id}`, { body }); conv.messages.push(r.message); appendMsg(box, r.message); box.scrollTop = box.scrollHeight; }
       catch (e) { ta.value = body; sync(); toast(e.message); }
     };
@@ -271,12 +281,12 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     const placeIn = (m) => { conv.messages.push(m); appendMsg(box, m); box.scrollTop = box.scrollHeight; };
     const upload = async (f, name = f.name) => {
       if (f.size > (list?.maxMb || 15) * 1048576) return toast(`Files can be up to ${list?.maxMb || 15} MB. This one is ${kb(f.size)}.`);
-      const caption = ta.value.trim(); ta.value = "";
+      const caption = ta.value.trim(); ta.value = ""; ta.style.height = "auto"; sync();
       const ph = h("div", { class: "msg-b me sending" }, h("p", null, `Sending ${name} (${kb(f.size)})…`)); box.append(ph); box.scrollTop = box.scrollHeight;
       try {
         const r = await api.put(`/api/messages/${t.id}/file?name=${encodeURIComponent(name)}${caption ? `&text=${encodeURIComponent(caption)}` : ""}`, f, { quiet: true, headers: { "content-type": f.type || "application/octet-stream" } });
         ph.remove(); placeIn(r.message);
-      } catch (e) { ph.remove(); ta.value = caption; toast(e.message); }
+      } catch (e) { ph.remove(); ta.value = caption; sync(); toast(e.message); }
     };
     picker.addEventListener("change", async () => {
       const f0 = picker.files?.[0]; picker.value = ""; if (!f0) return;
@@ -338,6 +348,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     const more = t.blocked ? null : h("button", { class: "icon-btn msg-plus", type: "button", "aria-label": "Share or send", title: "Photo, file, document, sticker or money", onclick: () => sheet("Share or send", (close) => h("div", { class: "msg-plus-list" },
       list?.files === false ? null : opt(h("span", { class: "msg-plus-ic" }, icon("attach")), "Photo or file", "Picture, voice note, video or document", () => { close(); picker.click(); }),
       list?.files === false ? null : opt(h("span", { class: "msg-plus-ic" }, icon("file")), "From Simrah Docs", "A scan, PDF, Word, Excel or slides you made", () => { close(); fromDocs(); }),
+      opt(h("span", { class: "msg-plus-ic" }, icon("puzzle")), "Do something together", "Play a game, challenge, study or read Qur'an together, share a card", () => { close(); appsSheet({ t, other: t.person ? { ...t.person, team: false } : other, placeIn }); }),
       opt(h("span", { class: "msg-plus-ic face" }, h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "" })), "Simrah stickers", "Hello, thank you, well done and more", () => { close(); stickers(); }),
       payTo ? opt(h("span", { class: "msg-plus-ic cash" }, "₦"), "Send money", `From your Simrah wallet to ${payTo.name}`, () => { close(); sendMoney(); }) : null)) }, icon("plus"));
     // v2.89 voice notes: tap the microphone to record, tap send to send (or Cancel). Plays as a small audio player.
@@ -347,8 +358,12 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     let rec = null;
     const sync = () => { const text = !!ta.value.trim(), voice = list?.files !== false && !t.blocked && typeof MediaRecorder === "function" && !!navigator.mediaDevices?.getUserMedia; micBtn.hidden = !voice || text || !!rec; sendBtn.hidden = voice && !text && !rec; };
     const stopRec = (ok) => { if (rec) { rec.ok = ok; try { rec.mr.stop(); } catch { /* already stopped */ } } };
+    let asking = false;
     async function startRec() {
-      let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast("Allow the microphone in your browser to record a voice note."); }
+      if (rec || asking) return; // a second tap while the permission box is open started a second recorder and lost the first
+      asking = true;
+      let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { asking = false; sync(); return toast("Allow the microphone in your browser to record a voice note."); }
+      asking = false;
       const mt = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((x) => MediaRecorder.isTypeSupported?.(x)) || "";
       const mr = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined), chunks = [], t0 = Date.now(), label = h("b", null, "0:00");
       const bar = h("div", { class: "msg-rec" }, h("i", { "aria-hidden": "true" }), label, h("span", { class: "grow muted" }, "Recording…"), h("button", { class: "btn ghost small", type: "button", onclick: () => stopRec(false) }, "Cancel"));
@@ -361,8 +376,11 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
         const type = (mr.mimeType || mt || "audio/webm").split(";")[0], ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
         upload(new File([new Blob(chunks, { type })], `voice-note.${ext}`, { type }));
       };
-      mr.start();
+      mr.onerror = () => stopRec(false);
+      try { mr.start(); } catch { stopRec(false); try { mr.onstop?.(); } catch { /* reset below */ } rec = null; bar.remove(); form.classList.remove("recording"); stream.getTracks().forEach((x) => x.stop()); clearInterval(timer); sync(); toast("This phone couldn't start recording."); }
     }
+    // coming back to the page (or the keyboard closing) always leaves the right button showing
+    document.addEventListener("visibilitychange", () => { if (document.hidden && rec) stopRec(false); else sync(); });
     const out = h("section", { class: "msg-conv" }, head, box, form);
     sync();
     requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
@@ -378,6 +396,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
     return out;
   }
   function fileEl(f, m) {
+    if (f.kind === "invite") return inviteCard(f, m);
     if (f.kind === "sticker") return h("img", { class: "msg-stk", src: f.url, alt: `Sticker: ${f.name}`, title: f.name, width: 150, height: 150, loading: "lazy" });
     if (f.kind === "call") {
       const ok = f.outcome === "done", vid = f.media === "video";
@@ -408,7 +427,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
   async function openConv(id) {
     open = id;
     try { conv = await api.get(`/api/messages/${encodeURIComponent(id)}`); } catch (e) { toast(e.message); open = ""; conv = null; }
-    await loadList(); draw(); poll();
+    await loadList(); draw(); poll(); clearShade(id);
   }
   function poll() {
     clearTimeout(timer);
@@ -420,6 +439,7 @@ export async function messages({ main, setTitle, params = {}, onCleanup }) {
         const r = await api.get(`/api/messages/${encodeURIComponent(open)}?after=${encodeURIComponent(last)}`, { quiet: true });
         const fresh = r.messages.filter((m) => !conv.messages.some((x) => x.id === m.id));
         showReads(r.peerRead);
+        if (fresh.length) clearShade(open);
         if (fresh.length) { conv.messages.push(...fresh); const box = main.querySelector(".msg-box"); if (box) { fresh.forEach((m) => appendMsg(box, m)); box.scrollTop = box.scrollHeight; } }
       } catch { /* try again next time */ }
       poll();

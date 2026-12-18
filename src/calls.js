@@ -22,8 +22,17 @@ const calls = new Map();   // id → call
 const streams = new Map(); // userId → Set of open responses
 const recent = new Map();  // userId → times calls were started (a flood guard)
 
+// v2.90.4 Every call event is numbered and kept for two minutes, so a phone whose live stream is cut or held back by a proxy
+// (common on cPanel hosting and mobile networks) still gets the ring, the answer and the connection details by asking
+// GET /api/calls/poll?after=<number>. The live stream and the polling give the same numbered events; a phone ignores repeats.
+let seq = 1; // never 0, so "after=0" always means "first ask"
+const queues = new Map(); // userId → [{ seq, event, data, t }]
 function send(uid, event, data) {
-  for (const res of streams.get(uid) || []) { try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* closed */ } }
+  const item = { seq: ++seq, event, data, t: Date.now() };
+  const q = queues.get(uid) || []; q.push(item);
+  while (q.length && (q.length > 200 || item.t - q[0].t > 120_000)) q.shift();
+  queues.set(uid, q);
+  for (const res of streams.get(uid) || []) { try { res.write(`id: ${item.seq}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* closed */ } }
 }
 const online = (uid) => (streams.get(uid)?.size || 0) > 0;
 /** Someone already in a call (ringing out, ringing in after answering elsewhere, or talking). */
@@ -73,9 +82,23 @@ export function registerCalls(router, { requireUser }) {
     streams.get(user.id).add(ctx.res);
     // a call that started ringing before this page connected (the app was just opened from the notification)
     for (const c of calls.values()) if (c.state === "ringing" && c.to.includes(user.id) && !c.declined.has(user.id)) send(user.id, "ring", ringOf(c));
-    const ping = setInterval(() => { try { ctx.res.write(": ping\n\n"); } catch { /* closed */ } }, 20_000);
+    // a real event (not a comment) every 15 s, so the page can tell the live stream is alive and otherwise falls back to polling
+    const ping = setInterval(() => { try { ctx.res.write(`event: hb\ndata: ${seq}\n\n`); } catch { /* closed */ } }, 15_000);
+    ctx.res.write(`event: hb\ndata: ${seq}\n\n`);
     const bye = () => { clearInterval(ping); streams.get(user.id)?.delete(ctx.res); if (!streams.get(user.id)?.size) streams.delete(user.id); };
     ctx.req.on("close", bye); ctx.res.on("error", bye);
+  });
+
+  // the same events without the live stream: { seq, events: [{ seq, event, data }] } for everything after `after`
+  router.get("/api/calls/poll", (ctx) => {
+    const user = requireUser(ctx), after = Number(ctx.url.searchParams.get("after")) || 0;
+    if (!after) { // first ask: only what is happening now (calls still ringing), not history
+      const events = [];
+      for (const c of calls.values()) if (c.state === "ringing" && c.to.includes(user.id) && !c.declined.has(user.id)) events.push({ seq: 0, event: "ring", data: ringOf(c) });
+      return { seq, events };
+    }
+    const events = (queues.get(user.id) || []).filter((x) => x.seq > after).map(({ seq: n, event, data }) => ({ seq: n, event, data }));
+    return { seq, events };
   });
 
   router.post("/api/calls", async (ctx) => {
@@ -125,6 +148,8 @@ export function registerCalls(router, { requireUser }) {
     import("./inbox.js").then(({ pushTo }) => { for (const uid of c.to) pushTo(uid, { title: "Call answered", body: "", url: `/messages/${c.thread}`, tag: `call-${c.id.slice(5, 13)}`, silent: true, closeAfter: 2 }, { ttl: 60 }).catch(() => {}); }).catch(() => {});
     send(c.from, "answered", { id: c.id, answer, by: { id: user.id, name: c.team && user.role === "admin" ? `${user.name || "Simrah team"} (Simrah team)` : user.name || "Someone" } });
     for (const uid of c.to) if (uid !== user.id) send(uid, "taken", { id: c.id });
+    for (const x of c.calleeIce || []) if (x.uid === user.id) send(c.from, "ice", { id: c.id, candidate: x.cand });
+    c.calleeIce = [];
     send(user.id, "taken", { id: c.id, here: true }); // the same person's other tabs and devices stop ringing
     return { ice: c.callerIce.splice(0) };
   });
@@ -135,6 +160,9 @@ export function registerCalls(router, { requireUser }) {
     if (!cand) return { ok: true };
     if (user.id === c.from) { if (c.answeredBy) send(c.answeredBy, "ice", { id: c.id, candidate: cand }); else if (c.callerIce.length < 60) c.callerIce.push(cand); }
     else if (user.id === c.answeredBy) send(c.from, "ice", { id: c.id, candidate: cand });
+    // v2.90.4 the answering phone starts sending its connection details a moment before the server has recorded the answer:
+    // those were being thrown away, which is what stopped many calls from connecting. They are kept and passed on with the answer.
+    else if (c.state === "ringing" && c.to.includes(user.id) && (c.calleeIce ||= []).length < 80) c.calleeIce.push({ uid: user.id, cand });
     return { ok: true };
   });
 

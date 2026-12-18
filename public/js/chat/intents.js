@@ -151,6 +151,9 @@ export function route(text, ctx = {}) {
     return null; // questions about the attachment go to the AI
   }
   // v2.42.6 "search my notes for photosynthesis", "find invoice in my documents": the phone's own search (MiniSearch)
+  // v2.90.4 Simrah Maps: directions, "take me to", "nearest pharmacy", "where is"
+  const mp = /^(?:please\s+)?(?:(?:give me |show me |get me )?(?:the )?directions? (?:to|for) (.+)|navigate (?:me )?to (.+)|take me to (.+)|how (?:do|can) i (?:get|go|drive|walk) to (.+)|route to (.+)|(?:find|show|where(?:'s| is)) (?:me )?(?:the )?(nearest|closest|nearby) (.+)|where is (.+) on (?:the )?map|open (?:the )?map|show (?:me )?(?:the )?map|map of (.+))\??$/.exec(t);
+  if (mp) { const place = (mp[1] || mp[2] || mp[3] || mp[4] || mp[5] || (mp[6] ? `${mp[6]} ${mp[7]}` : "") || mp[8] || mp[9] || "").replace(/[?.!]+$/, "").trim(); const near = !!mp[6]; return { kind: "answer", md: `${place ? (near ? `Here is what is ${place.replace(/^(nearest|closest|nearby)\s+/i, "")} around you.` : `Finding the way to **${place}**. Tap Directions to start.`) : "Here is the map."}\n\n[[map${place ? `: ${near ? "near " : ""}${place.replace(/^(nearest|closest|nearby)\s+/i, "").replace(/[\]\[]/g, "")}` : ""}]]` }; }
   const fm = /^(?:search|find|look for|look up)\s+(?:my\s+(?:notes|courses|lessons|docs|documents|files|chats|phone|flashcards)\s+for\s+(.+)|(.+?)\s+in\s+my\s+(?:notes|courses|lessons|docs|documents|files|chats|phone|flashcards))\??$/.exec(t);
   if (fm) { const what = (fm[1] || fm[2]).replace(/^["'“]|["'”]$/g, "").trim(); if (what) return { kind: "open", path: `/find?q=${encodeURIComponent(what)}`, say: `Searching your phone for “${what}”: courses, documents and chats.`, id: "find", auto: true }; }
   const q = sampleSize(t) || profit(t) || calc(t) || convert(t) || datetime(t);

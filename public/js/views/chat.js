@@ -518,9 +518,16 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       h("div", { class: "ch-hero" }, portrait({ size: 96, env: env.env })),
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
       env.env ? null : N.todayEl({ send: (t) => { input.value = t; fit(); send(); } }), // v2.72 the Today card (Simrah Next)
-      h("div", { class: "ch-sugg" }, (SUGGEST[env.env] || SUGGEST[""]).map(([ic, t]) => h("button", { type: "button", onclick: () => { input.value = t; fit(); send(); } }, icon(ic), h("span", null, t)))),
-      productOf(state.config.company, { cls: "ch-by", size: 128 })); // v2.43 the Haidar IT Solutions badge
+      ideasEl(SUGGEST[env.env] || SUGGEST[""]));
   };
+  // v2.90.4 the starter ideas are tucked behind one small chip (remembered), so the empty chat stays calm
+  function ideasEl(items) {
+    let open = false; try { open = localStorage.getItem("simrah.chat.ideas") === "1"; } catch { /* private mode */ }
+    const row = h("div", { class: "ch-ideas-row", hidden: !open }, items.map(([ic, t]) => h("button", { type: "button", onclick: () => { input.value = t; fit(); send(); } }, icon(ic), h("span", null, t))));
+    const tog = h("button", { type: "button", class: "ch-ideas-tog", "aria-expanded": String(open), onclick: () => { open = !open; row.hidden = !open; tog.setAttribute("aria-expanded", String(open)); try { localStorage.setItem("simrah.chat.ideas", open ? "1" : "0"); } catch { /* ignore */ } } }, icon("sparkle"), h("span", null, "Ideas"), icon("down"));
+    const by = productOf(state.config.company, { cls: "ch-by", size: 128 }); by.hidden = !open; tog.addEventListener("click", () => { by.hidden = !open; }); // the badge appears with the ideas, so the empty chat stays calm
+    return h("div", { class: "ch-ideas" }, tog, row, by);
+  }
   const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
   // Follow the newest words only while the reader is at the bottom; reading further up is never interrupted.
   let atBottom = true;

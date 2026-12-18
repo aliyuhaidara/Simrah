@@ -455,8 +455,10 @@ export async function runRoutines(at = new Date(), { deliver = defaultDeliver } 
   return sent;
 }
 async function defaultDeliver(user, r) {
-  // The inbox entry also goes out as a push notification to each of their phones.
-  try { const { notifyUser } = await import("./inbox.js"); await notifyUser(user.id, { kind: "reminder", title: "⏰ Reminder", body: r.text, url: "/chat" }); } catch (e) { console.warn("[next] reminder inbox", e.message); }
+  // v2.90.4 the entry goes under the bell, and the reminder RINGS: a repeating high-urgency push to every phone (even when
+  // general phone notifications were never switched on, since they asked for this one) plus an alarm in an open app.
+  try { const { notifyUser } = await import("./inbox.js"); await notifyUser(user.id, { kind: "reminder", title: "⏰ Reminder", body: r.text, url: "/chat" }, { push: false }); } catch (e) { console.warn("[next] reminder inbox", e.message); }
+  try { (await import("./reminderRing.js")).startRing(user.id, r.text); } catch (e) { console.warn("[next] reminder ring", e.message); }
   if (user.wa_phone) { try { const wa = await import("./whatsapp.js"); if (wa.waEnabled()) await wa.sendText(user.wa_phone, `⏰ *Reminder:* ${r.text}`); } catch { /* the push already went */ } }
 }
 

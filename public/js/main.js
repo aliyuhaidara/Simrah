@@ -120,6 +120,7 @@ const routes = [
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
+  ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
   ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/ai-live", () => import("./views/adminAiLive.js").then((m) => m.adminAiLive), { tab: "me", noCompanion: true }],
@@ -320,6 +321,8 @@ const routes = [
   ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
   ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
   ["/messages/:id", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }],
+  ["/maps", () => import("./views/maps.js").then((m) => m.maps), { tab: "me", noCompanion: true }], // v2.90.4 Simrah Maps: your place, search, directions
+  ["/room/:id", () => import("./views/simRoom.js").then((m) => m.simRoom), { tab: "me", noCompanion: true }], // v2.90.4 shared Qur'an and study rooms from Simchat
   ["/look", () => import("./views/look.js").then((m) => m.look), { tab: "me", noCompanion: true }],
   // v1.34 modules built in Administration → Modules, and the advanced developer tools
   ["/m/:slug", () => import("./views/module.js").then((m) => m.modulePage), { tab: "grow" }],
@@ -555,6 +558,8 @@ async function render() {
   setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
   setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
   import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
+  import("./reminderRing.js").then((m) => m.initReminderRing()).catch(() => {}); // v2.90.4 reminders you ask Simrah for ring
+  import("./pocket/background.js").then((m) => m.bgResume()).catch(() => {}); // v2.90.4 a Pocket Simrah download that finished in the background is saved
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget

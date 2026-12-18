@@ -144,6 +144,8 @@ async function challengeSheet(g, { seed, level, score }) {
     try {
       const r = await api.post("/api/games/challenges", { game: g.id, seed, level, score, to });
       const link = appUrl(`/games/challenge/${r.code}`);
+      // v2.90.4 a challenge started from Simchat goes straight into that conversation
+      try { const { pendingChallenge, sendPendingChallenge } = await import("../chatApps.js"); if (pendingChallenge()) { const th = await sendPendingChallenge(r.code); if (th) { go(`/messages/${th}`); return { code: r.code, link }; } } } catch { /* the code can still be shared */ }
       if (to) toast("Challenge sent. They'll get a notification.");
       return { code: r.code, link };
     } catch (e) { toast(e.message); btn && (btn.disabled = false); return null; }

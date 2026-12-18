@@ -422,3 +422,7 @@ body:has(.msg-wrap) .chat-fab, body:has(.msg-wrap) .companion { display: none !i
 .call-ui.mini.video.live .call-remote { position: absolute; inset: 0; border-radius: 33px; opacity: .45; }
 .msg-find-more { display: grid; gap: 4px; padding: 0 14px 10px; justify-items: start; } .msg-find-more small { font-size: .78rem; }
 .msg-pane .msg-sec + ul { flex: none; min-height: 0; }
+
+/* v2.90.4 a shared screen */
+.call-ui.rshare .call-remote{display:block;opacity:1;object-fit:contain;z-index:0}
+.call-ui.rshare.audio .call-top{position:relative;z-index:1;background:rgba(0,0,0,.45);border-radius:14px}

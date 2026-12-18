@@ -10,6 +10,7 @@ const PIC = /^[ \t]*\[\[\s*(?:picture|diagram|image|photo)\s*:\s*([^\]\n]{2,140}
 const SVG = /```[ \t]*svg[^\n]*\n([\s\S]*?)```/gi;
 const OPEN_SVG = /```[ \t]*svg[^\n]*\n[\s\S]*$/i; // still being written (streaming)
 const STK = /[ \t]*\[\[\s*sticker\s*:\s*([a-z]{2,20})\s*\]\][ \t]*/gi;
+const MAP = /^[ \t]*\[\[\s*map\s*(?::\s*([^\]\n]{0,140}))?\]\][ \t]*$/gim;
 const mark = (i) => `\n\nSIMRAHVISUAL${i}X\n\n`;
 
 /** Takes the visuals out of a reply's text and leaves a marker paragraph where each one goes. */
@@ -17,6 +18,7 @@ export function takeVisuals(text) {
   const figs = [];
   let s = String(text || "").replace(SVG, (_, code) => { figs.push({ svg: code.trim() }); return mark(figs.length - 1); });
   s = s.replace(OPEN_SVG, () => { figs.push({ drawing: true }); return mark(figs.length - 1); });
+  s = s.replace(MAP, (_, q) => { const w = String(q || "").trim(), n = /^(?:near|nearest|closest|nearby)\s+(.+)$/i.exec(w); figs.push({ map: n ? { near: n[1] } : w ? { go: w.replace(/^(?:directions? to|navigate to|route to)\s+/i, "") } : {} }); return mark(figs.length - 1); });
   s = s.replace(PIC, (_, q) => { figs.push({ q: q.trim() }); return mark(figs.length - 1); });
   s = s.replace(STK, (_, id) => { const st = STICKERS.find((x) => x.id === id.toLowerCase()); if (!st) return ""; figs.push({ sticker: st }); return mark(figs.length - 1); });
   return { text: s, figs };
@@ -39,6 +41,7 @@ function pictures(api, q) {
 
 function figureFor(f, api) {
   if (f.sticker) return h("img", { class: "ch-sticker", src: stickerUrl(f.sticker.id), alt: `Simrah: ${f.sticker.text}`, title: f.sticker.text, width: 140, height: 140, loading: "lazy" });
+  if (f.map) { const box = h("div", { class: "ch-vis ch-vis-wait" }, "Opening the map…"); import("../views/maps.js").then((m) => box.replaceWith(m.mapCard({ ...f.map, compact: true }).el)).catch(() => box.replaceWith(h("a", { href: "/maps", "data-link": "" }, "Open Maps"))); return box; }
   if (f.drawing) return h("div", { class: "ch-vis ch-vis-wait" }, "Drawing the diagram…");
   if (f.svg !== undefined) {
     const url = safeSvg(f.svg);
@@ -68,4 +71,4 @@ export function placeVisuals(el, figs, api) {
 }
 
 /** The reply as plain text for copying, reading aloud or a document: a picture line becomes its words. */
-export const visualsAsText = (text) => String(text || "").replace(SVG, "").replace(STK, (_, id) => { const st = STICKERS.find((x) => x.id === id.toLowerCase()); return st ? ` ${st.emoji} ` : ""; }).replace(PIC, (_, q) => `(Picture: ${q.trim()})`);
+export const visualsAsText = (text) => String(text || "").replace(SVG, "").replace(STK, (_, id) => { const st = STICKERS.find((x) => x.id === id.toLowerCase()); return st ? ` ${st.emoji} ` : ""; }).replace(MAP, (_, q) => `(Map${q ? `: ${String(q).trim()}` : ""})`).replace(PIC, (_, q) => `(Picture: ${q.trim()})`);

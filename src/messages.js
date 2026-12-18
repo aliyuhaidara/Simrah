@@ -93,9 +93,9 @@ export function sniff(path, name = "") {
   return null;
 }
 const cleanName = (name, ext) => { const base = clip(name, 80).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/\.[^.]*$/, "") || "file"; return `${base}.${ext}`; };
-const pubFile = (f) => (f?.kind === "call" ? { kind: "call", media: f.media === "video" ? "video" : "audio", secs: Number(f.secs) || 0, outcome: f.outcome || "done" } : f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
+const pubFile = (f) => (f?.kind === "invite" ? { kind: "invite", app: f.app, title: f.title, sub: f.sub, icon: f.icon, path: f.path, code: f.code || null, room: f.room || null, game: f.game || null, score: f.score ?? null } : f?.kind === "call" ? { kind: "call", media: f.media === "video" ? "video" : "audio", secs: Number(f.secs) || 0, outcome: f.outcome || "done" } : f?.kind === "money" ? { kind: "money", amount: f.amount, ref: f.ref } : f?.kind === "sticker" ? { kind: "sticker", id: f.id, name: STICKERS.find((x) => x.id === f.id)?.text || "Sticker", url: stickerUrl(f.id) } : f ? { id: f.id, name: f.name, type: f.type, kind: f.kind, size: f.size, url: `/api/messages/f/${f.id}` } : null);
 
-export function messagesSettings() { return { on: true, people: true, files: true, calls: true, requireNotify: true, stun: "stun:stun.l.google.com:19302", turn: "", turnUser: "", turnPass: "", ...(getSetting("messages", {}) || {}) }; }
+export function messagesSettings() { return { on: true, people: true, files: true, calls: true, requireNotify: true, stun: "stun:stun.l.google.com:19302 stun:stun1.l.google.com:19302 stun:stun.cloudflare.com:3478", turn: "", turnUser: "", turnPass: "", ...(getSetting("messages", {}) || {}) }; }
 export function saveMessagesSettings(b = {}) {
   const s = messagesSettings(); for (const k of ["on", "people", "files", "calls", "requireNotify"]) if (typeof b[k] === "boolean") s[k] = b[k];
   // v2.86 the servers calls connect through: STUN finds the way; TURN relays when a network blocks a direct path
@@ -213,8 +213,15 @@ function peerReadAt(user, t) {
 function markRead(user, t) {
   const who = t.b === TEAM && isAdmin(user) && t.a !== user.id ? TEAM : user.id;
   db.run("INSERT INTO dm_reads (thread_id, user_id, read_at) VALUES (?,?,?) ON CONFLICT(thread_id, user_id) DO UPDATE SET read_at=excluded.read_at", t.id, who, now());
-  db.run("UPDATE notifications SET read_at=? WHERE user_id=? AND kind='message' AND url=? AND read_at IS NULL", now(), user.id, `/messages/${t.id}`); // opening it clears its bell entry
+  const url = `/messages/${t.id}`;
+  const had = db.get("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND kind='message' AND url=? AND read_at IS NULL", user.id, url).n;
+  db.run("UPDATE notifications SET read_at=? WHERE user_id=? AND kind='message' AND url=? AND read_at IS NULL", now(), user.id, url); // opening it clears its bell entry
+  // v2.90.4 ...and the notification on the phone's lock screen / notification shade (this device closes its own from the page;
+  // this replaces it on any other device with a silent one that closes itself, so nothing stays "unread" after it was read)
+  if (had) import("./inbox.js").then(({ pushTo }) => pushTo(user.id, { title: "Read", body: "", url, tag: messageTag(t.id), silent: true, closeAfter: 1 }, { ttl: 120 })).catch(() => {});
 }
+/** The notification tag of a conversation (one notification per conversation, replaced by the newest message). */
+export const messageTag = (threadId) => `message-${String(threadId).slice(3, 11)}`;
 
 /** v2.84 whether this person's phone is set up to be notified, and the key a device needs to sign up. */
 function pushState(user) {
@@ -238,7 +245,7 @@ export async function sendMessage(user, id, body, file = null) {
   mine.push(Date.now()); recent.set(user.id, mine);
   const m = { id: "dmm_" + randomUUID(), thread_id: id, sender_id: user.id, body: text, created_at: now(), deleted: 0, file: file ? JSON.stringify(file) : null };
   db.run("INSERT INTO dm_messages (id, thread_id, sender_id, body, created_at, file) VALUES (?,?,?,?,?,?)", m.id, id, user.id, text, m.created_at, m.file);
-  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : file.kind === "call" ? callLabel(file) : file.kind === "sticker" ? `Simrah sticker: ${STICKERS.find((x) => x.id === file.id)?.text || ""}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
+  const label = file ? `${file.kind === "money" ? `💸 ₦${Number(file.amount).toLocaleString("en-NG")}` : file.kind === "call" ? callLabel(file) : file.kind === "invite" ? `${{ game: "🎮", challenge: "🏆", quran: "📖", study: "📚", link: "🔗" }[file.app] || "✨"} ${file.title}` : file.kind === "sticker" ? `Simrah sticker: ${STICKERS.find((x) => x.id === file.id)?.text || ""}` : { image: "📷 Photo", audio: "🎤 Audio", video: "🎬 Video" }[file.kind] || `📎 ${file.name}`}${text ? `: ${text}` : ""}` : text;
   db.run("UPDATE dm_threads SET last_text=?, last_at=? WHERE id=?", clip(label, 120), m.created_at, id);
   markRead(user, t);
   // tell the other side: the person, or (for a team thread written by the person) every administrator
@@ -261,8 +268,8 @@ async function nudge(uid, t, title, text) {
     const { notifyUser, pushTo } = await import("./inbox.js");
     if (open) {
       db.run("UPDATE notifications SET title=?, body=?, created_at=? WHERE id=?", String(title).slice(0, 140), body, now(), open.id);
-      await pushTo(uid, { title, body, url, tag: `message-${t.id.slice(3, 11)}` });
-    } else await notifyUser(uid, { kind: "message", title, body, url, tag: `message-${t.id.slice(3, 11)}` });
+      await pushTo(uid, { title, body, url, tag: messageTag(t.id) });
+    } else await notifyUser(uid, { kind: "message", title, body, url, tag: messageTag(t.id) });
   } catch (e) { console.error("[messages] notification failed:", e.message); } // the message is saved; the notification is a courtesy
 }
 

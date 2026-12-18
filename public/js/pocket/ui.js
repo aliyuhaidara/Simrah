@@ -18,9 +18,17 @@ export function openPocketSheet({ onChange = () => {} } = {}) {
         try {
           const { onWifi } = await import("../datameter.js").catch(() => ({ onWifi: () => true }));
           if (!onWifi() && !(await confirmDialog("Download on mobile data?", `It is about ${z.mb} MB. Wi-Fi is better.`, "Download anyway"))) return;
-          buttons.forEach((b) => { b.disabled = true; }); bar.hidden = false; msg.textContent = "Downloading… keep this open.";
+          buttons.forEach((b) => { b.disabled = true; }); bar.hidden = false; msg.textContent = "Downloading… this browser can't download in the background, so keep Simrah open. If it stops, tap the button again: it carries on from where it stopped."; try { navigator.wakeLock?.request("screen").catch(() => {}); } catch { /* optional */ }
           // v2.64 the engine reports the size of the piece it is fetching, not of the whole file ("13 of 0 MB"): use the model's own size
           const whole = Math.max(Number(st.models?.[id]?.bytes) || 0, z.mb * 1048576);
+          // v2.90.4 where the browser can, the download carries on with the app closed (Background Fetch); otherwise it resumes where it stopped
+          const bg = await import("./background.js").catch(() => null);
+          if (bg && (await bg.bgSupported()) && pocketPossible()) {
+            const m = st.models?.[id] || st;
+            if (pocketInstalled() && pocketChosen() !== id) await pocketRemove(); // switching size: free the other copy first (this clears the model store)
+            msg.textContent = "Downloading in the background. You can close Simrah: the download carries on and finishes by itself.";
+            await bg.bgDownload({ id, updated: m.updated, bytes: Number(m.bytes) || z.mb * 1048576 }, (f, loaded, total) => { bar.value = f || 0; const all = total || whole; msg.textContent = `${Math.round(loaded / 1048576)} of ${Math.round(all / 1048576)} MB · carries on if you close this page`; });
+          } else
           await pocketDownload((f, loaded, total) => { const all = total > whole * 0.9 ? total : whole; const got = Math.min(loaded, all); bar.value = got / all; msg.textContent = `${Math.round(got / 1048576)} of ${Math.round(all / 1048576)} MB · ${Math.round((got / all) * 100)}%`; }, id);
           toast("Pocket Simrah is ready. It works with no connection."); onChange(); draw();
         } catch (e) { buttons.forEach((b) => { b.disabled = false; }); bar.hidden = true; msg.textContent = ""; toast(e.message || "The download didn't finish. Try again."); }
