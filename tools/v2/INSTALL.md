@@ -1,3 +1,7 @@
+# Learn with Simrah 2.90.15 — "Send due emails now" works again
+
+Install `learn-with-simrah-2.90.15-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.14. Then open Administration → People → Come-back emails, tap Send due emails now → Send now: the page shows how many went out.
+
 # Learn with Simrah 2.90.14 — Come-back emails no longer get stuck
 
 Install `learn-with-simrah-2.90.14-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.13. The restart also clears any send that is stuck.
