@@ -1,3 +1,26 @@
+# Learn with Simrah 2.91.0 — A fast scanner, Simrah's voice stays on, and learning languages
+
+Update-only package for servers on 2.90.15. Two small tables for language progress are created by themselves; there are no new settings.
+
+**Document scanner, rebuilt for speed**
+- Pages are straightened and cleaned in the background, so the camera never freezes and the next page can be taken at once.
+- The page outline is moved onto the paper's real edges, so the crop is tight and straight.
+- Automatic capture now works when pages are turned in the same place, and tells you when it is too dark or moving.
+- A tray shows the pages taken, each with its own remove button. The mode picked in the camera is the one used.
+- The page editor has a magnifier for the corners, and filters show almost at once.
+
+**Simrah's own voice**
+- Igbo is read in Simrah's voice. The speech service was refusing the Igbo language code, so every Igbo line went to the phone's voice.
+- A busy or slow speech service is tried again, and one failure no longer switches her voice off. Long texts start sooner.
+- Another language is never read in the phone's English voice: the app says so instead.
+
+**Simrah Translate**
+- Learn a language: 11 short lessons with games, listening, speaking, stars, points and daily streaks. Hausa, Yoruba, Igbo and Pidgin are built in and need no AI; Fulfulde, Kanuri, Tiv, Efik and 16 world languages are written by Simrah's AI once and shared.
+- Gist with Simrah in the language, by typing or talking, with corrections, meanings and suggested answers. Each person gets two gist messages for every new translation their plan allows a day.
+- Two people: one phone, two microphones, each hears the other's language.
+- Choose who it is for (an elder, a friend, a letter). See other ways to say it, word meanings, a slow reading, and "Check it", which translates the answer back.
+- Common phrases and recent translations appear at once, without the internet and without being counted.
+
 # Learn with Simrah 2.90.15 — "Send due emails now" works again
 
 Install `learn-with-simrah-2.90.15-update-only.tar.gz` from Administration → Developer → Install an update, then restart. It contains only files changed since 2.90.14. Then open Administration → People → Come-back emails, tap Send due emails now → Send now: the page shows how many went out.

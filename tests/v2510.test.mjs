@@ -112,8 +112,8 @@ test("v2.51.3 scanner: delete shows above the editor and is instant, crop fits t
   assert.match(css, /body\.dc-noscroll \.modal-back \{ z-index: 3500/);
   assert.match(docs, /S\.dropBlobs\(\[`\$\{p\.id\}:src`[^\n]*\.catch\(\(\) => \{\}\)/); // blobs dropped in the background
   assert.match(docs, /class: "dc-estage fit"/); assert.match(docs, /new ResizeObserver\(\(\) => fit\(\)\)/);
-  assert.match(docs, /growQuad\(r\.quad, canvas\.width, canvas\.height\)/);
-  assert.match(docs, /width: \{ ideal: 2560 \}/);
+  assert.match(readFileSync(new URL("../public/js/docs/pipeline.js", import.meta.url), "utf8"), /growQuad\(found\.quad, size\.w, size\.h\)/); // v2.91 pages are made in the worker
+  assert.match(docs, /weak \? 1920 : 2560/);
   assert.match(img, /function paperLight/); assert.doesNotMatch(img, /function evenLight/);
   const { growQuad } = await import("../public/js/docs/imaging.js");
   const g = growQuad([[100, 100], [900, 100], [900, 1300], [100, 1300]], 1000, 1400);

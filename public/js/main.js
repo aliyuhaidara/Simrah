@@ -267,6 +267,7 @@ const routes = [
   ["/exam-kit", () => import("./views/examKit.js").then((m) => m.examKit), { tab: "library" }],
   ["/helpers", () => import("./views/helpers.js").then((m) => m.helpers), { tab: "helpers" }],
   ["/law", () => import("./views/law.js").then((m) => m.law), { tab: "law", noCompanion: true }],
+  ["/translate/learn", () => import("./views/learnLanguage.js").then((m) => m.learnLanguage), { tab: "identify", noCompanion: true }], // v2.91
   ["/translate", () => import("./views/translate.js").then((m) => m.translate), { tab: "identify", noCompanion: true }],
   ["/games", () => import("./views/games.js").then((m) => m.gamesHub), { tab: "games", noCompanion: true }],
   ["/games/play/:id", () => import("./views/games.js").then((m) => m.gamesPlay), { tab: "games", noCompanion: true }],

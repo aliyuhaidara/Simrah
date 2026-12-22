@@ -120,7 +120,7 @@ export function organizationAllowsPath(user, pathname) {
     career: /^\/career(?:\/|$)/, futureReady: /^\/(?:growth|career)(?:\/|$)/,
     promotion: /^\/promotion(?:\/|$)/, myDeen: /^\/deen(?:\/|$)/,
     encyclopedia: /^\/library\/encyclopedia(?:\/|$)/, coding: /^\/code-studio$/,
-    images: /^\/image-studio$/, translate: /^\/translate$/,
+    images: /^\/image-studio$/, translate: /^\/translate(?:\/|$)/,
     identify: /^\/identify$/, helpers: /^\/helpers$/, law: /^\/law$/,
     myLanguage: /^\/pack\/[^/]+(?:\/|$)/, tutor: /^\/pack\/[^/]+(?:\/|$)/,
     viva: /^\/pack\/[^/]+(?:\/|$)/,
