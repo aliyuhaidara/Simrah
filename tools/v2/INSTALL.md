@@ -1,3 +1,11 @@
+# Learn with Simrah 2.93.2 — Missing files restored: the Bible text and the career skills lessons
+
+One update-only package for servers on 2.92.0, 2.93.0 or 2.93.1. It includes everything in those releases after 2.92.0. Do not install 2.93.0 or 2.93.1 on their own. New tables are created by themselves; there are no new settings.
+
+- The 2.92.0 package left out the Bible text (King James and World English), so the Bible could not open. It is included now.
+- The 2.93.0 and 2.93.1 packages left out the career skills lessons, and the server could not start without that file. It is included now.
+- A test now stops a release if a file the app needs is not saved with the code.
+
 # Learn with Simrah 2.93.1 — My Faith in light mode, Nigerian Bibles checked, and 56 more professional bodies
 
 Update-only package for servers on 2.92.0 or 2.93.0. It includes everything in 2.93.0 (Pro Centre), whose tables are created by themselves; there are no new settings. The server must be able to reach bible.helloao.org for the Nigerian-language Bibles.

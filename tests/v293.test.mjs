@@ -104,3 +104,9 @@ test("2.93.1 the directory: Nigerian bodies come first for Nigerian jobs, and ev
   assert.equal(new Set(CREDENTIALS.map((c) => c.id)).size, CREDENTIALS.length); for (const c of CREDENTIALS) { assert.ok(c.name && c.body && c.why && c.path && /^https:/.test(c.url), c.id); assert.ok(c.sectors.every((s) => known.has(s)), c.id); }
   const first = (jobTitle) => suggestCredentials({ jobTitle }, { limit: 1 })[0]?.id; assert.equal(first("Tax officer"), "citn"); assert.equal(first("Librarian"), "lrcn"); assert.equal(first("Safety officer"), "ispon-safety"); assert.equal(first("Social worker"), "cisowp"); assert.equal(first("Registered nurse"), "nmcn");
 });
+
+test("2.93.2 every file the app needs is saved with the code, so no package can leave one out", async (t) => {
+  const { execFileSync } = await import("node:child_process"); const root = new URL("..", import.meta.url).pathname; let out;
+  try { out = execFileSync("git", ["-C", root, "ls-files", "--others", "--", "src", "public", "server.js"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return t.skip("not a git checkout"); }
+  assert.equal(out.trim(), "");
+});
