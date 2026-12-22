@@ -11,6 +11,7 @@ import { researchRouted } from "../engine/researchAi.js";
 import { forceRefresh } from "../ops.js";
 import { runReminders } from "../reminders.js";
 import { runDeenReminders } from "../deen.js";
+import { runFaithReminders } from "../faith.js";
 import { runNudges } from "../nudges.js";
 import { runBroadcasts } from "../broadcasts.js";
 import { audioStats } from "../deenAudio.js";
@@ -151,6 +152,7 @@ export function registerDev(router, { requireUser, requireAdmin, adminLog, versi
 
 const JOBS = [
   { id: "reminders", name: "Study reminders", note: "Sends any study reminders due now.", run: () => runReminders() },
+  { id: "faith", name: "My Faith notifications", note: "Morning verse, midday pause and night prayer due now.", run: () => runFaithReminders() },
   { id: "deen", name: "My Deen notifications", note: "Azkar, prayer, Ramadan and Surah al-Kahf notifications due now.", run: () => runDeenReminders() },
   { id: "nudges", name: "Nudges", note: "Friendly nudges for learners who have gone quiet.", run: () => runNudges() },
   { id: "broadcasts", name: "Scheduled messages", note: "Sends announcements whose time has come.", run: () => runBroadcasts() },

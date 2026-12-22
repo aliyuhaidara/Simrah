@@ -1,3 +1,4 @@
+import { forgetFaith } from "../faith.js";
 import { config } from "../config.js";
 import { db, now, parse } from "../db.js";
 import { createReadStream, statSync } from "node:fs";
@@ -36,6 +37,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
     db.run("DELETE FROM settings WHERE key=?", `examReflect:${u.id}`); // v1.32
     // v2.42 Simrah Chat's memory, preferences and daily counts go with the account
     for (const t of ["chat_profile", "chat_memory", "chat_prefs", "chat_daily"]) { try { db.run(`DELETE FROM ${t} WHERE user_id=?`, u.id); } catch { /* table not created yet */ } }
+    forgetFaith(u.id); // v2.92
     // Payment and AI records stay for the accounts, without the person.
     db.run("UPDATE payments SET user_id=NULL, email=NULL WHERE user_id=?", u.id);
     db.run("UPDATE ai_usage SET user_id=NULL WHERE user_id=?", u.id);

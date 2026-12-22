@@ -14,6 +14,8 @@
 // are looked for (or set in Keys & services) and the admin page says plainly when they are missing. Videos without the
 // tick, or when the tools are missing, play in YouTube's (or Vimeo's) own player, as before. Copies are made one at a
 // time, so a big channel never takes the whole server.
+import { COURSES as FAITH_COURSES } from "../public/js/faith/school.js";
+import { canFaith } from "./faith.js";
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, createWriteStream } from "node:fs";
 import { createGunzip } from "node:zlib";
@@ -38,10 +40,10 @@ import { addVideos as saveVideos, adminShape, copyFiles, ensure as ensureVideos,
 
 // v2.14 Deen Academy is one area for every deen video (its subjects, books, and the Nikah and Usrah academies); the separate
 // "Islamic videos" and "Nikah & Usrah" areas are gone. Certifications and professional courses are new.
-export const SCOPES = ["deen", "school", "uni", "cert"];
-const SCOPE_NAMES = { deen: "Deen Academy", school: "School hub", uni: "University courses", cert: "Certifications & courses" };
+export const SCOPES = ["deen", "school", "uni", "cert", "faith"]; // v2.92 My Faith
+const SCOPE_NAMES = { deen: "Deen Academy", school: "School hub", uni: "University courses", cert: "Certifications & courses", faith: "My Faith" };
 const str = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const scopeOf = (s) => { if (!SCOPES.includes(s)) throw new HttpError(400, "Choose Deen Academy, the School hub, university courses or certifications."); return s; };
+const scopeOf = (s) => { if (!SCOPES.includes(s)) throw new HttpError(400, "Choose Deen Academy, the School hub, university courses, certifications or My Faith."); return s; };
 
 let made = false;
 function ensure() {
@@ -86,6 +88,7 @@ export function subjectsOf(scope) {
     ...FACULTIES.map((f) => ({ id: f.id, title: f.title, group: "Deen Academy" })),
     ...Object.values(ACADEMIES).flatMap((a) => a.subjects.map((s) => ({ id: s.id, title: s.title, group: a.name }))),
   ];
+  if (scope === "faith") return [{ id: "general", title: "Worship, sermons and encouragement", group: "My Faith" }, ...FAITH_COURSES.map((c) => ({ id: c.id, title: c.title, group: "School of Faith" }))];
   if (scope === "cert") {
     const built = certCourses();
     const have = new Set(built.map((c) => c.cred));
@@ -109,6 +112,7 @@ export function subjectsOf(scope) {
 }
 function subjectTitle(scope, id) {
   if (scope === "deen") return facultyById(id)?.title || academySubject(id)?.subject.title || "";
+  if (scope === "faith") return id === "general" ? "Worship, sermons and encouragement" : FAITH_COURSES.find((c) => c.id === id)?.title || "";
   if (scope === "cert") {
     if (id === "general") return "Other professional courses and certifications";
     if (/^promo-/.test(id)) return PAPERS.find((p) => `promo-${p.id}` === id)?.name || "";
@@ -130,6 +134,7 @@ const MAP_STOP = new Set("the a an and or of to in on for from with by at into p
 const mapWords = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !MAP_STOP.has(w));
 const schoolTrack = (v) => ["junior", "secondary", "jamb", "ijmb"].includes(String(v || "")) ? String(v) : "secondary";
 function lessonCandidates(scope, subject, track = "") {
+  if (scope === "faith") return lessonsOf(scope, subject).map((l) => ({ title: l.title, tokens: [...new Set(mapWords(l.title))] }));
   try {
     const rows = db.all("SELECT t.title,p.syllabus FROM topics t JOIN packs p ON p.id=t.pack_id WHERE t.skipped=0 AND p.syllabus IS NOT NULL ORDER BY t.ord");
     return rows.flatMap((row) => {
@@ -671,6 +676,7 @@ function topicText(scope, subject, topic) {
   const t = subjectTitle(scope, subject);
   if (scope === "cert") return `${t} professional certification or course preparation for candidates in Nigeria${topic ? `, on the topic: ${topic}` : ""}, from the awarding body or a reputable trainer`;
   if (scope === "deen" && academySubject(subject)) { const a = academySubject(subject); return `Islamic teaching for ${a.academy.kind === "couple" ? "married couples" : "Muslim families"} on ${t}${topic ? `, specifically: ${topic}` : ""}, for Muslims in Nigeria (English or Hausa), by reliable mainstream Sunni teachers`; }
+  if (scope === "faith") return `Christian teaching on ${t}${topic ? `, specifically: ${topic}` : ""}, for Christians of any church in Nigeria, by reliable mainstream Bible teachers (no promises of money or healing for giving, no attacks on other churches or religions)`;
   if (scope === "deen") return `Islamic teaching on ${t}${topic ? `, specifically: ${topic}` : ""}, for adult Muslims in Nigeria (English or Hausa), by reliable mainstream Sunni teachers`;
   if (scope === "school") return `${t} for Nigerian secondary school students (NERDC curriculum, WAEC/NECO/JAMB)${topic ? `, on the topic: ${topic}` : ""}`;
   let c = null;
@@ -758,6 +764,7 @@ export function lessonsOf(scope, subject, track = "") {
     for (const l of Array.isArray(f.custom) ? f.custom : []) out.push({ key: l.id, title: l.title });
     return out;
   }
+  if (scope === "faith") return (FAITH_COURSES.find((c) => c.id === subject)?.lessons || []).map((l) => ({ key: l.title, title: l.title }));
   if (scope === "cert" && (subject === "general" || /^cred-/.test(subject))) return [];
   return lessonCandidates(scope, subject, scope === "school" ? schoolTrack(track) : "").map((c) => ({ key: c.title, title: c.title }));
 }
@@ -799,6 +806,7 @@ export function lessonVideos(user, lesson) {
 export function subjectVideos(user, scope, subject, limit = 24, topic = "", track = "") {
   ensure();
   scopeOf(scope);
+  if (scope === "faith" && !canFaith(user)) throw new HttpError(403, "These videos are part of My Faith.");
   const watched = new Set(db.all("SELECT video_id FROM deen_video_views WHERE user_id=?", user.id).map((r) => r.video_id));
   if (!track && scope === "school" && topic) {
     try {

@@ -6,6 +6,7 @@ import { go, state, learnerType, isSecondary } from "../main.js";
 import { h, icon, toast } from "../ui.js";
 import { envOf } from "../simrahFeatures.js";
 import { appAllowed } from "../featureHub.js";
+import { seesChristian, seesIslamic } from "../profileRules.js";
 import { superAdmin } from "../navroles.js";
 
 const on = (k) => superAdmin() || state.config?.features?.[k] !== false;
@@ -76,9 +77,11 @@ const CATALOG = [
     ["promotion", "Promotion exams", "Civil service and job tests", "trend", "/promotion", "promotion", "#0e7490"],
     ["newlife", "Reset & Rise", "Private recovery support", "heart", "/new-life", "recovery", "#0f766e"],
   ]],
-  ["Faith", "Prayer, Qur'an and the Islamic Library", [
-    ["deen", "My Deen", "Prayer times, qibla, duas, hadith, zakat, Deen School", "crescent", "/deen", "myDeen", "#0b6b4f"],
-    ["quran", "Qur'an", "Read and listen", "quran", "/deen/quran", "myDeen", "#0b6b4f"],
+  ["Faith", "Scripture, prayer and learning", [
+    ["faith", "My Faith", "Bible, devotions, prayer, plans and fellowship", "cross", "/faith", "myFaith", "#4a2c7a", "christian"],
+    ["bible", "Bible", "Read, listen, highlight and search", "book", "/faith/bible", "myFaith", "#7a2f4a", "christian"],
+    ["deen", "My Deen", "Prayer times, qibla, duas, hadith, zakat, Deen School", "crescent", "/deen", "myDeen", "#0b6b4f", "muslim"],
+    ["quran", "Qur'an", "Read and listen", "quran", "/deen/quran", "myDeen", "#0b6b4f", "muslim"],
   ]],
   ["Workspaces", "Business and research", [
     ["business", "Business", "Sales, stock, money and brand", "briefcase", "/business", null, "#b45309", "business"],
@@ -91,6 +94,8 @@ const CATALOG = [
 ];
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
+  faith: "christian christianity church jesus christ pray prayer devotion devotional sermon gospel hymn hymns fellowship",
+  bible: "scripture verse verses psalm psalms gospel kjv testament",
   player: "media video videos music audio song songs mp4 mp3 pictures photos gallery movie movies watch listen media player",
   livetv: "tv television channels channel news documentary documentaries live stream free to air",
   hausatv: "arewa arewa24 saira sairamovies algaita hausa kannywood northern nigeria tv movies film bbc hausa voa hausa",
@@ -101,7 +106,7 @@ export const FIND_BY = {
   chat: "ask simrah ai assistant assistant question questions chatbot",
   reader: "pdf word excel powerpoint doc docx xls xlsx ppt pptx txt csv rtf odt reader viewer open file files document documents",
 };
-const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", imagestudio: "studio", video: "studio", code: "studio", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
+const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", faith: "faith", bible: "faith", imagestudio: "studio", video: "studio", code: "studio", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
 const key = (k) => `simrah.apps.${k}.${state.user?.id || "guest"}`;
 const read = (k) => { try { return JSON.parse(localStorage.getItem(key(k))) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v.slice(0, 12))); } catch { /* private */ } };
@@ -123,6 +128,8 @@ export function visibleApps() {
     if (only === "uni") return admin || ["university", "tertiary", "both"].includes(lt);
     if (only === "business") return admin || env === "business";
     if (only === "research") return admin || env === "research";
+    if (only === "christian" && !seesChristian(state.user?.profile, admin ? "admin" : "")) return false; // v2.92
+    if (only === "muslim" && !admin && !seesIslamic(state.user?.profile) && !(state.config?.given || []).includes("myDeen")) return false;
     if (env && !admin) { const id = APP_FOR_ENV[a[0]]; return !id || appAllowed(id); }
     if (a[0] === "newlife") return state.config?.features?.recovery === true || (state.config?.given || []).includes("recovery");
     return true;

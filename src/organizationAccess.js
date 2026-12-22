@@ -1,7 +1,7 @@
 import { db, parse } from "./db.js";
 import { readAccess } from "./access.js";
 
-const ORG_AI_FEATURES = new Set(["quickSolve", "pastQuestions", "tutor", "photos", "recordings", "links", "uniCourses", "university", "school", "career", "watch", "summary", "myDeen", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "talk", "translate", "aiGames", "identify", "chef", "encyclopedia", "coding", "images"]);
+const ORG_AI_FEATURES = new Set(["quickSolve", "pastQuestions", "tutor", "photos", "recordings", "links", "uniCourses", "university", "school", "career", "watch", "summary", "myDeen", "myFaith", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "talk", "translate", "aiGames", "identify", "chef", "encyclopedia", "coding", "images"]);
 
 /** Current published organization programme for an enrolled learner. */
 export function organizationForUser(user) {
@@ -118,7 +118,7 @@ export function organizationAllowsPath(user, pathname) {
     invites: /^\/$/, nudges: /^\/$/, checkIn: /^\/$/, certificates: /^\/(?:library|cert\/[^/]+)(?:\/|$)/,
     mistakes: /^\/review$/, knowMe: /^\/know-me$/, recovery: /^\/new-life(?:\/|$)/, chef: /^\/chef(?:\/|$)/,
     career: /^\/career(?:\/|$)/, futureReady: /^\/(?:growth|career)(?:\/|$)/,
-    promotion: /^\/promotion(?:\/|$)/, myDeen: /^\/deen(?:\/|$)/,
+    promotion: /^\/promotion(?:\/|$)/, myDeen: /^\/deen(?:\/|$)/, myFaith: /^\/faith(?:\/|$)/,
     encyclopedia: /^\/library\/encyclopedia(?:\/|$)/, coding: /^\/code-studio$/,
     images: /^\/image-studio$/, translate: /^\/translate(?:\/|$)/,
     identify: /^\/identify$/, helpers: /^\/helpers$/, law: /^\/law$/,
@@ -159,7 +159,7 @@ export function organizationApiAllowed(user, pathname, method) {
     support: /^\/api\/support(?:\/|$)/,
     videos: /^\/api\/videos(?:\/|$)/,
     career: /^\/api\/career(?:\/|$)/, futureReady: /^\/api\/(?:future|career)(?:\/|$)/,
-    promotion: /^\/api\/promotion(?:\/|$)/, myDeen: /^\/api\/deen(?:\/|$)/,
+    promotion: /^\/api\/promotion(?:\/|$)/, myDeen: /^\/api\/deen(?:\/|$)/, myFaith: /^\/api\/faith(?:\/|$)/,
     encyclopedia: /^\/api\/encyclopedia(?:\/|$)/, coding: /^\/api\/code-studio(?:\/|$)/,
     images: /^\/api\/image-studio(?:\/|$)/, translate: /^\/api\/translate(?:\/|$)/,
     identify: /^\/api\/identify(?:\/|$)/, helpers: /^\/api\/helpers(?:\/|$)/,

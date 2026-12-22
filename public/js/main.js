@@ -1,4 +1,4 @@
-import { seesIslamic } from "./profileRules.js";
+import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook } from "./look.js";
 import { avatar, brand, brandMark, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
@@ -148,6 +148,36 @@ const routes = [
   ["/catalogue", () => import("./views/catalogue.js").then((m) => m.catalogue), { tab: "library" }],
   ["/islamic", async () => () => go("/deen/library", { replace: true }), { tab: "deen" }], // v2.24 one Islamic Library
   ["/islamic/:id", () => import("./views/islamicLibrary.js").then((m) => m.libraryBookPage), { tab: "deen" }],
+  // v2.92 My Faith, for Christians
+  ["/faith", () => import("./views/faith.js").then((m) => m.faithHub), { tab: "faith" }],
+  ["/faith/bible", () => import("./views/faithBible.js").then((m) => m.bibleHome), { tab: "faith" }],
+  ["/faith/bible/:book/:ch", () => import("./views/faithBible.js").then((m) => m.bibleReader), { tab: "faith", noCompanion: true }],
+  ["/faith/search", () => import("./views/faithBible.js").then((m) => m.bibleSearch), { tab: "faith" }],
+  ["/faith/marks", () => import("./views/faithBible.js").then((m) => m.bibleMarks), { tab: "faith" }],
+  ["/faith/plans", () => import("./views/faithBible.js").then((m) => m.faithPlans), { tab: "faith" }],
+  ["/faith/plans/:id", () => import("./views/faithBible.js").then((m) => m.faithPlan), { tab: "faith" }],
+  ["/faith/pray", () => import("./views/faithPray.js").then((m) => m.faithPray), { tab: "faith" }],
+  ["/faith/pray/time", () => import("./views/faithPray.js").then((m) => m.prayerTime), { tab: "faith", noCompanion: true }],
+  ["/faith/pray/rosary", () => import("./views/faithPray.js").then((m) => m.rosary), { tab: "faith", noCompanion: true }],
+  ["/faith/pray/journal", () => import("./views/faithPray.js").then((m) => m.prayerJournal), { tab: "faith" }],
+  ["/faith/learn", () => import("./views/faithLearn.js").then((m) => m.faithLearn), { tab: "faith" }],
+  ["/faith/learn/:course", () => import("./views/faithLearn.js").then((m) => m.faithCourse), { tab: "faith" }],
+  ["/faith/lesson/:id", () => import("./views/faithLearn.js").then((m) => m.faithLesson), { tab: "faith", noCompanion: true }],
+  ["/faith/memory", () => import("./views/faithLearn.js").then((m) => m.memoryVerses), { tab: "faith" }],
+  ["/faith/people", () => import("./views/faithLearn.js").then((m) => m.biblePeople), { tab: "faith" }],
+  ["/faith/timeline", () => import("./views/faithLearn.js").then((m) => m.bibleTimeline), { tab: "faith" }],
+  ["/faith/play", () => import("./views/faithPlay.js").then((m) => m.faithPlay), { tab: "faith" }],
+  ["/faith/play/:game", () => import("./views/faithPlay.js").then((m) => m.faithGame), { tab: "faith", noCompanion: true }],
+  ["/faith/together", () => import("./views/faithTogether.js").then((m) => m.faithTogether), { tab: "faith" }],
+  ["/faith/together/:id", () => import("./views/faithTogether.js").then((m) => m.faithGroup), { tab: "faith", noCompanion: true }],
+  ["/faith/ask", () => import("./views/faithTools.js").then((m) => m.askFaith), { tab: "faith", noCompanion: true }],
+  ["/faith/study", () => import("./views/faithTools.js").then((m) => m.studyMaker), { tab: "faith" }],
+  ["/faith/notes", () => import("./views/faithTools.js").then((m) => m.sermonNotes), { tab: "faith" }],
+  ["/faith/hymns", () => import("./views/faithTools.js").then((m) => m.hymns), { tab: "faith" }],
+  ["/faith/calendar", () => import("./views/faithTools.js").then((m) => m.churchCalendar), { tab: "faith" }],
+  ["/faith/giving", () => import("./views/faithTools.js").then((m) => m.giving), { tab: "faith" }],
+  ["/faith/settings", () => import("./views/faithTools.js").then((m) => m.faithSettings), { tab: "faith" }],
+  ["/admin/faith", () => import("./views/adminFaith.js").then((m) => m.adminFaith), { tab: "me", noCompanion: true }],
   // v1.23 My Deen
   ["/deen", () => import("./views/deenHub.js").then((m) => m.deenHub), { tab: "deen" }],
   // v1.24: Ramadan, Deen Academy, the hadith, Nikah and Usrah, recordings and the developer tools
@@ -806,6 +836,7 @@ function tabbar(active) {
     tab("records", "/record", "Study records", "paper", { cls: "tab-wide" }),
     featureOn("focus") ? tab("focus", "/focus", "Focus", "target", { cls: "tab-wide" }) : null,
     tab("solve", "/solve", "Solve", "scan", { cls: "tab-solve" }),
+    state.config?.features?.myFaith !== false && seesChristian(state.user?.profile, admin ? "admin" : "") ? tab("faith", "/faith", "My Faith", "cross", { cls: "tab-islamic", short: "Faith" }) : null, // v2.92
     books ? tab("deen", "/deen", "My Deen", "crescent", { cls: "tab-islamic", short: "Deen" }) : null,
     // v1.12: administrators can open every part of the app from the side bar, whatever their own profile says.
     admin && !school ? tab("school", "/school", "School hub", "school", { cls: "tab-wide" }) : null,

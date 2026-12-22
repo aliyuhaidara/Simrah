@@ -1,4 +1,4 @@
-import { seesIslamic } from "./profileRules.js";
+import { seesChristian, seesIslamic } from "./profileRules.js";
 import { isPostgrad } from "./proTracks.js";
 import { isPro, isSecondary, learnerType, state } from "./main.js";
 import { h, icon } from "./ui.js";
@@ -87,6 +87,7 @@ export function places() {
   const school = (isSecondary() || all || gave("school")) && on("school");
   // My Deen (prayer times, azkar, the Qur'an, Ramadan, Nikah and Usrah) for Muslim learners.
   const deen = all || (on("myDeen") && (seesIslamic(state.user?.profile) || gave("myDeen")));
+  const faith = on("myFaith") && !all && seesChristian(state.user?.profile); // v2.92 My Faith, for Christians only
   const pathOn = (!!learnerType() || all || gave("career", "futureReady")) && (on("career") || on("futureReady"));
   const desk = (learnerType() || all || gave("helpers", "knowMe")) && (on("helpers") || on("knowMe"));
   const lawOn = (learnerType() || all || gave("law")) && on("law");
@@ -128,6 +129,7 @@ export function places() {
   const home = { id: "home", href: "/", label: "Home", ic: "home" };
   const me = { id: "me", href: "/me", also: ["/settings", "/data", "/privacy"], label: "Profile", ic: "user" };
   const deenTab = deen ? { id: "deen", href: "/deen", also: ["/deen/knowledge", "/deen/school", "/deen/library"], label: "Deen", ic: "crescent", tone: "gold", featured: true } : null;
+  const faithTab = faith ? { id: "faith", href: "/faith", label: "Faith", ic: "cross", tone: "gold", featured: true } : null;
   const studyTab = { id: "study", label: pro ? "Courses" : "Study", ic: "library", group: study };
   const growTab = { id: "grow", label: "Grow", ic: "compass", group: grow };
   // v2.24 "Simrah": Code, Image and Video, and every Simrah tool (3D Lab, Build Lab, Brain training, Translate,
@@ -150,8 +152,8 @@ export function places() {
   const first = growHome;
   const appsTab = { id: "apps", href: "/apps", also: ["/simrah", "/studio", "/deen", "/chef", "/translate", "/recall"].concat(!pro ? ["/library", "/school", "/record", "/health", "/law", "/find-courses", "/catalogue", "/exam-kit", "/notes", "/pack", "/topic", "/new", "/review", "/mistakes"] : []), label: "Apps", ic: "apps" };
   // v2.89 My Deen (with its Library and Academy) is a featured gold button in the middle of the bar for Muslims.
-  if (chatFirst) return [first, chatTab, deenTab, docsTab, appsTab, me].filter(Boolean);
-  return [first, chatTab, deenTab, appsTab, docsTab, me].filter(Boolean);
+  if (chatFirst) return [first, chatTab, deenTab || faithTab, docsTab, appsTab, me].filter(Boolean);
+  return [first, chatTab, deenTab || faithTab, appsTab, docsTab, me].filter(Boolean);
 }
 
 /** v2.24 the Simrah place shows when any of its tools is on. */
@@ -169,7 +171,8 @@ function awayBar(env) {
   return [
     homeItem,
     on("chat") && appAllowed("chat") ? { id: "chat", href: "/chat", label: "Chat", ic: "chat", raised: true } : null, // v2.36
-    appAllowed("deen") ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null,
+    on("myFaith") && appAllowed("faith") && seesChristian(state.user?.profile) ? { id: "faith", href: "/faith", label: "Faith", ic: "cross", tone: "gold" } : null,
+    appAllowed("deen") && seesIslamic(state.user?.profile) ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null,
     appAllowed("studio") ? { id: "studio", href: "/simrah", also: SIMRAH_ALSO, label: "Simrah", ic: "sparkle" } : null,
     { id: "apps", label: "Apps", ic: "apps", action: openFeatureHub },
     { id: "me", href: env === "business" ? "/business/profile" : "/me", label: "Profile", ic: "user" },
@@ -190,7 +193,7 @@ const TONES = {
   career: ["#7c5cff", "#0b9bb3"], promotion: ["#6b1b3d", "#b4466b"], desk: ["#0b2a45", "#1d6b5c"], timetable: ["#0b7f8a", "#3cc0b8"],
   circles: ["#d9480f", "#f08c3a"], record: ["#475569", "#7c8aa0"], "me-item": ["#334155", "#64748b"], admin: ["#111827", "#4b5563"],
   dev: ["#1e293b", "#0b9bb3"], default: ["#0b7a5a", "#1f6fb2"],
-  studio: ["#6d28d9", "#ec4899"], apps: ["#0b2a45", "#c9a227"], deen: ["#0b6b4f", "#c9a227"], research: ["#0b2a45", "#1f6fb2"], projects: ["#1f6fb2", "#38a3d1"], discover: ["#0e7490", "#38bdf8"], lab: ["#6a4fc4", "#9b7bf0"],
+  studio: ["#6d28d9", "#ec4899"], apps: ["#0b2a45", "#c9a227"], deen: ["#0b6b4f", "#c9a227"], faith: ["#4a2c7a", "#c9a227"], research: ["#0b2a45", "#1f6fb2"], projects: ["#1f6fb2", "#38a3d1"], discover: ["#0e7490", "#38bdf8"], lab: ["#6a4fc4", "#9b7bf0"],
 };
 
 // Which place a screen belongs to (route tab ids), when its address doesn't say.

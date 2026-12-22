@@ -29,7 +29,7 @@ export const ALLOW_KEYS = {
   school: { label: "School subjects a month (secondary)", max: 500 },
   promo: { label: "Promotion exam papers a month (working learners)", max: 500 },
   assistantDay: { label: `Questions to the companion a day`, max: 2000 },
-  deenDay: { label: "My Deen questions a day", max: 500 },
+  deenDay: { label: "My Deen or My Faith questions a day", max: 500 },
   // v1.47 the two that used to have no plan limit: university courses written by the AI (Find my courses), and new web
   // searches (Find my courses and Jobs & gigs). A course or search someone else already made is free and not counted.
   uni: { label: "University courses built a month (Find my courses)", max: 500 },
@@ -221,6 +221,7 @@ const INCLUDED = [
   ["Grow", [["futureReady", "Future-ready: skills, jobs and gigs, career kit"], ["career", "Certification suggestions and a My Path matched to your goal"], ["law", "Simrah Law, the legal assistant"], ["helpers", "Simrah Helpers"], ["", "Build Lab: goals, ideas, sprints, habits and a portfolio"], ["coding", "Studio · Coding Studio with a code tutor"], ["images", "Studio · Image Studio and Video Studio (generation uses AI credit)"], ["talk", "Talk to Simrah"], ["knowMe", "Get to know me"], ["checkIn", "How are you feeling? check-ins"]]],
   ["Read and reference", [["encyclopedia", "Simrah Encyclopedia: simple, detailed explanations you can save as PDF"], ["", "Simrah Reads, including public-domain books from Project Gutenberg"], ["", "Save supported materials as PDF, Word or image"], ["", "Reading settings, bookmarks and saved reading progress"]]],
   ["Brain training and tools", [["games", "20+ games, with clear rules and an accessible game start screen"], ["games", "Offline puzzles and exercises including Odd One Out, Pattern Pulse, Picture Words, Code Breaker, Nonogram, Sudoku and more"], ["games", "Challenges and live sessions with colleagues, and a weekly table"], ["aiGames", "AI brain training: Twenty Questions, Explain It, Reasoning Puzzles"], ["translate", "Simrah Translate: type, speak or snap, 24 languages"], ["identify", "Identify with Simrah: plants, insects and fish"]]],
+  ["My Faith", [["myFaith", "The whole Bible in the King James and World English versions, with highlights, notes, audio and search, offline too"], ["myFaith", "Daily devotion, guided prayer, prayer journal, reading plans, the School of Faith and fellowship groups"]]],
   ["My Deen", [["myDeen", "Prayer times, alarms, azkar and duas"], ["myDeen", "The Qur'an in Uthmani or IndoPak script, Mushaf and verse modes, 100+ world-renowned reciters"], ["myDeen", "Hadith library: Bukhari, Muslim, the four Sunan, Muwatta Malik, Riyad as-Salihin, the Forty and more"], ["myDeen", "Deen Academy, Knowledge Library and certificates"], ["myDeen", "Ramadan, Nikah and Usrah circles"], ["islamicBooks", "Islamic books explained by Simrah"]]],
   ["Also", [["whatsapp", "Simrah on WhatsApp"], ["parentReports", "Weekly reports for parents"], ["share", "Share pictures of your progress"], ["", "Works offline, with a data saver"]]],
 ];
@@ -396,13 +397,14 @@ export function assertCanAsk(user) {
   if (asksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
 }
 /** v1.24: questions to Simrah about the deen in the last 24 hours (kept in the My Deen history). */
-export const deenAsksToday = (user) => db.get("SELECT COUNT(*) AS n FROM tutor_messages WHERE user_id=? AND pack_id='_deen' AND role='user' AND created_at>=?", user.id, dayStart()).n;
-export function assertCanAskDeen(user) {
-  const p = planOf(user);
+export const deenAsksToday = (user) => db.get("SELECT COUNT(*) AS n FROM tutor_messages WHERE user_id=? AND pack_id IN ('_deen','_faith') AND role='user' AND created_at>=?", user.id, dayStart()).n;
+/** v2.92 the same allowance covers My Deen and My Faith (a person has one or the other). */
+export function assertCanAskDeen(user, faith = "") {
+  const p = planOf(user), place = faith ? "My Faith" : "My Deen";
   if (p.unlimited || p.organizationWallet) return;
   const limit = p.allow.deenDay ?? 0;
-  if (!limit) throw new HttpError(402, `Questions about Islam to Simrah aren't part of your ${p.name} plan. Everything else in My Deen is yours.${upgradeHint()}`, { upgrade: billingOn() });
-  if (deenAsksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} about Islam today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
+  if (!limit) throw new HttpError(402, `Questions about ${faith ? "the Bible" : "Islam"} to Simrah aren't part of your ${p.name} plan. Everything else in ${place} is yours.${upgradeHint()}`, { upgrade: billingOn() });
+  if (deenAsksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} about ${faith ? "your faith" : "Islam"} today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
 }
 export const deenLeft = (user) => { const p = planOf(user); return p.unlimited || p.organizationWallet ? null : Math.max(0, (p.allow.deenDay ?? 0) - deenAsksToday(user)); };
 export const canDeenNote = (user) => !!planOf(user).allow.deenNote;

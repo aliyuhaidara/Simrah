@@ -1,3 +1,31 @@
+## 2.92.0 — My Faith: a home for Christians, with the whole Bible
+
+**My Faith, for Christians**
+- A new home for the Christian faith, shown only to people who chose Christianity in their profile. It takes the place My Deen has for Muslims: a button in the middle of the phone bar, a card on Today and its own apps.
+- The page changes colour with the church season: Advent, Christmas, Lent, Holy Week, Easter and ordinary days.
+- Every day has a verse, a devotion with a prayer and one thing to do, and a gentle record of the days kept.
+
+**The Bible**
+- The whole Bible in the King James Version and the World English Bible, in the app itself. Either can be kept on the phone and read with no signal.
+- Highlights in four colours, notes, search, comparing translations, larger print, reading aloud, and Simrah's explanation of any verse or chapter.
+- Bibles in Nigerian languages are listed when the open Bible service (bible.helloao.org) has them and the server can reach it.
+- 14 reading plans, from a week of peace to the whole Bible in a year.
+
+**Prayer**
+- Guided prayer for 3, 5, 10 or 20 minutes, prayers for what is on your heart, the historic prayers, the Rosary, and a private journal that remembers answered prayers.
+
+**Learning and games**
+- School of Faith: 8 courses and 40 short lessons, each with questions, and a certificate for each course.
+- Memory verses that fade as you learn them, people of the Bible, the big story in order, and five games.
+
+**Together and tools**
+- Fellowships: join with a code, share prayer requests and thanksgiving, and read a plan together. Only members can see them.
+- Ask Simrah, a study maker for sermons, cell groups and Sunday school, sermon notes, 22 hymns, the church calendar, a giving planner and reminders.
+- Scripture is always taken from the Bible text in the app. A verse the AI names that does not exist is left out.
+
+**Administration**
+- My Faith: write the devotion for any day, add videos, see how it is used. It can be switched off in Features, and is its own area for staff permissions.
+
 ## 2.91.0 — A fast scanner, Simrah's voice stays on, and learning languages
 
 **Document scanner, rebuilt for speed**

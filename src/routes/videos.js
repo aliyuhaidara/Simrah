@@ -5,6 +5,8 @@ import {
 } from "../videoHub.js";
 import { addSubject, adminSubjects, customFaculties, editSubject, loadSubjects, removeSubject, restoreSubject, suggestLessons } from "../deenSubjects.js";
 import { featureOn } from "../control.js";
+import { db } from "../db.js";
+import { canFaith } from "../faith.js";
 
 /*
  * v1.54 videos for the School hub, university courses and My Deen, and Deen Academy's subjects.
@@ -25,12 +27,14 @@ export function registerVideos(router, { requireUser, requireAdmin, adminLog, as
   startVideoJobs();
 
   const videoUser = (ctx) => { const user = requireUser(ctx); if (!featureOn("videos", user)) throw new HttpError(403, "Lesson videos are not enabled for this account."); return user; };
+  // v2.92 a My Faith video opens only for the people My Faith is for.
+  const videoViewer = (ctx) => { const user = videoUser(ctx); if (!canFaith(user) && db.get("SELECT scope FROM deen_videos WHERE id=?", ctx.params.id)?.scope === "faith") throw new HttpError(403, "This video is part of My Faith."); return user; };
   router.get("/api/videos", (ctx) => subjectVideos(videoUser(ctx), ctx.url.searchParams.get("scope") || "", ctx.url.searchParams.get("subject") || "", 24, ctx.url.searchParams.get("topic") || "", ctx.url.searchParams.get("track") || ""));
   router.get("/api/videos/lesson", (ctx) => lessonVideos(videoUser(ctx), ctx.url.searchParams.get("lesson") || ""));
-  router.get("/api/videos/:id", (ctx) => watchVideo(videoUser(ctx), ctx.params.id));
-  router.post("/api/videos/:id/watched", (ctx) => markWatched(videoUser(ctx), ctx.params.id));
+  router.get("/api/videos/:id", (ctx) => watchVideo(videoViewer(ctx), ctx.params.id));
+  router.post("/api/videos/:id/watched", (ctx) => markWatched(videoViewer(ctx), ctx.params.id));
   router.get("/api/videos/:id/file/:kind", (ctx) => {
-    const f = copyFile(videoUser(ctx), ctx.params.id, ctx.params.kind);
+    const f = copyFile(videoViewer(ctx), ctx.params.id, ctx.params.kind);
     if (!f || !serveStatic(ctx.req, ctx.res, f.dir, f.name)) throw new HttpError(404, "That copy isn't ready.");
   });
 

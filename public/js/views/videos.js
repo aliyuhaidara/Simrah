@@ -50,7 +50,7 @@ export async function videoPage({ main, setTitle, params }) {
   if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message)));
   const v = r.video;
   if (v.scope === "deen") { history.replaceState(history.state, "", `/deen/videos/${v.id}`); }
-  setTitle(v.title, v.scope === "school" && v.subject ? `/school/${v.subject}` : "/");
+  setTitle(v.title, v.scope === "school" && v.subject ? `/school/${v.subject}` : v.scope === "faith" ? "/faith/learn" : "/");
   let seenEl;
   const mark = async () => { try { await api.post(`/api/videos/${v.id}/watched`, {}); v.watched = true; seenEl.disabled = true; seenEl.lastChild.textContent = "Watched"; } catch (e) { toast(e.message); } };
   seenEl = h("button", { class: "btn soft small", type: "button", disabled: !!v.watched, onclick: mark }, icon("check"), h("span", null, v.watched ? "Watched" : "I've watched it"));

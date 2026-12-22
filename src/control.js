@@ -75,6 +75,7 @@ export const FEATURES = {
   summary: { label: "Course summaries", note: "A summary of a whole course for learners with an exam soon, with an optional one-page cram sheet from the AI." },
   invites: { label: "Invite friends", note: "Each learner gets an invitation link; when a friend joins and finishes a lesson, both get an extra course upload." },
   challenges: { label: "Quiz challenges", note: "Learners send a 5-question challenge on a lesson to friends, who can play it without an account." },
+  myFaith: { label: "My Faith", note: "For learners who chose Christianity (nobody else sees it): the Bible with highlights, notes and audio, daily devotions, guided prayer and a prayer journal, reading plans, the School of Faith, Bible games, fellowship groups and Ask Simrah. Manage it in Administration → My Faith." },
   myDeen: { label: "My Deen", note: "For learners who chose Islam (or Personal): prayer times for their town, the qibla, morning, afternoon, evening and bedtime azkar with Simrah saying exactly what to recite (and a notification at each), the Qur'an with a reciter and Hausa and English meanings, duas, a prayer and fasting tracker that knows brothers from sisters, tasbih, Zakat, the Hijri calendar, learning to pray, and questions about the deen answered with the evidence (one AI call each, on the daily allowance of questions to Simrah). Everything else uses no AI." },
   islamicBooks: { label: "Islamic books", note: "Islamic books in the Library, built by administrators: learners read each chapter with Simrah, then sit the book exam." },
   certificates: { label: "Digital certificates", note: "The BECE certificate, the WAEC, NECO and JAMB certificate, the IJMB certificate, Deen Academy certificate and the Nikah and Usrah year certificates." },
@@ -118,7 +119,7 @@ export const FEATURES = {
 };
 const AI_REQUIRED_FEATURES = new Set([
   "quickSolve", "pastQuestions", "tutor", "photos", "recordings", "uniCourses", "school", "career", "watch", "summary",
-  "myDeen", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
+  "myDeen", "myFaith", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
   "aiGames", "identify", "chef", "encyclopedia", "coding", "images", "unrestrictedChat",
 ]);
 for (const [id, feature] of Object.entries(FEATURES)) feature.aiRequired = AI_REQUIRED_FEATURES.has(id);

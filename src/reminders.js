@@ -124,6 +124,8 @@ export function startReminderTimer() {
     import("./fxRate.js").then((m) => m.refreshFx()).catch((e) => console.error("[fx]", e));
     // v1.23: azkar and prayer-time notifications from My Deen, at each learner's own prayer times.
     import("./deen.js").then((m) => m.runDeenReminders()).catch((e) => console.error("[deen]", e));
+    // v2.92 My Faith: the verse of the morning, a midday pause and night prayer, for those who switched them on.
+    import("./faith.js").then((m) => m.runFaithReminders()).catch((e) => console.error("[faith]", e));
     // Study nudges every five minutes (each learner gets at most one a day).
     if (n++ % 5 === 0) {
       runNudges().catch((e) => console.error("[nudges]", e));

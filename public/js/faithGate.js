@@ -5,7 +5,7 @@ import { h, icon, toast } from "./ui.js";
 import { state } from "./main.js";
 import { placePicker } from "./deen/placePicker.js";
 
-const FAITHS = [["islam", "Islam", "Prayer times, azkar, the Qur'an, Deen Library and Academy", "crescent"], ["christianity", "Christianity", "Christian books and encouragement", "book"], ["personal", "Prefer not to say", "Keep it private. Everything else works the same", "user"]];
+const FAITHS = [["islam", "Islam", "Prayer times, azkar, the Qur'an, Deen Library and Academy", "crescent"], ["christianity", "Christianity", "The Bible, daily devotions, prayer, reading plans and fellowship", "cross"], ["personal", "Prefer not to say", "Keep it private. Everything else works the same", "user"]];
 let open = false;
 const card = (...kids) => { const box = h("div", { class: "ng-back fg-back", role: "dialog", "aria-modal": "true" }, h("div", { class: "ng-card fg-card" }, ...kids)); document.body.append(box); open = true; return box; };
 
@@ -27,7 +27,7 @@ function askFaith(u) {
       location.reload(); // the Deen tab appears for Muslims, so redraw the navigation
     } catch (e) { btn.disabled = false; toast(e.message); }
   };
-  box = card(h("div", { class: "ng-ic" }, icon("crescent")), h("h2", null, "Choose your faith"),
+  box = card(h("div", { class: "ng-ic" }, icon("heart")), h("h2", null, "Choose your faith"),
     h("p", { class: "muted small" }, "Simrah speaks to you and reminds you in a way that fits your faith. You can change it later in Me."),
     h("div", { class: "fg-opts" }, FAITHS.map(([v, t, d, ic]) => { const b = h("button", { class: "fg-opt", type: "button" }, h("span", { class: "fg-ic" }, icon(ic)), h("span", null, h("b", null, t), h("small", null, d))); b.addEventListener("click", () => pick(v, b)); return b; })));
 }

@@ -9,7 +9,7 @@ import { STAGES } from "../deen/faculties.js";
  * Simrah search and suggest; approve her suggestions; and tick "I own this or have the owner's permission" to let
  * Simrah keep her own low-data copies (240p video and MP3) on the server.
  */
-const SCOPES = [["deen", "Deen Academy", "crescent"], ["school", "School hub", "school"], ["uni", "University courses", "cap"], ["cert", "Certifications & courses", "award"]];
+const SCOPES = [["deen", "Deen Academy", "crescent"], ["school", "School hub", "school"], ["uni", "University courses", "cap"], ["cert", "Certifications & courses", "award"], ["faith", "My Faith", "cross"]];
 const copyWords = { queued: "Waiting to be made", working: "Being made", ready: "Saved: 240p and MP3", failed: "Couldn't be made" };
 
 export async function adminVideos({ main, setTitle, query, onCleanup }) {
@@ -324,7 +324,7 @@ export async function adminVideos({ main, setTitle, query, onCleanup }) {
   main.replaceChildren(
     h("h2", { class: "page-title" }, icon("play", "page-ico"), "Videos"),
     h("div", { class: "seg" }, SCOPES.map(([s, label, ic]) => h("a", { class: s === scope ? "on" : "", href: `/admin/videos?scope=${s}`, "data-link": "" }, icon(ic), ` ${label}`))),
-    h("p", { class: "lead" }, scope === "deen" ? `Every video for Deen Academy: its subjects, books, and the Nikah and Usrah academies. ${who} places each video in a subject and matches it to its lesson, and it then appears on that lesson's page. Choose a lesson yourself to override.` : scope === "school" ? "Videos for each School hub subject. Learners see them on the subject's page and in its courses." : scope === "cert" ? "Videos for professional certifications, promotion exams and other courses. Learners see them beside the lesson they belong to, and on the course." : "Videos for each university course. Learners see them in the course."),
+    h("p", { class: "lead" }, scope === "deen" ? `Every video for Deen Academy: its subjects, books, and the Nikah and Usrah academies. ${who} places each video in a subject and matches it to its lesson, and it then appears on that lesson's page. Choose a lesson yourself to override.` : scope === "school" ? "Videos for each School hub subject. Learners see them on the subject's page and in its courses." : scope === "cert" ? "Videos for professional certifications, promotion exams and other courses. Learners see them beside the lesson they belong to, and on the course." : scope === "faith" ? "Sermons, worship and lessons for My Faith. Only Christians see them." : "Videos for each university course. Learners see them in the course."),
     tools, addBox, sourcesBox,
     h("h3", { class: "section-title" }, "The videos"), head, filters, subjFilterSel, mapBtn, list,
     scope === "deen" ? h("a", { class: "btn ghost small", href: "/admin/library/deen-subjects", "data-link": "" }, icon("layers"), "Deen Academy's subjects") : null);

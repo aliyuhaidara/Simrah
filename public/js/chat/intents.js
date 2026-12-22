@@ -97,6 +97,7 @@ const OPEN = [
   ["signature", /\b(my signature|save (my )?signature|upload (my )?signature)\b/, "/docs?sig=1", "Here you can draw, type or upload your signature and keep it on this phone."],
   ["cv", /\b(cv|resume|résumé|curriculum vitae|cover letter)\b/, "/cv", "CV Studio builds a professional CV, tailored to the job, with a cover letter."],
   ["gizmo", /\b(flash ?cards?|quiz me|gizmo|test me on)\b/, "/recall", "Simrah Gizmo turns any topic or notes into flashcards and quizzes."],
+  ["faith", /\b(my faith|open (the |my )?bible|read (the |my )?bible|daily devotion|prayer journal)\b/, "/faith", "Opening My Faith."],
   ["deen", /\b(prayer times?|salah times?|qibla|azkar|adhkar|my deen)\b/, "/deen", "Opening My Deen."],
   ["quran", /\b(open|read) (the )?qur'?an\b/, "/deen/quran", "Opening the Qur'an."],
   ["imagegen", /\b(generate|create|draw|make|design) (an? |me an? )?(image|picture|logo|flyer|poster|illustration)\b/, null, null],

@@ -303,7 +303,7 @@ export async function today({ main, setTitle }) {
 
   // v1.43 every Home section by its id (public/js/homeLayout.js), so the administrator can hide or move them.
   const SECTION = {
-    deen: () => deenCard(),
+    deen: () => faithCard() || deenCard(),
     modules: () => moduleCards(), // v1.34 pages an administrator built for the Dashboard
     examKit: () => (firstRun ? null : examKitCard(exam)),
     checkIn: () => (firstRun ? null : checkInCard(d)),
@@ -379,6 +379,13 @@ function deenCard() {
     if (extra) wrap.append(extra);
   }).catch(() => {});
   return wrap;
+}
+/** v2.92 My Faith on the Dashboard: today's verse. */
+function faithCard() {
+  if (state.config.features?.myFaith === false || state.user.profile?.religion !== "christianity") return null;
+  const small = h("small", null, "My Faith"), text = h("b", null, "Your verse for today"), sub = h("span", null, "The Bible, devotion, prayer and fellowship.");
+  api.get("/api/faith", { quiet: true }).then((d) => { small.textContent = `My Faith · ${d.verse.ref}`; text.textContent = d.verse.text; sub.textContent = d.today.devotion ? "You've read today's devotion." : `Today: ${d.devotion.title}`; }).catch(() => {});
+  return h("div", { class: "db-deen" }, h("a", { class: "db-deen-main", href: "/faith", "data-link": "" }, h("span", { class: "db-deen-ico" }, icon("cross")), h("span", { class: "grow" }, small, text, sub), icon("next")));
 }
 /** v1.20: Simrah Law, Nigerian law in plain words. */
 function lawCard() {

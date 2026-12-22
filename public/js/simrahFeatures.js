@@ -9,7 +9,7 @@
 
 export const APP_GROUPS = [
   ["media", "Watch, listen & open", "Videos, music, free TV, radio and any document"],
-  ["deen", "Deen", "Faith, the Qur'an, hadith and Deen Academy"],
+  ["deen", "Faith", "My Deen for Muslims, My Faith for Christians"],
   ["create", "Studio & making", "Code, images, video and building your goals"],
   ["study", "Study & knowledge", "Courses, books, references and exam prep"],
   ["people", "People & money", "Messages, calls and your wallet"],
@@ -26,6 +26,7 @@ export const SIMRAH_APPS = [
   { id: "library", group: "deen", label: "Islamic Library", sub: "Books on every subject, tafsir and videos, by subject", href: "/deen/library", icon: "library", flag: "myDeen", paths: ["/deen/library", "/islamic"], env: { business: true, research: true } },
   { id: "hadith", group: "deen", label: "Hadith Collections", sub: "Bukhari, Muslim, the Sunan, Muwatta, Riyad as-Salihin, 40 Nawawi", href: "/deen/books", icon: "book", flag: "myDeen", paths: ["/deen/books", "/deen/hadith"], env: { business: true, research: true } },
   { id: "deentools", group: "deen", label: "Deen tools", sub: "Qibla, Zakat, tasbih, duas and Ask about Islam", href: "/deen/zakat", icon: "compass", flag: "myDeen", paths: ["/deen/qibla", "/deen/zakat", "/deen/tasbih", "/deen/duas", "/deen/azkar", "/deen/ask"], env: { business: true, research: true } },
+  { id: "faith", group: "deen", label: "My Faith", sub: "For Christians: the Bible, prayer, devotions, plans and fellowship", href: "/faith", icon: "cross", flag: "myFaith", paths: ["/faith"], env: { business: true, research: true } },
   { id: "deenvideos", group: "deen", label: "Islamic videos", sub: "Lectures and reminders you can share", href: "/deen/videos", icon: "play", flag: "myDeen", paths: ["/deen/videos"], env: { business: true, research: true } },
   // Studio
   { id: "studio", group: "create", label: "Simrah", sub: "Code, image and video, and every Simrah tool in one place", href: "/simrah", icon: "sparkle", paths: ["/studio", "/simrah"], env: { business: true, research: true } },
