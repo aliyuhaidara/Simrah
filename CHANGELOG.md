@@ -1,3 +1,9 @@
+## 2.93.4 — One cumulative update for the in-app updater
+
+- Cumulative update that installs from Administration → Developer on any version from 2.90.14 to 2.93.3.
+- The 2.93.2 package contained a file (.gitignore) that the in-app updater refuses, so it could not be installed. It is left out now, and packages are checked with the updater's own rules before they are released.
+- Includes everything since 2.90.14: the fast document scanner, language learning, My Faith with the Bible text, Pro Centre with the career skills lessons, and profile editing for everyone.
+
 ## 2.93.3 — Editing your profile works for everyone
 
 - "Edit profile" would not save unless every required detail was filled in, even to change one thing. Each section can now be opened from the top and saved on its own.
