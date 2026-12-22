@@ -24,7 +24,7 @@ export function appAllowed(id) {
   return !!apps[id];
 }
 // v2.92 each person sees their own faith's place only (administrators see both).
-const myFaithOnly = (a) => (a.id === "faith" ? seesChristian(state.user?.profile, state.user?.role) : a.group === "deen" ? seesIslamic(state.user?.profile, state.user?.role) : true);
+const myFaithOnly = (a) => (a.id === "pro" ? state.user?.profile?.role !== "secondary" || state.user?.role === "admin" : a.id === "faith" ? seesChristian(state.user?.profile, state.user?.role) : a.group === "deen" ? seesIslamic(state.user?.profile, state.user?.role) : true);
 export const allowedApps = () => SIMRAH_APPS.filter((a) => appAllowed(a.id) && myFaithOnly(a));
 
 /** For Business / Research users: may this address be opened? Unlisted addresses keep their usual rules. */

@@ -177,6 +177,17 @@ const routes = [
   ["/faith/calendar", () => import("./views/faithTools.js").then((m) => m.churchCalendar), { tab: "faith" }],
   ["/faith/giving", () => import("./views/faithTools.js").then((m) => m.giving), { tab: "faith" }],
   ["/faith/settings", () => import("./views/faithTools.js").then((m) => m.faithSettings), { tab: "faith" }],
+  // v2.93 Pro Centre: certifications, licences, career skills and the career map.
+  ["/pro", () => import("./views/pro.js").then((m) => m.proHub), { tab: "grow" }],
+  ["/pro/find", () => import("./views/pro.js").then((m) => m.proFind), { tab: "grow" }],
+  ["/pro/c/:id", () => import("./views/pro.js").then((m) => m.proCourse), { tab: "grow" }],
+  ["/pro/c/:id/practice", () => import("./views/proLearn.js").then((m) => m.proPractice), { tab: "grow", noCompanion: true }],
+  ["/pro/lesson/:id", () => import("./views/proLearn.js").then((m) => m.proLesson), { tab: "grow", noCompanion: true }],
+  ["/pro/mock/:id", () => import("./views/proLearn.js").then((m) => m.proMock), { tab: "grow", noCompanion: true }],
+  ["/pro/map", () => import("./views/proCareer.js").then((m) => m.proMap), { tab: "grow" }],
+  ["/pro/licences", () => import("./views/proCareer.js").then((m) => m.proLicences), { tab: "grow" }],
+  ["/admin/pro", () => import("./views/adminPro.js").then((m) => m.adminPro), { tab: "me", noCompanion: true }],
+  ["/admin/pro/:id", () => import("./views/adminPro.js").then((m) => m.adminProCourse), { tab: "me", noCompanion: true }],
   ["/admin/faith", () => import("./views/adminFaith.js").then((m) => m.adminFaith), { tab: "me", noCompanion: true }],
   // v1.23 My Deen
   ["/deen", () => import("./views/deenHub.js").then((m) => m.deenHub), { tab: "deen" }],

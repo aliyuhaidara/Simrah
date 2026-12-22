@@ -1211,6 +1211,7 @@ router.get("/api/cron/reminders", async (ctx) => {
   try { dailyBriefs = (await (await import("./future.js")).runDailyBriefNotifications()).sent; } catch (e) { console.error("[daily briefs]", e); }
   let deen = 0;
   try { await (await import("./faith.js")).runFaithReminders(); } catch (e) { console.error("[faith]", e); }
+  try { await (await import("./pro/learn.js")).runProReminders(); } catch (e) { console.error("[pro]", e); }
   try { deen = (await (await import("./deen.js")).runDeenReminders()).sent || 0; } catch (e) { console.error("[deen]", e); }
   let winback = 0; try { winback = (await runWinback()).sent || 0; } catch (e) { console.error("[winback]", e); }
   let routines = 0; try { routines = await (await import("./simrahNext.js")).runRoutines(); } catch { /* v2.64 optional */ }
@@ -2377,9 +2378,11 @@ import { getCharacter } from "./character.js";
 registerSimrah(router, { requireUser, requireAdmin, adminLog, assertBudget });
 import { registerDeen } from "./routes/deen.js";
 import { registerFaith } from "./routes/faith.js";
+import { registerPro } from "./routes/pro.js";
 import { getDeenAdmin } from "./deen.js";
 registerDeen(router, { requireUser, requireAdmin, adminLog, assertBudget });
 registerFaith(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.92 My Faith
+registerPro(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.93 Pro Centre
 import { registerVideos } from "./routes/videos.js";
 registerVideos(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v1.54
 import { registerUsrah } from "./routes/usrah.js";

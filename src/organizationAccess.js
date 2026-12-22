@@ -1,7 +1,7 @@
 import { db, parse } from "./db.js";
 import { readAccess } from "./access.js";
 
-const ORG_AI_FEATURES = new Set(["quickSolve", "pastQuestions", "tutor", "photos", "recordings", "links", "uniCourses", "university", "school", "career", "watch", "summary", "myDeen", "myFaith", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "talk", "translate", "aiGames", "identify", "chef", "encyclopedia", "coding", "images"]);
+const ORG_AI_FEATURES = new Set(["quickSolve", "pastQuestions", "tutor", "photos", "recordings", "links", "uniCourses", "university", "school", "career", "watch", "summary", "myDeen", "myFaith", "promotion", "proCentre", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "talk", "translate", "aiGames", "identify", "chef", "encyclopedia", "coding", "images"]);
 
 /** Current published organization programme for an enrolled learner. */
 export function organizationForUser(user) {
@@ -100,7 +100,7 @@ export function organizationAllowsPath(user, pathname) {
     career: /^\/(?:career|growth)(?:\/|$)/, school: /^(?:\/jamb|\/school)(?:\/|$)/, ijmb: /^\/ijmb(?:\/|$)/,
     university: /^\/(?:find-courses|catalogue)(?:\/|$)/, deen: /^\/deen(?:\/|$)/,
     encyclopedia: /^\/library\/encyclopedia(?:\/|$)/, reads: /^\/library\/(?:books|read)(?:\/|$)/,
-    promotion: /^\/promotion(?:\/|$)/, coding: /^\/code-studio(?:\/|$)/, images: /^\/image-studio(?:\/|$)/,
+    promotion: /^\/promotion(?:\/|$)/, proCentre: /^\/pro(?:\/|$)/, coding: /^\/code-studio(?:\/|$)/, images: /^\/image-studio(?:\/|$)/,
   };
   if ([...modules].some((id) => modulePaths[id]?.test(pathname) && (!ORG_AI_FEATURES.has(id) || aiUnlocked))) return true;
   if (org.isIjmb && (pathname === "/ijmb" || pathname === "/jamb" || pathname.startsWith("/school/subjects/") || pathname.startsWith("/school/exams/"))) return true;
@@ -118,7 +118,7 @@ export function organizationAllowsPath(user, pathname) {
     invites: /^\/$/, nudges: /^\/$/, checkIn: /^\/$/, certificates: /^\/(?:library|cert\/[^/]+)(?:\/|$)/,
     mistakes: /^\/review$/, knowMe: /^\/know-me$/, recovery: /^\/new-life(?:\/|$)/, chef: /^\/chef(?:\/|$)/,
     career: /^\/career(?:\/|$)/, futureReady: /^\/(?:growth|career)(?:\/|$)/,
-    promotion: /^\/promotion(?:\/|$)/, myDeen: /^\/deen(?:\/|$)/, myFaith: /^\/faith(?:\/|$)/,
+    promotion: /^\/promotion(?:\/|$)/, proCentre: /^\/pro(?:\/|$)/, myDeen: /^\/deen(?:\/|$)/, myFaith: /^\/faith(?:\/|$)/,
     encyclopedia: /^\/library\/encyclopedia(?:\/|$)/, coding: /^\/code-studio$/,
     images: /^\/image-studio$/, translate: /^\/translate(?:\/|$)/,
     identify: /^\/identify$/, helpers: /^\/helpers$/, law: /^\/law$/,
@@ -159,7 +159,7 @@ export function organizationApiAllowed(user, pathname, method) {
     support: /^\/api\/support(?:\/|$)/,
     videos: /^\/api\/videos(?:\/|$)/,
     career: /^\/api\/career(?:\/|$)/, futureReady: /^\/api\/(?:future|career)(?:\/|$)/,
-    promotion: /^\/api\/promotion(?:\/|$)/, myDeen: /^\/api\/deen(?:\/|$)/, myFaith: /^\/api\/faith(?:\/|$)/,
+    promotion: /^\/api\/promotion(?:\/|$)/, proCentre: /^\/api\/pro(?:\/|$)/, myDeen: /^\/api\/deen(?:\/|$)/, myFaith: /^\/api\/faith(?:\/|$)/,
     encyclopedia: /^\/api\/encyclopedia(?:\/|$)/, coding: /^\/api\/code-studio(?:\/|$)/,
     images: /^\/api\/image-studio(?:\/|$)/, translate: /^\/api\/translate(?:\/|$)/,
     identify: /^\/api\/identify(?:\/|$)/, helpers: /^\/api\/helpers(?:\/|$)/,
@@ -182,7 +182,7 @@ export function organizationApiAllowed(user, pathname, method) {
     career: /^\/api\/(?:career|future)(?:\/|$)/, school: /^\/api\/school(?:\/|$)/,
     ijmb: /^\/api\/school(?:\/|$)/, university: /^\/api\/(?:university|catalogue)(?:\/|$)/,
     deen: /^\/api\/deen(?:\/|$)/, encyclopedia: /^\/api\/encyclopedia(?:\/|$)/,
-    reads: /^\/api\/library\/books(?:\/|$)/, promotion: /^\/api\/promotion(?:\/|$)/,
+    reads: /^\/api\/library\/books(?:\/|$)/, promotion: /^\/api\/promotion(?:\/|$)/, proCentre: /^\/api\/pro(?:\/|$)/,
     coding: /^\/api\/code-studio(?:\/|$)/, images: /^\/api\/image-studio(?:\/|$)/,
   };
   if ([...org.modules].some((id) => moduleApis[id]?.test(pathname) && (!ORG_AI_FEATURES.has(id) || aiUnlocked))) return true;

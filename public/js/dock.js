@@ -145,7 +145,7 @@ export function places() {
   // professionals get Grow (promotion exams, certifications, Law, Medical Desk…); everyone else keeps Home.
   const lt = learnerType();
   const libraryTab = { id: "library", href: "/library", also: ["/pack", "/topic", "/catalogue", "/exam-kit", "/notes", "/new", "/review", "/mistakes", "/record", "/find-courses", "/school"], label: "Library", ic: "library" }; // v2.47 no flashcard badge
-  const growHome = { id: "home", href: "/home", also: ["/grow", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
+  const growHome = { id: "home", href: "/home", also: ["/grow", "/pro", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
   // v2.50 students (secondary school, university, college) now have Grow where the Library was; the Library is in Apps and on their Grow home.
   const student = ["secondary", "university", "tertiary"].includes(lt);
   // v2.53 everyone has Home in the bar, and it is a different home for each kind of person.

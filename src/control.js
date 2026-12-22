@@ -79,6 +79,7 @@ export const FEATURES = {
   myDeen: { label: "My Deen", note: "For learners who chose Islam (or Personal): prayer times for their town, the qibla, morning, afternoon, evening and bedtime azkar with Simrah saying exactly what to recite (and a notification at each), the Qur'an with a reciter and Hausa and English meanings, duas, a prayer and fasting tracker that knows brothers from sisters, tasbih, Zakat, the Hijri calendar, learning to pray, and questions about the deen answered with the evidence (one AI call each, on the daily allowance of questions to Simrah). Everything else uses no AI." },
   islamicBooks: { label: "Islamic books", note: "Islamic books in the Library, built by administrators: learners read each chapter with Simrah, then sit the book exam." },
   certificates: { label: "Digital certificates", note: "The BECE certificate, the WAEC, NECO and JAMB certificate, the IJMB certificate, Deen Academy certificate and the Nikah and Usrah year certificates." },
+  proCentre: { label: "Pro Centre", note: "For working people and older students: certification, licence and membership courses built from the body's own syllabus and marking scheme, lessons, past questions, timed mocks, how ready they are, career skills courses, a career map, and licence and CPD reminders. Build the courses in Administration → Pro Centre." },
   promotion: { label: "Promotion exam prep", note: "For working learners in the public sector, health, education, the uniformed services, the private sector and NGOs: the papers their promotion exam covers (lessons written by the AI once and shared), a mock exam for each paper, a full computer-based mock, interview board practice and memo and essay marking. Each AI answer counts towards the daily limit of new pieces." },
   marking: { label: "Examiner marking", note: "Learners photograph a written theory or essay answer and Simrah marks it like a WAEC, NECO or university examiner, with the marks lost and a full-mark answer." },
   requiredProfile: { label: "Required profile details", note: "Learners must give the key details Simrah needs to understand them (their school or work, class or level, course, exams or certification, and goal) before they carry on. Learners who signed up earlier are asked once for anything missing." },
@@ -119,7 +120,7 @@ export const FEATURES = {
 };
 const AI_REQUIRED_FEATURES = new Set([
   "quickSolve", "pastQuestions", "tutor", "photos", "recordings", "uniCourses", "school", "career", "watch", "summary",
-  "myDeen", "myFaith", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
+  "myDeen", "myFaith", "promotion", "proCentre", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
   "aiGames", "identify", "chef", "encyclopedia", "coding", "images", "unrestrictedChat",
 ]);
 for (const [id, feature] of Object.entries(FEATURES)) feature.aiRequired = AI_REQUIRED_FEATURES.has(id);

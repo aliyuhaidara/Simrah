@@ -52,6 +52,7 @@ export const SIMRAH_APPS = [
   { id: "recall", group: "study", label: "Simrah Gizmo", sub: "AI flashcards, quizzes and live games from anything", href: "/recall", icon: "bolt", flag: "recall", paths: ["/recall"], env: { business: true, research: true } },
   { id: "focus", group: "study", label: "Focus", sub: "A calm timer for deep work", href: "/focus", icon: "target", flag: "focus", paths: ["/focus", "/methods"], env: { business: true, research: true } },
   // Grow
+  { id: "pro", group: "grow", label: "Pro Centre", sub: "Certifications, licences, career skills and how ready you are", href: "/pro", icon: "award", flag: "proCentre", paths: ["/pro"], env: { business: true, research: true } },
   { id: "career", group: "grow", label: "Career tools", sub: "Jobs, certifications, toolkit and an AI-proof plan", href: "/toolkit", icon: "compass", flag: "career", paths: ["/career", "/future", "/promotion", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief"], env: { business: true, research: true } },
   { id: "skillHub", group: "grow", label: "Skill Hub", sub: "Free courses and resources to learn any skill", href: "/skill-hub", icon: "bolt", flag: "skillHub", paths: ["/skill-hub"], env: { business: true, research: true } },
   { id: "cv", group: "grow", label: "CV Studio", sub: "Professional CVs, cover letters and ATS checks", href: "/cv", icon: "file", flag: "cvStudio", paths: ["/cv"], env: { business: true, research: true } },

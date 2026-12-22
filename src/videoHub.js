@@ -16,6 +16,7 @@
 // time, so a big channel never takes the whole server.
 import { COURSES as FAITH_COURSES } from "../public/js/faith/school.js";
 import { canFaith } from "./faith.js";
+import { ensure as ensurePro } from "./pro/store.js";
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, createWriteStream } from "node:fs";
 import { createGunzip } from "node:zlib";
@@ -83,6 +84,8 @@ function uniCourses() {
   try { return db.all("SELECT id, code, title, institution, programme, level FROM uni_courses ORDER BY updated_at DESC LIMIT 600"); } catch { return []; }
 }
 /** The subjects of a scope, for the admin page's pickers. */
+/** v2.93 Pro Centre courses hold videos too: "prog-" and the course id. */
+const proCourses = () => { try { ensurePro(); return db.all("SELECT id, name, body FROM pro_courses WHERE note<>'removed' ORDER BY kind, name"); } catch { return []; } };
 export function subjectsOf(scope) {
   if (scope === "deen") return [
     ...FACULTIES.map((f) => ({ id: f.id, title: f.title, group: "Deen Academy" })),
@@ -94,6 +97,7 @@ export function subjectsOf(scope) {
     const have = new Set(built.map((c) => c.cred));
     return [
       { id: "general", title: "Other professional courses and certifications", group: "General" },
+      ...proCourses().map((c) => ({ id: `prog-${c.id}`, title: c.name, group: "Pro Centre" })),
       ...built.map((c) => ({ id: c.id, title: c.title, group: c.group })),
       ...PAPERS.map((p) => ({ id: `promo-${p.id}`, title: p.name, group: "Promotion exams" })),
       ...CREDENTIALS.filter((c) => !have.has(c.id)).map((c) => ({ id: `cred-${c.id}`, title: c.name, group: c.body || "Professional certifications" })),
@@ -115,6 +119,7 @@ function subjectTitle(scope, id) {
   if (scope === "faith") return id === "general" ? "Worship, sermons and encouragement" : FAITH_COURSES.find((c) => c.id === id)?.title || "";
   if (scope === "cert") {
     if (id === "general") return "Other professional courses and certifications";
+    if (/^prog-/.test(id)) return proCourses().find((c) => `prog-${c.id}` === id)?.name || "";
     if (/^promo-/.test(id)) return PAPERS.find((p) => `promo-${p.id}` === id)?.name || "";
     if (/^cred-/.test(id)) return CREDENTIALS.find((c) => `cred-${c.id}` === id)?.name || "";
     return certCourses().find((c) => c.id === id)?.title || "";
@@ -134,7 +139,7 @@ const MAP_STOP = new Set("the a an and or of to in on for from with by at into p
 const mapWords = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !MAP_STOP.has(w));
 const schoolTrack = (v) => ["junior", "secondary", "jamb", "ijmb"].includes(String(v || "")) ? String(v) : "secondary";
 function lessonCandidates(scope, subject, track = "") {
-  if (scope === "faith") return lessonsOf(scope, subject).map((l) => ({ title: l.title, tokens: [...new Set(mapWords(l.title))] }));
+  if (scope === "faith" || /^prog-/.test(subject)) return lessonsOf(scope, subject).map((l) => ({ title: l.title, tokens: [...new Set(mapWords(l.title))] }));
   try {
     const rows = db.all("SELECT t.title,p.syllabus FROM topics t JOIN packs p ON p.id=t.pack_id WHERE t.skipped=0 AND p.syllabus IS NOT NULL ORDER BY t.ord");
     return rows.flatMap((row) => {
@@ -765,6 +770,7 @@ export function lessonsOf(scope, subject, track = "") {
     return out;
   }
   if (scope === "faith") return (FAITH_COURSES.find((c) => c.id === subject)?.lessons || []).map((l) => ({ key: l.title, title: l.title }));
+  if (scope === "cert" && /^prog-/.test(subject)) { try { ensurePro(); return db.all("SELECT title FROM pro_lessons WHERE course_id=? ORDER BY pos", subject.slice(5)).map((l) => ({ key: l.title, title: l.title })); } catch { return []; } }
   if (scope === "cert" && (subject === "general" || /^cred-/.test(subject))) return [];
   return lessonCandidates(scope, subject, scope === "school" ? schoolTrack(track) : "").map((c) => ({ key: c.title, title: c.title }));
 }

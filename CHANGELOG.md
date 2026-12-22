@@ -1,3 +1,24 @@
+## 2.93.0 — Pro Centre: careers, certifications and exam readiness
+
+**For learners: Pro Centre**
+- One home for working people, first on their Home page: certifications, licences, memberships, career skills, promotion exams, jobs, CV and the other career tools.
+- Every course follows the certifying body's papers and topics. Lessons are short steps with a worked example, plain meanings of hard words, easy mistakes and quick questions. Simrah can read a lesson aloud or explain it more simply.
+- Practice by topic, mixed, missed, written or past questions. Written answers are marked point by point against a marking scheme, by Simrah or by the learner.
+- Timed mock exams with the paper's own time, pass mark and number of questions. Answers are saved during the exam, and a dropped connection or closed page does not lose them.
+- Readiness: a figure for each topic, weighted by its share of the marks, from lessons, latest answers and mocks. Nobody is called ready without passing a timed mock. It is Simrah's estimate, not a promise.
+- Today's steps and a lesson pace to the exam date, starting with the topics that gain the most marks.
+- 8 career skills courses with 32 lessons, which work without the AI.
+- A career route from the present job to the one wanted, and a record of licences, memberships and CPD with reminders at 90, 30, 7 and 1 days.
+- Simrah's certificate for finishing a course says clearly that it is not the certifying body's certificate.
+
+**For administrators: Administration → Pro Centre**
+- Choose from the certification directory or create your own. Upload or paste the body's syllabus and marking scheme (PDF, Word, PowerPoint, text or photo). Simrah maps the papers, topics and marks, writes the lessons and sets questions in the background.
+- Without a syllabus, Simrah searches the body's website. A course not built from an official source is labelled provisional.
+- Edit every paper, topic, lesson, question and marking point. Nothing reaches learners until you publish.
+- Add past papers with their answers. Questions whose answers Simrah had to work out wait for you to check them.
+- Add videos, files and links, bring over certification courses built earlier, and see requests, reported mistakes, each learner's readiness and weakest topic.
+- It can be switched off in Features, and is its own area for staff permissions.
+
 ## 2.92.0 — My Faith: a home for Christians, with the whole Bible
 
 **My Faith, for Christians**
