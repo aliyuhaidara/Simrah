@@ -6,7 +6,7 @@
 .fa-main > *, .fa-main .grow { min-width: 0; }
 .fa-main h1 { margin: 0; font-size: 26px; line-height: 1.2; } .fa-main h2 { margin: 0; font-size: 19px; } .fa-main p { margin: 0; } .fa-main .muted { margin: 0; }
 .fa-h { padding-top: 10px; }
-.fa-main .btn { justify-content: center; } .fa-main .btn:not(.soft):not(.ghost):not(.danger) { background: #4a2c7a; color: #fff; }
+.fa-main .btn { justify-content: center; } .fa-main .btn:not(.soft):not(.ghost):not(.danger):not(.good) { background: #4a2c7a !important; color: #fff !important; }
 .fa-main :focus-visible { outline: 3px solid var(--fa-gold); outline-offset: 2px; }
 
 .fa-tabs { position: sticky; top: var(--fa-top, 0); z-index: 5; display: flex; gap: 4px; padding: 5px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
@@ -14,7 +14,7 @@
 
 .fa-hero { position: relative; overflow: hidden; display: grid; gap: 12px; padding: 20px 18px; border-radius: 24px; color: #fff; text-decoration: none; background: linear-gradient(160deg, var(--h1, #1f1440), var(--h2, #4a2c7a)); --g1: #f4c95d; --g2: #7fb7e6; --g3: #d9705c; --g4: #8f7ad6; }
 .fa-main .fa-hero h1 { color: #fff; font-size: 27px; } .fa-hero p { color: #ffffffe0; } .fa-hero > * { position: relative; } .fa-hero:hover { text-decoration: none; }
-.fa-main .fa-hero .btn:not(.soft):not(.ghost):not(.danger) { background: #fff; color: #2b1a45; justify-self: start; }
+.fa-main .fa-hero .btn:not(.soft):not(.ghost):not(.danger):not(.good) { background: #fff !important; color: #2b1a45 !important; justify-self: start; }
 .fa-hero.s-advent { --h1: #1c1240; --h2: #55389c; --g3: #b98ae0; } .fa-hero.s-lent { --h1: #21103a; --h2: #69346f; --g2: #b592d8; } .fa-hero.s-holyweek { --h1: #2b0913; --h2: #8a2140; --g2: #e8a0a0; } .fa-hero.s-christmas, .fa-hero.s-easter { --h1: #3d2705; --h2: #96691a; --g2: #ffffff; --g4: #f0dfae; } .fa-hero.s-ordinary { --h1: #0a2a27; --h2: #1d6a57; --g4: #6fc2a1; } .fa-hero.s-pray { --h1: #10203f; --h2: #2d5487; } .fa-hero.s-together { --h1: #40140f; --h2: #a04a37; } .fa-hero.s-learn { --h1: #1c1240; --h2: #4d3a8f; }
 .fa-hero > .fa-glass { position: absolute; width: 220px; height: 220px; right: -78px; top: -84px; opacity: .5; animation: fa-turn 180s linear infinite; }
 .fa-glass path, .fa-glass circle { stroke: #00000055; stroke-width: 1.500; } .fa-glass .g1 { fill: var(--g1); } .fa-glass .g2 { fill: var(--g2); } .fa-glass .g3 { fill: var(--g3); } .fa-glass .g4 { fill: var(--g4); } .fa-glass .gc { fill: #2b1a45; stroke: none; }
@@ -82,5 +82,8 @@
 .fa-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; } .fa-stats div { display: grid; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); } .fa-stats b { font-size: 24px; } .fa-stats small { color: var(--muted); }
 body:has(.fa-read) .chat-fab, body:has(.fa-time) .chat-fab, body:has(.fa-game) .chat-fab { display: none; }
 @media (prefers-reduced-motion: reduce) { .fa-glass { animation: none !important; } }
-.fa-main .btn.soft { background: var(--fa-soft); color: var(--fa); } :is(.fa-needsheet, .fa-versesheet) .btn:not(.soft):not(.ghost):not(.danger) { background: #4a2c7a; color: #fff; } :is(.fa-needsheet, .fa-versesheet) .btn.soft { background: var(--fa-soft); color: var(--fa); }
+.fa-main .btn.soft { background: var(--fa-soft); color: var(--fa); } :is(.fa-needsheet, .fa-versesheet) .btn:not(.soft):not(.ghost):not(.danger):not(.good) { background: #4a2c7a !important; color: #fff !important; } :is(.fa-needsheet, .fa-versesheet) .btn.soft { background: var(--fa-soft); color: var(--fa); }
 .fa-text .want:is(.gold, .green, .blue, .pink) { box-shadow: 0 0 0 3px var(--fa-gold); } .fa-text .want.gold { background: #ffe9a8; } .fa-text .want.green { background: #cdeed3; } .fa-text .want.blue { background: #cfe5fb; } .fa-text .want.pink { background: #fbd5e2; }
+
+:root:not([data-theme="dark"]):not([data-theme="auto"]) .fa-text sup { color: #86600f; }
+@media (prefers-color-scheme: light) { :root[data-theme="auto"] .fa-text sup { color: #86600f; } }

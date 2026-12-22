@@ -10,8 +10,8 @@ import { join } from "node:path";
 let aiCalls = 0, aiReply = () => ({}), bibleDown = false;
 const fake = createServer(async (q, r) => {
   if (q.url.startsWith("/api/")) { // the open Bible service
-    if (bibleDown) { r.writeHead(503); return r.end(); } r.writeHead(200, { "content-type": "application/json" });
-    if (q.url.includes("available")) return r.end(JSON.stringify({ translations: [{ id: "yor_test", name: "Bibeli", englishName: "Yoruba Bible", shortName: "YOR", language: "yor", numberOfBooks: 66, licenseUrl: "https://example.org/l" }, { id: "fra_x", name: "French", language: "fra", numberOfBooks: 66 }] }));
+    if (bibleDown) { r.writeHead(503); return r.end(); } if (q.url.includes("efi_nt/GEN")) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": "application/json" });
+    if (q.url.includes("available")) return r.end(JSON.stringify({ translations: [{ id: "yor_test", name: "Bibeli", englishName: "Yoruba Bible", shortName: "YOR", language: "yor", numberOfBooks: 66, licenseUrl: "https://example.org/l" }, { id: "ikw_nc", name: "No trade", language: "yor", numberOfBooks: 27, license: { commercialUse: "not-allowed" } }, { id: "efi_nt", name: "Efik NT", language: "efi", numberOfBooks: 27 }, { id: "fra_x", name: "French", language: "fra", numberOfBooks: 66 }] }));
     return r.end(JSON.stringify({ chapter: { content: [{ type: "heading", text: "x" }, { type: "verse", number: 1, text: "Ní ìbẹ̀rẹ̀" }, { type: "verse", number: 3, text: "Kẹta" }] } }));
   }
   aiCalls++; const c = []; for await (const x of q) c.push(x); r.writeHead(200, { "content-type": "application/json" });
@@ -54,8 +54,9 @@ test("the Bible: chapters, search, highlights, and a Yoruba Bible that fails kin
   assert.equal(JSON.parse(gunzipSync(Buffer.from((await u.get("/api/faith/download/web")).d))).length, 66);
   const s = await u.get("/api/faith/search?q=in%20the%20beginning&v=kjv"); assert.ok(s.d.hits.some((h) => h.ref === "Genesis 1:1")); assert.equal((await u.get("/api/faith/search?q=1%20cor%2013:4")).d.path.book, "1CO");
   await u.put("/api/faith/marks", { k: "JHN.3.16", color: "gold", note: "My verse" }); assert.equal((await u.get("/api/faith/marks/JHN/3")).d.marks[0].note, "My verse"); assert.match((await u.get("/api/faith/marks")).d.marks[0].text, /loved the world/); assert.equal((await u.put("/api/faith/marks", { k: "XXX.1.1", color: "gold" })).status, 400); await u.put("/api/faith/marks", { k: "JHN.3.16" }); assert.equal((await u.get("/api/faith/marks")).d.marks.length, 0);
-  assert.deepEqual((await u.get("/api/faith/versions")).d.versions.map((v) => v.id), ["kjv", "web", "yor_test"]); assert.deepEqual((await u.get("/api/faith/bible/yor_test/GEN/1")).d.verses, ["Ní ìbẹ̀rẹ̀", "", "Kẹta"]);
+  assert.deepEqual((await u.get("/api/faith/versions")).d.versions.map((v) => v.id), ["kjv", "web", "efi_nt", "yor_test"]); assert.deepEqual((await u.get("/api/faith/bible/yor_test/GEN/1")).d.verses, ["Ní ìbẹ̀rẹ̀", "", "Kẹta"]);
   bibleDown = true; assert.equal((await u.get("/api/faith/bible/yor_test/GEN/1")).status, 200, "a chapter read before is kept"); const no = await u.get("/api/faith/bible/yor_test/GEN/2"); assert.equal(no.status, 503); assert.match(no.d.error, /always work/); bibleDown = false;
+  const nt = await u.get("/api/faith/bible/efi_nt/GEN/1"); assert.equal(nt.status, 404); assert.match(nt.d.error, /only the New Testament/); assert.equal((await u.get("/api/faith/bible/yor_test/GEN/1")).d.license, "https://example.org/l");
 });
 test("days, streak, plans, journal, notes, lessons, memory verses and games", async () => {
   const u = await learner("christianity"), other = await learner("christianity"); await u.put("/api/faith/settings", { setup: true, version: "web", tradition: "baptist", remind: { morning: { on: true, at: "06:00" } } });

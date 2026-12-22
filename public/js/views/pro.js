@@ -6,7 +6,7 @@ import { h, icon, sheet, toast } from "../ui.js";
 import { stop as stopVoice } from "../voice.js";
 import { videoShelf } from "./videos.js";
 
-export const css = () => { if (!document.getElementById("pro-style")) document.head.append(h("link", { id: "pro-style", rel: "stylesheet", href: "/css/pro.css?v=2.93.0" })); };
+export const css = () => { if (!document.getElementById("pro-style")) document.head.append(h("link", { id: "pro-style", rel: "stylesheet", href: "/css/pro.css?v=2.93.1" })); };
 export const nice = (d, o = { day: "numeric", month: "long" }) => new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", o);
 export const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export function page(ctx, title, back = "/pro", cls = "") { css(); ctx.setTitle(title, back); ctx.main.className = `main prc-main ${cls}`; ctx.onCleanup?.(() => stopVoice()); return ctx.main; }
@@ -32,7 +32,7 @@ export async function askFor(c, button) { const r = await act(button, () => api.
 
 const skillCard = (c) => h("a", { class: "prc-skill", href: `/pro/c/${c.id}`, "data-link": "" }, icon(c.icon), h("b", null, c.name), h("small", null, c.about));
 const credRow = (c) => h("article", { class: "prc-cred" }, h("div", null, h("b", null, c.name), h("small", null, c.body, c.required ? " · needed to practise" : "")), c.why ? h("p", null, c.why) : null,
-  h("div", { class: "prc-acts" }, c.course ? linkBtn("Start preparing", "target", `/pro/c/${c.course}`, "") : (() => { const b = btn(c.asked ? "Asked for" : "Ask for this course", c.asked ? "check" : "bell", () => askFor(c, b)); b.disabled = !!c.asked; return b; })(), c.url ? h("a", { class: "btn ghost", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), "Official site") : null));
+  h("div", { class: "prc-acts" }, c.course ? linkBtn("Start preparing", "target", `/pro/c/${c.course}`, "") : (() => { const b = btn(c.asked ? "Asked for" : "Ask for this course", c.asked ? "check" : "bell", () => askFor(c, b)); b.disabled = !!c.asked; return b; })(), c.url ? h("a", { class: "btn ghost", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), /placng\.org/.test(c.url) ? "The law behind it" : "Official site") : null));
 
 export async function proHub(ctx) {
   const main = page(ctx, "Pro Centre", "/home"); main.replaceChildren(tabs("/pro"), loading());

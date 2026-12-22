@@ -1,3 +1,15 @@
+## 2.93.1 — My Faith in light mode, Nigerian Bibles checked, and 56 more professional bodies
+
+**My Faith**
+- Light mode: the main buttons in My Faith, such as "Start a fellowship" on Together, were dark on dark for working professionals and could not be read. They are now white or purple with clear words, with any colour theme. Verse numbers are darker too.
+- An answered prayer now shows "Amen" in place of "I'll pray".
+- Bibles in Hausa, Yoruba, Igbo, Ibibio, Efik, Gbagyi and Tarok were checked against the live Bible service. Each chapter now credits its translators. Bibles whose licence forbids commercial use are left out.
+- A Bible with only the New Testament now says so when an Old Testament chapter is opened.
+- Choosing a Bible works when a chapter is opened from a link before My Faith was ever visited.
+
+**Pro Centre**
+- 56 more professional bodies and certifications: 202 in all. New in Nigeria: project managers, safety professionals, risk managers, forensic investigators, chemists, public analysts, librarians, statisticians, social workers, mining engineers and geoscientists, health information managers, optometrists, dental therapists and technologists, credit managers, insurance brokers, soil scientists, administrators and more. CITN was already there.
+
 ## 2.93.0 — Pro Centre: careers, certifications and exam readiness
 
 **For learners: Pro Centre**

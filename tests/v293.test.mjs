@@ -98,3 +98,9 @@ test("the career map keeps only courses that exist, and licences remind once", a
   const soon = new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10); r = await u.post("/api/pro/licences", { name: "Practising licence", body: "NMCN", expires: soon, target: 10 }); const l = r.data.licences[0]; assert.equal(l.daysLeft, 25); r = await u.patch(`/api/pro/licences/${l.id}`, { add: { what: "Workshop", n: 4 } }); assert.equal(r.data.licences[0].done, 4); assert.equal((await person().then((o) => o.patch(`/api/pro/licences/${l.id}`, { name: "x" }))).status, 404);
   assert.equal((await L.runProReminders()).sent, 1); assert.equal((await L.runProReminders()).sent, 0); r = await u.patch(`/api/pro/licences/${l.id}`, { expires: "2099-01-01", renewed: true }); assert.equal(r.data.licences[0].done, 0);
 });
+
+test("2.93.1 the directory: Nigerian bodies come first for Nigerian jobs, and every entry is complete", async () => {
+  const { CREDENTIALS, SECTORS, suggestCredentials } = await import("../src/data/certifications.js"); const known = new Set(SECTORS.map((s) => s.id));
+  assert.equal(new Set(CREDENTIALS.map((c) => c.id)).size, CREDENTIALS.length); for (const c of CREDENTIALS) { assert.ok(c.name && c.body && c.why && c.path && /^https:/.test(c.url), c.id); assert.ok(c.sectors.every((s) => known.has(s)), c.id); }
+  const first = (jobTitle) => suggestCredentials({ jobTitle }, { limit: 1 })[0]?.id; assert.equal(first("Tax officer"), "citn"); assert.equal(first("Librarian"), "lrcn"); assert.equal(first("Safety officer"), "ispon-safety"); assert.equal(first("Social worker"), "cisowp"); assert.equal(first("Registered nurse"), "nmcn");
+});

@@ -39,7 +39,8 @@ let versionsAre = null;
 export const versionList = async () => (versionsAre ??= (await api.get("/api/faith/versions", { quiet: true })).versions);
 export async function bibleReader(ctx) {
   const { params, query, main } = ctx, b = bookById[params.book], c = Number(params.ch); if (!b || !(c >= 1 && c <= b.chapters)) return go("/faith/bible", { replace: true });
-  const name = chapterName(`${b.id}.${c}`), v = version(); page(ctx, name, "/faith/bible", "fa-read"); main.replaceChildren(loading(`Opening ${name}…`));
+  const name = chapterName(`${b.id}.${c}`); page(ctx, name, "/faith/bible", "fa-read"); main.replaceChildren(loading(`Opening ${name}…`));
+  if (!lastData()) await faithData().catch(() => {}); const v = version();
   let d, marks = [], used = v;
   try { [d, marks] = await Promise.all([readChapter(v, b.id, c), api.get(`/api/faith/marks/${b.id}/${c}`, { quiet: true }).then((r) => r.marks).catch(() => [])]); }
   catch (e) { if (ENGLISH.includes(v)) return main.replaceChildren(trouble(e, () => bibleReader(ctx))); try { d = await readChapter("kjv", b.id, c); used = "kjv"; toast(e.message); } catch (e2) { return main.replaceChildren(trouble(e2, () => bibleReader(ctx))); } }
@@ -47,7 +48,7 @@ export async function bibleReader(ctx) {
   keepPlace(`/faith/bible/${b.id}/${c}`);
   const mk = new Map(marks.map((m) => [Number(m.k.split(".")[2]), m])), want = /^(\d+)(?:-(\d+))?$/.exec(query.get("v") || ""), from = want ? +want[1] : 0, to = want ? +(want[2] || want[1]) : 0;
   const verses = d.verses.map((t, i) => ({ n: i + 1, t })).filter((x) => x.t);
-  const text = h("div", { class: `fa-text z${pref("size", "2")}`, lang: used === "kjv" || used === "web" ? "en" : null }, verses.map(({ n, t }) => { const s = h("span", { class: `v ${mk.get(n)?.color || ""} ${mk.get(n)?.note ? "noted" : ""} ${n >= from && n <= to ? "want" : ""}`, id: `v${n}`, role: "button", tabindex: "0", onclick: () => open(n), onkeydown: (e) => { if (e.key === "Enter") open(n); } }, h("sup", null, String(n)), t, " "); return s; }));
+  const text = h("div", { class: `fa-text z${pref("size", "2")}`, lang: ENGLISH.includes(used) ? "en" : d.lang || null }, verses.map(({ n, t }) => { const s = h("span", { class: `v ${mk.get(n)?.color || ""} ${mk.get(n)?.note ? "noted" : ""} ${n >= from && n <= to ? "want" : ""}`, id: `v${n}`, role: "button", tabindex: "0", onclick: () => open(n), onkeydown: (e) => { if (e.key === "Enter") open(n); } }, h("sup", null, String(n)), t, " "); return s; }));
   const el = (n) => text.querySelector(`#v${n}`), one = (n) => ({ ref: `${name}:${n}`, text: d.verses[n - 1] });
   function open(n) {
     const v1 = one(n), m = mk.get(n) || { color: "", note: "" };
@@ -77,8 +78,8 @@ export async function bibleReader(ctx) {
   function read(tap) { logDay({ read: true, chapter: `${b.id}.${c}` }); finished.replaceChildren(icon("check"), "Read"); finished.disabled = true; if (tap) toast("Well done. It's marked in your day."); }
   const out = h("div"), size = (n) => { const z = Math.max(1, Math.min(5, Number(pref("size", "2")) + n)); keep("size", String(z)); text.className = `fa-text z${z}`; };
   main.replaceChildren(
-    h("div", { class: "fa-rbar" }, h("button", { class: "fa-where", type: "button", onclick: () => openBook(b) }, h("b", null, name), icon("next")), h("button", { class: "fa-ver", type: "button", onclick: () => pickVersion(ctx) }, used.length > 4 ? (d.short || "Version") : used.toUpperCase()), h("button", { class: "icon-btn", type: "button", "aria-label": "Smaller words", onclick: () => size(-1) }, "A−"), h("button", { class: "icon-btn", type: "button", "aria-label": "Bigger words", onclick: () => size(1) }, "A+")),
-    c === 1 ? h("p", { class: "fa-intro" }, h("b", null, `${b.name}: `), `${b.about} Written by ${b.who}.`) : null, text,
+    h("div", { class: "fa-rbar" }, h("button", { class: "fa-where", type: "button", onclick: () => openBook(b) }, h("b", null, name), icon("next")), h("button", { class: "fa-ver", type: "button", onclick: () => pickVersion(ctx) }, used.length > 4 ? (d.language || "Version") : used.toUpperCase()), h("button", { class: "icon-btn", type: "button", "aria-label": "Smaller words", onclick: () => size(-1) }, "A−"), h("button", { class: "icon-btn", type: "button", "aria-label": "Bigger words", onclick: () => size(1) }, "A+")),
+    c === 1 ? h("p", { class: "fa-intro" }, h("b", null, `${b.name}: `), `${b.about} Written by ${b.who}.`) : null, text, d.name ? h("p", { class: "muted small" }, d.name, d.license ? [" · ", h("a", { href: d.license, target: "_blank", rel: "noopener" }, "Translators and licence")] : null) : null,
     h("div", { class: "fa-btns" }, play, finished, btn("Chapter notes", "sparkle", (e) => explain(e.currentTarget, out))), out,
     h("nav", { class: "fa-pn" }, prev ? link(`/faith/bible/${prev[0]}/${prev[1]}`, chapterName(prev.join(".")), "", "fa-prev") : h("span"), next ? link(`/faith/bible/${next[0]}/${next[1]}`, chapterName(next.join(".")), "", "fa-next") : null));
   if (from) requestAnimationFrame(() => el(from)?.scrollIntoView({ block: "center" }));
@@ -87,7 +88,7 @@ export const notesView = (r) => h("div", { class: "fa-card fa-notes" }, h("p", {
 async function pickVersion(ctx) {
   let list = []; try { list = await versionList(); } catch { list = [{ id: "kjv", name: "King James Version", language: "English" }, { id: "web", name: "World English Bible", language: "English" }]; }
   const now = version(), langs = [...new Set(list.map((x) => x.language))];
-  sheet("Choose a Bible", (close) => h("div", { class: "fa-versions" }, langs.map((l) => h("section", null, h("b", null, l), list.filter((x) => x.language === l).map((x) => h("button", { type: "button", "aria-pressed": String(x.id === now), onclick: async () => { close(); const s = { ...mySettings(), version: x.id }; setLocal({ settings: s }); api.put("/api/faith/settings", { version: x.id }).catch(() => {}); bibleReader(ctx); } }, x.name, x.id === now ? icon("check") : null)))), langs.length === 1 ? h("p", { class: "muted small" }, "Bibles in Yoruba, Igbo, Hausa and other Nigerian languages show here when their free library can be reached.") : null));
+  sheet("Choose a Bible", (close) => h("div", { class: "fa-versions" }, langs.map((l) => h("section", null, h("b", null, l), list.filter((x) => x.language === l).map((x) => h("button", { type: "button", "aria-pressed": String(x.id === now), onclick: async () => { close(); const s = { ...mySettings(), version: x.id }; setLocal({ settings: s }); api.put("/api/faith/settings", { version: x.id }).catch(() => {}); bibleReader(ctx); } }, x.books === 27 ? `${x.name} (New Testament)` : x.name, x.id === now ? icon("check") : null)))), langs.length === 1 ? h("p", { class: "muted small" }, "Bibles in Yoruba, Igbo, Hausa and other Nigerian languages show here when their free library can be reached.") : null));
 }
 
 /* ---------- search and highlights ---------- */

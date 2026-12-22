@@ -6,7 +6,7 @@ import { h, icon, toast } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { refPath, parseRef, refText } from "../faith/books.js";
 
-export const css = () => { if (!document.getElementById("faith-style")) document.head.append(h("link", { id: "faith-style", rel: "stylesheet", href: "/css/faith.css?v=2.92.0" })); };
+export const css = () => { if (!document.getElementById("faith-style")) document.head.append(h("link", { id: "faith-style", rel: "stylesheet", href: "/css/faith.css?v=2.93.1" })); };
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const nice = (d, o = { day: "numeric", month: "long" }) => new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", o);
 const KEY = () => `simrah-faith-${state.user?.id || "guest"}`;
@@ -14,8 +14,9 @@ let hubData = null;
 /** The hub's data: at once from the last visit when asked, then fresh. */
 export const faithData = async () => { const d = await api.get(`/api/faith?day=${today()}`, { quiet: true }); hubData = d; try { localStorage.setItem(KEY(), JSON.stringify(d)); } catch { /* full */ } return d; };
 export const lastData = () => { if (hubData) return hubData; try { return JSON.parse(localStorage.getItem(KEY()) || "null"); } catch { return null; } };
-export const mySettings = () => lastData()?.settings || { version: "kjv", tradition: "" };
-export const setLocal = (patch) => { const d = lastData(); if (d) { hubData = { ...d, ...patch }; try { localStorage.setItem(KEY(), JSON.stringify(hubData)); } catch { /* full */ } } };
+let own = null; // settings chosen before the hub was ever opened, as from a shared link to a chapter
+export const mySettings = () => lastData()?.settings || own || { version: "kjv", tradition: "" };
+export const setLocal = (patch) => { const d = lastData(); if (!d && patch.settings) own = patch.settings; if (d) { hubData = { ...d, ...patch }; try { localStorage.setItem(KEY(), JSON.stringify(hubData)); } catch { /* full */ } } };
 /** Marks something done today; kept quietly for later when there is no signal. */
 const WAIT = () => `${KEY()}-wait`;
 export async function logDay(patch) {

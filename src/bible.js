@@ -18,16 +18,16 @@ let made = false;
 function ensure() { if (made) return; db.exec("CREATE TABLE IF NOT EXISTS faith_chapters (version TEXT NOT NULL, book TEXT NOT NULL, chapter INTEGER NOT NULL, verses TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (version, book, chapter))"); made = true; }
 
 const api = () => (process.env.BIBLE_API || "https://bible.helloao.org").replace(/\/+$/, "");
-const LOCAL = { yor: ["yo", "Yoruba"], ibo: ["ig", "Igbo"], hau: ["ha", "Hausa"], pcm: ["pcm", "Nigerian Pidgin"], efi: ["efi", "Efik"], tiv: ["tiv", "Tiv"], ful: ["ff", "Fulfulde"], fuv: ["ff", "Fulfulde"], ibb: ["ibb", "Ibibio"], bin: ["bin", "Edo"], igl: ["igl", "Igala"], urh: ["urh", "Urhobo"], ijc: ["ijw", "Izon"] };
+const LOCAL = { yor: ["yo", "Yoruba"], ibo: ["ig", "Igbo"], hau: ["ha", "Hausa"], pcm: ["pcm", "Nigerian Pidgin"], efi: ["efi", "Efik"], tiv: ["tiv", "Tiv"], ful: ["ff", "Fulfulde"], fuv: ["ff", "Fulfulde"], ibb: ["ibb", "Ibibio"], bin: ["bin", "Edo"], igl: ["igl", "Igala"], urh: ["urh", "Urhobo"], ijc: ["ijw", "Izon"], gbr: ["gbr", "Gbagyi"], yer: ["yer", "Tarok"] };
 let remote = { at: 0, list: [] };
-async function getJson(path) { const r = await fetch(`${api()}/api/${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000), redirect: "error" }); if (!r.ok) throw new Error(`Bible service ${r.status}`); return r.json(); }
+async function getJson(path) { const r = await fetch(`${api()}/api/${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000), redirect: "error" }); if (!r.ok) throw Object.assign(new Error(`Bible service ${r.status}`), { missing: r.status === 404 }); return r.json(); }
 /** Every translation on offer: the built-in two, then open ones in Nigerian languages. Looked up once a day. */
 export async function versions() {
   if (Date.now() - remote.at > (remote.list.length ? 864e5 : 6e5)) {
     const before = remote.list; remote = { at: Date.now(), list: before };
     try {
       const d = await getJson("available_translations.json");
-      remote.list = (d.translations || []).filter((t) => LOCAL[t.language] && /^[\w-]{2,40}$/.test(t.id)).map((t) => ({ id: t.id, name: String(t.name || t.englishName).slice(0, 90), short: String(t.shortName || t.id).slice(0, 14), lang: LOCAL[t.language][0], language: LOCAL[t.language][1], license: /^https:\/\//.test(t.licenseUrl || "") ? t.licenseUrl : "", books: Number(t.numberOfBooks) || 0 })).sort((a, b) => a.language.localeCompare(b.language) || b.books - a.books).slice(0, 40);
+      remote.list = (d.translations || []).filter((t) => LOCAL[t.language] && t.license?.commercialUse !== "not-allowed" && /^[\w-]{2,40}$/.test(t.id)).map((t) => ({ id: t.id, name: String(t.name || t.englishName).slice(0, 90), short: String(t.shortName || t.id).slice(0, 14), lang: LOCAL[t.language][0], language: LOCAL[t.language][1], license: /^https:\/\//.test(t.licenseUrl || "") ? t.licenseUrl : "", books: Number(t.numberOfBooks) || 0 })).sort((a, b) => a.language.localeCompare(b.language) || b.books - a.books).slice(0, 40);
     } catch { /* the built-in Bibles are always there */ }
   }
   return [...BUILT_IN, ...remote.list];
@@ -40,12 +40,13 @@ export async function chapter(version, bookId, n) {
   if (BUILT_IN.some((b) => b.id === version)) return { version, book: book.id, chapter: c, verses: bible(version)[book.i][c - 1] };
   const v = (await versions()).find((x) => x.id === version); if (!v) throw fail(404, "That translation isn't available just now.");
   ensure(); const had = db.get("SELECT verses FROM faith_chapters WHERE version=? AND book=? AND chapter=?", version, book.id, c);
-  if (had) return { version, book: book.id, chapter: c, verses: parse(had.verses, []) };
-  let d; try { d = await getJson(`${encodeURIComponent(version)}/${book.id}/${c}.simple.json`); } catch { throw fail(503, `The ${v.language} Bible couldn't be reached just now. The King James and World English Bibles always work.`); }
+  const about = { name: v.name, language: v.language, lang: v.lang, license: v.license };
+  if (had) return { ...about, version, book: book.id, chapter: c, verses: parse(had.verses, []) };
+  let d; try { d = await getJson(`${encodeURIComponent(version)}/${book.id}/${c}.simple.json`); } catch (e) { if (e.missing) throw fail(404, v.books === 27 && book.i < 39 ? `This ${v.language} Bible has only the New Testament.` : `This ${v.language} Bible doesn't have that chapter yet.`); throw fail(503, `The ${v.language} Bible couldn't be reached just now. The King James and World English Bibles always work.`); }
   const verses = []; for (const x of d?.chapter?.content || []) if (x.type === "verse" && Number.isInteger(x.number) && x.number > 0 && x.number < 200) verses[x.number - 1] = String(x.text || "").replace(/\s+/g, " ").trim();
   if (!verses.some(Boolean)) throw fail(404, `This ${v.language} Bible doesn't have that chapter.`);
   const out = Array.from(verses, (x) => x || ""); db.run("INSERT OR REPLACE INTO faith_chapters (version, book, chapter, verses, at) VALUES (?,?,?,?,?)", version, book.id, c, json(out), now());
-  return { version, book: book.id, chapter: c, verses: out };
+  return { ...about, version, book: book.id, chapter: c, verses: out };
 }
 
 /** The words of a reference from a built-in Bible: { ref, text, key } or null. */

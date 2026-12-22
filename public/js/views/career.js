@@ -75,7 +75,7 @@ function credCard(c, who, p) {
     c.reasons?.length ? h("div", { class: "chip-pick" }, c.reasons.slice(0, 3).map((r) => h("span", { class: "chip" }, r))) : null,
     h("div", { class: "row wrap", style: { gap: "8px", marginTop: "12px" } },
       state.config?.features?.proCentre === false ? null : h("a", { class: "btn small", href: `/pro/find?q=${encodeURIComponent(c.name)}`, "data-link": "" }, icon("target"), "Prepare for it"), // v2.93
-      c.url ? h("a", { class: "btn soft small", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), "Official site") : null,
+      c.url ? h("a", { class: "btn soft small", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), /placng\.org/.test(c.url) ? "The law behind it" : "Official site") : null,
       price.sourceUrl && price.sourceUrl !== c.url ? h("a", { class: "btn ghost small", href: price.sourceUrl, target: "_blank", rel: "noopener" }, icon("globe"), "Fee details") : null,
       h("button", { class: "btn ghost small", type: "button", onclick: () => askCompanion(`I'm ${who || "a working professional"}${p.qualification ? ` with a ${p.qualification}${p.discipline ? ` in ${p.discipline}` : ""}` : ""}. Is the ${c.name} from ${c.body} right for me, and how would I prepare for it alongside work?`) }, icon("chat"), `Ask ${state.config.assistantName}`)));
 }

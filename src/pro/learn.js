@@ -78,7 +78,7 @@ export function hub(user) {
 const withCourse = (user, c) => { const live = db.get("SELECT id FROM pro_courses WHERE cred=? AND status='live'", c.id); return { cred: c.id, name: c.name, body: c.body, kind: c.kind, why: c.why, path: c.path || "", url: c.url, required: !!c.required, reasons: c.reasons || [], course: live?.id || "", asked: !!db.get("SELECT 1 AS x FROM pro_wanted WHERE user_id=? AND k=?", user.id, c.id) }; };
 export function catalogue(user, q = "") {
   const f = str(q, 80).toLowerCase(), hit = (...x) => !f || f.split(" ").every((w) => x.join(" ").toLowerCase().includes(w)), live = db.all("SELECT * FROM pro_courses WHERE status='live' ORDER BY kind, name").filter((c) => hit(c.name, c.body, c.about)).map(card), p = readProfile(user);
-  const dir = f ? CREDENTIALS.filter((c) => hit(c.name, c.body, c.why, (c.sectors || []).join(" "), (c.roles || []).join(" "))) : suggestCredentials({ jobTitle: p.jobTitle, industry: p.industry, qualification: p.qualification, discipline: p.discipline || p.programme }, { limit: 30, includeAll: true });
+  const dir = f ? CREDENTIALS.filter((c) => hit(c.name, c.body, c.why, (c.sectors || []).join(" "), (c.roles || []).join(" "))).map((c) => [c, (hit(c.name, c.body) ? 0 : 2) + (c.region === "Nigeria" ? 0 : 1)]).sort((x, y) => x[1] - y[1]).map(([c]) => c) : suggestCredentials({ jobTitle: p.jobTitle, industry: p.industry, qualification: p.qualification, discipline: p.discipline || p.programme }, { limit: 30, includeAll: true });
   return { courses: live, directory: dir.slice(0, 40).map((c) => withCourse(user, c)), total: CREDENTIALS.length };
 }
 export function want(user, b = {}) {
