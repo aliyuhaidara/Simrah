@@ -55,6 +55,7 @@ export async function initCalls() {
   };
   es = new EventSource("/api/calls/events");
   for (const ev of Object.keys(handlers)) es.addEventListener(ev, (e) => { try { dispatch(ev, JSON.parse(e.data), Number(e.lastEventId) || 0); } catch (err) { console.warn("call event", ev, err); } });
+  es.addEventListener("msg", (e) => { try { window.dispatchEvent(new CustomEvent("simrah-msg", { detail: JSON.parse(e.data) })); } catch { /* not for us */ } }); // v2.94 Simchat hears of a new message at once
   es.addEventListener("hb", () => { beat = Date.now(); });
   let asking = false, lastAsk = 0;
   const ask = async () => {

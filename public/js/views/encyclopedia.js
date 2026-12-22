@@ -3,7 +3,7 @@ import { state } from "../main.js";
 import { domBlocks, exportButton, heading, openExport, para } from "../export.js";
 import { h, icon, toast } from "../ui.js";
 
-const LANGUAGES = [["en", "English"], ["ha", "Hausa"], ["yo", "Yoruba"], ["ig", "Igbo"], ["ar", "Arabic"], ["fr", "French"]];
+const LANGUAGES = [["en", "English"], ["ha", "Hausa"], ["yo", "Yoruba"], ["ig", "Igbo"], ["igl", "Igala"], ["ar", "Arabic"], ["fr", "French"]];
 const IDEAS = ["Nigeria", "Artificial intelligence", "Photosynthesis", "Entrepreneurship", "Public speaking", "Climate change"];
 const langName = (id) => LANGUAGES.find(([key]) => key === id)?.[1] || "English";
 

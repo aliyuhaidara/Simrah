@@ -4,8 +4,8 @@ import { state } from "../main.js";
 import { h, icon, mdEl } from "../ui.js";
 import { answerTools, mdBlocks } from "../export.js";
 
-export const LANGS = [["ha", "Hausa"], ["yo", "Yorùbá"], ["ig", "Igbo"], ["pcm", "Pidgin"], ["ff", "Fulfulde"]]; // v1.54 Fulfulde
-const NAMES = { ha: "Hausa", yo: "Yoruba", ig: "Igbo", pcm: "Nigerian Pidgin", ff: "Fulfulde" };
+export const LANGS = [["ha", "Hausa"], ["yo", "Yorùbá"], ["ig", "Igbo"], ["pcm", "Pidgin"], ["ff", "Fulfulde"], ["igl", "Igala"]]; // v1.54 Fulfulde
+const NAMES = { ha: "Hausa", yo: "Yoruba", ig: "Igbo", pcm: "Nigerian Pidgin", ff: "Fulfulde", igl: "Igala" };
 
 /** The learner's own language first, when Get to know me or the profile says which it is. */
 function ordered(t) {

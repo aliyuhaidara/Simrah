@@ -15,6 +15,7 @@ export const NG_LANGS = [
   { code: "efi", name: "Efik", short: "Efik" },
   { code: "bin", name: "Edo (Bini)", short: "Edo" },
   { code: "ijw", name: "Ijaw (Izon)", short: "Ijaw" },
+  { code: "igl", name: "Igala", short: "Igala" }, // v2.94
   { code: "nup", name: "Nupe", short: "Nupe" },
 ];
 export const NG_LANG_BY = Object.fromEntries(NG_LANGS.map((l) => [l.code, l]));

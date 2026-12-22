@@ -2414,6 +2414,8 @@ import { registerDocs } from "./routes/docs.js";
 import { registerChat, portraitSetting } from "./routes/chat.js";
 import { registerNext } from "./routes/next.js";
 import { registerWallet, walletSettings } from "./wallet.js";
+import { registerGroupCalls } from "./groupCalls.js";
+import { registerSimchat } from "./simchat.js";
 import { registerMessages, messagesSettings } from "./messages.js";
 import { registerCalls } from "./calls.js";
 import { registerSimRooms } from "./simRooms.js"; // v2.90.4 Simchat apps
@@ -2458,7 +2460,7 @@ registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.n
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
+registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone

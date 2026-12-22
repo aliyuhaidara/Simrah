@@ -13,7 +13,7 @@ import { complete, completeJson } from "../engine/ai.js";
 import { CHECK_SYSTEM, PLAN_SYSTEM, cleanEditPlan } from "../../public/js/docs/editplan.js";
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
-export const DOC_LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
+export const DOC_LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
 const KINDS = ["notes", "letter", "receipt", "invoice", "id", "form", "certificate", "business-card", "book", "exam", "contract", "medical", "whiteboard", "other"];
 
 /** One page picture as the AI layer wants it, or null when it isn't a JPEG/PNG/WebP data URL of a sane size. */

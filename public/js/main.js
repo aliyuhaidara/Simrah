@@ -362,6 +362,7 @@ const routes = [
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
   ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
   ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
+  ["/messages/join/:code", () => import("./simchat/extras.js").then((m) => m.joinPage), { tab: "me", noCompanion: true }], // v2.94 a group's or channel's invitation link
   ["/messages/:id", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }],
   ["/maps", () => import("./views/maps.js").then((m) => m.maps), { tab: "me", noCompanion: true }], // v2.90.4 Simrah Maps: your place, search, directions
   ["/room/:id", () => import("./views/simRoom.js").then((m) => m.simRoom), { tab: "me", noCompanion: true }], // v2.90.4 shared Qur'an and study rooms from Simchat

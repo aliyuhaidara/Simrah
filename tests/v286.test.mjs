@@ -180,8 +180,8 @@ test("calls: blocked people can't call, bad offers are refused, and the admin ca
 });
 
 test("calls: the screen side is wired in (header buttons, call records, service worker leaves calls alone)", () => {
-  const v = read("public/js/views/messages.js"), c = read("public/js/calls.js");
-  assert.match(v, /aria-label": "Voice call"/); assert.match(v, /aria-label": "Video call"/); assert.match(v, /f\.kind === "call"/);
+  const v = read("public/js/views/messages.js") + read("public/js/simchat/conversation.js"), c = read("public/js/calls.js");
+  assert.match(v, /"Voice call"/); assert.match(v, /"Video call"/); assert.match(v, /f\.kind === "call"/);
   assert.match(c, /RTCPeerConnection/); assert.match(c, /\/api\/calls\/events/);
   assert.match(read("public/sw.js"), /calls\)/);
   assert.match(read("public/js/main.js"), /initCalls/);
@@ -239,7 +239,7 @@ test("v2.87: moving between Learning, Research and Business needs an administrat
 });
 
 test("v2.87: Messages back goes to the previous page; photos open in a viewer", () => {
-  const v = read("public/js/views/messages.js");
+  const v = read("public/js/views/messages.js") + read("public/js/simchat/conversation.js");
   assert.match(v, /history\.back\(\)/); assert.doesNotMatch(v, /class: "icon-btn msg-back"[^)]*data-link/);
   assert.match(v, /lightbox\(f\)/); assert.doesNotMatch(v, /class: "msg-img", href: f\.url, target: "_blank"/);
 });

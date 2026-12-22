@@ -15,7 +15,7 @@ import { completeJson } from "./engine/ai.js";
 export const LANGUAGES = [
   ["en", "English", "English", "en-NG"], ["ha", "Hausa", "Hausa", "ha-NG"], ["yo", "Yoruba", "Yorùbá", "yo-NG"], ["ig", "Igbo", "Igbo", "ig-NG"],
   ["pcm", "Nigerian Pidgin", "Naijá", "en-NG"], ["ff", "Fulfulde", "Fulfulde", "ff"], ["kr", "Kanuri", "Kanuri", "kr"], ["efi", "Efik", "Efik", "efi"],
-  ["tiv", "Tiv", "Tiv", "tiv"], ["ar", "Arabic", "العربية", "ar-SA"], ["fr", "French", "Français", "fr-FR"], ["es", "Spanish", "Español", "es-ES"],
+  ["tiv", "Tiv", "Tiv", "tiv"], ["igl", "Igala", "Igala", "igl"], ["ar", "Arabic", "العربية", "ar-SA"], ["fr", "French", "Français", "fr-FR"], ["es", "Spanish", "Español", "es-ES"],
   ["pt", "Portuguese", "Português", "pt-PT"], ["de", "German", "Deutsch", "de-DE"], ["zh", "Chinese (Mandarin)", "中文", "zh-CN"], ["hi", "Hindi", "हिन्दी", "hi-IN"],
   ["sw", "Swahili", "Kiswahili", "sw-KE"], ["tw", "Twi", "Twi", "ak-GH"], ["tr", "Turkish", "Türkçe", "tr-TR"], ["ru", "Russian", "Русский", "ru-RU"],
   ["it", "Italian", "Italiano", "it-IT"], ["ja", "Japanese", "日本語", "ja-JP"], ["ko", "Korean", "한국어", "ko-KR"], ["ur", "Urdu", "اردو", "ur-PK"],
@@ -38,13 +38,14 @@ export function ensureTranslate() {
 export const LANG_NOTES = {
   ha: "Use standard Kano Hausa in Boko script with ɓ, ɗ, ƙ, ƴ.", yo: "Use standard Yoruba with full tone marks and under-dots (ẹ, ọ, ṣ), always.", ig: "Use standard Igbo (Igbo Izugbe) with ị, ọ, ụ, ṅ.",
   pcm: "Use everyday Nigerian Pidgin as really spoken in Lagos, Warri and Port Harcourt, not broken English.", ff: "Use the Fulfulde of northern Nigeria (Adamawa, Gombe) with ɓ, ɗ, ƴ, ŋ.", kr: "Use Yerwa Kanuri as spoken in Borno, in the standard Latin spelling.", tiv: "Use standard Tiv as spoken in Benue.", efi: "Use standard Efik as spoken in Calabar.",
+  igl: "Use standard Igala as spoken in Kogi State, with ẹ, ọ and ñ, and tone marks (á high, à low) where a word would be unclear without them. Igala is related to Yoruba but is its own language: never fill a gap with a Yoruba or Igbo word. If you are not sure of a word, keep the English in brackets.", // v2.94
   ar: "Use Modern Standard Arabic.", zh: "Use Mandarin in simplified characters.",
 };
-const STYLES = { polite: "Speak as to an elder or a stranger: use the language's respectful forms (Yoruba ẹ/yín, Hausa and Igbo polite address).", friendly: "Speak as to a close friend: relaxed everyday words.", formal: "Write it for a letter, an office or a notice: careful and formal." };
+const STYLES = { scripture: "This is a verse of scripture (the Bible, or the English meaning of the Qur'an). Translate it plainly and reverently, close to the text, adding and leaving out nothing, and explain nothing.", polite: "Speak as to an elder or a stranger: use the language's respectful forms (Yoruba ẹ/yín, Hausa and Igbo polite address).", friendly: "Speak as to a close friend: relaxed everyday words.", formal: "Write it for a letter, an office or a notice: careful and formal." };
 const MARKS = { yo: /[ẹọṣáàéèíìóòúùǹńḿ]|[\u0300\u0301\u0323]/i, ig: /[ịọụṅ]|\u0323/i };
 /** Pure: Yoruba or Igbo long enough to need its marks, written without a single one. */
 export const bare = (text, to) => !!MARKS[to] && String(text).length > 40 && !MARKS[to].test(String(text));
-const SYSTEM = `You are Simrah, an expert translator for Nigerian learners. You translate accurately and naturally between English, Nigerian languages (Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Efik, Tiv) and world languages. Use standard spelling (Hausa with ɓ, ɗ, ƙ, ƴ; Yoruba and Igbo with their tone marks and dots). Keep names, numbers and formatting. Translate the meaning, not word for word, but don't add or leave out anything. If something can't be translated well (an idiom, a technical word), keep it understandable and explain in notes.`;
+const SYSTEM = `You are Simrah, an expert translator for Nigerian learners. You translate accurately and naturally between English, Nigerian languages (Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Efik, Tiv, Igala) and world languages. Use standard spelling (Hausa with ɓ, ɗ, ƙ, ƴ; Yoruba and Igbo with their tone marks and dots). Keep names, numbers and formatting. Translate the meaning, not word for word, but don't add or leave out anything. If something can't be translated well (an idiom, a technical word), keep it understandable and explain in notes.`;
 const SCHEMA = (to, short = false) => `{
  "detected": "the language of the original, in English (e.g. Hausa)",
  "original": "the original text exactly as read (for a photo: all the readable text in reading order)",

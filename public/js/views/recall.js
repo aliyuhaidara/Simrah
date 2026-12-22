@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 
-const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French"];
+const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Igala", "Nigerian Pidgin", "Arabic", "French"];
 const CURRICULA = ["", "WAEC (SSCE)", "NECO", "JAMB UTME", "BECE (Junior WAEC)", "IJMB", "JUPEB", "NABTEB", "University course", "ICAN / ACCA", "Nursing and Midwifery Council (NMCN)", "Medical licensing (MDCN)", "Professional certification", "IELTS / TOEFL"];
 const TYPE_NAMES = { flash: "Flashcards", mcq: "Multiple choice", tf: "True or false", cloze: "Fill the gap", short: "Short answer" };
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };

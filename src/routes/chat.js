@@ -34,7 +34,7 @@ import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 // v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
 const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
 export const styleLine = (v) => STYLE_LINES[v] || "";
-const LANGS = { en: "English", ar: "Arabic", fr: "French", ha: "Hausa", yo: "Yoruba", ig: "Igbo", ff: "Fulfulde", kr: "Kanuri", pcm: "Nigerian Pidgin", sw: "Swahili", ur: "Urdu" };
+const LANGS = { en: "English", ar: "Arabic", fr: "French", ha: "Hausa", yo: "Yoruba", ig: "Igbo", ff: "Fulfulde", kr: "Kanuri", igl: "Igala", pcm: "Nigerian Pidgin", sw: "Swahili", ur: "Urdu" };
 export const replyLang = (v) => (LANGS[v] ? `Always reply in ${LANGS[v]}${v === "ar" ? " (Modern Standard Arabic, right-to-left; keep technical terms, citations and code as they are)" : ""}, whatever language the message is in.` : "");
 const QUICK_RESEARCH = "This is a quick research task (formatting, rewording, a short explanation, a citation in a given style, a summary of pasted text). Do it directly and briefly. Never invent sources, page numbers or DOIs; if a real source is needed, say the person should switch to Deep work.";
 const nextLines = (user, b) => { try { return chatLines(user, b); } catch { return []; } };

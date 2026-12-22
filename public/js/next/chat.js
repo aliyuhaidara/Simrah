@@ -91,7 +91,7 @@ async function remindDebtor(d) {
 
 export function chipsEl(m, { send, saveAnswer, question }) {
   if (!on("chips") || !m.ai || !m.content || m.content.length < 30) return null;
-  const langs = ["ha", "yo", "ig", "pcm", "ff"].map((k) => [k, `In ${NG_LANGS.find((x) => x[0] === k)[2]}`]).filter(([k]) => k !== prefs().lang);
+  const langs = ["ha", "yo", "ig", "pcm", "ff", "igl"].map((k) => [k, `In ${NG_LANGS.find((x) => x[0] === k)[2]}`]).filter(([k]) => k !== prefs().lang);
   const chip = (label, fn, ic) => h("button", { type: "button", class: "nx-chip", onclick: fn }, ic ? icon(ic) : null, label);
   return h("div", { class: "nx-chips", role: "group", "aria-label": "Suggestions" },
     m.content.length > 300 ? chip("Make it shorter", () => send("Make that shorter.")) : chip("Explain more", () => send("Explain that in more detail.")),
@@ -114,7 +114,7 @@ export function plusItems({ close, opt, send, input, fit, addFiles, pick, startT
   const items = [];
   const put = (t) => { input.value = t; fit(); input.focus(); };
   if (on("snap")) items.push(opt("scan", "Snap anything", "A bill, label, form, drug pack, sign…", async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); if (!input.value.trim()) put("What is this? Explain it simply and tell me anything I should do."); } }));
-  if (on("voiceChat") && startTalk) items.push(opt("mic", "Talk to Simrah", "In Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv and more", () => startTalk()));
+  if (on("voiceChat") && startTalk) items.push(opt("mic", "Talk to Simrah", "In Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv, Igala and more", () => startTalk()));
   if (on("payments")) items.push(opt("wallet", "Pay bills", "Airtime, data, light, TV, JAMB/WAEC PINs", () => payFlow({ kind: "airtime" })));
   if (on("transfers")) items.push(opt("send", "Send money", "To any bank account", () => payFlow({ kind: "transfer" })));
   // v2.72 these answer in the chat as cards you can act on

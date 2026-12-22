@@ -1,3 +1,4 @@
+import { forgetSimchat, settleGroups } from "../simchat.js";
 import { forgetFaith } from "../faith.js";
 import { forgetPro } from "../pro/store.js";
 import { config } from "../config.js";
@@ -32,7 +33,9 @@ export async function removeAccount(u, { force = false, deletePack }) {
   // A paid subscription is stopped first, so nobody is charged for an account that no longer exists.
   if (!(await cancelSubscription(u.id)) && !force) throw new HttpError(409, "The Paystack subscription couldn't be cancelled just now. Cancel it in Paystack first, then try again.");
   for (const p of db.all("SELECT id FROM packs WHERE user_id=?", u.id)) await deletePack(p.id);
+  let groups = [];
   db.tx(() => {
+    groups = forgetSimchat(u.id); // v2.94
     for (const t of ["sessions", "sources", "jobs", "cards", "quiz_sessions", "attempts", "topic_progress", "xp_events", "tutor_messages", "study_slots", "push_subs", "reminder_log", "past_sets", "solves", "catalogue_adds", "quota_events", "quota_requests", "notifications", "moods", "focus_sessions", "module_entries", "module_views", "growth_plans"])
       db.run(`DELETE FROM ${t} WHERE user_id=?`, u.id);
     db.run("DELETE FROM settings WHERE key=?", `examReflect:${u.id}`); // v1.32
@@ -45,6 +48,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
     db.run("UPDATE ai_usage SET user_id=NULL WHERE user_id=?", u.id);
     db.run("DELETE FROM users WHERE id=?", u.id);
   });
+  settleGroups(groups);
 }
 
 export function registerControl(router, { requireAdmin, adminLog, deletePack }) {

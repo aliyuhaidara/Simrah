@@ -62,7 +62,7 @@ const TOOLS = [
   ["Simrah understands it", "Ask, summarise, translate, learn", [
     { id: "summary", t: "Summarise", d: "The main points in a minute", ic: "sparkle", accept: ANY_ACCEPT, do: "summary", ai: true },
     { id: "explain", t: "Explain simply", d: "Letters, contracts, results in plain words", ic: "bulb", accept: ANY_ACCEPT, do: "explain", ai: true },
-    { id: "translate", t: "Translate", d: "Hausa, Yoruba, Igbo, Arabic, French and more", ic: "globe", accept: ANY_ACCEPT, do: "translate", ai: true },
+    { id: "translate", t: "Translate", d: "Hausa, Yoruba, Igbo, Igala, Arabic, French and more", ic: "globe", accept: ANY_ACCEPT, do: "translate", ai: true },
     { id: "ask", t: "Ask the document", d: "Answers with the page they came from", ic: "chat", accept: ANY_ACCEPT, do: "ask", ai: true },
     { id: "fields", t: "Read receipts and forms", d: "Totals, dates, ID numbers, contacts", ic: "coins", accept: ANY_ACCEPT, do: "fields", ai: true },
     { id: "gizmo", t: "Flashcards from notes", d: "A Simrah Gizmo deck from any document", ic: "bolt", accept: ANY_ACCEPT, do: "gizmo", ai: true },
@@ -73,7 +73,7 @@ let ST = null, STU = "";
 const store = () => { const u = state.user?.id || "guest"; if (!ST || STU !== u) { ST = docStore(u); STU = u; } return ST; };
 let AI = null;
 // v2.38 every language is offered even when the status call fails (it used to fall back to English alone).
-export const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
+export const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
 const aiStatus = async () => AI || api.get("/api/docs/status").then((s) => (AI = { ...s, langs: s.langs?.length > 1 ? s.langs : LANGS })).catch((e) => ({ ai: false, offline: e.status === 0 || navigator.onLine === false, langs: LANGS })); // v2.42.2 offline is not "AI off"
 const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const when = (t) => { const d = new Date(t), s = (Date.now() - t) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };

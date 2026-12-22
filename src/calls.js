@@ -34,6 +34,8 @@ function send(uid, event, data) {
   queues.set(uid, q);
   for (const res of streams.get(uid) || []) { try { res.write(`id: ${item.seq}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* closed */ } }
 }
+// v2.94 "something new in this conversation" goes to open screens only (never queued: the screen asks for the messages itself)
+callHooks.live.signal = (uid, event, data) => { for (const res of streams.get(uid) || []) { try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* closed */ } } };
 const online = (uid) => (streams.get(uid)?.size || 0) > 0;
 /** Someone already in a call (ringing out, ringing in after answering elsewhere, or talking). */
 const busy = (uid) => [...calls.values()].some((c) => c.state !== "ended" && (c.from === uid || c.answeredBy === uid));
@@ -109,6 +111,7 @@ export function registerCalls(router, { requireUser }) {
     if (!canSee(user, t)) throw new HttpError(404, "That conversation wasn't found.");
     const offer = b.offer && typeof b.offer === "object" && b.offer.type === "offer" && typeof b.offer.sdp === "string" && b.offer.sdp.length < 150_000 ? { type: "offer", sdp: b.offer.sdp } : null;
     if (!offer) throw new HttpError(400, "The call couldn't be set up on this device.");
+    if (callHooks.isGroup(t)) throw new HttpError(400, "Start a group call from the group itself.");
     const other = otherOf(user, t);
     const to = other === TEAM ? db.all("SELECT id FROM users WHERE role='admin' AND COALESCE(suspended,0)=0 AND id<>?", user.id).map((r) => r.id) : [other];
     if (!to.length) throw new HttpError(409, "There's nobody to call right now.");

@@ -564,7 +564,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
     leaveEditor?.({ save: true });
     if (!it) { editing = null; return drawDocs(); }
     const title = h("input", { class: "rx-ed-title", value: it.title || "", maxlength: 300, placeholder: "Section title", "aria-label": "Section title" });
-    const doc = h("div", { class: "rx-doc", dir: /^(Arabic|Urdu)$/.test(profile().researchLanguage || "") ? "rtl" : "auto", lang: { Arabic: "ar", Urdu: "ur", French: "fr", Hausa: "ha", Yoruba: "yo", Igbo: "ig" }[profile().researchLanguage] || null, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
+    const doc = h("div", { class: "rx-doc", dir: /^(Arabic|Urdu)$/.test(profile().researchLanguage || "") ? "rtl" : "auto", lang: { Arabic: "ar", Urdu: "ur", French: "fr", Hausa: "ha", Yoruba: "yo", Igbo: "ig", Igala: "igl" }[profile().researchLanguage] || null, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Section text", spellcheck: "true", "data-ph": "Start writing. Select any sentence, then choose a Simrah tool to polish, shorten, expand or check it." });
     doc.innerHTML = mdToHtml(it.body || "");
     const status = h("button", { class: "rx-ed-status", type: "button", title: "Save now (Ctrl+S)" }, "Saved"), count = h("span", null);
     const result = h("div", { class: "rx-ed-result hidden" });

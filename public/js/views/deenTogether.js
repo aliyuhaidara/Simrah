@@ -441,7 +441,7 @@ export async function deenCircleSubject({ main, setTitle, params }) {
 }
 
 /* ---------- v1.55 one lesson: studied together (gathering, then live), then each member's exam ---------- */
-const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde" };
+const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde", igl: "Igala" };
 const readLang = () => { try { const v = localStorage.getItem("deen-lang") || ""; return v in LANG_NAMES ? v : ""; } catch { return ""; } };
 const saveLang = (v) => { try { v ? localStorage.setItem("deen-lang", v) : localStorage.removeItem("deen-lang"); } catch { /* private window */ } };
 

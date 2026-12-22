@@ -11,6 +11,7 @@
 //               offline. Ayah-by-ayah voices stream one file per ayah and preload only the next; full-surah voices stream
 //               the surah file and follow each ayah from mp3quran's timings; a saved surah plays from the phone.
 //               Media Session gives lock-screen and headphone controls, so recitation keeps playing in the background.
+import { inMyLanguage } from "../learn/inMyLanguage.js"; // v2.94
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { h, icon, sheet, toast } from "../ui.js";
@@ -378,6 +379,7 @@ export async function deenSurah({ main, setTitle, params, query, onCleanup }) {
           act("repeat", "Repeat from here", () => { range = { from: a.a, to: Math.min(meta.ayahs, a.a + 4) }; toast(`Repeating ayahs ${range.from}–${range.to}. Change it in the player.`); paintRange(); playFrom(a.a); }),
           act("flag", "I've read up to here", () => saveMark(a.a)),
           act("copy", "Copy", async () => { try { await navigator.clipboard.writeText([`${meta.name} ${n}:${a.a}`, arabicOf(a), a.en || ""].filter(Boolean).join("\n\n")); toast("Verse and translation copied."); } catch { toast("Couldn't copy on this device."); } }),
+          a.en ? act("globe", "In my language", () => inMyLanguage(a.en, { title: `${meta.name} ${n}:${a.a}`, quran: true })) : null,
           act("share", "Share", async () => { try { await shareQuranVerse(meta, a); api.post("/api/events", { kind: "deen.share", detail: { what: "ayah", id: `${n}:${a.a}`, title: `${meta.name} ${n}:${a.a}` } }, { noOffline: true }).catch(() => {}); } catch (e) { toast(e.message || "Couldn't open sharing."); } }),
           act("chat", "Tafsir & meaning", () => go(`/deen/ask?q=${encodeURIComponent(`Give the tafsir of ${meta.name}, ayah ${a.a}: "${(a.en || "").slice(0, 300)}"`)}`)),
           act("library", "Tafsir Ibn Kathir", () => go(`/deen/library/tafsir/ibn-kathir/${n}`)),

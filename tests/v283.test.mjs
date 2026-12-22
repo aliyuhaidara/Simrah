@@ -126,6 +126,6 @@ test("thesis: the simulated-data statement is asked for once, in Chapter Three",
   assert.match(src, /If this is Chapter Three \(the methodology\), state once/);
   assert.match(src, /In every other chapter do not repeat that statement/);
   assert.doesNotMatch(src, /including that the data are simulated/);
-  const ui = read("public/js/views/messages.js");
+  const ui = read("public/js/views/messages.js") + read("public/js/simchat/conversation.js");
   for (const s of ["Delete conversation", "Share from Simrah Docs", "Share or send", "/money`", "officeBlob", "toPdf"]) assert.ok(ui.includes(s), s);
 });

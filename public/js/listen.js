@@ -63,7 +63,7 @@ async function blocked() {
 // v1.55 `lang: "ha"` listens in Hausa (Nigerian, then any Hausa the phone has); if the phone has no Hausa, it says so.
 const HAUSA = ["ha-NG", "ha"];
 // v2.91 the other Nigerian languages too: heard on the server, with the phone's own code for when the server can't.
-const ON_SERVER = { ha: "ha-NG", yo: "yo-NG", ig: "ig-NG", pcm: "", ff: "", kr: "", tiv: "", efi: "" };
+const ON_SERVER = { ha: "ha-NG", yo: "yo-NG", ig: "ig-NG", pcm: "", ff: "", kr: "", tiv: "", efi: "", igl: "" };
 let hausaAt = 0;
 export async function listen({ onText, onStop, alive = () => true, lang = "" }) {
   if (ON_SERVER[lang] !== undefined && canHearHausa()) return hearOnServer({ onText, onStop, alive, lang });

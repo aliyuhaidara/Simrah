@@ -80,7 +80,7 @@ export async function translate({ main, setTitle, query }) {
 
   // Speak: the phone writes the words down (Hausa is written down on the server, as in Talk to Simrah).
   let session = null;
-  const hearAs = (code) => (code === "en" ? "" : ["ha", "yo", "ig", "pcm", "ff", "kr", "tiv", "efi"].includes(code) ? code : langs.find((l) => l.code === code)?.speech || "");
+  const hearAs = (code) => (code === "en" ? "" : ["ha", "yo", "ig", "pcm", "ff", "kr", "tiv", "efi", "igl"].includes(code) ? code : langs.find((l) => l.code === code)?.speech || "");
   const mic = h("button", { class: "tr-mic", type: "button", "aria-label": "Speak" }, icon("mic"));
   const micLine = h("p", { class: "small muted center", style: { margin: 0 } }, "Tap and speak. Tap again when you finish.");
   mic.addEventListener("click", async () => {
@@ -148,7 +148,7 @@ export async function translate({ main, setTitle, query }) {
   drawHistory();
 
   main.replaceChildren(
-    h("section", { class: "tr-hero" }, h("div", { class: "tr-hero-e", "aria-hidden": "true" }, "🌍"), h("div", { class: "grow" }, h("span", { class: "eyebrow" }, "Simrah Translate"), h("h2", null, "Say it in any language"), h("p", null, "Type, speak or snap, or let two people talk. Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Arabic, French and more."))),
+    h("section", { class: "tr-hero" }, h("div", { class: "tr-hero-e", "aria-hidden": "true" }, "🌍"), h("div", { class: "grow" }, h("span", { class: "eyebrow" }, "Simrah Translate"), h("h2", null, "Say it in any language"), h("p", null, "Type, speak or snap, or let two people talk. Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Igala, Arabic, French and more."))),
     learnCard(),
     h("div", { class: "tr-langs" }, fromSel, swap, toSel),
     tabs, panel, leftLine, out,

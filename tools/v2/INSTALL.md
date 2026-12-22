@@ -1,3 +1,20 @@
+# Learn with Simrah 2.94.0 — Simchat grows up, and Igala joins Simrah
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.93.4. New tables are created by themselves; there are no new settings.
+
+- **Simchat messages:** hold a message (or swipe it right) to reply with a quote, react with any emoji, forward, star, pin, edit for 15 minutes, be reminded about it, see who has read it, or delete it for yourself or everyone. *Bold*, _italic_, lists and links show as they should.
+- **Groups and channels:** up to 500 people in a group, admins, rules on who can write, add and edit, an invitation link, @names, description and photo. In a channel only admins post and readers don't see each other.
+- **Group calls:** voice or video for up to 8 people, with a small window that keeps the call going while Simrah is used.
+- **Status:** words, photos, videos and voice notes for 24 hours, who has seen them, likes and replies, and a choice of who can see them.
+- **More to send:** polls, events with Going / Maybe / Can't, your location, contacts, several photos with a caption, view-once photos and voice notes, full quality photos, and messages sent later by themselves.
+- **Privacy:** last seen and online, read receipts, who can add you to groups, disappearing messages (24 hours, 7 or 90 days), blocked people, and chats locked behind a PIN.
+- **Chat list:** unread, favourites and groups filters, pinned, muted, archived and locked chats, drafts, typing, and search through every message. Broadcast lists, starred messages, a gallery of media, files and links, wallpapers and saving a chat as text.
+- **Works with poor network:** a message typed offline waits with a clock and goes by itself, once, when the network is back.
+- **Simrah in the chat, only when asked:** catch me up, suggest a reply, correct or change the tone of what is typed, translate a message, and write down a voice note.
+- **Igala** can be chosen across Simrah: Translate, language lessons, Simrah's replies, lessons in my language, My Deen, research, documents, the encyclopedia and voice typing. A new "In my language" button on Bible verses and Qur'an meanings puts them into Igala and the other languages, with a link to the published Igala Bible.
+- Fixed: the answer language chosen for Simrah was forgotten for Fulfulde, Kanuri, Tiv, Efik and others.
+- Deleting an account now also removes it from groups and takes down its status.
+
 # Learn with Simrah 2.93.4 — One cumulative update for the in-app updater
 
 Send this one file under Administration → Developer. Skip 2.93.0 to 2.93.3. New tables are created by themselves; there are no new settings.

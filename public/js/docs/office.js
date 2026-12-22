@@ -20,7 +20,7 @@ import { portraitBytes, badgeBytes } from "./brand.js";
 const V = "2.40.0";
 export const OFFICE_ACCEPT = ".docx,.dotx,.txt,.md,.markdown,.html,.htm,.xlsx,.xlsm,.csv,.tsv,.pptx,.ppsx";
 const store = () => docStore(state.user?.id || "guest");
-const LANGS_W = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
+const LANGS_W = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
 async function readIndex(S) { try { const b = await S.blob("office:index"); return b ? JSON.parse(await b.text()) : []; } catch { return []; } }
 export async function listOffice() { return (await readIndex(store())).sort((a, b) => b.updated - a.updated); }
 async function load(S, id) { const b = await S.blob(`office:${id}`); return b ? JSON.parse(await b.text()) : null; }
@@ -297,7 +297,7 @@ function writer(ctx) {
       saved = null; page.dispatchEvent(new Event("input"));
     };
     const insertAi = (res) => { const rng = emptyDoc() ? wholePage() : saved ? (() => { const c = saved.cloneRange(); if (!selText()) c.collapse(false); return c; })() : atEnd(); putHtml(res, rng); saved = null; page.dispatchEvent(new Event("input")); };
-    const TR = ["Hausa", "Yoruba", "Igbo", "French", "Arabic"].map((l) => [`Translate to ${l}`, `Translate into ${l}`]);
+    const TR = ["Hausa", "Yoruba", "Igbo", "Igala", "French", "Arabic"].map((l) => [`Translate to ${l}`, `Translate into ${l}`]);
     openAssistant({
       title: "Ask Simrah", hint: emptyDoc() ? "e.g. write a resignation letter" : "e.g. make it formal, or fix the spelling", first: saved ? `Working on your selection: “${selText().slice(0, 100)}${selText().length > 100 ? "…" : ""}”` : emptyDoc() ? "New document. Ask me for a **letter, memo, minutes, notice, report outline, lesson plan, receipt…** and I'll draft it here, free. Say who and what, like *“resignation letter, my name is Aisha, I work at Zenith as a cashier”*." : "I can fix spelling and grammar, make text formal or simple, shorten it, turn it into bullets, a table or a checklist, sort lines, replace words and more. With text selected I work on just that.",
       chips: emptyDoc() ? [["Resignation letter", "write a resignation letter"], ["Cover letter", "write a cover letter"], ["Leave request", "write a leave request"], ["Complaint letter", "write a complaint letter"], ["Meeting minutes", "make meeting minutes"], ["Memo", "write a memo"], ["Receipt", "make a receipt"], ["Notice", "write a notice"], ["Lesson plan", "write a lesson plan"], ["Report outline", "write a report outline"], ["Quotation", "make a quotation"], ["Agreement", "write a simple agreement"]] : [["Fix spelling and grammar", "fix spelling and grammar"], ["Make it formal", "make it formal and professional"], ["Simpler words", "make it simpler to read"], ["Make it shorter", "make it shorter"], ["Bullet points", "make this a bullet list"], ["Numbered list", "make a numbered list"], ["Make a table", "make a table"], ["Checklist", "make a checklist"], ["Key points", "list the key points"], ["Action items", "extract the action items"], ["Word count", "word count"], ["Improve the writing", "Improve the writing"], ["Make it longer", "Make it longer and more detailed"], ["Continue writing", "Continue writing from here"], ...TR],

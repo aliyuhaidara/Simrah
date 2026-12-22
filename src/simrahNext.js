@@ -36,8 +36,8 @@ export const NEXT_GROUPS = [
 ];
 /** Every Simrah Next feature: group, name, what it does, and what it needs before it can work. */
 export const NEXT_FEATURES = {
-  voiceChat: { group: "talk", label: "Voice chat in Nigerian languages", note: "Talk to Simrah and she talks back. English uses the phone's own listening. Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw and Nupe are heard on the server (Keys & services → Simrah's voice → hearing). Hausa, Yoruba, Igbo, Pidgin and Fulfulde are also spoken aloud; the others are answered in writing. Accuracy is best for Hausa, Yoruba and Igbo." },
-  replyLanguage: { group: "talk", label: "Answers in Nigerian languages", note: "People choose the language Simrah answers in (English, Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw or Nupe), for the whole chat or one answer." },
+  voiceChat: { group: "talk", label: "Voice chat in Nigerian languages", note: "Talk to Simrah and she talks back. English uses the phone's own listening. Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw, Igala and Nupe are heard on the server (Keys & services → Simrah's voice → hearing). Hausa, Yoruba, Igbo, Pidgin and Fulfulde are also spoken aloud; the others are answered in writing. Accuracy is best for Hausa, Yoruba and Igbo." },
+  replyLanguage: { group: "talk", label: "Answers in Nigerian languages", note: "People choose the language Simrah answers in (English, Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw, Igala or Nupe), for the whole chat or one answer." },
   personas: { group: "talk", label: "Personalities and modes", note: "Friend, Teacher, Coach, Business adviser, Straight talk and Pidgin buddy: the same Simrah, a different manner." },
   whatsappChat: { group: "talk", label: "Simrah on WhatsApp: full chat", note: "On the connected WhatsApp number Simrah answers anything (not only school questions), keeps the trader's book, sets routines, answers local questions and reads voice notes. Needs Simrah on WhatsApp set up (Keys & services → WhatsApp)." },
   memory: { group: "talk", label: "Memory people can see and edit", note: "A page listing everything Simrah remembers about the person: add, edit or delete any item, or switch memory off." },
@@ -207,7 +207,7 @@ export const PERSONAS = {
 export function prefsOf(userId) {
   tables();
   const p = parse(db.get("SELECT data FROM next_prefs WHERE user_id=?", userId)?.data, {}) || {};
-  return { persona: PERSONAS[p.persona] ? p.persona : "", lang: ["", "en", "ha", "yo", "ig", "pcm"].includes(p.lang) ? p.lang : "", lite: !!p.lite, checkins: p.checkins !== false, lastCheck: p.lastCheck || "" };
+  return { persona: PERSONAS[p.persona] ? p.persona : "", lang: (p.lang === "" || NG_LANG_BY[p.lang]) ? p.lang : "", lite: !!p.lite, checkins: p.checkins !== false, lastCheck: p.lastCheck || "" };
 }
 export function savePrefs(userId, b = {}) {
   const cur = prefsOf(userId);

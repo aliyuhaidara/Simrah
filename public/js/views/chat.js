@@ -258,7 +258,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const input = h("textarea", { class: "ch-input", rows: 1, dir: "auto", placeholder: "Message Simrah", "aria-label": "Message Simrah", maxlength: 6000, enterkeyhint: "send" });
   // v2.69 how Simrah answers sits in the message tray: one tap on the chip next to +, not deep in settings
   const STYLES = [["", "Natural", "sparkle", "Like a smart friend"], ["concise", "Short", "bolt", "Straight to the point"], ["detailed", "Detailed", "layers", "Thorough, with structure"], ["formal", "Formal", "briefcase", "Professional tone"]];
-  const LANGS = [["", "Same as my message"], ["en", "English"], ["ar", "العربية Arabic"], ["fr", "Français French"], ["ha", "Hausa"], ["yo", "Yorùbá"], ["ig", "Igbo"], ["ff", "Fulfulde"], ["kr", "Kanuri"], ["pcm", "Pidgin"], ["sw", "Kiswahili"], ["ur", "اردو Urdu"]];
+  const LANGS = [["", "Same as my message"], ["en", "English"], ["ar", "العربية Arabic"], ["fr", "Français French"], ["ha", "Hausa"], ["yo", "Yorùbá"], ["ig", "Igbo"], ["ff", "Fulfulde"], ["kr", "Kanuri"], ["igl", "Igala"], ["pcm", "Pidgin"], ["sw", "Kiswahili"], ["ur", "اردو Urdu"]];
   const styleChip = h("button", { class: "ch-style", type: "button", "aria-haspopup": "dialog" });
   const drawStyle = () => {
     const st = STYLES.find(([v]) => v === (prefs.style || "")) || ["simple", "Simple words", "bulb"], lg = prefs.lang ? prefs.lang.toUpperCase() : "";

@@ -23,7 +23,7 @@ const GOALS = ["Pass comfortably", "Aim for a good grade", "Aim for the top", "R
  *   professional – working, preparing for a certification, membership or licence
  *   both         – working and studying (e.g. a master's or PhD alongside a job)
  */
-export const RESEARCH_LANGUAGES = ["English", "Arabic", "French", "Hausa", "Yoruba", "Igbo", "Fulfulde", "Swahili", "Urdu", "Portuguese"];
+export const RESEARCH_LANGUAGES = ["English", "Arabic", "French", "Hausa", "Yoruba", "Igbo", "Fulfulde", "Igala", "Swahili", "Urdu", "Portuguese"];
 const ROLES = ["secondary", "university", "tertiary", "professional", "both", "self-employed", "researcher"];
 export const learnerType = (p) => (p?.role === "student" ? "university" : ROLES.includes(p?.role) ? p.role : "");
 /** Working learners get the more grown-up workspace. */

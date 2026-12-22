@@ -40,7 +40,7 @@ const SEE_SCHEMA = `{
  "kind": one of ${Object.keys(KINDS).join(", ")},
  "common": "common English name",
  "scientific": "Genus species (or Genus sp. if only the genus is clear)",
- "local": { "hausa": "", "yoruba": "", "igbo": "", "other": "pidgin or another common Nigerian name" },
+ "local": { "hausa": "", "yoruba": "", "igbo": "", "other": "Igala, Pidgin or another common Nigerian name, with the language in brackets, only if you are sure of it" },
  "confidence": 0 to 100,
  "seen": ["up to 4 features in THIS photo that point to it"],
  "lookalikes": [ { "name": "a similar species", "tell": "how to tell them apart" } ],

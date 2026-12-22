@@ -160,7 +160,7 @@ export async function cvBuilder(box) {
       h("div", { class: "cv-wide" }, field("What it was and the result", area(x.detail, (v) => { x.detail = v; changed(); }, { rows: 2, maxlength: 300 })))), "Add a project")],
     ["star", "Achievements and more", h("div", { class: "cv-grid" },
       h("div", { class: "cv-wide" }, field("Achievements (one per line)", area(cv.achievements.join("\n"), (v) => { cv.achievements = lines(v).slice(0, 8); changed(); }, { rows: 3 }))),
-      field("Languages", input(cv.languages.join(", "), (v) => { cv.languages = commas(v).slice(0, 8); changed(); }, { placeholder: "English, Hausa, Yoruba" })),
+      field("Languages", input(cv.languages.join(", "), (v) => { cv.languages = commas(v).slice(0, 8); changed(); }, { placeholder: "English, Hausa, Yoruba, Igala" })),
       field("Interests", input(cv.interests.join(", "), (v) => { cv.interests = commas(v).slice(0, 8); changed(); })),
       h("div", { class: "cv-wide" }, field("Referees", area(cv.referees, (v) => { cv.referees = v; changed(); }, { rows: 2, maxlength: 400 }))))],
   ];

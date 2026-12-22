@@ -82,7 +82,7 @@ test("stickers: Simrah is told when (and when not) to use one in her replies, an
   const vis = read("src/chatVisuals.js"), ui = read("public/js/chat/visuals.js");
   assert.match(vis, /\[\[sticker: id\]\]/); assert.match(vis, /Never in serious, sad, medical/);
   assert.match(ui, /sticker\\s\*:/); assert.match(ui, /ch-sticker/);
-  assert.match(read("public/js/views/messages.js"), /Simrah stickers/);
+  assert.match(read("public/js/simchat/conversation.js"), /Simrah stickers/);
 });
 
 test("notifications: a message reaches the bell once per conversation, refreshed by newer ones, cleared on opening; push is offered", async () => {

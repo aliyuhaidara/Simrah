@@ -8377,3 +8377,6 @@ html.kb-open .chat-fab, html.kb-open .admin-fab, html.kb-open .data-pill, html.k
 .app-updating::after,.boot:not(.splash)::after{content:"";position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:88px;height:88px;margin-left:-44px;background:url(/brand/haidar-badge-128.webp) center/contain no-repeat;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
 .boot:not(.splash){position:relative}
 .dc-busy-card::after,.lpx-busy::after,.dn-busy::after,.hd-working::after,.pk-busy::after,.proc-badge::after{content:"";display:block;width:64px;height:64px;margin:10px auto 0;background:url(/brand/haidar-badge-128.webp) center/contain no-repeat}
+
+/* v2.94 "In my language" and the Igala Bible link */
+.ml-out { font-size: 1.08rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; } .fa-igala { padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #eef3f7); }

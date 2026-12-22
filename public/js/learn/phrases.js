@@ -93,9 +93,9 @@ export const LANGS = {
 };
 /** Every language with lessons: Nigerian first. `ai` ones are written by the AI, once, for everyone. */
 export const COURSES = [
-  ["ha", "Hausa", "Hausa"], ["yo", "Yoruba", "Yorùbá"], ["ig", "Igbo", "Igbo"], ["pcm", "Nigerian Pidgin", "Naijá"], ["ff", "Fulfulde", "Fulfulde"], ["kr", "Kanuri", "Kanuri"], ["tiv", "Tiv", "Tiv"], ["efi", "Efik", "Efik"],
+  ["ha", "Hausa", "Hausa"], ["yo", "Yoruba", "Yorùbá"], ["ig", "Igbo", "Igbo"], ["pcm", "Nigerian Pidgin", "Naijá"], ["ff", "Fulfulde", "Fulfulde"], ["kr", "Kanuri", "Kanuri"], ["tiv", "Tiv", "Tiv"], ["efi", "Efik", "Efik"], ["igl", "Igala", "Igala"],
   ["ar", "Arabic", "العربية"], ["fr", "French", "Français"], ["sw", "Swahili", "Kiswahili"], ["tw", "Twi", "Twi"], ["es", "Spanish", "Español"], ["pt", "Portuguese", "Português"], ["de", "German", "Deutsch"], ["zh", "Chinese", "中文"], ["tr", "Turkish", "Türkçe"], ["it", "Italian", "Italiano"], ["hi", "Hindi", "हिन्दी"], ["ja", "Japanese", "日本語"], ["ko", "Korean", "한국어"], ["ru", "Russian", "Русский"], ["ur", "Urdu", "اردو"], ["en", "English", "English"],
-].map(([code, name, own], i) => ({ code, name, own, ng: i < 8, ai: !LANGS[code] }));
+].map(([code, name, own], i) => ({ code, name, own, ng: i < 9, ai: !LANGS[code] }));
 
 /** A unit's phrases as [{ e, t, n }], or null when the language isn't built in. */
 export function unitItems(lang, id) {

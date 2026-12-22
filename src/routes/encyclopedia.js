@@ -4,7 +4,7 @@ import { HttpError, readJson } from "../http.js";
 import { assertCanAsk } from "../plans.js";
 import * as quota from "../quota.js";
 
-const LANGUAGES = new Set(["en", "ha", "yo", "ig", "ar", "fr"]);
+const LANGUAGES = new Set(["en", "ha", "yo", "ig", "igl", "ar", "fr"]);
 const CACHE_TTL = 6 * 60 * 60_000;
 const CACHE_LIMIT = 80;
 const cache = new Map();

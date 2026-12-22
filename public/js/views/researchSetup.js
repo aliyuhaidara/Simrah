@@ -9,7 +9,7 @@ const toIntl = (v) => { const d = String(v || "").replace(/[^\d+]/g, ""); if (/^
 
 const METHODS = ["Qualitative", "Quantitative", "Mixed methods", "Systematic review / meta-analysis", "Action research", "Case study", "Ethnography", "Grounded theory", "Design-based research", "Experimental", "Computational / data science", "Not sure yet"];
 const STAGES = ["Just getting started", "Writing a proposal", "Reviewing the literature", "Collecting data", "Analysing data", "Writing up", "Under review / revision", "Completed"];
-const LANGS = [["English", "English"], ["Arabic", "العربية (Arabic)"], ["French", "Français (French)"], ["Hausa", "Hausa"], ["Yoruba", "Yorùbá"], ["Igbo", "Igbo"], ["Fulfulde", "Fulfulde"], ["Swahili", "Kiswahili"], ["Urdu", "اردو (Urdu)"], ["Portuguese", "Português"]];
+const LANGS = [["English", "English"], ["Arabic", "العربية (Arabic)"], ["French", "Français (French)"], ["Hausa", "Hausa"], ["Yoruba", "Yorùbá"], ["Igbo", "Igbo"], ["Fulfulde", "Fulfulde"], ["Igala", "Igala"], ["Swahili", "Kiswahili"], ["Urdu", "اردو (Urdu)"], ["Portuguese", "Português"]];
 const STYLES = ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"];
 const MODES = [
   ["guide", "compass", "Guide me", "Ask me questions, suggest directions, review my drafts. I do the work; you help me think."],
