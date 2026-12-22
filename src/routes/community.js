@@ -42,7 +42,7 @@ export function registerCommunity(router, { requireUser, requireAdmin, assertBud
   const futureUser = (ctx) => {
     const user = requireUser(ctx);
     if (!featureOn("futureReady", user)) throw new HttpError(403, "Future-ready is switched off at the moment.");
-    if (!F.futureEligible(user)) throw new HttpError(403, "Finish your study profile first (Me → Study profile), so Simrah knows whether you are at school, in higher education or working.");
+    if (!F.futureEligible(user)) throw new HttpError(403, "Finish your study profile first (Profile → Edit profile), so Simrah knows whether you are at school, in higher education or working.");
     return user;
   };
   const needAi = () => { if (!aiEnabled()) throw new HttpError(400, "This uses the AI engine, which isn't switched on yet."); };

@@ -74,7 +74,7 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
 
   const drawLevels = () => {
     const found = awardsOf(type).find(([a]) => a === award.value);
-    const levels = found ? found[1] : [];
+    const levels = found?.[1] || [];
     const keep = level.value || p.level || "";
     const extra = keep && !levels.includes(keep) ? [keep] : [];
     level.replaceChildren(h("option", { value: "" }, "Choose…"), [...levels, ...extra].map((l) => h("option", { value: l, selected: l === keep }, l)));
@@ -83,7 +83,9 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
   const drawAwards = () => {
     const awards = awardsOf(type);
     const keep = award.value || guessAward(p, awards);
-    award.replaceChildren(h("option", { value: "" }, "Choose…"), awards.map(([a]) => h("option", { value: a, selected: a === keep }, a)));
+    // v2.93.3 an award saved in older wording ("LLB") stays chosen instead of being dropped
+    const old = keep && keep === p.award && !awards.some(([a]) => a === keep) ? [[keep]] : [];
+    award.replaceChildren(h("option", { value: "" }, "Choose…"), [...awards, ...old].map(([a]) => h("option", { value: a, selected: a === keep }, a)));
     drawLevels();
   };
   award.addEventListener("change", () => { level.value = ""; drawLevels(); });

@@ -1,3 +1,13 @@
+## 2.93.3 — Editing your profile works for everyone
+
+- "Edit profile" would not save unless every required detail was filled in, even to change one thing. Each section can now be opened from the top and saved on its own.
+- Accounts from before 2.89 that share a phone number with another account were refused on every save, even when the number was not being changed. Only a new number is checked now.
+- Accounts with no phone number could not change their name. They can now.
+- Working professionals, business owners and researchers had no way to edit most of their details: "Who I am" opened the first-time welcome page. Professionals now get the full form, researchers get the research profile, and business owners get "Business details" and "My name and phone".
+- In the Business and Research workspaces, the bottom bar covered the Save button of pop-up sheets. Sheets now sit above it.
+- If one detail is refused, nothing is half saved. A qualification saved in older wording is kept.
+- Moving between Learning, Research and Business still needs an administrator's approval.
+
 ## 2.93.2 — Missing files restored: the Bible text and the career skills lessons
 
 - The 2.92.0 package left out the Bible text (King James and World English), so the Bible could not open. It is included now.

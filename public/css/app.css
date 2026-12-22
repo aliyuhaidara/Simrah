@@ -358,7 +358,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .notice { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
 .notice.error { background: var(--bad-soft); color: var(--bad); }
 .notice.info { background: var(--primary-soft); }
-#toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; z-index: 100; padding: 12px 18px; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 600; box-shadow: var(--shadow-lg); transition: all .25s ease; max-width: calc(100vw - 32px); }
+#toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; z-index: 130; padding: 12px 18px; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 600; box-shadow: var(--shadow-lg); transition: all .25s ease; max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translateX(-50%); }
 #toast.xp { background: var(--accent); color: #062a4a; }
 .boot { min-height: 100dvh; display: grid; place-items: center; }
@@ -369,7 +369,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .celebrate .big-emoji { font-size: 64px; line-height: 1; }
 .celebrate h2 { font-size: 28px; margin: 10px 0 6px; }
 canvas.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 200; }
-.modal-back { position: fixed; inset: 0; z-index: 90; background: rgba(5, 26, 46, .5); display: grid; place-items: end center; padding: 0; animation: fade .15s ease; }
+.modal-back { position: fixed; inset: 0; z-index: 120; background: rgba(5, 26, 46, .5); display: grid; place-items: end center; padding: 0; animation: fade .15s ease; }
 @keyframes fade { from { opacity: 0; } }
 .modal { width: 100%; max-width: 560px; max-height: 88dvh; overflow: auto; background: var(--surface); border-radius: 22px 22px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); animation: rise .2s ease; }
 @media (min-width: 700px) { .modal-back { place-items: center; } .modal { border-radius: 22px; } }

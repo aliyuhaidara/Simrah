@@ -518,7 +518,7 @@ async function render() {
     if (!landed && url.pathname === "/research" && !url.searchParams.has("home") && state.config?.features?.chat !== false && (await import("./wsMode.js")).wsMode("research") === "chat") { landed = true; return go("/research/chat", { replace: true }); }
     if (url.pathname === "/chat") return go("/research/chat", { replace: true });
     if (url.pathname === "/me") return go("/research/me" + url.search, { replace: true }); // v2.28 the profile opens inside the research shell
-    if (!state.viewAs && state.user.profileMissing?.length && url.pathname !== "/research/setup" && !["/login", "/logout", "/me", "/support"].includes(url.pathname)) return go("/research/setup", { replace: true });
+    if (!state.viewAs && state.user.profileMissing?.length && url.pathname !== "/research/setup" && !["/login", "/logout", "/me", "/research/me", "/support"].includes(url.pathname)) return go("/research/setup", { replace: true });
   }
   const selfEmployed = state.user?.profile?.role === "self-employed" && state.user?.role !== "admin";
   const businessPath = url.pathname === "/business" || url.pathname.startsWith("/business/");
@@ -531,7 +531,8 @@ async function render() {
   if (selfEmployed && (url.pathname === "/chat" || (url.pathname === "/" && state.config?.features?.chat !== false && (await import("./views/chat.js")).uiMode() === "chat"))) return go("/business/chat", { replace: true });
   if (selfEmployed && !landed && url.pathname === "/business" && !url.searchParams.has("home") && state.config?.features?.chat !== false && (await import("./wsMode.js")).wsMode("business") === "chat") { landed = true; return go("/business/chat", { replace: true }); }
   if (state.user) landed = true;
-  if (selfEmployed && !businessPath && !businessDeenPath && !envAppPath && !url.pathname.startsWith("/admin") && !["/login", "/logout"].includes(url.pathname)) {
+  const businessEdit = url.pathname === "/welcome" && url.searchParams.get("edit") === "1"; // v2.93.3 a business owner edits their details in the same form
+  if (selfEmployed && !businessEdit && !businessPath && !businessDeenPath && !envAppPath && !url.pathname.startsWith("/admin") && !["/login", "/logout"].includes(url.pathname)) {
     const destination = ({"/me":"profile", "/plans":"plans", "/billing/return":"plans", "/support":"support", "/welcome":"profile"})[url.pathname];
     return go("/business" + (destination ? "/" + destination : "") + url.search, {replace:true});
   }

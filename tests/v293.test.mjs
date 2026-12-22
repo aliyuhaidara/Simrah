@@ -110,3 +110,15 @@ test("2.93.2 every file the app needs is saved with the code, so no package can 
   try { out = execFileSync("git", ["-C", root, "ls-files", "--others", "--", "src", "public", "server.js"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return t.skip("not a git checkout"); }
   assert.equal(out.trim(), "");
 });
+
+test("2.93.3 editing a profile: a shared or missing number never blocks other changes, and nothing is half saved", async () => {
+  const a = await person(), b = await person(), c = await person("secondary"), tel = "+2348035550101", prof = (u) => JSON.parse(db.get("SELECT profile FROM users WHERE id=?", u.id).profile);
+  assert.equal((await a.patch("/api/me", { profile: { phone: tel } })).status, 200);
+  db.run("UPDATE users SET profile=json_set(profile,'$.phone',?) WHERE id=?", tel, b.id); // from before 2.89: two accounts, one number
+  let r = await b.patch("/api/me", { name: "Bola Ade", profile: { phone: tel, jobTitle: "Auditor" } }); assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(prof(b).jobTitle, "Auditor"); assert.equal(r.data.name, "Bola Ade");
+  r = await c.patch("/api/me", { name: "Chi Obi", profile: { phoneShare: "admin" } }); assert.equal(r.status, 200); assert.equal(r.data.name, "Chi Obi");
+  r = await c.patch("/api/me", { name: "Half Saved", profile: { phone: tel } }); assert.equal(r.status, 409); assert.equal(db.get("SELECT name FROM users WHERE id=?", c.id).name, "Chi Obi");
+  assert.equal((await a.patch("/api/me", { profile: { phone: "0803 555 0202" } })).status, 200); // the first owner lets the number go
+  assert.equal((await b.patch("/api/me", { profile: { phone: tel } })).status, 200); assert.equal(db.get("SELECT phone_key FROM users WHERE id=?", b.id).phone_key, tel);
+  assert.equal((await b.patch("/api/me", { profile: { role: "researcher" } })).status, 403, "moving environment still needs approval");
+});

@@ -1,3 +1,15 @@
+# Learn with Simrah 2.93.3 — Editing your profile works for everyone
+
+Update-only package for servers on 2.93.2. No new tables or settings.
+
+- "Edit profile" would not save unless every required detail was filled in, even to change one thing. Each section can now be opened from the top and saved on its own.
+- Accounts from before 2.89 that share a phone number with another account were refused on every save, even when the number was not being changed. Only a new number is checked now.
+- Accounts with no phone number could not change their name. They can now.
+- Working professionals, business owners and researchers had no way to edit most of their details: "Who I am" opened the first-time welcome page. Professionals now get the full form, researchers get the research profile, and business owners get "Business details" and "My name and phone".
+- In the Business and Research workspaces, the bottom bar covered the Save button of pop-up sheets. Sheets now sit above it.
+- If one detail is refused, nothing is half saved. A qualification saved in older wording is kept.
+- Moving between Learning, Research and Business still needs an administrator's approval.
+
 # Learn with Simrah 2.93.2 — Missing files restored: the Bible text and the career skills lessons
 
 One update-only package for servers on 2.92.0, 2.93.0 or 2.93.1. It includes everything in those releases after 2.92.0. Do not install 2.93.0 or 2.93.1 on their own. New tables are created by themselves; there are no new settings.

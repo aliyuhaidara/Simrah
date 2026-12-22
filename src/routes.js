@@ -37,7 +37,7 @@ import { maintenance, refreshAt } from "./ops.js";
 import { letter as emailLetter } from "./notify/letter.js";
 import { notifyAdmin, whoFacts } from "./notify/alerts.js";
 import { welcomeIfReady } from "./welcome.js";
-import { assertPhoneFree, claimPhone, registerContacts } from "./phones.js";
+import { assertPhoneFree, phoneTaken, claimPhone, registerContacts } from "./phones.js";
 import { budgetStatus, canCap, markPaid, overBudget, paidSince, resetBudgetCache, spendByUser, undoPaid } from "./cost.js";
 import { NEVER_DEFAULT, clearCache, saveCacheSettings, saveSavings } from "./aiCache.js";
 import { AUDIENCES, CATEGORIES, addToLibrary, editEntry, lookalikes, matchUpload, publicEntry, refreshEntry, removeEntry, reviewEntry, sampleLesson, searchCatalogue, shareBlocker, shareCourse, suggestDetails } from "./catalogue.js";
@@ -226,44 +226,52 @@ router.get("/api/me", (ctx) => auth.publicUser(requireUser(ctx)));
 router.patch("/api/me", async (ctx) => {
   const user = requireUser(ctx);
   const b = await readJson(ctx.req);
-  if (b.name !== undefined) {
-    const name = str(b.name, 80);
-    if (name.length < 2) throw new HttpError(400, "Enter your name.");
-    db.run("UPDATE users SET name=? WHERE id=?", name, user.id);
-  }
-  if (b.dailyGoal !== undefined) {
-    if (![30, 60, 100, 150].includes(b.dailyGoal)) throw new HttpError(400, "Choose a daily goal.");
-    db.run("UPDATE users SET daily_goal=? WHERE id=?", b.dailyGoal, user.id);
-  }
-  if (b.examDate !== undefined) {
-    if (b.examDate !== null && !isDay(b.examDate)) throw new HttpError(400, "Choose a valid exam date.");
-    db.run("UPDATE users SET exam_date=? WHERE id=?", b.examDate, user.id);
-  }
-  if (b.profile !== undefined && b.profile && typeof b.profile === "object") {
-    if (typeof b.profile.phone === "string" && b.profile.phone.trim() && !cleanPhone(b.profile.phone)) throw new HttpError(400, "Enter a phone number like 0803 123 4567, or with the country code: +234 803 123 4567.");
-    // v1.43: a learner's phone number is required, so it can be changed but not cleared.
-    if ("phone" in b.profile && !String(b.profile.phone ?? "").trim() && user.role !== "admin" && readProfile(user).phone) throw new HttpError(400, "Your phone number is needed. Type a new one to change it.");
-    if ("role" in b.profile && !organizationForUser(user)) assertMayChange(user, b.profile.role); // v2.87
-    const merged = cleanProfile(b.profile, readProfile(user));
-    const organizationProgram = organizationForUser(user);
-    if (organizationProgram) {
-      merged.role = organizationProgram.isIjmb || organizationProgram.modules.includes("school") ? "secondary"
-        : organizationProgram.modules.includes("university") ? "university"
-          : organizationProgram.modules.some((m) => ["career", "promotion"].includes(m)) ? "professional" : "secondary";
-      merged.institution = "";
-      merged.institutionId = "";
-      if (organizationProgram.isIjmb) {
-        merged.schoolClass = "IJMB A-Level (after SS 3)";
-        merged.stream = null;
-        merged.exams = [...new Set([...(Array.isArray(merged.exams) ? merged.exams : []), "IJMB"])];
-      }
+  // v2.93.3 everything is saved together or not at all: a refused phone number no longer leaves the name half-changed.
+  let savedProfile = false;
+  db.tx(() => {
+    if (b.name !== undefined) {
+      const name = str(b.name, 80);
+      if (name.length < 2) throw new HttpError(400, "Enter your name.");
+      db.run("UPDATE users SET name=? WHERE id=?", name, user.id);
     }
-    // v2.89 one phone number, one account: a number someone else already uses is refused, and the account's number is kept in step.
-    if (merged.phone && merged.phone !== readProfile(user).phone) assertPhoneFree(merged.phone, user.id);
-    db.run("UPDATE users SET profile=? WHERE id=?", json(merged), user.id);
-    if ("phone" in b.profile) claimPhone(user.id, merged.phone || "");
-    welcomeIfReady(user.id);
-  }
+    if (b.dailyGoal !== undefined) {
+      if (![30, 60, 100, 150].includes(b.dailyGoal)) throw new HttpError(400, "Choose a daily goal.");
+      db.run("UPDATE users SET daily_goal=? WHERE id=?", b.dailyGoal, user.id);
+    }
+    if (b.examDate !== undefined) {
+      if (b.examDate !== null && !isDay(b.examDate)) throw new HttpError(400, "Choose a valid exam date.");
+      db.run("UPDATE users SET exam_date=? WHERE id=?", b.examDate, user.id);
+    }
+    if (b.profile !== undefined && b.profile && typeof b.profile === "object") {
+      if (typeof b.profile.phone === "string" && b.profile.phone.trim() && !cleanPhone(b.profile.phone)) throw new HttpError(400, "Enter a phone number like 0803 123 4567, or with the country code: +234 803 123 4567.");
+      // v1.43: a learner's phone number is required, so it can be changed but not cleared.
+      if ("phone" in b.profile && !String(b.profile.phone ?? "").trim() && user.role !== "admin" && readProfile(user).phone) throw new HttpError(400, "Your phone number is needed. Type a new one to change it.");
+      if ("role" in b.profile && !organizationForUser(user)) assertMayChange(user, b.profile.role); // v2.87
+      const merged = cleanProfile(b.profile, readProfile(user));
+      const organizationProgram = organizationForUser(user);
+      if (organizationProgram) {
+        merged.role = organizationProgram.isIjmb || organizationProgram.modules.includes("school") ? "secondary"
+          : organizationProgram.modules.includes("university") ? "university"
+            : organizationProgram.modules.some((m) => ["career", "promotion"].includes(m)) ? "professional" : "secondary";
+        merged.institution = "";
+        merged.institutionId = "";
+        if (organizationProgram.isIjmb) {
+          merged.schoolClass = "IJMB A-Level (after SS 3)";
+          merged.stream = null;
+          merged.exams = [...new Set([...(Array.isArray(merged.exams) ? merged.exams : []), "IJMB"])];
+        }
+      }
+      // v2.89 one phone number, one account: a number someone else already uses is refused, and the account's number is kept in step.
+      // v2.93.3 only a changed number is checked: accounts from before 2.89 may share one, and must still be able to edit the rest.
+      const phoneChanged = "phone" in b.profile && (merged.phone || "") !== cleanPhone(readProfile(user).phone || "");
+      if (phoneChanged && merged.phone) assertPhoneFree(merged.phone, user.id);
+      db.run("UPDATE users SET profile=? WHERE id=?", json(merged), user.id);
+      if (phoneChanged) claimPhone(user.id, merged.phone || "");
+      else if (merged.phone && !phoneTaken(merged.phone, user.id)) claimPhone(user.id, merged.phone); // its earlier owner has let it go
+      savedProfile = true;
+    }
+  });
+  if (savedProfile) welcomeIfReady(user.id);
   // v2.22 a real profile change (not the colours a phone saves as you browse) reaches the administrators,
   // at most every six hours per person, after the answer is sent.
   const changedKeys = [...(b.name !== undefined ? ["name"] : []), ...(b.examDate !== undefined ? ["exam date"] : []), ...Object.keys(b.profile && typeof b.profile === "object" ? b.profile : {}).filter((k) => !["look", "onboarded", "seen", "tips"].includes(k))];

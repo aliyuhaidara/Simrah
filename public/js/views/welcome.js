@@ -45,7 +45,7 @@ const TYPES = [
 
 export async function welcome({ main, setTitle, query }) {
   const editing = query.get("edit") === "1";
-  setTitle(editing ? "Your study profile" : "", editing ? "/me" : null);
+  setTitle(editing ? "Edit profile" : "", editing ? "/me" : null);
   // v1.11: the key details are required (Controls → Required profile details). Someone who signed up before and is
   // missing some is sent here with ?complete=1 and sees only the steps that hold what's missing.
   const required = state.config.features?.requiredProfile !== false;
@@ -75,13 +75,13 @@ export async function welcome({ main, setTitle, query }) {
     b.addEventListener("click", async () => {
       if (v === "researcher" && !needsApproval(state.user, v)) { try { await api.patch("/api/me", { profile: { role: "researcher", onboarded: true } }); await refreshUser(); go("/research/setup", { replace: true }); } catch (e) { toast(e.message); } return; }
       if (needsApproval(state.user, v)) { requestMove(v); return; } // v2.87 needs an administrator's approval
-      role = v; drawRole();
+      role = v; if (editing) draw(); drawRole();
     });
     return b;
   }));
   drawRole();
   const input = (key, placeholder, max = 120, extra = {}) => h("input", { class: "input", value: p[key] || "", placeholder, maxlength: max, ...extra });
-  const select = (key, options, blank = "Choose…") => h("select", { class: "input" }, h("option", { value: "" }, blank), options.map((o) => (Array.isArray(o) ? h("option", { value: o[0], selected: p[key] === o[0] }, o[1]) : h("option", { value: o, selected: p[key] === o }, o))));
+  const select = (key, options, blank = "Choose…") => h("select", { class: "input" }, h("option", { value: "" }, blank), (p[key] && !options.some((o) => (Array.isArray(o) ? o[0] : o) === p[key]) ? [...options, p[key]] : options).map((o) => (Array.isArray(o) ? h("option", { value: o[0], selected: p[key] === o[0] }, o[1]) : h("option", { value: o, selected: p[key] === o }, o))));
   /** Tap-to-pick chips for a short list (several can be on). */
   const picker = (initial, options) => {
     let on = new Set(initial || []);
@@ -291,7 +291,7 @@ export async function welcome({ main, setTitle, query }) {
   const phone = phoneInput(p.phone || "");
   const steps = [
     { id: "role", skip: () => !!organizationProgram, title: editing ? "About you" : first.toLowerCase() === state.config.assistantName.toLowerCase() ? `Hi ${first}, I'm ${state.config.assistantName} too!` : `Hi ${first}, I'm ${state.config.assistantName}`,
-      lead: "I'll be your study companion. First, which describes you best?", body: () => [moveBox, roleBox], ok: () => !!role || "Choose one to continue." },
+      lead: editing ? "Which describes you best? Tap any section above to go straight to it." : "I'll be your study companion. First, which describes you best?", body: () => [moveBox, roleBox], ok: () => !!role || "Choose one to continue." },
     { id: "where",
       title: () => organizationIjmb ? "Your IJMB profile" : organizationProgram ? `Your ${organizationProgram.name} profile` : ({ secondary: "Your school", higher: "Where you study", professional: "Your work", "self-employed": "Your business" })[role],
       lead: () => ({ secondary: "Tell me your class and the exams you're preparing for. I'll line up your subjects from the Nigerian curriculum.", professional: "Tell me where you work and what you've studied, so I can teach with your job in mind and suggest the certifications that fit.", "self-employed": "Tell me about your business so this workspace can be tailored to your operations and growth goals." })[role] || "Tell me about your course so I can explain things in a way that fits you.",
@@ -405,7 +405,35 @@ export async function welcome({ main, setTitle, query }) {
     return miss.length ? `Please add ${listOf(miss.map((m) => m.label.toLowerCase()))}.` : true;
   };
 
+  // v2.93.3 editing: any section can be opened and saved on its own. Details that were never given are not demanded here.
+  const SECTION = { role: "About you", where: { secondary: "School", higher: "Studies", professional: "Work", "self-employed": "Business" }, extra: { secondary: "Subjects", professional: "Working towards" }, how: "Goals", faith: "Faith", contact: "Phone", learner: "How you learn" };
+  const sectionName = (s) => (typeof SECTION[s.id] === "string" ? SECTION[s.id] : SECTION[s.id][role] || "Details");
+  const saveEdit = async (btn) => {
+    if (!role) return toast("Choose which describes you best.");
+    if (phone.input.value.trim() && !okPhone(phone.value)) { step = Math.max(0, live().findIndex((s) => s.id === "contact")); draw(); return toast("Enter a valid phone number for the selected country."); }
+    btn.disabled = true;
+    try { await save(true); toast("Profile saved"); go("/me", { replace: true }); }
+    catch (e) { btn.disabled = false; toast(e.message); }
+  };
+  const drawEdit = () => {
+    const list = live();
+    step = Math.min(step, list.length - 1);
+    const s = list[step], more = step < list.length - 1;
+    const saveBtn = h("button", { class: "btn big block", type: "button", onclick: () => saveEdit(saveBtn) }, icon("check"), "Save changes");
+    main.className = "auth wide-auth";
+    main.replaceChildren(h("div", { class: "card onboard" },
+      h("div", { class: "chip-pick", role: "group", "aria-label": "Sections", style: { marginBottom: "16px" } }, list.map((x, i) => h("button", { type: "button", class: "chip" + (i === step ? " on" : ""), "aria-pressed": String(i === step), onclick: () => { if (i && !role) return toast("Choose which describes you best."); step = i; draw(); } }, sectionName(x)))),
+      h("h2", null, val(s.title)), h("p", { class: "lead" }, val(s.lead)),
+      h("div", { class: "stack" }, val(s.body)),
+      h("div", { class: "stack", style: { marginTop: "18px" } }, saveBtn,
+        more ? h("button", { class: "btn soft block", type: "button", onclick: () => { if (!role) return toast("Choose which describes you best."); step++; draw(); } }, "Next section", icon("next")) : null,
+        h("button", { class: "btn ghost block", type: "button", onclick: () => go("/me") }, "Cancel")),
+      h("p", { class: "tiny muted center", style: { marginTop: "12px" } }, "Private to you. Used only to tailor Simrah to you.")));
+    window.scrollTo(0, 0);
+  };
+
   const draw = () => {
+    if (editing) return drawEdit();
     const list = live();
     step = Math.min(step, list.length - 1);
     const s = list[step];

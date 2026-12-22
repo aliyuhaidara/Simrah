@@ -13,6 +13,8 @@ import { allowanceMeter, pendingFor, requestMore } from "../quota.js";
 import { phoneInput } from "../phoneInput.js";
 
 const isStudentRole = () => ["secondary", "university", "tertiary", "both", "student"].includes(state.user?.profile?.role);
+/** v2.93.3 where "Edit profile" goes: researchers have their own form, everyone else the full profile form. */
+const editHref = () => (state.user?.profile?.role === "researcher" ? "/research/setup?edit=1" : "/welcome?edit=1");
 /** v1.41 Deleting your own account (the app stores require it inside the app; it works on the website too). */
 function deleteButton() {
   return h("button", { class: "btn ghost block me-delete", type: "button", onclick: async () => {
@@ -33,10 +35,11 @@ function deleteButton() {
 }
 
 /** v1.43 Name, phone number, who sees it, and the exam date, in one sheet. The phone number is required. */
-async function editDetails(u) {
+export async function editDetails(u) {
   const pr = u.profile || {};
   const name = h("input", { class: "input", value: u.name, maxlength: 80, autocomplete: "name" });
   const phone = phoneInput(pr.phone || "");
+  const phone0 = phone.value;
   const share = h("select", { class: "input" },
     h("option", { value: "admin", selected: pr.phoneShare !== "circle" }, "Only me and the administrators"),
     h("option", { value: "circle", selected: pr.phoneShare === "circle" }, "Also my Nikah and Usrah circles"));
@@ -46,16 +49,17 @@ async function editDetails(u) {
     h("label", { class: "field" }, h("span", null, "Name"), name),
     h("label", { class: "field" }, h("span", null, "Phone number"), phone.el),
     h("label", { class: "field" }, h("span", null, "Who can see my number"), share, h("small", { class: "muted" }, "Study circles never show phone numbers.")),
-    h("label", { class: "field" }, h("span", null, "Main exam date (optional)"), exam, h("small", { class: "muted" }, "You can also set a date per course.")),
+    pr.role === "self-employed" ? null : h("label", { class: "field" }, h("span", null, "Main exam date (optional)"), exam, h("small", { class: "muted" }, "You can also set a date per course.")),
     err,
     // v2.34.1 Deleting the account lives here, with the rest of your personal details.
     h("div", { class: "me-danger" }, h("b", null, "Delete your account"), h("small", { class: "muted" }, "Removes your account and everything in it for good."), deleteButton()));
   for (;;) {
     if ((await modal("Personal details", body, [{ label: "Cancel", class: "ghost", value: false }, { label: "Save", value: true }])) !== true) return false;
     if (name.value.trim().length < 2) { err.textContent = "Enter your name."; continue; }
-    if (u.role !== "admin" && !okPhone(phone.value)) { err.textContent = "Enter a valid phone number for the selected country."; continue; }
+    const phoneChanged = phone.value !== phone0; // v2.93.3 a missing or old number never stops someone changing their name
+    if (phoneChanged && (phone.input.value.trim() || pr.phone) && u.role !== "admin" && !okPhone(phone.value)) { err.textContent = "Enter a valid phone number for the selected country."; continue; }
     try {
-      await api.patch("/api/me", { name: name.value, dailyGoal: u.dailyGoal, examDate: exam.value || null, profile: { phone: phone.value, phoneShare: share.value } });
+      await api.patch("/api/me", { name: name.value, examDate: exam.value || null, profile: { ...(phoneChanged ? { phone: phone.value } : {}), phoneShare: share.value } });
       await refreshUser();
       toast("Saved");
       return true;
@@ -154,7 +158,7 @@ export async function me({ main, setTitle }) {
         about.length ? h("div", { class: "me-chips" }, about.map((x, i) => h("span", { class: i === 0 ? "lead" : "" }, x))) : null),
       // v2.36 study figures and the study profile are for students; everyone else edits who they are in one tap.
       isStudentRole() ? figs : null,
-      h("div", { class: "me-hero-actions" }, isStudentRole() ? h("a", { class: "btn small me-edit", href: "/welcome?edit=1", "data-link": "" }, icon("pencil"), "Study profile") : h("a", { class: "btn small me-edit", href: "/start", "data-link": "" }, icon("pencil"), "Who I am"), remove));
+      h("div", { class: "me-hero-actions" }, h("a", { class: "btn small me-edit", href: editHref(), "data-link": "" }, icon("pencil"), "Edit profile"), remove));
   };
   photoInput.addEventListener("change", async () => {
     const file = photoInput.files[0];
