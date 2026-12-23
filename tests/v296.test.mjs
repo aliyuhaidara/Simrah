@@ -60,6 +60,7 @@ test("books: the newest change wins, a deletion stays, each person has their own
   db.run("INSERT OR REPLACE INTO settings (key,value) VALUES ('x296','1')"); const { forgetBooks } = await import("../src/life/books.js"); forgetBooks(a.id); assert.equal(db.get("SELECT COUNT(*) n FROM life_books WHERE user_id=?", a.id).n, 0);
 });
 test("the numbers people rely on: tax, attendance, statistics, power, scams and the day's money", async () => {
+  globalThis.Element ??= class {};
   const P = await import("../public/js/everyday/payRules.js"), C = await import("../public/js/everyday/classRules.js"), S = await import("../public/js/everyday/surveyStats.js"), W = await import("../public/js/everyday/powerPlan.js"), F = await import("../public/js/everyday/scamRules.js"), T = await import("../public/js/business/till.js").catch((e) => ({ e }));
   for (const [x, y] of [[800_000, 0], [3_000_000, 330_000], [12_000_000, 1_950_000], [25_000_000, 4_680_000], [50_000_000, 10_430_000]]) assert.equal(Math.round(P.tax(x).total), y); assert.equal(P.pay({ basic: 70_000 }).paye, 0, "minimum wage pays no tax");
   assert.deepEqual([C.standing({ went: 6, missed: 4, total: 20 }).canMiss, C.standing({ went: 6, missed: 4, total: 20 }).must], [1, 9]); assert.ok(C.standing({ went: 0, missed: 8, total: 20 }).lost);
