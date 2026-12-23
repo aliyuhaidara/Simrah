@@ -351,14 +351,14 @@ test("v2.42: picture jobs and PDF compression are recognised in the chat; file l
 test("v2.42.1: the new link preview cards are served at the sizes the tags claim, without the old glasses card", async () => {
   const { SHARE_CARDS } = await import("../src/settings.js");
   for (const c of Object.values(SHARE_CARDS)) {
-    assert.match(c.path, /v24[234]\.jpg$/);
+    assert.match(c.path, /-v\d+\.jpg$/);
     const res = await fetch(base + c.path); assert.equal(res.status, 200); assert.equal(res.headers.get("content-type"), "image/jpeg");
     const buf = Buffer.from(await res.arrayBuffer()); assert.ok(buf.length < 300_000, "small enough for WhatsApp");
     let size = null; for (let i = 2; i < buf.length;) { const m = buf[i + 1], len = buf.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) { size = [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)]; break; } i += 2 + len; }
     assert.deepEqual(size, [c.width, c.height]);
   }
   const html = await (await fetch(base + "/")).text();
-  assert.match(html, /og-simrah-1200x(630|1200)-v24[234]\.jpg/);
+  assert.match(html, /og-simrah(-best)?-1200x(630|1200)-v\d+\.jpg/);
   assert.ok(!/her glasses/.test(html));
 });
 

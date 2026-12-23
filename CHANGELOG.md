@@ -1,3 +1,9 @@
+## 2.98.1 — Two faults the old tests had been pointing at
+
+- **A stopped course can be built again.** Pressing Stop while Simrah was still reading the file could leave it stuck: it could not be built or removed. That no longer happens, and files already stuck are freed when the server starts.
+- **More of the questions Simrah can't answer reach you.** One word in common with a help note counted as an answer, so the question never showed in the list for administrators. It does now.
+- **Tests.** Every old test that was failing now passes. One whole file had not been running because of a typing mistake.
+
 ## 2.98.0 — Nobody misses what matters
 
 - **Administrators hear about everything that goes wrong.** An email when something starts, a reminder every 12 hours while it lasts, and another when it's over: AI failing, payments failing, support waiting over a day, email not going out, the app stopping by accident, a new version running. A summary comes every morning at 7. Up to five other addresses can get them too.

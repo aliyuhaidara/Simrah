@@ -1,3 +1,11 @@
+# Learn with Simrah 2.98.1 — Two faults the old tests had been pointing at
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.98.0. New tables are created by themselves. Email must already be set up (Administration → Developer → Keys & services). After installing, open Administration → Emails → Sent, tap "Send me a test", and set the hourly limit your mail server allows. Greetings start by themselves on the next Friday and Sunday; look at them first under Greetings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.
+
+- **A stopped course can be built again.** Pressing Stop while Simrah was still reading the file could leave it stuck: it could not be built or removed. That no longer happens, and files already stuck are freed when the server starts.
+- **More of the questions Simrah can't answer reach you.** One word in common with a help note counted as an answer, so the question never showed in the list for administrators. It does now.
+- **Tests.** Every old test that was failing now passes. One whole file had not been running because of a typing mistake.
+
 # Learn with Simrah 2.98.0 — Nobody misses what matters
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.97.0. New tables are created by themselves. Email must already be set up (Administration → Developer → Keys & services). After installing, open Administration → Emails → Sent, tap "Send me a test", and set the hourly limit your mail server allows. Greetings start by themselves on the next Friday and Sunday; look at them first under Greetings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.

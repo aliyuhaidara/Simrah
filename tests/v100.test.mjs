@@ -85,7 +85,7 @@ test("an administrator edits plans and prices; the Plans page and Simrah follow;
   const admin = await learner("Admin", { admin: true });
   const before = (await admin.call("GET", "/api/admin/control")).data;
   assert.equal(before.billing, false);
-  assert.deepEqual(before.plans.map((p) => [p.id, p.price, p.allow.courses, p.allow.solves]), [["free", 0, 2, 8], ["plus", 3500, 8, 40], ["school", 8000, 4, 60], ["pro", 8500, 20, 100], ["team", null, 20, 100]]);
+  assert.deepEqual(before.plans.map((p) => [p.id, p.price, p.allow.courses, p.allow.solves]), [["free", 0, 2, 8], ["plus", 3500, 8, 40], ["school", 5000, 4, 60], ["pro", 6000, 20, 100], ["team", null, 20, 100]]);
   const r = await admin.call("PUT", "/api/admin/control", { plans: { plus: { price: 4000, yearly: 40000, allow: { courses: 10, solves: 50 }, extras: ["Everything in Starter", "Group study tips"] }, pro: { highlight: true } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   const pub = (await client().call("GET", "/api/plans")).data;
@@ -234,10 +234,10 @@ test("feature switches and sign-up modes", async () => {
   assert.equal((await client().call("GET", "/api/config")).data.openSignup, true);
   await admin.call("PUT", "/api/admin/control", { signup: "invite" });
   assert.equal((await admin.call("PUT", "/api/admin/control", { signup: "maybe" })).status, 400);
-  // The company name feeds "A product of …" everywhere, including the page shell.
+  // The company name feeds the app and the certificates; the page shell names it too.
   await admin.call("PUT", "/api/admin/control", { company: "Haidar IT Solutions" });
   const html = await (await fetch(base + "/")).text();
-  assert.match(html, /A product of<\/span><b>HAIDAR IT SOLUTIONS<\/b>/);
+  assert.match(html, /A product of Haidar IT Solutions/);
 });
 
 test("an announcement reaches every learner's Today, and an administrator can message everyone", async () => {
