@@ -1,3 +1,4 @@
+import { announceStart, watchCrashes } from "./notify/incidents.js"; // v2.98
 import { nextShortcuts } from "./simrahNext.js";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -280,7 +281,7 @@ export async function handle(req, res) {
       if (r) return send(res, r.status || 200, r.body, { "Content-Type": r.type || "text/html; charset=utf-8", "Cache-Control": r.cache || "public, max-age=600", ...securityHeaders(req) });
     }
     if (path.startsWith("/api/")) {
-      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req))
+      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req) && path !== "/api/email-prefs") // v2.98 a mail app's Unsubscribe button has no origin; the link itself is signed
         throw new HttpError(403, "Please use the app to make this request.");
       // v2.49 the app collects an answer that was handed off because it took long (src/handoff.js)
       const ho = /^\/api\/handoff\/(ho_[0-9a-f-]{36})$/.exec(path);
@@ -427,6 +428,7 @@ export function start() {
   server.listen(config.port, config.host, () => console.log(`[${config.appName}] v${VERSION} listening on http://${config.host}:${config.port}`));
   startWorker();
   startReminderTimer();
+  watchCrashes(); announceStart().catch(() => {}); // v2.98
   startAlertTimer(attentionList); startPassTimer(); // v2.97 AI pass reminders
   startDevTimer(); // v1.34 scheduled reports and webhook retries
   return server;

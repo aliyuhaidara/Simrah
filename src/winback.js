@@ -11,6 +11,7 @@
 //   POST /api/admin/winback/test       { to? } sends the preview to the administrator
 //   POST /api/admin/winback/run        sends what is due now (the cron call does this too)
 //   GET  /api/unsubscribe?u=&t=        one-tap opt-out from the link in the email
+import { keepPreview } from "./notify/preview.js"; // v2.98
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
 import { db, now, parse, json } from "./db.js";
@@ -268,7 +269,7 @@ export function registerWinback(router, { requireAdmin, adminLog }) {
     const u = b.userId ? db.get("SELECT id, name, email, profile FROM users WHERE id=?", String(b.userId)) : null;
     const sample = u || { id: admin.id, name: b.name || admin.name || "Aisha", profile: json({ role: b.type || "university", religion: b.muslim === false ? "" : "islam", programme: "Biochemistry" }) };
     const m = composeWinback(sample, Number(b.days) || 9, merged);
-    return { subject: m.subject, html: m.html, text: m.text, sections: m.sections, for: u ? { name: u.name, email: u.email } : null };
+    return { subject: m.subject, html: m.html, view: keepPreview(m.html, admin), text: m.text, sections: m.sections, for: u ? { name: u.name, email: u.email } : null };
   });
   router.post("/api/admin/winback/test", async (ctx) => {
     const admin = requireAdmin(ctx), b = await readJson(ctx.req, 100_000);

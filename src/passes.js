@@ -42,6 +42,7 @@ const DEFAULTS = {
   researchFree: 3,     // free research AI requests a day, without a pass
   businessFree: 3,     // free business AI requests a day, without a pass
   businessTrialDay: 15, // the same, during the free trial
+  rate: { learn: 500, research: 333, business: 250 }, // v2.98 tokens for one AI credit (one naira)
   sellPlans: false,    // also sell the older monthly plans (people who already pay keep theirs either way)
   school: { on: true, dayMinutes: 90, weekMinutes: 420 }, // free secondary students: lesson time
 };
@@ -53,12 +54,21 @@ export function passSettings() {
   const out = { ...DEFAULTS };
   for (const [k, [lo, hi]] of Object.entries(LIMITS)) out[k] = int(s[k], lo, hi) ?? DEFAULTS[k];
   out.sellPlans = s.sellPlans === true;
+  out.rate = Object.fromEntries(ENV_IDS.map((e) => [e, int(s.rate?.[e], 10, 100_000) ?? DEFAULTS.rate[e]]));
   out.school = { on: s.school?.on !== false, dayMinutes: int(s.school?.dayMinutes, 5, 1440) ?? DEFAULTS.school.dayMinutes, weekMinutes: int(s.school?.weekMinutes, 5, 10_080) ?? DEFAULTS.school.weekMinutes };
   out.packs = Object.fromEntries(ENV_IDS.map((env) => [env, DEFAULTS.packs[env].map((d) => {
     const p = s.packs?.[env]?.[d.id] || {};
     return { ...d, name: typeof p.name === "string" && p.name.trim() ? p.name.trim().slice(0, 24) : d.name, price: int(p.price, 100, 10 * M) ?? d.price, tokens: int(p.tokens, 10_000, 200 * M) ?? d.tokens, days: int(p.days, 1, 366) ?? d.days, on: p.on !== false };
   })]));
   return out;
+}
+/**
+ * v2.98 A pass's tokens worked out from "one AI credit is N tokens": the smallest pass gets exactly that for its price, and
+ * the longer ones keep the extra they already give for buying more. Nobody's tokens change; this is for what is sold next.
+ */
+export function packsAt(packs, rate) {
+  const base = packs.reduce((a, b) => (b.price < a.price ? b : a)), was = base.tokens / base.price;
+  return packs.map((p) => ({ ...p, tokens: Math.min(200 * M, Math.max(10_000, Math.round((p.price * rate * Math.max(1, p.tokens / p.price / was)) / 1000) * 1000)) }));
 }
 export function savePassSettings(b = {}) {
   const s = { ...(getSetting("aiPasses", {}) || {}) };
@@ -68,6 +78,15 @@ export function savePassSettings(b = {}) {
     s[k] = n;
   }
   if (typeof b.sellPlans === "boolean") s.sellPlans = b.sellPlans;
+  if (b.rate && typeof b.rate === "object") {
+    s.rate = { ...(s.rate || {}) }; const before = passSettings();
+    for (const env of ENV_IDS) if (b.rate[env] !== undefined) {
+      const n = int(b.rate[env], 10, 100_000);
+      if (n === null) throw new HttpError(400, `${ENVS[env].name}: tokens for one AI credit must be from 10 to 100,000.`);
+      s.rate[env] = n;
+      if (b.fill) { s.packs = { ...(s.packs || {}), [env]: { ...(s.packs?.[env] || {}) } }; for (const p of packsAt(before.packs[env], n)) { s.packs[env][p.id] = { ...(s.packs[env][p.id] || {}), tokens: p.tokens }; if (p.tokens > (s.maxHold ?? DEFAULTS.maxHold)) s.maxHold = p.tokens; } }
+    }
+  }
   if (b.school && typeof b.school === "object") {
     s.school = { ...(s.school || {}) };
     if (typeof b.school.on === "boolean") s.school.on = b.school.on;

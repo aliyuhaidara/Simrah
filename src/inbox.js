@@ -11,12 +11,15 @@ import { sendPush } from "./notify/webpush.js";
 const KEEP = 100;
 
 /** Saves a notification and (optionally) pushes it. Returns the stored row. */
-export async function notifyUser(userId, { kind, title, body = "", url = "/", day = null, image = null, tag = "" }, { push = true } = {}) {
+export async function notifyUser(userId, { kind, title, body = "", url = "/", day = null, image = null, tag = "" }, { push = true, email } = {}) {
   const id = "n_" + randomUUID();
   // v1.21: a message from the administrator can carry a picture, shown in the inbox (a path on this site only).
   const pic = typeof image === "string" && /^\/api\/files\/bf_[0-9a-f-]{36}\//.test(image) ? image.slice(0, 300) : null;
   db.run("INSERT INTO notifications (id, user_id, kind, title, body, url, day, created_at, image) VALUES (?,?,?,?,?,?,?,?,?)", id, userId, kind, String(title).slice(0, 140), String(body || "").slice(0, 600), url || "/", day, now(), pic);
   db.run("DELETE FROM notifications WHERE user_id=? AND id NOT IN (SELECT id FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT ?)", userId, userId, KEEP);
+  // v2.98 the same news by email: at once for money and support, gathered into one email for messages still unread (notices.js).
+  // `email: false` when the caller sends its own email (or the administrator chose not to), `true` to always send it.
+  try { (await import("./notify/notices.js")).onNotice(userId, { id, kind, title: String(title).slice(0, 140), body: String(body || "").slice(0, 600), url: url || "/" }, email); } catch (e) { console.warn("[notice]", e.message); }
   if (push) await pushTo(userId, { title, body, url, tag: tag || `${kind}-${id.slice(2, 10)}` });
   return db.get("SELECT * FROM notifications WHERE id=?", id);
 }

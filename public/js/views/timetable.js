@@ -319,7 +319,7 @@ export async function timetable({ main, setTitle }) {
       state.user.profile?.role && state.config.features?.futureReady !== false
         ? toggle(n.dailyBriefs !== false, "Daily AI brief", "One short field-matched brief each day, in your inbox and on the Dashboard; it also reaches this phone when phone notifications are enabled.", (on, input) => setNotify({ dailyBriefs: on }, input)) : null,
       d.channels.email ? emailBox(n) : null,
-      d.channels.email ? toggle(n.news !== false, "Greetings and announcements by email", "Occasional messages for holidays and special days, and news about the app. You always get them in the app too.", (on, input) => setNotify({ news: on }, input)) : null,
+      d.channels.email ? h("p", { class: "small" }, h("a", { href: "/emails", "data-link": "" }, "Choose which other emails you get")) : null,
       h("div", { class: "row between", style: { gap: "10px", marginTop: "10px", flexWrap: "wrap" } }, lead, n.push || n.email ? test : null),
       nudgeBox(),
       h("hr", { class: "soft-hr" }),

@@ -296,6 +296,9 @@ function attention(h) {
   if (failedPay) add("warn", `${failedPay} payment${failedPay === 1 ? "" : "s"} didn't go through this week`, "Failed or abandoned checkouts.", "/admin/settings");
   const oldPlan = one("SELECT COUNT(*) AS n FROM payments WHERE kind='old-plan' AND created_at>=?", new Date(Date.now() - 30 * 86_400_000).toISOString()).n;
   if (oldPlan) add("warn", `${oldPlan} payment${oldPlan === 1 ? "" : "s"} on an old plan`, "These may need a refund in Paystack.", "/admin/settings");
+  // v2.98 people waiting for an answer, and how much of the disk the app itself can still use
+  const waiting = one("SELECT COUNT(*) AS n FROM support_tickets WHERE status='open' AND created_at<?", new Date(Date.now() - DAY).toISOString()).n;
+  if (waiting) add("warn", `${waiting} support message${waiting === 1 ? " has" : "s have"} waited over a day`, "Someone wrote and hasn't had an answer yet.", "/admin/support");
   const order = { crit: 0, warn: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

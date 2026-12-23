@@ -285,30 +285,8 @@ export async function adminControl({ main, setTitle, onCleanup }) {
     return box;
   }
 
-  // Which emails Simrah sends the administrators. Loaded when opened, saved on every tick.
-  function alertsBox() {
-    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Alerts to administrators (email and the bell in the app)"));
-    let loaded = false;
-    box.addEventListener("toggle", async () => {
-      if (!box.open || loaded) return;
-      loaded = true;
-      try {
-        const r = await api.get("/api/admin/ops/alerts");
-        const list = h("div", { style: { display: "grid", gap: "8px", marginTop: "10px" } });
-        for (const [k, label] of Object.entries(r.kinds)) {
-          const input = h("input", { type: "checkbox", id: "alert-" + k });
-          input.checked = !!r.on[k];
-          input.addEventListener("change", async () => {
-            const on = Object.fromEntries([...list.querySelectorAll("input")].map((i) => [i.id.slice(6), i.checked]));
-            try { await api.put("/api/admin/ops/alerts", on); toast(input.checked ? "You'll be emailed about this." : "No more emails about this."); } catch (e) { toast(e.message); input.checked = !input.checked; }
-          });
-          list.append(h("label", { for: "alert-" + k, style: { display: "flex", gap: "10px", alignItems: "center", minHeight: "36px" } }, input, h("span", { class: "small" }, label)));
-        }
-        box.append(h("p", { class: "tiny muted", style: { margin: "8px 0 0" } }, "Every administrator gets these. The same problem is emailed at most once every few hours."), list);
-      } catch (e) { box.append(h("p", { class: "small" }, e.message)); }
-    });
-    return box;
-  }
+  // v2.98 which alerts administrators get, who else gets them, and what is open now: under People, Emails.
+  const alertsBox = () => h("p", { class: "small", style: { margin: "10px 0 0" } }, h("a", { href: "/admin/emails?tab=alerts", "data-link": "" }, "Alerts to administrators"), " · ", h("a", { href: "/admin/emails?tab=sent", "data-link": "" }, "Emails sent"));
 
   function feedCard() {
     return card("What's happening", "history",

@@ -22,12 +22,24 @@ export async function adminPasses({ main, setTitle, query }) {
     const lim = { margin: num("Lowest profit (% of the price)", s.margin), graceHours: num("Hours after a pass ends when tokens can still carry over", s.graceHours), maxHold: num("Most tokens one person can hold", s.maxHold), researchFree: num("Free research requests a day", s.researchFree), businessFree: num("Free business requests a day", s.businessFree), businessTrialDay: num("Business requests a day during the free trial", s.businessTrialDay) };
     const sd = num("Minutes a day", s.school.dayMinutes), sw7 = num("Minutes a week", s.school.weekMinutes);
     const saveLim = h("button", { class: "btn", type: "button", onclick: () => save(Object.fromEntries(Object.entries(lim).map(([k, v]) => [k, v.i.value])), saveLim) }, "Save limits"), saveSch = h("button", { class: "btn", type: "button", onclick: () => save({ school: { dayMinutes: sd.i.value, weekMinutes: sw7.i.value } }, saveSch) }, "Save time");
+    // v2.98 how many tokens one AI credit (one naira) is worth, and what that makes of each pass.
+    const rateRow = (e) => {
+      const r = num(`${e.name}: tokens for 1 AI credit`, s.rate[e.env]), out = h("p", { class: "small muted", role: "status" });
+      const base = e.packs.reduce((a, b) => (b.price < a.price ? b : a)), was = base.tokens / base.price;
+      const draw = () => { const n = Number(String(r.i.value).replace(/[,\s]/g, "")); out.textContent = n >= 10 ? e.packs.map((p) => `${p.name} ${naira(p.price)}: ${tokens(Math.round((p.price * n * Math.max(1, p.tokens / p.price / was)) / 1000) * 1000)}`).join(" · ") : "Type a number from 10."; };
+      r.i.addEventListener("input", draw); draw();
+      return { env: e.env, i: r.i, el: h("div", { class: "ap-edit" }, r.el, out) };
+    }, rates = d.envs.map(rateRow);
+    const fill = h("input", { type: "checkbox", checked: true });
+    const saveRate = h("button", { class: "btn", type: "button", onclick: () => save({ rate: Object.fromEntries(rates.filter((r) => Number(r.i.value.replace(/[,\s]/g, "")) !== s.rate[r.env]).map((r) => [r.env, r.i.value])), fill: fill.checked }, saveRate) }, "Save tokens per credit");
     main.replaceChildren(h("div", { class: "ap ap-admin" },
       !d.paystack ? h("p", { class: "notice" }, "Paystack isn't connected, so nobody can pay by card yet. You can still give tokens.") : !d.billing ? h("p", { class: "notice info" }, "Learners aren't charged yet (pilot). Research and Business passes are on sale; Learn passes start when you switch charging on.") : null,
       h("section", { class: "card" }, h("h3", null, `Last ${d.days} days`), h("div", { class: "table-wrap" }, h("table", { class: "ap-table" }, h("thead", null, h("tr", null, ["", "Active", "Sold", "Income", "Tokens used", "AI cost", "Per 1,000 tokens"].map((x) => h("th", null, x)))),
         h("tbody", null, d.envs.map((e) => h("tr", null, h("th", null, e.name), h("td", null, e.active), h("td", null, e.sold), h("td", null, naira(e.income)), h("td", null, tokens(e.used)), h("td", null, naira(e.cost)), h("td", null, `₦${e.price1k}`)))))),
         h("p", { class: "small muted" }, "Income is before Paystack's fee. The cost counts tokens given free too.")),
       h("section", { class: "card" }, h("h3", null, "Give tokens"), h("div", { class: "stack" }, who, env, h("div", { class: "ap-edit-f two" }, much.el, for_.el), why, give)),
+      h("section", { class: "card" }, h("h3", null, "Tokens per AI credit"), h("p", { class: "small muted" }, "One AI credit is one naira. Set how many tokens it gives in each place. The line under each box shows what every pass would then hold; longer passes keep their extra."), rates.map((r) => r.el),
+        h("label", { class: "switch-row" }, h("span", null, h("b", null, "Update the passes too"), h("small", null, "Changes what new buyers get. Tokens people already have stay as they are.")), h("span", { class: "switch" }, fill, h("i"))), saveRate),
       ...d.envs.map((e) => h("section", { class: "card" }, h("h3", null, `${e.name} passes`), h("p", { class: "small muted" }, e.for), e.packs.map((p) => packEdit(e.env, p)))),
       h("section", { class: "card" }, h("h3", null, "Limits and profit"), h("p", { class: "small muted" }, "The lowest profit is kept on every answer. If a model costs too much for the token price, the answer takes more tokens."), h("div", { class: "stack" }, Object.values(lim).map((x) => x.el), saveLim)),
       h("section", { class: "card" }, h("h3", null, "Free lessons for secondary students"), sw("Limit lesson time", "Lessons already written stay free. Off means no time limit.", s.school.on, (on) => ({ school: { on } })), h("div", { class: "ap-edit-f two" }, sd.el, sw7.el), saveSch),

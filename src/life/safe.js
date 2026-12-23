@@ -47,7 +47,7 @@ async function tell(w, { title, body }) {
   let n = 0; const url = `/safe/see/${w.key}`;
   await Promise.all(people(w.user_id).filter((p) => p.status === "yes").map(async (p) => {
     let ok = false; const mail = p.email || (p.member_id && db.get("SELECT email FROM users WHERE id=?", p.member_id)?.email);
-    if (p.member_id) { try { await notifyUser(p.member_id, { kind: "safe", title, body, url, tag: `safe-${w.id}` }); ok = true; } catch { /* the email may still go */ } }
+    if (p.member_id) { try { await notifyUser(p.member_id, { kind: "safe", title, body, url, tag: `safe-${w.id}` }, { email: false }); ok = true; } catch { /* the email may still go */ } }
     if (mail && mailEnabled()) { try { await sendMail({ to: mail, subject: title, text: `${body}\n\n${link(w.key)}`, html: letter({ title, lines: [body], link: link(w.key), label: "Open their page", note: "If someone is in danger in Nigeria, call 112." }) }); ok = true; } catch (e) { console.warn("[safe mail]", e.message); } }
     if (ok) n++;
   }));

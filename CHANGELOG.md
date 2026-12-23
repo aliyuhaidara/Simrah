@@ -1,3 +1,14 @@
+## 2.98.0 — Nobody misses what matters
+
+- **Administrators hear about everything that goes wrong.** An email when something starts, a reminder every 12 hours while it lasts, and another when it's over: AI failing, payments failing, support waiting over a day, email not going out, the app stopping by accident, a new version running. A summary comes every morning at 7. Up to five other addresses can get them too.
+- **People hear from Simrah by email.** Unread messages (at most one email every 4 hours), a daily round-up of circles, agreements and ajo, and money, plan and support news at once. Nobody is emailed about something they are looking at. Reset & Rise is never emailed.
+- **Each person chooses.** Profile → Emails and notifications, or the link at the foot of the email, without signing in. Receipts, support replies and password emails always come.
+- **Write to one person.** Administration → Emails, or a person's account: eight ready starts, a preview, the answer address you choose, and a record of what was sent.
+- **Friday and Sunday.** Muslims get a Qur'an verse and a hadith on Friday at 9 am and Jumu'at Mubarak at 12. Christians get a message and a Bible reading on Sunday at 7 am. In the app and by email, in each person's own time, new every week. Times, words and each greeting can be changed or switched off.
+- **New email design.** One look for the emails Simrah sends, with pictures for Friday and Sunday, made for phones and for dark mode.
+- **Emails are not lost.** One that can't go is tried again, and past the mail server's hourly limit (200 until you change it) they wait their turn. Administration → Emails → Sent shows what went and what didn't, and why.
+- **Tokens per AI credit.** Administration → AI passes: set how many tokens one credit (₦1) gives for Learn, Research and Business. New buyers get the new size; tokens people already have stay.
+
 ## 2.97.0 — Pay only for the AI you use, and a steadier chat
 
 - **AI passes instead of subscriptions.** Buy tokens when they are needed: a week from ₦1,000 for 500,000 tokens. Nothing renews by itself. Buying again before a pass ends, or within 48 hours, carries the rest over. Learn, Research and Business each have their own tokens and prices, and tokens work only where they were bought.

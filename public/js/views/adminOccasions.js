@@ -66,7 +66,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   let d = await api.get("/api/admin/occasions");
   const preset = (query?.get("to") || "").split(",").filter(Boolean);
   const chosen = new Set(preset);
-  const form = { who: preset.length ? "chosen" : "all", title: "", body: "", url: "/", email: false, banner: false, tone: "info", includeAdmins: false, when: "now", at: "", occasion: "", files: [] };
+  const form = { who: preset.length ? "chosen" : "all", title: "", body: "", url: "/", email: !!d.emailReady, banner: false, tone: "info", includeAdmins: false, when: "now", at: "", occasion: "", files: [] };
   const root = h("div");
   main.replaceChildren(root);
 
@@ -88,7 +88,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   }
 
   const title = h("input", { class: "input", maxlength: 120, placeholder: "e.g. Eid Mubarak, {name}! 🌙", "aria-label": "Title" });
-  const body = h("textarea", { class: "input", rows: 4, maxlength: 500, placeholder: "Your message. Use {name} to greet each learner by first name.", "aria-label": "Message" });
+  const body = h("textarea", { class: "input", rows: 4, maxlength: 2000, placeholder: "Your message. Use {name} to greet each learner by first name.", "aria-label": "Message" });
   const url = h("input", { class: "input", maxlength: 120, placeholder: "/", "aria-label": "Where it opens" });
   const tone = h("select", { class: "input", "aria-label": "Banner style" }, [["info", "Notice"], ["celebrate", "Good news"], ["warning", "Heads-up"]].map(([v, l]) => h("option", { value: v }, l)));
   const at = h("input", { class: "input", type: "datetime-local", "aria-label": "Send at" });
@@ -178,7 +178,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   });
 
   function reset() {
-    title.value = ""; body.value = ""; url.value = "/"; form.occasion = ""; form.banner = false; form.email = false; form.files = []; paintFile(); setWhen("now"); sync();
+    title.value = ""; body.value = ""; url.value = "/"; form.occasion = ""; form.banner = false; form.email = !!d.emailReady; form.files = []; paintFile(); setWhen("now"); sync();
   }
 
   function useSuggestion(o) {

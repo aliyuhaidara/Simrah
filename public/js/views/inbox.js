@@ -11,6 +11,7 @@ const KIND = {
   nudge: { group: "study", icon: "study", label: "Study" }, recap: { group: "study", icon: "study", label: "Weekly recap" }, quota: { group: "study", icon: "study", label: "Study" },
   badge: { group: "study", icon: "news", label: "Achievement" }, billing: { group: "money", icon: "money", label: "Payments" },
   broadcast: { group: "news", icon: "news", label: "From Simrah" }, message: { group: "news", icon: "chat", label: "Message" },
+  greeting: { group: "news", icon: "news", label: "Greeting" }, pro: { group: "study", icon: "study", label: "Professional Center" }, deal: { group: "money", icon: "money", label: "Agreement" }, ajo: { group: "money", icon: "money", label: "Ajo" }, safe: { group: "news", icon: "news", label: "Simrah Safe" }, account: { group: "news", icon: "news", label: "Account" },
   deen: { group: "deen", icon: "deen", label: "My Deen" }, business: { group: "news", icon: "business", label: "Business" },
   // v2.90 kinds from 2.66–2.89: the wallet, games, circles, support and reminders
   wallet: { group: "money", icon: "money", label: "Wallet" }, referral: { group: "money", icon: "money", label: "Referral" },
@@ -89,14 +90,14 @@ export async function inbox({ main, setTitle }) {
     main.replaceChildren(
       h("header", { class: "nt-hero" }, h("div", null, h("h1", null, "Notifications"), h("p", null, "You're all caught up."))),
       pushCard(),
-      h("div", { class: "nt-empty" }, companionFace(72), h("h3", null, "Nothing here yet"), h("p", { class: "muted" }, `${state.config.assistantName} will cheer you on here: your streak, your next lesson, prayer and Qur'an reminders, and a recap of your week.`), h("a", { class: "btn soft", href: "/timetable", "data-link": "" }, icon("sliders"), "Notification settings")));
+      h("div", { class: "nt-empty" }, companionFace(72), h("h3", null, "Nothing here yet"), h("p", { class: "muted" }, `${state.config.assistantName} will cheer you on here: your streak, your next lesson, prayer and Qur'an reminders, and a recap of your week.`), h("a", { class: "btn soft", href: "/emails", "data-link": "" }, icon("sliders"), "Notification settings")));
     return;
   }
   draw();
   main.replaceChildren(
     h("header", { class: "nt-hero" },
       h("div", { class: "grow" }, h("h1", null, "Notifications"), h("p", null, unread ? `${unread} new since you last looked` : "You're all caught up")),
-      h("a", { class: "nt-hbtn", href: "/timetable", "data-link": "", "aria-label": "Notification settings" }, icon("sliders"))),
+      h("a", { class: "nt-hbtn", href: "/emails", "data-link": "", "aria-label": "Emails and notifications" }, icon("sliders"))),
     pushCard(), chips, listBox);
   if (unread) {
     await api.post("/api/notifications/read", {}, { noOffline: true }).catch(() => {});

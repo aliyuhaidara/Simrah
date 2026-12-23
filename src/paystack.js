@@ -421,7 +421,7 @@ export async function verifyReturn(user, reference) {
 async function welcome(userId, r) {
   const plan = getPlans()[r.plan];
   sendPlanMail(userId, r.plan, { until: r.until, renewal: r.renewal, by: "payment" }); // v1.17: and by email
-  await notifyUser(userId, { kind: "billing", title: r.renewal ? `${plan.name} renewed` : `Welcome to ${plan.name} 🎉`, body: r.renewal ? `Thank you! Your plan now runs to ${r.until.slice(0, 10)}.` : `Your new allowance is ready: ${plan.allow.courses} course uploads and ${plan.allow.solves} Quick Solve questions a month.`, url: "/plans" });
+  await notifyUser(userId, { kind: "billing", title: r.renewal ? `${plan.name} renewed` : `Welcome to ${plan.name} 🎉`, body: r.renewal ? `Thank you! Your plan now runs to ${r.until.slice(0, 10)}.` : `Your new allowance is ready: ${plan.allow.courses} course uploads and ${plan.allow.solves} Quick Solve questions a month.`, url: "/plans" }, { email: false }); // planmail.js sends the full one
 }
 
 /** Checks a webhook's signature: HMAC-SHA512 of the exact bytes received, with the secret key. */

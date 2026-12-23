@@ -183,6 +183,7 @@ export async function payFromWallet(user, b = {}) {
   db.run("UPDATE next_payments SET status=?, result=?, done_at=? WHERE reference=?", status === "refund" ? "refunded" : status, json(result), now(), reference);
   if (status === "refund") { // not delivered: the money goes straight back into the wallet
     credit(user.id, q.total, { kind: "refund", ref: reference, title: `Refund: ${q.title}`, details: { error: result?.error || "" } });
+    import("./notify/alerts.js").then(({ notifyAdmin }) => notifyAdmin("payment", { title: `A wallet payment failed and was returned: ${naira(q.total)}`, lines: [`${q.title} for ${user.name || "a user"} couldn't be completed. The money is back in their wallet.`, "If this happens to several people, check the provider's balance and status."], facts: [["Reason", result?.error || "Not delivered"], ["Reference", reference], ["Kind", q.kind]], href: "/admin/wallet", tone: "alert" })).catch(() => {});
     await tell(user.id, `↩️ ${naira(q.total)} returned to your wallet`, `${q.title} couldn't be completed (${result?.error || "not delivered"}), so the money is back in your wallet.`);
     return { ok: false, refunded: true, error: result?.error || "Not delivered", balance: balanceOf(user.id), quote: q };
   }

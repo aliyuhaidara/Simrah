@@ -1,3 +1,16 @@
+# Learn with Simrah 2.98.0 — Nobody misses what matters
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.97.0. New tables are created by themselves. Email must already be set up (Administration → Developer → Keys & services). After installing, open Administration → Emails → Sent, tap "Send me a test", and set the hourly limit your mail server allows. Greetings start by themselves on the next Friday and Sunday; look at them first under Greetings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.
+
+- **Administrators hear about everything that goes wrong.** An email when something starts, a reminder every 12 hours while it lasts, and another when it's over: AI failing, payments failing, support waiting over a day, email not going out, the app stopping by accident, a new version running. A summary comes every morning at 7. Up to five other addresses can get them too.
+- **People hear from Simrah by email.** Unread messages (at most one email every 4 hours), a daily round-up of circles, agreements and ajo, and money, plan and support news at once. Nobody is emailed about something they are looking at. Reset & Rise is never emailed.
+- **Each person chooses.** Profile → Emails and notifications, or the link at the foot of the email, without signing in. Receipts, support replies and password emails always come.
+- **Write to one person.** Administration → Emails, or a person's account: eight ready starts, a preview, the answer address you choose, and a record of what was sent.
+- **Friday and Sunday.** Muslims get a Qur'an verse and a hadith on Friday at 9 am and Jumu'at Mubarak at 12. Christians get a message and a Bible reading on Sunday at 7 am. In the app and by email, in each person's own time, new every week. Times, words and each greeting can be changed or switched off.
+- **New email design.** One look for the emails Simrah sends, with pictures for Friday and Sunday, made for phones and for dark mode.
+- **Emails are not lost.** One that can't go is tried again, and past the mail server's hourly limit (200 until you change it) they wait their turn. Administration → Emails → Sent shows what went and what didn't, and why.
+- **Tokens per AI credit.** Administration → AI passes: set how many tokens one credit (₦1) gives for Learn, Research and Business. New buyers get the new size; tokens people already have stay.
+
 # Learn with Simrah 2.97.0 — Pay only for the AI you use, and a steadier chat
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.96.0. New tables are created by themselves; there are no new settings to fill in. Prices are under Administration → AI passes. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.

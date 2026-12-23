@@ -222,6 +222,7 @@ export async function me({ main, setTitle }) {
       act("user", "Personal details", `${detailsSub} · delete account`, async () => { if (await editDetails(u)) go("/me", { replace: true }); }),
       act("lock", "Password", "Change the password you sign in with", changePassword),
       row("/wallet", "wallet", "Simrah wallet", "Top up, pay bills and send money"), // v2.81
+      row("/emails", "mail", "Emails and notifications", "Choose what reaches you, and where"), // v2.98
       row("/messages", "chat", "Simchat", "Message and call people on Simrah and the Simrah team"), // v2.81
       student ? row("/guardian", "family", "Guardian", "Link a parent or guardian") : null,
       h("div", { class: "row-link static me-appear" }, ico("moon"), text("Appearance"), theme),

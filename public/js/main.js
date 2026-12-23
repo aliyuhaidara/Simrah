@@ -121,6 +121,8 @@ const routes = [
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
+  ["/admin/emails", () => import("./views/adminEmails.js").then((m) => m.adminEmails), { tab: "me", noCompanion: true }], // v2.98
+  ["/emails", () => import("./views/myEmails.js").then((m) => m.myEmails), { tab: "me" }], // v2.98
   ["/admin/passes", () => import("./views/adminPasses.js").then((m) => m.adminPasses), { tab: "me", noCompanion: true }], // v2.97
   ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81

@@ -26,7 +26,7 @@ export async function adminWinback({ main, setTitle }) {
   let t = null;
   const schedule = () => { clearTimeout(t); t = setTimeout(preview, 500); };
   async function preview() {
-    try { const r = await api.post("/api/admin/winback/preview", { settings: S, type: pType === "default" ? "" : pType, muslim: pMuslim, days: 9 }, { quiet: true }); subj.textContent = r.subject; frame.srcdoc = r.html; } catch (e) { subj.textContent = e.message; }
+    try { const r = await api.post("/api/admin/winback/preview", { settings: S, type: pType === "default" ? "" : pType, muslim: pMuslim, days: 9 }, { quiet: true }); subj.textContent = r.subject; frame.src = r.view; } catch (e) { subj.textContent = e.message; }
   }
   const save = async () => { try { d = await api.put("/api/admin/winback", S); toast("Saved."); } catch (e) { toast(e.message); } };
 
