@@ -124,6 +124,7 @@ export function organizationAllowsPath(user, pathname) {
     identify: /^\/identify$/, helpers: /^\/helpers$/, law: /^\/law$/,
     myLanguage: /^\/pack\/[^/]+(?:\/|$)/, tutor: /^\/pack\/[^/]+(?:\/|$)/,
     viva: /^\/pack\/[^/]+(?:\/|$)/,
+    safe: /^\/safe(?:\/|$)/, scamShield: /^\/scam$/, handshake: /^\/handshake(?:\/|$)/, ajo: /^\/ajo(?:\/|$)/, powerPlan: /^\/power$/, fieldwork: /^\/fieldwork(?:\/|$)/, logbook: /^\/logbook$/, classCount: /^\/classes$/, payslip: /^\/payslip$/, recorder: /^\/recorder$/, // v2.96
   };
   if ((org.featureIds || []).some((id) => extraRoutes[id]?.test(pathname) && (!ORG_AI_FEATURES.has(id) || aiUnlocked))) return true;
   if (org.courseIds.length && (["/review", "/mistakes"].includes(pathname) || /^\/play\/(?:quiz|exam|speed)\//.test(pathname))) return true;
@@ -174,6 +175,7 @@ export function organizationApiAllowed(user, pathname, method) {
     links: /^\/api\/(?:packs|sources)(?:\/|$)/, share: /^\/api\/(?:solve|share)(?:\/|$)/,
     challenges: /^\/api\/challenge(?:\/|$)/, invites: /^\/api\/(?:referral|invite)(?:\/|$)/,
     nudges: /^\/api\/(?:nudges|inbox)(?:\/|$)/, checkIn: /^\/api\/(?:wellbeing|check-in)(?:\/|$)/,
+    safe: /^\/api\/safe(?:\/|$)/, handshake: /^\/api\/deals(?:\/|$)/, ajo: /^\/api\/ajo(?:\/|$)/, fieldwork: /^\/api\/surveys(?:\/|$)/, logbook: /^\/api\/books\/logbook$/, classCount: /^\/api\/books\/classes$/, payslip: /^\/api\/books\/pay$/, // v2.96
     circles: /^\/api\/(?:circles|community)(?:\/|$)/, welcomeMail: /^\/api\/me(?:\/|$)/,
     support: /^\/api\/support(?:\/|$)/, requiredProfile: /^\/api\/(?:me|config)(?:\/|$)/,
     mistakes: /^\/api\/(?:mistakes|review)(?:\/|$)/, certificates: /^\/api\/(?:school\/certificate|certificates?)(?:\/|$)/,

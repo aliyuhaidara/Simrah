@@ -1,3 +1,18 @@
+# Learn with Simrah 2.96.0 — Everyday tools that work without AI, and a shop till
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.95.0. New tables are created by themselves; there are no new settings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.
+
+- **For everyone.** Safe Journey tells the people you trust if you don't say you arrived, and has an SOS button. Scam Check reads a message or link and shows what is wrong with it. Handshake lets two people sign an agreement on their own phones, and shows if a word was changed later. Ajo runs a savings circle with a draw anyone can check. Power Planner sizes an inverter, battery and panels for a home.
+- **For students and workers, with no AI.** Class Count says how many classes you can still miss. Logbook keeps SIWES, teaching practice, NYSC and work diaries, with the supervisor's signature. Payslip Check works out PAYE on the 2026 tax bands, pension and take-home pay. Recorder marks the important moments of a lecture or meeting while it records. They work offline and are copied, encrypted, to the person's account.
+- **For research: Fieldwork.** Build a questionnaire, collect answers with no internet or by link and QR code, and get Chapter Four tables: frequencies, means, reliability, and the right test for two questions, with the sentence to write. Answers are anonymous and encrypted.
+- **For business: Shop Till.** Tap what was sold, change a haggled price, see the change to give, sell on credit straight into the debt book, send a WhatsApp receipt, undo a mistake, count the drawer at closing and get a list of what to buy. It sells with no internet, and stock catches up later.
+- **Business tools made practical.** The debt book groups debts by person and takes part payments. The daily log has categories, a month summary and an Excel file. Pricing starts from the carton and transport. Reminders fill themselves from the debt book. Customers can be searched, called and corrected. The business chat opens with the till, debt book and today's money one tap away. These books are now backed up to the account.
+- **Clearer figures.** The business home no longer calls sales minus expenses "profit": it says "Left after spending today", and the till shows profit on goods whose cost is known.
+- **Dark mode.** "Match my phone" now gives the full dark look on every page; many pages stayed half light. Business cards that were white on white in dark mode, and faint tabs and chips, are fixed.
+- **On phones.** Simrah's floating button moves aside while you read, forms use one column, text boxes no longer zoom the page, and research pages show their shape while they load. "Research apps" now starts from the job you need done.
+- **Fixed.** Image Studio stopped with an error when no picture service was set up. The CGPA planner opened the jobs page for working people.
+- New switches are under Administration → Features.
+
 # Learn with Simrah 2.95.0 — Simrah remembers, and your chats are safe
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.94.0. New tables are created by themselves; there are no new settings. Chats and memory are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.

@@ -36,6 +36,8 @@ function append(el, children) {
 }
 
 const ICONS = {
+  // v2.96
+  sign: "M3 17c3 0 4-10 7-10s-2 9 1 9 2-5 5-5 0 4 5 4M3 21h18", siren: "M6 18v-6a6 6 0 0 1 12 0v6M4 18h16v3H4zM12 2v1M4 5l1 1M20 5l-1 1",
   // v2.64
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",

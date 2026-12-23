@@ -56,6 +56,7 @@ export function setBusinessFeature(store,actor,userId,feature,enabled,reason){
 export function listBusinessCustomers(store,userId){return store.all("SELECT id,name,phone,notes,created_at FROM v2_business_customers WHERE user_id=? ORDER BY created_at DESC LIMIT 500",userId);}
 export function createBusinessCustomer(store,user,input,opId){
   const name=text(input.name,"customer name",100),phone=typeof input.phone==="string"?input.phone.trim().slice(0,40):"",notes=typeof input.notes==="string"?input.notes.trim().slice(0,240):"";
+  if(input.id){const had=String(input.id);return store.once(user.id,opId,{action:"business.customer.update",id:had,name,phone,notes},()=>{if(!store.get("SELECT id FROM v2_business_customers WHERE id=? AND user_id=?",had,user.id))throw new Fault(404,"Customer not found.");store.run("UPDATE v2_business_customers SET name=?,phone=?,notes=? WHERE id=? AND user_id=?",name,phone,notes,had,user.id);store.audit(user.id,"business.customer.update",had,"Customer changed",{});return store.get("SELECT id,name,phone,notes,created_at FROM v2_business_customers WHERE id=?",had);});}
   return store.once(user.id,opId,{action:"business.customer.create",name,phone,notes},()=>{const id=uid(),created=now();store.run("INSERT INTO v2_business_customers VALUES(?,?,?,?,?,?)",id,user.id,name,phone,notes,created);store.audit(user.id,"business.customer.create",id,"Customer added",{});return{id,name,phone,notes,created_at:created};});
 }
 

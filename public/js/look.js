@@ -207,10 +207,21 @@ export function clearPhoto() {
 }
 
 // ---- light / dark (kept as before: its own switch) ----
-export const getMode = () => document.documentElement.dataset.theme || "light";
+/** What was chosen: "light", "dark" or "auto". */
+export const getMode = () => { try { const v = localStorage.getItem("theme"); return v === "dark" || v === "auto" ? v : "light"; } catch { return document.documentElement.dataset.theme || "light"; } };
+/**
+ * v2.96 the page only ever wears "dark" or nothing. "auto" is worked out here from the phone's own setting, so every
+ * stylesheet's dark rules apply on every page, and it follows the phone when that changes at sunset.
+ */
+const night = globalThis.matchMedia?.("(prefers-color-scheme: dark)"); // the server reads this file too, and has no screen
+export function wearMode(v = getMode()) {
+  const root = document.documentElement;
+  if (v === "dark" || (v === "auto" && night?.matches)) root.dataset.theme = "dark"; else delete root.dataset.theme;
+  root.style.colorScheme = root.dataset.theme === "dark" ? "dark" : "light";
+}
+night?.addEventListener?.("change", () => { if (getMode() === "auto") { wearMode("auto"); window.dispatchEvent(new Event("themechange")); } });
 export function setMode(v) {
-  if (v === "light") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = v;
+  wearMode(v);
   try { v === "light" ? localStorage.removeItem("theme") : localStorage.setItem("theme", v); } catch { /* ignore */ }
   window.dispatchEvent(new Event("themechange"));
 }

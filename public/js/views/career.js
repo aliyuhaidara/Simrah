@@ -324,13 +324,14 @@ export async function career({ main, setTitle, query, only = "" }) {
   const fOk = f && !f.error ? f : null;
   const group = fOk?.group || (isSecondary() ? "school" : "work");
   const [eyebrow, title, baseLead] = HERO[group];
-  setTitle(only || eyebrow, only ? "" : "/");
+  setTitle(only || eyebrow, "/");
   const p = { ...(state.user.profile || {}), ...(d?.profile || {}) };
   const pathway = pathwayForProfile(p);
   const lead = group === "work" && pathway ? `Your My Path is set up for ${pathway.focus}. It brings your next steps, study materials, matched lessons and tools together.` : baseLead;
   const who = [p.jobTitle, p.employer && `at ${p.employer}`].filter(Boolean).join(" ") || (group === "campus" ? `${p.programme || "university"} student` : "");
   const parts = fOk ? futureParts(fOk, p) : null;
   const tabs = TABS[group].filter(([id]) => (id === "route" ? !!pathway : id === "certs" ? !!d?.suggestions : id === "jobs" ? certsOn && !!fOk : id === "overview" ? true : !!fOk));
+  if (only && query.get("tab") === "cgpa" && !tabs.some(([id]) => id === "cgpa")) tabs.push(["cgpa", "CGPA planner"]); // anyone may plan a CGPA, a worker on a part-time degree too
   let tab = tabs.some(([id]) => id === query.get("tab")) ? query.get("tab") : only ? (tabs.find(([id]) => id !== "overview")?.[0] || "overview") : group === "work" && pathway ? "route" : "overview";
   const body = h("div", { class: "studio-body" });
   const seg = h("div", { class: "studio-tabs", role: "tablist" });
@@ -560,7 +561,7 @@ export async function career({ main, setTitle, query, only = "" }) {
   }
 
   main.replaceChildren(
-    only ? h("header", { class: "studio-hero g-" + group + " slim" }, h("h2", null, only), h("a", { class: "small", href: "/grow", "data-link": "" }, "← Home")) : null,
+    only ? h("header", { class: "studio-hero g-" + group + " slim" }, h("h2", null, only)) : null,
     only ? null : h("header", { class: `studio-hero g-${group}` },
       h("p", { class: "eyebrow" }, eyebrow),
       h("h2", null, title),

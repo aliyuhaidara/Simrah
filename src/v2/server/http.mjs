@@ -101,6 +101,7 @@ export function createHandler({store,auth,payments,config,executeTool,calculateP
       if(req.method==="POST"&&path==="/api/v2/business/settings")return reply(res,200,workspace.saveSettings(store,user,await readBody(req,5*1024*1024),opId));
       if(req.method==="GET"&&path==="/api/v2/business/catalog")return reply(res,200,{items:workspace.catalog(store,user)});
       if(req.method==="POST"&&path==="/api/v2/business/catalog/item")return reply(res,200,workspace.saveItem(store,user,await readBody(req,1024*1024),opId));
+      if(req.method==="POST"&&path==="/api/v2/business/catalog/sell")return reply(res,200,workspace.sellStock(store,user,await readBody(req,64*1024),opId));
       if(req.method==="POST"&&path==="/api/v2/business/catalog/import")return reply(res,200,workspace.importItems(store,user,await readBody(req,8*1024*1024),opId));
       if(req.method==="GET"&&path==="/api/v2/business/documents")return reply(res,200,{documents:workspace.documents(store,user)});
       if(req.method==="POST"&&path==="/api/v2/business/documents")return reply(res,201,workspace.issueDocument(store,user,await readBody(req,5*1024*1024),opId));

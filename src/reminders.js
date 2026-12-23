@@ -126,11 +126,14 @@ export function startReminderTimer() {
     import("./deen.js").then((m) => m.runDeenReminders()).catch((e) => console.error("[deen]", e));
     // v2.92 My Faith: the verse of the morning, a midday pause and night prayer, for those who switched them on.
     import("./faith.js").then((m) => m.runFaithReminders()).catch((e) => console.error("[faith]", e));
+    // v2.96 Simrah Safe looks every minute: a journey that is overdue must not wait.
+    import("./life/safe.js").then((m) => m.runSafe()).catch((e) => console.error("[safe]", e));
     // Study nudges every five minutes (each learner gets at most one a day).
     if (n++ % 5 === 0) {
       runNudges().catch((e) => console.error("[nudges]", e));
       // v2.93 Professional Center: licences about to run out and exams coming up. In the daytime only (Nigeria is UTC+1).
       if (new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) import("./pro/learn.js").then((m) => m.runProReminders()).catch((e) => console.error("[pro]", e));
+      if (new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) { import("./life/deals.js").then((m) => m.runDeals()).catch((e) => console.error("[deals]", e)); import("./life/ajo.js").then((m) => m.runAjo()).catch((e) => console.error("[ajo]", e)); } // v2.96
       import("./future.js").then((m) => m.runDailyBriefNotifications()).catch((e) => console.error("[daily briefs]", e));
       // v1.9: Sunday-evening parent reports and the WhatsApp morning quiz.
       import("./parents.js").then((m) => m.runParentReports()).catch((e) => console.error("[parents]", e));

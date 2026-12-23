@@ -512,6 +512,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       h("div", { class: "ch-hero" }, portrait({ size: 96, env: env.env })),
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
       env.env ? null : N.todayEl({ send: (t) => { input.value = t; fit(); send(); } }), // v2.72 the Today card (Simrah Next)
+      env.env === "business" ? h("nav", { class: "ch-now", "aria-label": "Your shop" }, [["store", "Open the till", "/business/till"], ["book", "Debt book", "/business/ledger"], ["chart", "Today's money", "/business/daylog"]].map(([ic, t, href]) => h("a", { href, "data-link": "" }, icon(ic), h("span", null, t)))) : null, // v2.96
       ideasEl(SUGGEST[env.env] || SUGGEST[""]));
   };
   // v2.90.4 the starter ideas are tucked behind one small chip (remembered), so the empty chat stays calm

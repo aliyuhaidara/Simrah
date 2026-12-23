@@ -69,6 +69,20 @@ const CATALOG = [
     ["buildlab", "Build Lab", "Grow skills by building things", "wand", "/growth", null, "#6d28d9"],
     ["games", "Games", "Brain training and live games with friends", "puzzle", "/games", "games", "#7e22ce"],
   ]],
+  ["Study & work kit", "No AI needed; most of it works with no internet", [
+    ["classes", "Class Count", "How many classes you can still miss", "check", "/classes", "classCount", "#1d5f8a", "student"],
+    ["logbook", "Logbook", "SIWES, NYSC, teaching practice, work diary", "book", "/logbook", "logbook", "#6b3f1d"],
+    ["recorder", "Recorder", "Record a lecture or meeting, mark what matters", "mic", "/recorder", "recorder", "#a61e4d"],
+    ["fieldwork", "Fieldwork", "Questionnaires with Chapter Four tables", "clipboard", "/fieldwork", "fieldwork", "#4b3a8f"],
+    ["payslip", "Payslip Check", "Is your tax and pension right?", "coins", "/payslip", "payslip", "#0f6b5c"],
+  ]],
+  ["Safety & money", "Protection, agreements and saving together", [
+    ["safe", "Simrah Safe", "Journeys that check on you, SOS", "shield", "/safe", "safe", "#b3261e"],
+    ["scam", "Scam Shield", "Check a message before you act", "eye", "/scam", "scamShield", "#7a4b00"],
+    ["handshake", "Handshake", "Agreements signed by two phones", "sign", "/handshake", "handshake", "#1f3a5f"],
+    ["ajo", "Ajo", "Savings circles with fair turns", "group", "/ajo", "ajo", "#166534"],
+    ["power", "Power Planner", "Inverter, battery and solar sizes", "bolt", "/power", "powerPlan", "#9a4a00"],
+  ]],
   ["Help for life", "Health, law, money and home", [
     ["health", "Medical Desk", "Symptoms, medicines, lab results", "heart", "/health", "healthDesk", "#be123c"],
     ["law", "Simrah Law", "Your rights and legal letters", "scale", "/law", "law", "#0b2a45"],
@@ -95,6 +109,16 @@ const CATALOG = [
 ];
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
+  classes: "attendance 75 percent lecture lectures present absent missed exam eligible",
+  logbook: "siwes it industrial training nysc teaching practice housemanship internship diary supervisor daily record work appraisal cpd",
+  recorder: "record audio voice lecture class meeting sound tape note",
+  fieldwork: "questionnaire survey data collection chapter four 4 spss analysis chi square cronbach mean frequency project research form",
+  payslip: "salary tax paye pension nhf take home pay net gross wage",
+  safe: "safety emergency sos help danger police 112 siren journey trip travel kidnap location share tracker card blood genotype fake call",
+  scam: "fraud scam 419 yahoo fake phishing link otp bvn job offer loan app investment ponzi alert check message suspicious",
+  handshake: "agreement contract sign signature loan iou debt lend borrow owe sale rent tenancy receipt",
+  ajo: "esusu adashe adashi savings contribution thrift cooperative circle group money rotating",
+  power: "solar inverter battery batteries panel panels generator nepa light electricity fuel petrol appliance load",
   faith: "christian christianity church jesus christ pray prayer devotion devotional sermon gospel hymn hymns fellowship",
   bible: "scripture verse verses psalm psalms gospel kjv testament",
   player: "media video videos music audio song songs mp4 mp3 pictures photos gallery movie movies watch listen media player",

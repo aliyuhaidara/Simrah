@@ -1,6 +1,6 @@
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
-import { onLookSaved, startLook } from "./look.js";
+import { onLookSaved, startLook, wearMode } from "./look.js";
 import { avatar, brand, brandMark, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
@@ -19,7 +19,7 @@ import { applyCustom, navLabel } from "./custom.js";
 import { sellsHere, startNative } from "./native.js";
 import { initEffects } from "./effects.js";
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
-import { appForPath } from "./simrahFeatures.js";
+import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
 import { headerMark } from "./portrait.js";
 
 export const state = { config: null, user: null, dueBadge: 0, unread: 0 };
@@ -178,6 +178,27 @@ const routes = [
   ["/faith/giving", () => import("./views/faithTools.js").then((m) => m.giving), { tab: "faith" }],
   ["/faith/settings", () => import("./views/faithTools.js").then((m) => m.faithSettings), { tab: "faith" }],
   // v2.93 Professional Center: certifications, licences, career skills and the career map.
+  // v2.96 safety and money between people
+  ["/safe", () => import("./views/safe.js").then((m) => m.safe), { tab: "grow", noCompanion: true }],
+  ["/safe/see/:key", () => import("./views/safe.js").then((m) => m.safeSee), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/safe/agree/:token", () => import("./views/safe.js").then((m) => m.safeAgree), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/scam", () => import("./views/scam.js").then((m) => m.scam), { tab: "grow", noCompanion: true }],
+  ["/power", () => import("./views/power.js").then((m) => m.power), { tab: "grow", noCompanion: true }],
+  ["/handshake", () => import("./views/handshake.js").then((m) => m.handshake), { tab: "grow", noCompanion: true }],
+  ["/handshake/new", () => import("./views/handshake.js").then((m) => m.handshakeNew), { tab: "grow", noCompanion: true }],
+  ["/handshake/check/:key", () => import("./views/handshake.js").then((m) => m.handshakeCheck), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/handshake/:key", () => import("./views/handshake.js").then((m) => m.handshakeOne), { tab: "grow", noCompanion: true }],
+  ["/ajo", () => import("./views/ajo.js").then((m) => m.ajo), { tab: "grow", noCompanion: true }],
+  ["/ajo/new", () => import("./views/ajo.js").then((m) => m.ajoNew), { tab: "grow", noCompanion: true }],
+  ["/ajo/join/:key", () => import("./views/ajo.js").then((m) => m.ajoJoin), { tab: "grow", noCompanion: true }],
+  ["/ajo/:id", () => import("./views/ajo.js").then((m) => m.ajoOne), { tab: "grow", noCompanion: true }],
+  ["/fieldwork", () => import("./views/fieldwork.js").then((m) => m.fieldwork), { tab: "library" }],
+  ["/fieldwork/f/:key", () => import("./views/fieldwork.js").then((m) => m.fieldworkForm), { public: true, noCompanion: true, focus: true }],
+  ["/fieldwork/:id", () => import("./views/fieldwork.js").then((m) => m.fieldworkOne), { tab: "library" }],
+  ["/logbook", () => import("./views/logbook.js").then((m) => m.logbook), { tab: "library" }],
+  ["/classes", () => import("./views/classes.js").then((m) => m.classes), { tab: "library" }],
+  ["/recorder", () => import("./views/recorder.js").then((m) => m.recorder), { tab: "library" }],
+  ["/payslip", () => import("./views/payslip.js").then((m) => m.payslip), { tab: "career" }],
   ["/pro", () => import("./views/pro.js").then((m) => m.proHub), { tab: "grow" }],
   ["/pro/find", () => import("./views/pro.js").then((m) => m.proFind), { tab: "grow" }],
   ["/pro/c/:id", () => import("./views/pro.js").then((m) => m.proCourse), { tab: "grow" }],
@@ -608,8 +629,11 @@ async function render() {
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
+  import("./fabRest.js").then((m) => m.restFabs()).catch(() => {}); // v2.96 floating buttons move aside instead of covering a page
+  titled = false;
   try {
     await view(ctx);
+    if (token === navToken && !titled) { const name = pageName(main); if (name) setTitle(name); }
     // v2.42 each screen arrives with a short slide and fade (not when someone asked for less motion)
     if (token === navToken && !matchMedia("(prefers-reduced-motion: reduce)").matches) { main.classList.remove("page-in"); void main.offsetWidth; main.classList.add("page-in"); }
     import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {});
@@ -660,20 +684,30 @@ function organizationPathAllowed(program, pathname) {
   return false;
 }
 
+/** v2.96 pages reached from the bottom bar or the start of an environment: they show their name, but no Back. */
+const ROOTS = new Set(["/", "/apps", "/chat", "/library", "/record", "/me", "/deen", "/faith", "/grow", "/career", "/school", "/ijmb", "/admin", "/business", "/research", "/messages", "/login", "/signup"]);
+let titled = false;
+/** The name of a page that gave none: its entry in the app catalogue, or its own heading. */
+const pageName = (main) => { const path = location.pathname.replace(/\/$/, ""); return SIMRAH_APPS.find((a) => a.href === path)?.label || (main?.querySelector("h1, h2")?.textContent || "").trim().slice(0, 60); };
 function setTitle(text, back) {
+  titled = !!text;
+  const path = location.pathname.replace(/\/$/, "") || "/", home = path === "/";
+  if (!back && text && !ROOTS.has(path) && state.user) back = path.startsWith("/admin") ? "/admin" : "/apps";
   const bar = document.querySelector(".topbar");
   if (!bar) {
     // v2.33 a page hosted in the research shell has a slim back-and-title bar instead of the learner top bar.
     if (document.querySelector(".rw-host-bar")) import("./views/researchShell.js").then((m) => m.hostedTitle(text, back, () => (history.length > 1 ? history.back() : go(back))));
     return;
   }
-  bar.classList.toggle("long-title", String(text || "").length > 17);
+  const named = !!text && !home && text !== state.config.appName;
+  bar.classList.toggle("long-title", String(text || "").length > 14);
+  bar.classList.toggle("inner", named);
   document.title = text ? `${text} · ${state.config.appName}` : state.config.appName;
   bar.replaceChildren(
-    back ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => (history.length > 1 ? history.back() : go(back)) }, icon("back")) : appBrand(state.config.appName),
+    back ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => (history.length > 1 ? history.back() : go(back)) }, icon("back")) : named ? null : appBrand(state.config.appName),
     // On inner pages the logo stays in view (without the name, to leave room for the page title).
-    back ? h("a", { href: "/", class: "brand brand-only", "data-link": "", "aria-label": state.config.appName }, state.user ? headerMark(state.user.profile?.role === "researcher" ? "research" : "") : brandMark()) : null,
-    h("h1", null, back ? text : ""),
+    back || named ? h("a", { href: "/", class: "brand brand-only", "data-link": "", "aria-label": state.config.appName }, state.user ? headerMark(state.user.profile?.role === "researcher" ? "research" : "") : brandMark()) : null,
+    h("h1", null, back || named ? text : ""),
     h("span", { id: "topbar-extra" }),
     topActions(),
   );
@@ -1119,10 +1153,7 @@ window.addEventListener("maintenance", (e) => maintenanceScreen({ message: e.det
 window.addEventListener("synced", (e) => toast(`Synced ${e.detail} thing${e.detail === 1 ? "" : "s"} you did offline`));
 
 // Theme: follow the system unless the learner picked one.
-try {
-  const t = localStorage.getItem("theme");
-  if (t) document.documentElement.dataset.theme = t;
-} catch { /* storage may be blocked */ }
+wearMode();
 
 // Colours, wallpaper and layout the learner chose: applied now from this device, then settled once the account is known.
 startLook({});

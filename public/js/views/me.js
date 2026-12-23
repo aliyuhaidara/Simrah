@@ -1,6 +1,7 @@
 import { circlesCard } from "./circles.js";
 import { mailOfferOn, setMailOffer } from "../mailOffer.js";
 import { widgetOn, setWidgetOn, editFavs } from "../favDock.js";
+import { getMode, setMode } from "../look.js";
 import { connectSection } from "./connect.js";
 import { api } from "../api.js";
 import { inviteCard } from "./share.js";
@@ -96,15 +97,12 @@ export async function me({ main, setTitle }) {
 
   // Appearance: three choices, changed in place.
   const theme = h("div", { class: "seg me-seg" });
-  let current = document.documentElement.dataset.theme || "light";
+  let current = getMode();
   const drawTheme = () => theme.replaceChildren(...[["light", "Light"], ["dark", "Dark"], ["auto", "Match my phone"]].map(([v, l]) => {
     const b = h("button", { class: v === current ? "on" : "", type: "button", "aria-pressed": String(v === current) }, l);
     b.addEventListener("click", () => {
       current = v;
-      if (v === "light") delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = v;
-      try { v === "light" ? localStorage.removeItem("theme") : localStorage.setItem("theme", v); } catch { /* ignore */ }
-      window.dispatchEvent(new Event("themechange")); // the phone's status bar follows
+      setMode(v); // the phone's status bar follows
       drawTheme();
     });
     return b;

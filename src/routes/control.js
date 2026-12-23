@@ -1,5 +1,8 @@
 import { forgetSimchat, settleGroups } from "../simchat.js";
 import { forgetChats } from "../chatVault.js";
+import { forgetLife } from "../life/store.js";
+import { forgetBooks } from "../life/books.js";
+import { forgetSurveys } from "../life/survey.js";
 import { forgetFaith } from "../faith.js";
 import { forgetPro } from "../pro/store.js";
 import { config } from "../config.js";
@@ -45,6 +48,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
     forgetChats(u.id); // v2.95
     forgetFaith(u.id); // v2.92
     forgetPro(u.id); // v2.93
+    forgetLife(u.id); forgetBooks(u.id); forgetSurveys(u.id); // v2.96
     // Payment and AI records stay for the accounts, without the person.
     db.run("UPDATE payments SET user_id=NULL, email=NULL WHERE user_id=?", u.id);
     db.run("UPDATE ai_usage SET user_id=NULL WHERE user_id=?", u.id);

@@ -59,6 +59,18 @@ export const SIMRAH_APPS = [
   { id: "news", group: "grow", label: "Simrah News", sub: "Nigeria and international headlines", href: "/library/news", icon: "news", flag: "news", paths: ["/library/news"], env: { business: true, research: true } },
   { id: "desk", group: "grow", label: "Simrah Desk", sub: "Letters, applications, budgets and planners", href: "/helpers", icon: "sparkle", flag: "helpers", paths: ["/helpers", "/know-me", "/history"], env: { business: true, research: true } },
   { id: "law", group: "grow", label: "Simrah Law", sub: "Your rights and legal letters in plain words", href: "/law", icon: "scale", flag: "law", paths: ["/law"], env: { business: true, research: true } },
+  // v2.96 everyday protection and money between people
+  { id: "safe", group: "grow", label: "Simrah Safe", sub: "Journeys that check on you, SOS and an emergency card", href: "/safe", icon: "shield", flag: "safe", paths: ["/safe"], env: { business: true, research: true } },
+  { id: "scam", group: "grow", label: "Scam Shield", sub: "Check a message, link or offer before you act", href: "/scam", icon: "eye", flag: "scamShield", paths: ["/scam"], env: { business: true, research: true } },
+  { id: "power", group: "grow", label: "Power Planner", sub: "Inverter, battery and solar sizes for your home or shop", href: "/power", icon: "bolt", flag: "powerPlan", paths: ["/power"], env: { business: true, research: true } },
+  // v2.96 for students and working people, with no AI
+  { id: "fieldwork", group: "study", label: "Fieldwork", sub: "Questionnaires, answers offline, and Chapter Four tables", href: "/fieldwork", icon: "clipboard", flag: "fieldwork", paths: ["/fieldwork"], env: { business: true, research: true } },
+  { id: "logbook", group: "study", label: "Logbook", sub: "SIWES, teaching practice, NYSC or a work diary, signed weekly", href: "/logbook", icon: "book", flag: "logbook", paths: ["/logbook"], env: { business: true, research: true } },
+  { id: "classes", group: "study", label: "Class Count", sub: "How many classes you can still miss", href: "/classes", icon: "check", flag: "classCount", paths: ["/classes"], env: { research: true } },
+  { id: "recorder", group: "study", label: "Recorder", sub: "Record a lecture or meeting and mark what matters", href: "/recorder", icon: "mic", flag: "recorder", paths: ["/recorder"], env: { business: true, research: true } },
+  { id: "payslip", group: "grow", label: "Payslip Check", sub: "Is your tax and pension right?", href: "/payslip", icon: "coins", flag: "payslip", paths: ["/payslip"], env: { business: true, research: true } },
+  { id: "handshake", group: "people", label: "Handshake", sub: "Agreements two people sign on their phones", href: "/handshake", icon: "sign", flag: "handshake", paths: ["/handshake"], env: { business: true, research: true } },
+  { id: "ajo", group: "people", label: "Ajo", sub: "Savings circles with fair turns and clear records", href: "/ajo", icon: "group", flag: "ajo", paths: ["/ajo"], env: { business: true, research: true } },
   { id: "health", group: "grow", label: "Medical Desk", sub: "Symptoms, medicines, lab results, nursing and calculators", href: "/health", icon: "heart", flag: "healthDesk", paths: ["/health", "/medical-desk"], env: { business: true, research: true } },
   { id: "games", group: "grow", label: "Brain training", sub: "Memory, reasoning and strategy games", href: "/games", icon: "puzzle", flag: "games", paths: ["/games"], env: { business: true, research: true } },
   { id: "circles", group: "grow", label: "Study Circles", sub: "Learn with people on your course", href: "/circles", icon: "group", flag: "circles", paths: ["/circles"], env: { business: false, research: true } },

@@ -63,8 +63,9 @@ const TOOLS = {
   proposal: ["Approved proposal", "Upload it (Word, PDF, PowerPoint); Simrah builds your foundation", "file", { act: "proposal" }],
   projects: ["All projects", "Open, compare and continue your work", "folder", "/research/projects"],
   discover: ["Discover papers", "Search OpenAlex and save to a project library", "search", "/research/discover"],
+  fieldwork: ["Fieldwork", "Questionnaires, answers offline and Chapter Four tables", "clipboard", "/fieldwork"],
   lab: ["Research lab", "Citation builder, statistics and sampling", "flask", "/research/lab"],
-  apps: ["Research apps", "Every research tool in one place", "atom", "/research/apps"],
+  apps: ["Which tool do I need?", "Start from the job in front of you", "atom", "/research/apps"],
   cite: ["Cite a source", "APA, Harvard, IEEE, MLA, Chicago, Vancouver", "quote", "/research/lab"],
   stats: ["Statistics", "Describe data, test and interpret results", "chart", "/research/lab"],
   setup: ["Research profile", "Field, level, deadline and how Simrah helps", "microscope", "/research/setup?edit=1"],
@@ -87,10 +88,10 @@ const TOOLS = {
 };
 // v2.45 Tools lists apps only. Starting a project, a draft or a proposal is on the Projects page; your profile, plan
 // and help are in the header.
-const MORE_GROUPS = [["Write", ["thesis"]], ["Find and read", ["discover", "gaps", "resources", "journey"]], ["Analyse", ["lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
+const MORE_GROUPS = [["Write", ["thesis"]], ["Find and read", ["discover", "gaps", "resources", "journey"]], ["Collect and analyse", ["fieldwork", "lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
 
 function loadStyles() {
-  for (const [id, href] of [["business-style", "/css/business.css?v=2.3.0"], ["business-plus", "/css/business-plus.css?v=2.3.0"], ["business-v3", "/css/business-v3.css?v=2.15.0"]])
+  for (const [id, href] of [["business-style", "/css/business.css?v=2.3.0"], ["business-plus", "/css/business-plus.css?v=2.3.0"], ["business-v3", "/css/business-v3.css?v=2.96.0"]])
     if (!document.getElementById(id)) document.head.append(h("link", { id, rel: "stylesheet", href }));
 }
 async function run(act) {
@@ -238,7 +239,7 @@ export function inResearch(key) {
     const view = await VIEWS[key]();
     // v2.64 the Projects page has its own compact head, with the projects first (the five "ways in" are now its New menu)
     if (HEADS[key] && key !== "projects") { const [n, b, ic] = HEADS[key]; content.append(pagehead(n, b, ic)); content.classList.add("rw-hashead"); }
-    const inner = h("div", { class: "rw-page" }); content.append(inner);
+    const inner = h("div", { class: "rw-page" }, h("div", { class: "rw-wait", role: "status", "aria-label": "Loading" }, h("i"), h("i"), h("i"))); content.append(inner);
     return view({ ...ctx, main: inner, setTitle });
   };
 }

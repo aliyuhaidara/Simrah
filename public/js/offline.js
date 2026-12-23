@@ -204,9 +204,9 @@ async function removeBundle(packId, cache) {
 
 /** Signing out (or a different person signing in) removes everything saved on this device. */
 export async function clearOffline() {
-  try { localStorage.removeItem(OUTBOX); localStorage.removeItem(OWNER); localStorage.removeItem(DUE); } catch { /* ignore */ }
+  try { localStorage.removeItem(OUTBOX); localStorage.removeItem(OWNER); localStorage.removeItem(DUE); for (const k of Object.keys(localStorage)) if (k.startsWith("simrah.safe.") || k.startsWith("simrah.power.") || (k.startsWith("simrah.field.") && !/\.(out|bad)$/.test(k))) localStorage.removeItem(k); } catch { /* ignore */ }
   const removeCache = async (name) => { try { if (hasCaches()) await caches.delete(name); } catch { /* storage may be unavailable */ } };
-  await Promise.all([removeCache(DATA), clearDeenOffline().catch(() => {})]);
+  await Promise.all([import("./everyday/book.js").then((m) => m.clearBooks()).catch(() => {}), removeCache(DATA), clearDeenOffline().catch(() => {})]);
 }
 
 /** Call with the signed-in user's id: if someone else's data is saved here, it is removed first. */
