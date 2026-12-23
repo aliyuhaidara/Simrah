@@ -1,17 +1,12 @@
 // v2.96 Shop Till: tap what was sold, take the money, stock goes down. Works with no internet; at closing it tells you what cash should be in the drawer. No AI.
 import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
 import { act, amountOf, choose, clock, day, field, localDay, moneyInput, naira } from "../everyday/kit.js";
+import { dayMoney } from "./dayMoney.js";
 
 const HOW = [["cash", "Cash"], ["transfer", "Transfer"], ["card", "POS card"], ["credit", "On credit"]], HOWS = Object.fromEntries(HOW);
 export const waLink = (phone, text) => `https://wa.me/${String(phone || "").replace(/\D/g, "").replace(/^0(?=\d{10}$)/, "234")}?text=${encodeURIComponent(text)}`;
 const kobo = (k) => Math.round((k || 0) / 100);
-/** The money of one day, from the sales, the money spent and what debtors paid. */
-export function dayMoney({ sales, spent, debts, date }) {
-  const good = sales.filter((s) => s.date === date && !s.undone), by = { cash: 0, transfer: 0, card: 0, credit: 0 }; let profit = 0, known = 0, total = 0;
-  for (const s of good) { total += s.total; if (s.how === "credit") { by.credit += s.total - (s.now || 0); by[s.nowHow || "cash"] += s.now || 0; } else by[s.how] += s.total; const full = s.lines.reduce((n, l) => n + l.price * l.qty, 0); for (const l of s.lines) if (l.cost) { known += l.price * l.qty; profit += (l.price - l.cost) * l.qty; } if (full > s.total) profit -= full - s.total; }
-  const out = spent.filter((e) => e.date === date && e.kind === "expense").reduce((n, e) => n + e.amount, 0), outCash = spent.filter((e) => e.date === date && e.kind === "expense" && e.how !== "transfer").reduce((n, e) => n + e.amount, 0), paid = debts.filter((d) => d.dir === "owed").flatMap((d) => d.paid || []).filter((p) => p.date === date && !p.till), back = paid.reduce((n, p) => n + p.a, 0), backCash = paid.filter((p) => p.how !== "transfer").reduce((n, p) => n + p.a, 0);
-  return { count: good.length, total, by, profit, known, out, outCash, back, backCash };
-}
+export { dayMoney };
 const need = (open, m) => open + m.by.cash + m.backCash - m.outCash;
 
 export async function till({ content, api, has, notify, title, brand, editable, catalog, onCleanup }) {
