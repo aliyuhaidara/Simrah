@@ -143,6 +143,9 @@ export function costToFreeze(row) {
 // Organization Simrah credits use a retail rate of three times estimated provider spend. The difference covers
 // Paystack fees, currency movement and operating costs; cached answers and prebuilt lessons are still free.
 export const USAGE_CREDIT_MULTIPLIER = 3;
+/** v2.97 what one call cost in naira, with tax (null when the model has no known price). AI passes work from this. */
+export function usageCostNgn(row) { const c = usageCost(row); return c.priced ? c.usd * getUsdNgn() * (1 + estimatedTaxRate()) : null; }
+export const audioCostNgn = (minutes) => Math.max(0, Number(minutes) || 0) * 0.006 * getUsdNgn() * (1 + estimatedTaxRate());
 export function usageCreditKobo(row) {
   const c = usageCost(row);
   if (!c.priced) return null;

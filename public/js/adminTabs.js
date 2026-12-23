@@ -10,7 +10,7 @@ export const ADMIN_TAB_GROUPS = [
   { id: "simrah", title: "Simrah", icon: "sparkle", tabs: [["/admin/simrah", "Voice & rules"], ["/admin/chat", "Chat"], ["/admin/agent", "Agent"], ["/admin/companion", "Knowledge"], ["/admin/next", "Simrah Next"], ["/admin/work", "Work"], ["/admin/features", "Features"]] },
   { id: "app", title: "App", icon: "sliders", tabs: [["/admin/settings", "Settings"], ["/admin/signin", "Sign-in"], ["/admin/home", "Home screen"], ["/admin/customize", "Customise"], ["/admin/apps", "Phone apps"]] },
   // v2.71 one place for every price: learner plans, Business subscriptions and Research plans (ADMIN_AUDIT.md)
-  { id: "plans", title: "Plans & prices", icon: "star", tabs: [["/admin/plans", "Learner plans"], ["/admin/plans/business", "Business"], ["/admin/plans/research", "Research"], ["/admin/wallet", "Wallet"]] },
+  { id: "plans", title: "Plans & prices", icon: "star", tabs: [["/admin/passes", "AI passes"], ["/admin/plans", "Monthly: learners"], ["/admin/plans/business", "Monthly: business"], ["/admin/plans/research", "Monthly: research"], ["/admin/wallet", "Wallet"]] },
   { id: "developer", title: "Developer", icon: "code", tabs: [["/admin/dev", "Developer"], ["/admin/code", "Code & files"], ["/admin/env", "Server settings"], ["/admin/services", "Keys & services"], ["/admin/integrations", "Integrations"], ["/admin/access", "Admin access"]] },
 ];
 const ALIAS = { "/admin/users": "/admin/learners" };

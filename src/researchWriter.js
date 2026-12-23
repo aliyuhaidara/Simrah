@@ -3,6 +3,7 @@
 // never replaces what the researcher has written. "Send to Write" copies chapters across, only when asked.
 //   brief → harvest sources → (themes) → chapters in small batches → front matter → abstract → examiner's read → citation check
 // Every step is saved as it finishes, so a run can be stopped, paused (daily allowance) or interrupted and then resumed.
+import { outOfResearch } from "./routes/researchAdmin.js";
 import { db, now, parse } from "./db.js";
 import { pickAnchors, anchorBrief } from "./researchAnchors.js";
 import { HttpError, readJson } from "./http.js";
@@ -213,7 +214,7 @@ export function registerWriter(router, d) {
     const { user, proj, kind } = own(ctx); const b = await readJson(ctx.req, 20_000_000);
     if (jobs.has(proj.id)) throw new HttpError(409, "Simrah is already writing this paper. Watch its progress here.");
     assertCanAsk(user); assertBudget();
-    if (user.role !== "admin" && researchCallsLeft(user.id) < 4) throw new HttpError(429, "Writing a paper needs several research AI requests from today's allowance, and you have fewer than 4 left. Try again tomorrow, or ask your administrator.");
+    if (user.role !== "admin" && researchCallsLeft(user.id) < 4) throw outOfResearch("Writing a paper needs several research AI requests from today's allowance. A Research pass covers it.");
     const st = stateOf(proj.id, kind);
     if (b.settings) st.settings = cleanSettings(b.settings, st.settings, user);
     const only = Array.isArray(b.only) && b.only.length ? b.only.map(String) : null;
@@ -575,7 +576,7 @@ export function registerWriter(router, d) {
   });
   async function startFromSettings({ user, proj, kind }) {
     assertCanAsk(user); assertBudget();
-    if (user.role !== "admin" && researchCallsLeft(user.id) < 5) throw new HttpError(429, "Writing a whole thesis needs at least 5 research AI requests from today's allowance. Try again tomorrow, or ask your administrator.");
+    if (user.role !== "admin" && researchCallsLeft(user.id) < 5) throw outOfResearch("Writing a whole thesis needs at least 5 research AI requests from today's allowance. Try again tomorrow, or ask your administrator.");
     const st = stateOf(proj.id, kind);
     const spec = st.settings.data.dataset;
     const ds = await loadDataset(spec);

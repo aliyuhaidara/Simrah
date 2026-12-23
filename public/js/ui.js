@@ -392,6 +392,10 @@ export function xpToast() {}
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),summary';
 let openDialogs = 0;
 const dialogStack = [];
+// v2.97 everything open over the page, newest last. The phone's Back button closes the top one instead of leaving the page.
+const layers = [];
+export function layerOpened(close) { const x = { close }; layers.push(x); return () => { const i = layers.indexOf(x); if (i >= 0) layers.splice(i, 1); }; }
+export function closeTopLayer() { const x = layers[layers.length - 1]; if (!x) return false; x.close(null); const i = layers.indexOf(x); if (i >= 0) layers.splice(i, 1); return true; }
 // The control that was last used, so focus can go back to it even when it was disabled (and lost focus) while the
 // dialog was being prepared.
 let lastControl = null;
@@ -403,6 +407,7 @@ function dialogOpened(back, close) {
   const opener = active || lastControl;
   openDialogs++;
   dialogStack.push(back);
+  const leave = layerOpened(close);
   document.documentElement.classList.add("dialog-open");
   const dialog = back.querySelector('[role="dialog"]');
   if (dialog && !dialog.querySelector(".modal-grip")) dialog.prepend(h("span", { class: "modal-grip", "aria-hidden": "true" }));
@@ -428,6 +433,7 @@ function dialogOpened(back, close) {
     target?.focus({ preventScroll: true });
   });
   return () => {
+    leave();
     document.removeEventListener("keydown", trap, true);
     const i = dialogStack.indexOf(back);
     if (i >= 0) dialogStack.splice(i, 1);

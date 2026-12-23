@@ -25,7 +25,7 @@ export function ledgerTask(purpose = "general", task = "") {
   return t.startsWith(`${p}-`) ? t : `${p}-${t}`;
 }
 
-function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, walletHoldId = null, ms = null }) {
+function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, partial = false, walletHoldId = null, ms = null }) {
   try {
     const [fToken, fGround, fImage] = costToFreeze({ model, input, cachedInput, output, searchRequests, imageCount });
     db.run(
@@ -34,7 +34,7 @@ function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInpu
     );
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, cachedInput, output, searchRequests, imageCount, ok, error, ms });
-  try { settleUsage(walletHoldId, { model, input, cachedInput, output, searchRequests, imageCount, ok }); } catch { /* metering must not hide the AI reply */ }
+  try { settleUsage(walletHoldId, { model, input, cachedInput, output, searchRequests, imageCount, ok, partial, purpose }); } catch { /* metering must not hide the AI reply */ }
 }
 
 /** v2.41 shared with the streaming chat (src/engine/stream.js) so streamed answers land in the same ledger. */

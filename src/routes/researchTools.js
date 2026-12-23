@@ -2,6 +2,7 @@
 // The engine (src/engine/researchTools.js) does the measuring offline. Here we add Simrah's AI where it is allowed
 // (critique and rewrite), the researcher's own library and other projects, and the scholarly index (OpenAlex) for
 // the plagiarism check. Each tool works without AI and says so.
+import { outOfResearch } from "./researchAdmin.js";
 import { db, parse } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { completeFull, AiError } from "../engine/ai.js";
@@ -32,7 +33,7 @@ export function registerResearchTools(router, { requireUser, requireResearcher, 
   };
   const aiGate = (user) => {
     requireResearchPlan(user); if (!user.__researchChat) assertCanAsk(user); assertBudget(); // v2.41.2 research chat: no daily limits
-    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow. The offline checks still work.");
+    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch();
   };
   const ask = async (user, prompt, { maxTokens = 3500, web = false, smart = true, task = "" } = {}) => {
     try {

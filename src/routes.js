@@ -42,7 +42,9 @@ import { budgetStatus, canCap, markPaid, overBudget, paidSince, resetBudgetCache
 import { NEVER_DEFAULT, clearCache, saveCacheSettings, saveSavings } from "./aiCache.js";
 import { AUDIENCES, CATEGORIES, addToLibrary, editEntry, lookalikes, matchUpload, publicEntry, refreshEntry, removeEntry, reviewEntry, sampleLesson, searchCatalogue, shareBlocker, shareCourse, suggestDetails } from "./catalogue.js";
 const sha256hex = (t) => _hash("sha256").update(t).digest("hex");
-import { PLAN_IDS, aiLessonsLeft, assertCanAsk, assertCanUploadMedia, assertSchoolAllowance, getPlans, planOf, publicPlans } from "./plans.js";
+import { lessonTick } from "./passes.js";
+import { registerPasses } from "./routes/passes.js";
+import { PLAN_IDS, aiLessonsLeft, assertCanAsk, assertCanUploadMedia, assertSchoolAllowance, getPlans, lessonsTimed, planOf, publicPlans } from "./plans.js";
 import { existingCourse, syllabusFromKey } from "./school.js";
 import { getAppsScreen, billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
 import { GRADES, MASTERY, XP, addDays, awardXp, dueCards, dueCount, levelFor, localDay, schedule, streak, todayStart, topicMastery } from "./study.js";
@@ -643,10 +645,11 @@ router.get("/api/topics/:id", (ctx) => {
   const user = requireUser(ctx);
   const t = ownTopic(user, ctx.params.id);
   if (t.skipped) throw new HttpError(409, "This section was set aside as not core course content. Include it from the course page if you want a lesson for it.");
+  if (db.get("SELECT 1 FROM packs WHERE id=? AND syllabus IS NOT NULL", t.pack_id) && lessonsTimed(user)) t.lessonTime = lessonTick(user.id, t.id, { open: true }); // v2.97
   touchTopic(user, t);
   // v1.32.1 a chapter of a shared course catches up with the catalogue first.
-  { const p = db.get("SELECT * FROM packs WHERE id=?", t.pack_id); if (sharedSource(p)) { try { if (syncCopy(p)) return topicPayload(user, ownTopic(user, t.id)); } catch (e) { console.error("[catalogue] sync", e.message); } } }
-  return topicPayload(user, t);
+  { const p = db.get("SELECT * FROM packs WHERE id=?", t.pack_id); if (sharedSource(p)) { try { if (syncCopy(p)) return { ...topicPayload(user, ownTopic(user, t.id)), ...(t.lessonTime ? { lessonTime: t.lessonTime } : {}) }; } catch (e) { console.error("[catalogue] sync", e.message); } } }
+  return { ...topicPayload(user, t), ...(t.lessonTime ? { lessonTime: t.lessonTime } : {}) };
 });
 
 router.get("/api/topics/:id/source", (ctx) => {
@@ -2008,7 +2011,7 @@ router.post("/api/catalogue/:id/add", (ctx) => {
     const info = syllabusFromKey(e.school_key, e.lessons);
     const mine = existingCourse(user.id, info.subject, info.track, info.cls);
     if (mine) return { packId: mine, already: true };
-    if (!have && user.role !== "admin") assertSchoolAllowance(user);
+    if (!have && user.role !== "admin") assertSchoolAllowance(user, { ready: true });
     const r = addToLibrary(e, user);
     db.run("UPDATE packs SET syllabus=? WHERE id=?", json(info), r.packId);
     return r;
@@ -2468,6 +2471,7 @@ registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
 registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
+registerPasses(router, { requireUser, requireAdmin, adminLog }); // v2.97
 registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // coding tutor and metered Muse Image studio
 registerTrainingPrograms(router, { requireUser, requireAdmin, adminLog });
 registerResearch(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.18 academic research

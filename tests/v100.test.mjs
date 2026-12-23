@@ -110,6 +110,7 @@ test("charging on: monthly allowances from the plan, Paystack checkout, the retu
   // Before charging is on there is nothing to pay.
   assert.equal((await l.call("POST", "/api/billing/checkout", { plan: "plus" })).status, 409);
   assert.equal((await admin.call("PUT", "/api/admin/control", { billing: true })).status, 200);
+  assert.equal((await admin.call("PUT", "/api/admin/passes", { sellPlans: true })).status, 200); // v2.97 the older plans are sold only when asked for
   try {
     const plans = (await l.call("GET", "/api/plans")).data;
     assert.deepEqual([plans.billing, plans.checkout, plans.current.id], [true, true, "free"]);

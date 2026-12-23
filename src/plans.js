@@ -7,6 +7,7 @@ import { localMonthStart } from "./study.js";
 import { unlimited, readAccess } from "./access.js";
 import { hasUsageWallet, walletPayload } from "./usageWallet.js";
 import { trialDays } from "./trials.js";
+import { livePass, passSettings, timed } from "./passes.js";
 import { activeResearchSub, researchPlans, researchTrial } from "./researchPlans.js";
 
 /*
@@ -237,7 +238,18 @@ const ADMIN = { id: "admin", name: "Administrator", price: 0, yearly: 0, unlimit
 /** The plan in force for a user. An expired paid plan falls back to Starter. Administrators are never limited. */
 export function planOf(user) {
   const base = basePlanOf(user);
-  return bonusOverlay(user, researchOverlay(user, base) || base);
+  return bonusOverlay(user, passOverlay(user, researchOverlay(user, base) || base));
+}
+
+/** v2.97 what an AI pass opens. AI is then measured in tokens, so these counts are only there to stop a runaway script. */
+const PASS_ALLOW = { courses: 60, solves: 3000, past: 200, assistantDay: 1000, school: 60, promo: 60, deenDay: 200, uni: 60, webDay: 60, idDay: 100, trDay: 300, chalDay: 200, aiGameDay: 300, chatDay: 1000, chatWebDay: 100, chatTools: 3 };
+function passOverlay(user, base) {
+  if (!user || base.unlimited || base.organizationWallet) return base;
+  const pass = livePass(user);
+  if (!pass) return base;
+  const allow = { ...base.allow, photos: true, recordings: true, deenNote: true, chatFiles: true };
+  for (const [k, v] of Object.entries(PASS_ALLOW)) allow[k] = Math.max(base.allow?.[k] || 0, v);
+  return { ...base, name: `${{ learn: "Learn", research: "Research", business: "Business" }[pass.env]} pass`, pass, allow };
 }
 
 /** v2.50 an administrator can add AI questions a day for one person (Administration → Live → People), for a few days or until removed. */
@@ -305,10 +317,12 @@ export function aiLessonsLeft(user) {
 }
 
 /** School subjects started this month (built or added from the catalogue). The pilot is limited per day instead. */
+const roleOf = (user) => parse(db.get("SELECT profile FROM users WHERE id=?", user?.id)?.profile, {})?.role;
+export const lessonsTimed = (user) => timed(user, planOf(user));
 export function schoolSubjectsLeft(user) {
   const p = planOf(user);
   if (p.unlimited || p.pilot || p.organizationWallet) return Infinity;
-  const used = db.get(`SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL AND ${NOT_PROMO} AND created_at>=?`, user.id, monthStart()).n;
+  const used = db.get(`SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL AND ${NOT_PROMO}${roleOf(user) === "secondary" ? " AND catalogue_id IS NULL" : ""} AND created_at>=?`, user.id, monthStart()).n;
   return Math.max(0, (p.allow.school ?? 0) - used);
 }
 
@@ -325,14 +339,16 @@ export function assertPromoAllowance(user) {
   const p = planOf(user);
   const pro = getPlans().pro;
   const n = p.allow.promo ?? 0;
-  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} promotion paper${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `Promotion exam papers aren't part of your ${p.name} plan.`}${p.id !== "pro" && pro.visible ? ` The ${pro.name} plan (₦${pro.price.toLocaleString("en-NG")} a month) covers ${pro.allow.promo} papers a month.` : " More open up next month."}`, { upgrade: billingOn() });
+  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} promotion paper${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `Promotion exam papers aren't part of your ${p.name} plan.`}${!passSettings().sellPlans ? " A Simrah pass opens more now." : p.id !== "pro" && pro.visible ? ` The ${pro.name} plan (₦${pro.price.toLocaleString("en-NG")} a month) covers ${pro.allow.promo} papers a month.` : " More open up next month."}`, { upgrade: billingOn() });
 }
-export function assertSchoolAllowance(user) {
+/** v2.97 `ready`: the lessons are already written. Those are free for secondary students (their lesson time is what counts). */
+export function assertSchoolAllowance(user, { ready = false } = {}) {
+  if (ready && roleOf(user) === "secondary") return;
   if (schoolSubjectsLeft(user) > 0) return;
   const p = planOf(user);
   const school = getPlans().school;
   const n = p.allow.school ?? 0;
-  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} school subject${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `School subjects aren't part of your ${p.name} plan.`}${p.id !== "school" && school.visible ? ` The ${school.name} plan (₦${school.price.toLocaleString("en-NG")} a month) covers ${school.allow.school} subjects a month.` : " More open up next month."}`, { upgrade: billingOn() });
+  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} school subject${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `School subjects aren't part of your ${p.name} plan.`}${!passSettings().sellPlans ? " A Learn pass opens more now." : p.id !== "school" && school.visible ? ` The ${school.name} plan (₦${school.price.toLocaleString("en-NG")} a month) covers ${school.allow.school} subjects a month.` : " More open up next month."}`, { upgrade: billingOn() });
 }
 
 /* v1.47 university courses the AI builds for a learner (Find my courses), counted a month. A course already in the
@@ -390,7 +406,7 @@ export function assertIdentify(user, used) {
 
 export const asksToday = (user) => db.get("SELECT COUNT(*) AS n FROM quota_events WHERE user_id=? AND kind='ask' AND created_at>=?", user.id, dayStart()).n;
 
-const upgradeHint = () => (billingOn() ? " See Plans for more." : "");
+const upgradeHint = () => (billingOn() ? passSettings().sellPlans ? " See Plans for more." : " A Simrah pass gives you more now." : "");
 export function assertCanAsk(user) {
   const p = planOf(user);
   if (p.unlimited || p.organizationWallet) return;
@@ -440,12 +456,14 @@ export function publicPlans(user, { checkout = false } = {}) {
     // Paystack checkout in the app; otherwise links to payment pages set in the environment.
     checkout,
     wallet: user && billingOn() ? walletPayload(user.id) : null,
+    passes: Object.fromEntries(Object.entries(passSettings().packs).map(([env, l]) => [env, l.filter((x) => x.on).map(({ id, name, price, tokens, days, best }) => ({ id, name, price, tokens, days, best }))])), free: { research: passSettings().researchFree, business: passSettings().businessFree, school: passSettings().school },
+    sellPlans: passSettings().sellPlans, // v2.97 the older monthly plans: off unless an administrator sells them too
     links: Object.fromEntries(Object.entries(config.billing.links).filter(([, v]) => v)),
     included: includedFeatures(user),
     plans: PLAN_IDS.map((id) => plans[id]).filter((p) => p.visible).map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, price: p.price, yearly: p.yearly, highlight: p.highlight, contact: !!p.contact, allow: p.allow, features: featuresOf(p) })),
     current: current && {
       id: current.id, name: current.name, until: current.pilot || current.unlimited ? null : row?.plan_until || null,
-      organizationWallet: !!current.organizationWallet,
+      organizationWallet: !!current.organizationWallet, pass: !!current.pass,
       subscription: row?.paystack_sub ? { status: row.paystack_sub_status || "active" } : null,
       allow: current.allow,
     },
@@ -458,5 +476,6 @@ setPlanResolver((user) => {
   if (!user || user.role === "admin" || !billingOn()) return null;
   const p = basePlanOf(user);
   if (p.unlimited || p.organizationWallet || p.pilot) return null;
+  if (p.id === "free" && livePass(user)) return roleOf(user) === "secondary" ? "school" : "pro"; // v2.97 a pass opens what the paid plans opened
   return p.trial ? "plus" : p.id;
 });

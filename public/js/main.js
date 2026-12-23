@@ -1,7 +1,7 @@
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook, wearMode } from "./look.js";
-import { avatar, brand, brandMark, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
+import { avatar, brand, brandMark, closeTopLayer, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
 import "./install.js";
@@ -121,6 +121,7 @@ const routes = [
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
+  ["/admin/passes", () => import("./views/adminPasses.js").then((m) => m.adminPasses), { tab: "me", noCompanion: true }], // v2.97
   ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/ai-live", () => import("./views/adminAiLive.js").then((m) => m.adminAiLive), { tab: "me", noCompanion: true }],
@@ -595,7 +596,8 @@ async function render() {
   if (token !== navToken) return;
   const app = document.getElementById("app");
   const main = h("main", { class: "main", id: "main" });
-  const ctx = { params: found.params, query: url.searchParams, main, setTitle, onCleanup: (fn) => (cleanup = fn), token: () => token === navToken };
+  // v2.97 a page can have several clean-ups, and one that comes after the page was left runs at once
+  const ctx = { params: found.params, query: url.searchParams, main, setTitle, onCleanup: (fn) => { if (token !== navToken) return fn(); const before = cleanup; cleanup = before ? () => { for (const f of [before, fn]) try { f(); } catch (e) { console.error("[cleanup]", e); } } : fn; }, token: () => token === navToken };
   const bareLayout = (found.opts.public && !(found.opts.any && state.user)) || found.opts.bare;
   // v2.33 researchers open My Deen, the Qur'an and other Simrah features inside the research shell, not in the learner layout.
   // v2.45 on computers the Research chat opens inside the research layout too (it used to show the learner sidebar).
@@ -1113,7 +1115,11 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   go(url.pathname + url.search);
 });
+window.addEventListener("simrah:pass", (e) => { if (state.user && state.user.role !== "admin") import("./passes.js").then((m) => m.passSheet(e.detail)).catch(() => {}); }); // v2.97
+let puttingBack = 0;
 window.addEventListener("popstate", () => {
+  if (Date.now() - puttingBack < 400) { puttingBack = 0; return; }
+  if (closeTopLayer()) { puttingBack = Date.now(); history.go(1); return; } // v2.97 Back closes an open sheet or menu, and stays on the page
   if (!entryKey()) history.replaceState({ ...(history.state || {}), k: newKey() }, "");
   restoreTo = scrollAt[entryKey()] || 0;
   render();

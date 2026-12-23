@@ -20,6 +20,7 @@ import { streamFull } from "../engine/stream.js";
 import { splitReply, scrub, safeRange } from "../engine/replyClean.js";
 import { planOf } from "../plans.js";
 import { billingOn } from "../control.js";
+import { passSettings } from "../passes.js";
 import { researchChat } from "./research.js";
 import { assertToolOn } from "./researchAdmin.js";
 import { forget, forgetAll, learn, lockMemories, memoryBrief, memoryCount, memoryItems, memoryStats, noteUse } from "../chatMemory.js";
@@ -235,11 +236,11 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // v2.81 in the Research workspace a Research plan (or the free trial) counts, not the learner plan: researchers read
     // their photos and files, search the web and get the Research plan's daily requests.
     const rs = b.env === "research" && !unl ? researchAccess(user, { start: false }) : null;
-    const plan = rs?.allowed ? { ...plan0, name: rs.subscription?.active ? rs.subscription.name : "your Research trial", allow: { ...(plan0.allow || {}), chatFiles: true, chatDay: Math.max(plan0.allow?.chatDay ?? 15, rs.dailyCalls ?? 120), chatWebDay: Math.max(plan0.allow?.chatWebDay ?? 0, 30), chatTools: Math.max(plan0.allow?.chatTools ?? 1, 3) } } : plan0;
+    const plan = rs?.full && !plan0.pass ? { ...plan0, name: rs.subscription?.active ? rs.subscription.name : "your Research trial", allow: { ...(plan0.allow || {}), chatFiles: true, chatDay: Math.max(plan0.allow?.chatDay ?? 15, rs.dailyCalls ?? 120), chatWebDay: Math.max(plan0.allow?.chatWebDay ?? 0, 30), chatTools: Math.max(plan0.allow?.chatTools ?? 1, 3) } } : plan0;
     const allow = plan.allow || {};
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah AI messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " See Plans for more." : ""}`, { upgrade: billingOn() });
-    if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos is part of Plus and higher. Phone tools (compress, convert, PDF) still work on ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`, { upgrade: billingOn() });
+    if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah AI messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " A Simrah pass lets you carry on now." : ""}`, { upgrade: billingOn() });
+    if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos comes with a Simrah pass. Phone tools (compress, convert, PDF) still work without one.`, { upgrade: billingOn() });
     const web = !!b.web && pol.web && tier.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
@@ -299,7 +300,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     let doJob = cleanDo(meta.do), upsell = "";
     { const plan = planOf(user), lvl = p.unr || plan.unlimited || plan.organizationWallet ? 3 : Number(plan.allow?.chatTools ?? 1);
       const need = !doJob ? 0 : doJob.tool === "deck" || doJob.tool === "image" ? 3 : 2;
-      if (need > lvl) { upsell = `\n\n_Making it into a ${doJob.tool === "deck" ? "presentation" : doJob.tool === "image" ? "picture" : doJob.tool === "sheet" ? "spreadsheet" : "Word file"} is part of a higher plan than ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}_`; doJob = null; } }
+      if (need > lvl) { upsell = `\n\n_Making it into a ${doJob.tool === "deck" ? "presentation" : doJob.tool === "image" ? "picture" : doJob.tool === "sheet" ? "spreadsheet" : "Word file"} ${billingOn() && !passSettings().sellPlans ? "comes with a Simrah pass." : `is part of a higher plan than ${plan.name}.${billingOn() ? " See Plans to upgrade." : ""}`}_`; doJob = null; } }
     const out = { reply: clip((reply || "Sorry, I lost my words there. Could you ask again?") + upsell, 24000), actions, remembered, title: clip(meta.title, 60), sources: p.web ? (sources || []).slice(0, 6) : [], followups, do: doJob, ...(p.pluginsUsed?.length ? { plugins: p.pluginsUsed.slice(0, 4) } : {}) };
     if (p.generic && p.key && !p.web && reply && !remembered.length && !p.pluginsUsed?.length) { try { keepAnswer(p.key, p.q, p.env, out); } catch { /* saving must not hide the answer */ } }
     return out;
@@ -370,7 +371,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.think, onDelta, signal: stop.signal });
       line({ t: "end", ...finish(user, p, r.text, r.sources), streamed: r.streamed });
     } catch (e) {
-      line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError ? e.message : "Simrah couldn't answer just now. Try again in a moment.", partial: all.slice(0, sent) });
+      line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError ? e.message : "Simrah couldn't answer just now. Try again in a moment.", partial: all.slice(0, sent), ...limitOf(e) });
     }
     res.end();
   });
@@ -410,7 +411,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       for (let i = 0; i < text.length; i += 400) line({ t: "d", v: text.slice(i, i + 400) });
       line({ t: "end", reply: text, did: (out.actions || []).map((a) => a.summary).slice(0, 20), exports: out.exports || [], links: (out.links || []).slice(0, 6), sources: (out.sources || []).slice(0, 12), project: out.project, research: true });
     } catch (e) {
-      line({ t: "err", error: e instanceof HttpError ? e.message : "Simrah couldn't finish that just now. Try again in a moment." });
+      line({ t: "err", error: e instanceof HttpError ? e.message : "Simrah couldn't finish that just now. Try again in a moment.", ...limitOf(e) });
     }
     res.end();
   });
@@ -502,6 +503,8 @@ function cleanDo(d) {
 export function splitMeta(text) { return splitReply(text); }
 
 /** Facts people state plainly are kept without asking the AI ("my name is…", "I run a…", "remember that…"). */
+/** v2.97 a limit reached in the middle of a stream says which pass carries on from here. */
+const limitOf = (e) => (e instanceof HttpError && e.extra?.upgrade ? { upgrade: true, ...(e.extra.pass || billingOn() ? { pass: e.extra.pass || "auto" } : {}) } : {});
 export function localFacts(text) {
   const t = String(text || "").replace(/\s+/g, " ").trim(), out = [];
   const grab = (re, f) => { const m = re.exec(t); if (m) { const v = m[1].replace(/[.!?,;]+$/, "").trim(); if (v.length >= 2 && v.length <= 120) out.push(f(v)); } };

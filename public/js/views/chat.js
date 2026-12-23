@@ -14,7 +14,7 @@ import { api } from "../api.js";
 import { lowData } from "../datameter.js";
 import { takeVisuals, placeVisuals, visualsAsText } from "../chat/visuals.js";
 import { go, state, learnerType } from "../main.js";
-import { h, icon, toast, sheet, confirmDialog, mdEl, speak, stopSpeaking, companionFace, productOf } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, layerOpened, mdEl, speak, stopSpeaking, companionFace, productOf } from "../ui.js";
 import { route, wantsWeb } from "../chat/intents.js";
 import { emergencyAdvice, emergencyReasons } from "./healthSafety.js";
 import { draftDoc, moreMath, notesToSlides, rewrite, smallTalk, whereFiles } from "../chat/local.js";
@@ -115,7 +115,14 @@ function scheduleRetry() {
 addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") flushQueue().catch(() => {}); });
 // The open conversation and the answer being written live outside the screen: leave the chat while Simrah is writing
 // and the answer carries on; come back and it is still there (and still arriving).
-let current = null, redraw = null, redrawMsg = null, live = null;
+// v2.97 each conversation is on its own: `lives` holds every answer being written (more than one chat can be answering),
+// `desks` the work still running in a chat (its queue too), and `screen` the chat on the screen now. Before, switching
+// chats while Simrah was answering saved her answer into the wrong chat, or lost it.
+let current = null, redraw = null, redrawMsg = null, screen = null, startFresh = false;
+const lives = new Map(), desks = new Map(), deleted = new Set();
+const draftKey = (env, id) => `simrah.chat.draft.${uid()}.${env || "main"}.${id || "new"}`;
+const readDraft = (env, id) => { try { return localStorage.getItem(draftKey(env, id)) || ""; } catch { return ""; } };
+const keepDraft = (env, id, t) => { try { if (t.trim()) localStorage.setItem(draftKey(env, id), t); else localStorage.removeItem(draftKey(env, id)); } catch { /* private */ } };
 const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 
 async function askAi(c, pending) {
@@ -145,28 +152,34 @@ async function askAi(c, pending) {
   } catch (e) {
     const offline = navigator.onLine === false || /network|failed to fetch|offline|load failed/i.test(e.message || "");
     if (e.stopped) Object.assign(pending, { status: "done", ai: true, live: false, say: "", stopped: true, content: pending.content ? `${pending.content}\n\n*Stopped.*` : "*Stopped.*" });
-    else Object.assign(pending, offline ? { status: "pending", content: "", live: false, say: "" } : { status: "error", content: e.message || "Simrah couldn't answer. Try again.", live: false, say: "", upgrade: !!e.upgrade });
+    // What had already arrived is kept, with a way to carry on, instead of being replaced by an error.
+    else if (e.message === DROPPED && String(pending.content || "").trim().length > 60) Object.assign(pending, { status: "done", ai: true, live: false, say: "", stopped: true, cut: true, content: `${pending.content.trim()}\n\n*The connection dropped here.*` });
+    else Object.assign(pending, offline ? { status: "pending", content: "", live: false, say: "" } : { status: "error", content: e.message || "Simrah couldn't answer. Try again.", live: false, say: "", upgrade: !!e.upgrade, pass: e.pass || "" });
+    if (e.pass && pending.status === "error") dispatchEvent(new CustomEvent("simrah:pass", { detail: e.message }));
   }
   delete userMsg?.aiAttach; // pictures and file text aren't kept in the conversation
 }
+const DROPPED = "The connection dropped while Simrah was answering. Try again.";
 /** Reads the streamed answer ({t:"d"} pieces, {t:"s"} status, {t:"end"} notes) into the message as it arrives. */
 async function streamAsk(body, msg, url = "/api/chat/stream") {
   const ctrl = new AbortController();
-  live = { msg, ctrl };
+  lives.set(msg, ctrl);
+  // A connection can die without saying so. The server sends a sign of life every 15 seconds; after two silent minutes this stops waiting.
+  let heard = Date.now(), quiet = false; const watch = setInterval(() => { if (Date.now() - heard > 120_000) { quiet = true; ctrl.abort(); } }, 5000);
   Object.assign(msg, { live: true, content: "", say: body.web ? "Searching the web…" : "Thinking…" }); paint(msg);
   const stopped = () => Object.assign(new Error("Stopped."), { stopped: true });
   try {
     let res;
     try { res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal }); }
-    catch { if (ctrl.signal.aborted) throw stopped(); throw new Error("Failed to fetch"); }
+    catch { if (quiet) throw new Error(DROPPED); if (ctrl.signal.aborted) throw stopped(); throw new Error("Failed to fetch"); }
     if ((res.status === 404 || res.status === 405) && url === "/api/chat/stream") return await api.post("/api/chat", body, { noOffline: true }); // an older server
-    if (!res.ok) { const d = await res.json().catch(() => null); throw Object.assign(new Error(d?.error || `Simrah couldn't answer (${res.status}).`), { status: res.status, upgrade: !!d?.upgrade }); }
+    if (!res.ok) { const d = await res.json().catch(() => null); throw Object.assign(new Error(d?.error || `Simrah couldn't answer (${res.status}).`), { status: res.status, upgrade: !!d?.upgrade, pass: d?.pass }); }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "", end = null, frame = 0;
     for (;;) {
       let chunk;
-      try { chunk = await reader.read(); } catch { if (ctrl.signal.aborted) throw stopped(); throw new Error("The connection dropped while Simrah was answering. Try again."); }
-      if (chunk.done) break;
+      try { chunk = await reader.read(); } catch { if (quiet) throw new Error(DROPPED); if (ctrl.signal.aborted) throw stopped(); throw new Error(DROPPED); }
+      if (chunk.done) break; heard = Date.now();
       buf += dec.decode(chunk.value, { stream: true });
       let k;
       while ((k = buf.indexOf("\n")) >= 0) {
@@ -177,13 +190,13 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
         else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
         else if (ev.t === "task" && ev.task) { const w = (msg.work ||= { tasks: [], stats: null }), i = w.tasks.findIndex((x) => x.id === ev.task.id); if (i >= 0) Object.assign(w.tasks[i], ev.task); else w.tasks.push(ev.task); }
         else if (ev.t === "end") end = ev;
-        else if (ev.t === "err") { if (ev.error === "Stopped.") throw stopped(); throw new Error(ev.error || "Simrah couldn't answer."); }
+        else if (ev.t === "err") { if (ev.error === "Stopped.") throw stopped(); throw Object.assign(new Error(ev.error || "Simrah couldn't answer."), { upgrade: !!ev.upgrade, pass: ev.pass }); }
       }
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(msg); });
     }
-    if (!end) throw new Error("The answer was cut off. Try again.");
+    if (!end) throw new Error(DROPPED);
     return end;
-  } finally { live = null; }
+  } finally { clearInterval(watch); lives.delete(msg); }
 }
 /** The interpreter: tool or AI? (a tiny call; its answer is kept on the phone for next time) */
 /** v2.81 "draw the diagram", "show me a picture of the heart", "image of a plant cell" */
@@ -205,7 +218,7 @@ async function interpret(text, { env, files, last }) {
 }
 
 /* ---------- the screen ---------- */
-export async function chat({ main, setTitle, params, envOverride = "" }) {
+export async function chat({ main, setTitle, params, onCleanup, envOverride = "" }) {
   css(); setTitle(envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah");
   main.className = "main ch-main"; document.body.classList.add("ch-on");
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
@@ -220,30 +233,36 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   // v2.41 carry on where you left off: the chat in the address, else the one open last time (still in memory if
   // Simrah is mid-answer), else for Business and Research the latest one from the last 6 hours.
   const wanted = params?.id || getOpen(envOverride);
-  let convo = wanted && current?.id === wanted ? current : wanted ? await C.get(wanted).catch(() => null) : null;
+  let gone = false; const own = {}, anew = startFresh; startFresh = false; // v2.97 "New chat" never brings an older one back
+  let convo = anew ? fresh() : wanted && desks.get(wanted) ? desks.get(wanted).convo : wanted && current?.id === wanted ? current : wanted ? await C.get(wanted).catch(() => null) : null;
   // v2.95 a chat that isn't on this phone (a cleared browser, a new phone): fetched from the account first
   if (wanted && !convo && state.user) { await Promise.race([C.sync().catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]); convo = await C.get(wanted).catch(() => null); }
   if (convo && (!mine(convo) || !Array.isArray(convo.messages))) convo = null;
   if (!convo && envOverride) convo = (await C.list().catch(() => [])).find((c) => mine(c) && Date.now() - c.updated < 6 * 3600e3) || null;
-  if (!convo) convo = fresh();
+  if (!convo) {
+    convo = fresh();
+    if (wanted) { setOpen(envOverride, ""); if (params?.id) { history.replaceState(history.state, "", base); toast("That chat isn't here any more. This is a new one."); } }
+  }
   // v2.69 "Chat about this project" from a research project: a new chat that works in that project
-  if (envOverride === "research") { try { const pj = JSON.parse(sessionStorage.getItem("simrah.research.chatProject") || "null"); if (pj?.id) { sessionStorage.removeItem("simrah.research.chatProject"); if (convo.projectId !== pj.id) convo = { ...fresh(), projectId: pj.id, projectTitle: pj.title }; } } catch { /* storage blocked */ } }
+  if (envOverride === "research") { try { const pj = JSON.parse(sessionStorage.getItem("simrah.research.chatProject") || "null"); if (pj?.id) { sessionStorage.removeItem("simrah.research.chatProject"); if (convo.projectId !== pj.id && !desks.has(convo.id)) convo = { ...fresh(), projectId: pj.id, projectTitle: pj.title }; } } catch { /* storage blocked */ } }
   current = convo;
   const pin = () => { setOpen(envOverride, convo.id); if (!envOverride && convo.messages.length && location.pathname !== urlFor(convo.id)) history.replaceState(history.state, "", urlFor(convo.id)); };
   if (convo.messages.length) pin();
   let attach = [];
-  let queue = [], queueSeq = 0, working = false;
+  const desk = desks.get(convo.id) || { convo, queue: [], seq: 0, working: false }; // shared by every visit to this chat
+  const isShown = () => screen && screen.own !== own && screen.id === convo.id; // left and came back: the newer screen shows it
   const queueBox = h("div", { class: "ch-queue", hidden: true, "aria-live": "polite" });
   const drawQueue = () => {
-    queueBox.hidden = !queue.length;
-    queueBox.replaceChildren(...(queue.length ? [
-      h("div", { class: "ch-q-head" }, icon("clock"), h("b", null, queue.length === 1 ? "1 message waiting" : `${queue.length} messages waiting`), h("small", null, "They send in order when Simrah finishes."),
-        h("button", { type: "button", class: "ch-q-clear", onclick: () => { queue = []; drawQueue(); } }, "Clear")),
-      ...queue.map((q, i) => h("div", { class: "ch-q-item" },
+    if (gone) { if (isShown()) screen.queue(); return; }
+    queueBox.hidden = !desk.queue.length;
+    queueBox.replaceChildren(...(desk.queue.length ? [
+      h("div", { class: "ch-q-head" }, icon("clock"), h("b", null, desk.queue.length === 1 ? "1 message waiting" : `${desk.queue.length} messages waiting`), h("small", null, "They send in order when Simrah finishes."),
+        h("button", { type: "button", class: "ch-q-clear", onclick: () => { desk.queue = []; drawQueue(); } }, "Clear")),
+      ...desk.queue.map((q, i) => h("div", { class: "ch-q-item" },
         h("span", { class: "ch-q-n" }, String(i + 1)),
         h("span", { class: "ch-q-text" }, q.text || q.files.map((f) => f.name).join(", "), q.text && q.files.length ? h("small", null, ` · ${q.files.length} file${q.files.length > 1 ? "s" : ""}`) : null),
-        h("button", { type: "button", class: "ch-q-btn", "aria-label": "Edit this message", onclick: () => { queue = queue.filter((x) => x !== q); if (!input.value.trim()) { input.value = q.text; attach = [...attach, ...q.files]; drawChips(); } else toast("Finish the message you're typing first."); fit(); drawQueue(); input.focus(); } }, icon("pencil")),
-        h("button", { type: "button", class: "ch-q-btn", "aria-label": "Remove this message", onclick: () => { queue = queue.filter((x) => x !== q); drawQueue(); } }, icon("close"))))] : []));
+        h("button", { type: "button", class: "ch-q-btn", "aria-label": "Edit this message", onclick: () => { desk.queue = desk.queue.filter((x) => x !== q); if (!input.value.trim()) { input.value = q.text; attach = [...attach, ...q.files]; drawChips(); } else toast("Finish the message you're typing first."); fit(); drawQueue(); input.focus(); } }, icon("pencil")),
+        h("button", { type: "button", class: "ch-q-btn", "aria-label": "Remove this message", onclick: () => { desk.queue = desk.queue.filter((x) => x !== q); drawQueue(); } }, icon("close"))))] : []));
   };
 
   const list = h("div", { class: "ch-list", role: "log", "aria-live": "polite" });
@@ -310,27 +329,30 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     drawNet?.();
   };
   const drawNet = () => {
-    const busy = live && convo.messages.includes(live.msg);
+    const busy = convo.messages.some((m) => lives.has(m));
     const waiting = convo.messages.filter((x) => x.status === "pending").length;
     net.textContent = busy ? "typing…" : navigator.onLine === false ? `Offline · tools still work${waiting ? ` · ${waiting} waiting` : ""}` : waiting ? `Sending ${waiting} saved…` : server.ai === false ? "Tools only" : "Online";
     if (!busy && navigator.onLine !== false && !waiting && (workOn() || unrOn())) net.textContent += ` · ${[workOn() && "Work", unrOn() && "Unrestricted"].filter(Boolean).join(" + ")}`;
     if (!busy && navigator.onLine !== false) { const dm = dataMode(); if (dm !== "full") net.textContent += dm === "offline" ? " · Offline first" : " · Data saver"; }
     net.classList.toggle("off", navigator.onLine === false); net.classList.toggle("typing", !!busy);
   };
-  addEventListener("online", drawNet); addEventListener("offline", drawNet); addEventListener("data-prefs", drawNet); drawNet();
-  const streaming = () => !!(live && convo.messages.includes(live.msg));
+  for (const k of ["online", "offline", "data-prefs"]) addEventListener(k, drawNet);
+  drawNet();
+  const streaming = () => convo.messages.some((m) => lives.has(m));
+  const stopNow = () => convo.messages.forEach((m) => lives.get(m)?.abort());
   const fit = () => {
+    if (gone) { if (isShown()) screen.fit(); return; }
     // v2.95 a message longer than a line gets the full width, with the buttons under it; it goes back once the box is nearly empty
     const boxEl = input.closest(".ch-box"); input.style.setProperty("height", "auto"); if (boxEl) { if (input.value.length < 12 && !input.value.includes("\n")) boxEl.classList.remove("tall"); else if (input.scrollHeight > 52) boxEl.classList.add("tall"); }
     input.style.setProperty("height", `${Math.min(innerHeight < 480 ? 76 : 180, input.scrollHeight)}px`);
     const typed = !!(input.value.trim() || attach.length), stop = streaming() && !typed; // v2.51.1 typing while she answers queues the message
     sendBtn.disabled = !stop && !typed;
-    sendBtn.classList.toggle("stop", stop); sendBtn.classList.toggle("queue", working && typed);
-    sendBtn.setAttribute("aria-label", stop ? "Stop answering" : working ? "Add to the queue" : "Send"); sendBtn.replaceChildren(icon(stop ? "stop" : "send"));
+    sendBtn.classList.toggle("stop", stop); sendBtn.classList.toggle("queue", desk.working && typed);
+    sendBtn.setAttribute("aria-label", stop ? "Stop answering" : desk.working ? "Add to the queue" : "Send"); sendBtn.replaceChildren(icon(stop ? "stop" : "send"));
   };
-  input.addEventListener("input", fit);
+  let draftT = 0; input.addEventListener("input", () => { fit(); clearTimeout(draftT); draftT = setTimeout(() => keepDraft(envOverride, convo.messages.length ? convo.id : "", input.value), 400); }); // v2.97 a half-written message is still there when you come back
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
-  sendBtn.addEventListener("click", () => { if (sendBtn.classList.contains("stop") && streaming()) { live.ctrl.abort(); haptic(14); return; } send(); });
+  sendBtn.addEventListener("click", () => { if (sendBtn.classList.contains("stop") && streaming()) { stopNow(); haptic(14); return; } send(); });
 
   const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close"))))); chips.hidden = !attach.length; };
   const kindOf = (f) => (f.type.startsWith("image/") ? "image" : /pdf$/i.test(f.name) || f.type === "application/pdf" ? "pdf" : /\.(docx?|xlsx?|pptx?|odt|ods|odp|csv)$/i.test(f.name) ? "office" : "doc");
@@ -377,7 +399,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   }
 
   /* messages */
-  const saveSoon = async () => { if (convo.messages.length) await C.put(convo); };
+  const saveSoon = async () => { if (convo.messages.length && !deleted.has(convo.id)) await C.put(convo); };
   /** v2.50.3 a preview of what was made or sent: a picture you can tap to enlarge, or the start of a text file. */
   const isImg = (name, blob) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(name || "") || /^image\//.test(blob?.type || "");
   const isTxt = (name, blob) => /\.(txt|md|csv|json|html?)$/i.test(name || "") || /^text\//.test(blob?.type || "");
@@ -446,7 +468,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
           ...(m.exports || []).map((x) => { const [scope, fmt] = String(x).split(":"); return scope === "answer" && fmt === "docx" ? h("button", { class: "btn small soft", type: "button", onclick: () => saveAnswer(m, "word") }, icon("download"), "Word") : scope === "answer" && fmt === "md" ? h("button", { class: "btn small soft", type: "button", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([m.content], { type: "text/markdown" })), download: "simrah-answer.md" }); document.body.append(a); a.click(); a.remove(); } }, icon("download"), "Markdown") : h("a", { class: "btn small soft", href: `/research/p/${convo.projectId || ""}`, "data-link": "" }, icon("download"), `Export ${String(fmt || "").toUpperCase()} from the project`); })) : null,
         m.sources?.length ? h("div", { class: "ch-src" }, h("small", null, "Sources"), m.sources.map((s, n) => h("a", { href: s.url, target: "_blank", rel: "noopener" }, `${n + 1}. ${s.title || s.url}`))) : null,
         m.remembered?.length ? h("small", { class: "ch-mem" }, icon("bookmark"), ` Remembered: ${m.remembered.join("; ")}`) : null,
-        m.status === "error" ? h("div", { class: "ch-acts" }, h("button", { class: "btn small ghost", type: "button", onclick: () => retry(m) }, icon("refresh"), "Try again"), m.upgrade ? h("a", { class: "btn small soft", href: "/plans", "data-link": "" }, "See plans") : null) : null,
+        m.status === "error" ? h("div", { class: "ch-acts" }, h("button", { class: "btn small ghost", type: "button", onclick: () => retry(m) }, icon("refresh"), "Try again"), m.upgrade ? h("a", { class: "btn small soft", href: { research: "/research/plans", business: "/business/plans" }[envOverride] || "/plans", "data-link": "" }, "See passes") : null) : null,
         m.card || m.pay ? N.cardEl(m, { send, draw }) : null,
         m.status === "done" && m.content && !m.live ? tools : null,
         m.status === "done" && isLast && !m.live ? N.chipsEl(m, { send, saveAnswer, question: convo.messages[idx - 1]?.content || "" }) : null,
@@ -457,7 +479,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
     const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
     Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, enc: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
-    await askAi(convo, m); draw(); if (m.status === "done" && m.ai && !u.files?.length) rememberAnswer(uid(), u.content, m.content, [convo.persona || "", readPrefs().lang || "", readPrefs().style || "", convo.env || ""].join("|")); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw();
+    await busyWith(async () => { await askAi(convo, m); draw(); if (m.status === "done" && m.ai && !u.files?.length) rememberAnswer(uid(), u.content, m.content, [convo.persona || "", readPrefs().lang || "", readPrefs().style || "", convo.env || ""].join("|")); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); });
   };
   // v2.73 "Use a tool": the bar above the message box while a tool is on, the picker, and the tool's welcome card
   const personaBar = h("div", { class: "ch-persona", hidden: true });
@@ -468,7 +490,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       h("button", { type: "button", class: "ch-persona-on", onclick: () => pickTool(), "aria-label": `Simrah is acting as ${tool.name}. Change tool` }, h("span", { class: "ch-persona-ic" }, icon(tool.icon)), h("span", null, h("small", null, "Simrah is acting as"), h("b", null, tool.name))),
       h("button", { type: "button", class: "ch-persona-x", "aria-label": `Turn ${tool.name} off`, onclick: () => setTool("") }, icon("x")));
   };
-  const lockedTool = (need) => toast(need === "research" ? "Research tools need a Simrah Research plan on an account set up for another workspace. See Plans → Research." : "Business tools need a Simrah Business plan on an account set up for another workspace. See Plans → Business.");
+  const lockedTool = (need) => toast(need === "research" ? "Research tools are for accounts set to Research. You can change yours in Profile." : "Business tools are for accounts set to Business. You can change yours in Profile.");
   const setTool = (id) => {
     const tool = id && P.personaById(id); haptic();
     if (tool && P.PERSONA_ENV[tool.group] && !envOk(P.PERSONA_ENV[tool.group])) { lockedTool(P.PERSONA_ENV[tool.group]); return; }
@@ -532,15 +554,20 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const toBottom = (force = false) => requestAnimationFrame(() => { if (force) atBottom = true; if (!atBottom) return; autoUntil = Date.now() + 300; list.scrollTo({ top: list.scrollHeight, behavior: "instant" }); jump.hidden = true; });
   const nodes = new Map();
   const draw = () => {
+    if (gone) { if (isShown()) screen.draw(); return; }
     nodes.clear();
     const els = convo.messages.length ? convo.messages.map((m, i) => { const el = bubble(m, i); nodes.set(m, el); return el; }) : [empty()];
     list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawPersona();
   };
   redraw = draw;
   redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); nu.classList?.add("ch-still"); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
-  const openConvo = (c) => { convo = c; current = c; setOpen(envOverride, c.id); history.replaceState(history.state, "", c.messages.length ? urlFor(c.id) : base); draw(); };
+  screen = { own, id: convo.id, draw, fit, queue: () => drawQueue() };
+  // v2.97 another chat is another visit, so what is running here stays here, and Back returns to the chat before.
+  const openConvo = (c) => { if (c.id === convo.id) return; setOpen(envOverride, c.id); go(envOverride ? base : urlFor(c.id), { replace: !!envOverride }); };
+  const newChat = ({ replace = false } = {}) => { if (!convo.messages.length && !desk.working && !replace) { input.focus(); return; } startFresh = true; setOpen(envOverride, ""); go(base, { replace: replace || !!envOverride }); };
+  const forgetChat = async (id) => { deleted.add(id); const d = desks.get(id); if (d) { d.queue = []; d.convo.messages.forEach((m) => lives.get(m)?.abort()); } keepDraft(envOverride, id, ""); await C.del(id); };
   const editMsg = async (m) => {
-    if (streaming()) return toast("Wait for Simrah to finish, or tap stop.");
+    if (desk.working || streaming()) return toast("Wait for Simrah to finish, or tap stop.");
     const i = convo.messages.indexOf(m), after = convo.messages.length - i - 1;
     if (after > 2 && !(await confirmDialog("Edit this message?", "Simrah's answers after it are removed, and she answers your edited message.", "Edit", false))) return;
     convo.messages.splice(i); input.value = m.content; fit(); input.focus(); await saveSoon(); draw();
@@ -551,8 +578,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const lastFiles = () => { const fl = convo.files || []; if (!fl.length) return []; const t = fl[fl.length - 1].ts; return fl.filter((x) => x.ts === t).map((x) => ({ name: x.name, kind: x.kind, file: x.blob instanceof File ? x.blob : new File([x.blob], x.name, { type: x.blob.type }) })); };
   const refersBack = (t) => /\b(it|this|that|them|these|those|same|again|the (image|photo|picture|pic|file|document|doc|pdf|scan|receipt|page)s?)\b/i.test(t);
   const TIER = { image: 1, pdfsmall: 1, compress: 1, convert: 1, scan: 1, sheet: 1, write: 1, slides: 1, pdf: 2, word: 2, docs: 2, docedit: 2, deck: 3 };
-  const tierName = ["", "Starter", "Plus", "Professional"];
-  const allowed = (op) => { const need = TIER[op] || 1, have = server.plan?.tools ?? 3; return need <= have ? null : `That tool is part of the ${tierName[need]} plan and higher. ${server.plan?.billing ? "See Plans to upgrade." : "Ask your administrator."}`; };
+  const allowed = (op) => { const need = TIER[op] || 1, have = server.plan?.tools ?? 3; return need <= have ? null : `That tool comes with a Simrah pass.${server.plan?.billing ? "" : " Ask your administrator."}`; };
   const BG = new Set(["sheet", "write", "slides", "scan", "letter"]);
   /** Simrah's last real answer (what "build it", "put that in Word" point to). */
   const prevAnswer = () => [...convo.messages].reverse().find((m) => m.role === "assistant" && m.status === "done" && m.content && m.content.length > 60 && (m.ai || !m.office));
@@ -562,19 +588,20 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   // they can be edited or removed) and go one after another, in order, as soon as she finishes.
   const send = (text = input.value.trim(), opts = {}) => {
     if (!text && !attach.length) return;
-    const files = attach; attach = []; input.value = ""; fit(); drawChips();
-    if (working) { queue.push({ id: ++queueSeq, text, files, opts }); haptic(); drawQueue(); return; }
+    const files = attach; attach = []; input.value = ""; clearTimeout(draftT); keepDraft(envOverride, convo.id, ""); keepDraft(envOverride, "", ""); fit(); drawChips();
+    if (desk.working) { desk.queue.push({ id: ++desk.seq, text, files, opts }); haptic(); drawQueue(); return; }
     run({ text, files, opts });
   };
-  const run = async (job) => {
-    working = true; fit();
-    try { await sendOne(job.text, job.opts, job.files); } catch (e) { console.error("[chat]", e); }
-    finally {
-      working = false;
-      const next = queue.shift(); drawQueue();
-      if (next && current === convo) setTimeout(() => run(next), 250); else fit();
-    }
+  /** Marks this chat as busy while `fn` runs, then sends what is waiting. It carries on when the chat is left. */
+  const busyWith = async (fn) => {
+    desk.working = true; desk.convo = convo; desks.set(convo.id, desk); fit();
+    try { await fn(); } catch (e) { console.error("[chat]", e); }
+    const next = desk.queue.shift(); drawQueue();
+    if (next) { setTimeout(() => run(next), 250); return; }
+    desk.working = false; desks.delete(convo.id); fit();
+    if (gone && !isShown() && !deleted.has(convo.id) && convo.messages.at(-1)?.status === "done") toast(`Simrah has answered in "${String(convo.title || "your chat").slice(0, 40)}".`);
   };
+  const run = (job) => busyWith(() => sendOne(job.text, job.opts, job.files));
   const sendOne = async (text, opts = {}, sent = []) => {
     stopSpeaking(); haptic();
     let files = sent;
@@ -746,7 +773,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         else if (r.kind === "make") await makeInvoice(r.data, bot);
         else if (r.kind === "papers") await findPapers(r.q, bot);
         else if (r.kind === "open" && BG.has(r.id)) { bot.say = "Working on it…"; paint(bot); await runBackground(r, text, bot); }
-        else if (r.kind === "open") { Object.assign(bot, { status: "done", content: r.say, tool: true, actions: [{ label: "Open", path: r.path }] }); if (r.auto) setTimeout(() => go(r.path), 450); }
+        else if (r.kind === "open") { Object.assign(bot, { status: "done", content: r.say, tool: true, actions: [{ label: "Open", path: r.path }] }); if (r.auto) setTimeout(() => { if (!gone) go(r.path); }, 450); }
         else if (r.kind === "file") { bot.say = (reused ? `Using ${files.map((f) => f.name).join(", ")} from earlier. ` : "") + r.say; paint(bot); await runFileTool(r, files, bot); }
       } catch (e) { fail(e); }
       return done();
@@ -917,7 +944,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       case "sales_sheet": if (!envOk("business")) return false; bot.route = "tool"; await runBackground({ id: "sheet" }, "sales record", bot); return true;
       case "scan": bot.route = "tool"; await runBackground({ id: "scan" }, text, bot); return true;
       case "invoice": { if (!envOk("business")) return false; const items = (Array.isArray(a.items) ? a.items : []).map((i) => ({ name: String(i?.name || "").slice(0, 80), qty: Number(i?.qty) || 1, price: Number(String(i?.price ?? "").replace(/[^\d.]/g, "")) })).filter((i) => i.name && Number.isFinite(i.price)); bot.route = "tool"; await makeInvoice({ kind: /receipt/i.test(text) ? "Receipt" : /quot/i.test(text) ? "Quotation" : "Invoice", customer: String(a.customer || "Customer").slice(0, 80), items }, bot); return true; }
-      case "open": { const path = String(a.path || ""); if (!/^\/[a-z0-9/-]*$/i.test(path)) return false; Object.assign(bot, { status: "done", tool: true, content: "Opening it for you.", actions: [{ label: "Open", path }] }); setTimeout(() => go(path), 450); return true; }
+      case "open": { const path = String(a.path || ""); if (!/^\/[a-z0-9/-]*$/i.test(path)) return false; Object.assign(bot, { status: "done", tool: true, content: "Opening it for you.", actions: [{ label: "Open", path }] }); setTimeout(() => { if (!gone) go(path); }, 450); return true; }
       case "papers": if (!a.q || !envOk("research")) return false; bot.route = "tool"; await findPapers(String(a.q), bot); return true;
       case "remind": { try { const R = await import("../chat/remind.js"); const got = await R.setReminder(api, /\bremind|wake|alert/i.test(text) ? text : `remind me ${a.when || ""} to ${a.text || text}`); if (!got) return false; bot.route = "tool"; Object.assign(bot, { status: "done", tool: true, content: got.md, actions: got.pushKey && !got.push ? [{ label: "Turn on notifications", push: got.pushKey }] : [] }); return true; } catch (e) { if (e?.status && e.status < 500) { Object.assign(bot, { status: "done", tool: true, content: e.message }); return true; } return false; } }
       case "remember": { const fact = String(a.fact || "").trim(); if (fact.length < 3) return false; await api.post("/api/chat/memory", { text: fact }); Object.assign(bot, { status: "done", tool: true, content: "Got it, I'll remember that.", remembered: [fact] }); return true; }
@@ -1023,7 +1050,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     const B = await import("../chat/brain.js"), texts = await docTexts(fl);
     const u = { role: "user", content: m.deeper.q === "" ? "Deeper review" : `Deeper review: ${m.deeper.q}`, ts: Date.now(), aiAttach: texts.map((t) => ({ name: t.name, text: B.relevant(t.text, m.deeper.q, 16000) })) };
     const bot = { role: "assistant", content: "", status: "thinking", ts: Date.now() };
-    convo.messages.push(u, bot); draw(); await askAi(convo, bot); draw(); await afterAnswer(bot, u.content, null); await saveSoon(); draw();
+    await busyWith(async () => { convo.messages.push(u, bot); draw(); await askAi(convo, bot); draw(); await afterAnswer(bot, u.content, null); await saveSoon(); draw(); });
   };
   /** Any answer can become a Word file or an editable Writer document, without leaving the chat. */
   /* v2.39.1 "…in Word format" gets the Word file straight away (Open + Download), not a hint about Writer */
@@ -1058,15 +1085,15 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     convo.messages.push({ role: "assistant", status: "done", tool: true, content: said, office: { id: f.id, kind: f.kind, title: f.title }, ts: Date.now() }); await saveSoon(); draw();
   };
   const retry = async (m) => { const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
+    if (desk.working || streaming()) return toast("Simrah is still answering. Tap stop first.");
     if (m.redo != null) { convo.messages.splice(i - 1, 2); return send(m.redo); } /* a tool that failed runs again */
-    if (streaming()) return toast("Simrah is still answering. Tap stop first.");
-    Object.assign(m, { status: "thinking", content: "", actions: [], sources: [], followups: [], do: null, office: null, offices: null, note: "", remembered: [], stopped: false, work: null, card: null, pay: null, next: false }); draw(); u.aiAttach = []; await askAi(convo, m); if (m.route === "work") await buildWorkFiles(m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); };
+    Object.assign(m, { status: "thinking", content: "", actions: [], sources: [], followups: [], do: null, office: null, offices: null, note: "", remembered: [], stopped: false, work: null, card: null, pay: null, next: false, cut: false, upgrade: false, pass: "" }); await busyWith(async () => { draw(); u.aiAttach = []; await askAi(convo, m); if (m.route === "work") await buildWorkFiles(m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); }); };
 
   /* v2.42 header: the drawer (your chats and the app's places), Simrah, a new chat, and settings */
   const histBtn = h("button", { class: "icon-btn ch-hb", type: "button", "aria-label": "Your chats and menu" }, icon("panel"));
   const newBtn = h("button", { class: "icon-btn ch-hb", type: "button", "aria-label": "New chat", title: "New chat" }, icon("compose"));
   const moreBtn = h("button", { class: "icon-btn ch-hb ch-more", type: "button", "aria-label": "Chat settings", title: "Settings" }, icon("dots"));
-  newBtn.addEventListener("click", () => { haptic(); convo = fresh(); current = convo; setOpen(envOverride, ""); history.replaceState(history.state, "", base); draw(); input.focus(); toast("New chat"); });
+  newBtn.addEventListener("click", () => { haptic(); newChat(); });
   const PLACES = {
     research: [["home", "Research home", "/research"], ["layers", "Projects", "/research/projects"], ["menuGrid", "Tools", "/research/more"], ["scan", "Docs", "/docs"], ["user", "Profile", "/research/me"]],
     business: [["home", "Business home", "/business"], ["file", "Invoices", "/business/sales"], ["user", "Customers", "/business/customers"], ["menuGrid", "Apps", "/business/more"], ["sliders", "Profile", "/business/profile"]],
@@ -1077,36 +1104,46 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     drawerFill = async () => { if (!panel.isConnected) { drawerFill = null; return; } all = (await C.list().catch(() => [])).filter(mine); drawH(); }; let looking = !all.length && !!state.user; C.sync().catch(() => {}).then(() => { looking = false; drawerFill?.(); }); // always redrawn after the look, whichever finished first
     const q = h("input", { class: "ch-dsearch", type: "search", placeholder: "Search your chats", "aria-label": "Search your chats" }), box = h("div", { class: "ch-dlist" });
     const back = h("div", { class: "ch-dback" }), panel = h("aside", { class: "ch-drawer", role: "dialog", "aria-modal": "true", "aria-label": "Your chats" });
-    const close = () => { document.body.classList.remove("ch-drawer-open"); panel.classList.remove("open"); back.classList.remove("open"); removeEventListener("keydown", esc); setTimeout(() => { panel.remove(); back.remove(); }, 220); };
+    let release = () => {}, shut = false; const close = () => { if (shut) return; shut = true; release(); document.body.classList.remove("ch-drawer-open"); panel.classList.remove("open"); back.classList.remove("open"); removeEventListener("keydown", esc); setTimeout(() => { panel.remove(); back.remove(); }, 220); };
     const esc = (e) => { if (e.key === "Escape") close(); };
+    const when = (x) => { const d = new Date(x); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }); };
+    // v2.97 rename, pin or delete a chat. The one that is open (or still being answered) is changed in place.
+    const rowMenu = (c) => sheet(c.title || "New chat", (done) => {
+      const it = desks.get(c.id)?.convo || (c.id === convo.id ? convo : c), keep = async (x) => { Object.assign(it, x); Object.assign(c, x); await C.put(it); drawH(); };
+      const name = h("input", { class: "input", value: c.title || "", maxlength: 80, "aria-label": "Chat name" });
+      return h("div", { class: "stack" },
+        h("form", { class: "ch-rename", onsubmit: async (e) => { e.preventDefault(); const t = name.value.trim(); if (!t) return; await keep({ title: t, autoTitle: false }); done(); } }, name, h("button", { class: "btn", type: "submit" }, "Rename")),
+        h("button", { class: "row-link", type: "button", onclick: async () => { await keep({ pinned: !c.pinned }); done(); } }, icon("bookmark"), h("span", { class: "grow" }, h("b", null, c.pinned ? "Unpin" : "Pin to the top"))),
+        h("button", { class: "row-link danger", type: "button", onclick: async () => { done(); if (!(await confirmDialog("Delete this chat?", "It is deleted from this phone and from your account, on every phone you use.", "Delete", true))) return; await forgetChat(c.id); all = all.filter((x) => x.id !== c.id); if (c.id === convo.id) { close(); newChat({ replace: true }); } else drawH(); } }, icon("trash"), h("span", { class: "grow" }, h("b", null, "Delete"))));
+    }, { cls: "ch-sheet" });
     const drawH = () => {
       const t = q.value.trim().toLowerCase(), rows = all.filter((c) => !t || `${c.title} ${c.messages.map((m) => m.content).join(" ")}`.toLowerCase().includes(t));
       if (!rows.length) return box.replaceChildren(h("p", { class: "ch-dempty" }, all.length ? "No chats match." : looking ? "Bringing your chats back…" : "Your chats appear here."));
-      const groups = new Map(); for (const c of rows) { const g = dayGroup(c.updated); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+      const groups = new Map(); for (const c of rows.sort((a, b) => !!b.pinned - !!a.pinned || b.updated - a.updated)) { const g = c.pinned ? "Pinned" : dayGroup(c.updated); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
       box.replaceChildren(...[...groups].flatMap(([g, list]) => [h("small", { class: "ch-dg" }, g), ...list.map((c) => h("div", { class: "ch-drow" + (c.id === convo.id ? " on" : "") },
-        h("button", { type: "button", class: "ch-dopen", onclick: () => { close(); openConvo(c); } }, icon(c.env === "research" ? "cap" : c.env === "business" ? "briefcase" : "chat"), h("span", null, h("b", null, c.title || "New chat"), h("small", null, new Date(c.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })))),
-        h("button", { type: "button", class: "ch-ddel", "aria-label": `Delete ${c.title}`, onclick: async () => { if (await confirmDialog("Delete this chat?", "It is deleted from this phone and from your account, on every phone you use.", "Delete", true)) { await C.del(c.id); all.splice(all.indexOf(c), 1); if (c.id === convo.id) { convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); } drawH(); } } }, icon("trash"))))]));
+        h("button", { type: "button", class: "ch-dopen", onclick: () => { close(); openConvo(c); } }, icon(c.env === "research" ? "cap" : c.env === "business" ? "briefcase" : "chat"), h("span", null, h("b", null, c.title || "New chat"), h("small", { class: desks.has(c.id) ? "ch-busy" : "" }, desks.has(c.id) ? "Simrah is answering…" : when(c.updated)))),
+        h("button", { type: "button", class: "ch-ddel", "aria-label": `Options for ${c.title || "New chat"}`, onclick: () => rowMenu(c) }, icon("dots"))))]));
     };
     q.addEventListener("input", drawH); drawH();
     // v2.45 the menu, redesigned: new chat and search on top, the places as one clear list, then your chats, and
     // settings at the foot.
     panel.append(
       h("div", { class: "ch-dtop" }, h("span", { class: "ch-dbrand" }, portrait({ size: 30, env: env.env }), h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah")), h("button", { class: "icon-btn", type: "button", "aria-label": "Close", onclick: close }, icon("close"))),
-      h("button", { class: "ch-dnew", type: "button", onclick: () => { close(); newBtn.click(); } }, icon("compose"), "New chat"),
+      h("button", { class: "ch-dnew", type: "button", onclick: () => { close(); newChat(); } }, icon("compose"), "New chat"),
       h("nav", { class: "ch-dplaces v245", "aria-label": "Go to" }, PLACES.map(([ic, t, p]) => h("button", { type: "button", onclick: () => { close(); go(p); } }, icon(ic), h("span", null, t)))),
       h("div", { class: "ch-dchats" }, h("small", { class: "ch-dg" }, "Your chats"), q, box),
       h("button", { class: "ch-dset", type: "button", onclick: () => { close(); setTimeout(() => moreBtn.click(), 230); } }, icon("sliders"), h("span", null, "Chat settings"), icon("next")));
     // swipe left to close
     let x0 = null; panel.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true }); panel.addEventListener("touchend", (e) => { if (x0 != null && e.changedTouches[0].clientX - x0 < -60) close(); x0 = null; }, { passive: true });
-    back.addEventListener("click", close); addEventListener("keydown", esc);
+    back.addEventListener("click", close); addEventListener("keydown", esc); release = layerOpened(close); // the phone's Back button closes the menu first
     root.append(back, panel); document.body.classList.add("ch-drawer-open"); requestAnimationFrame(() => { back.classList.add("open"); panel.classList.add("open"); });
     if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => q.focus(), 240);
   };
   histBtn.addEventListener("click", openDrawer);
   // v2.95 chats arriving from the account: the menu fills in, and the open chat follows a newer copy (never mid-answer)
   const arrived = async () => {
-    if (!root.isConnected) return removeEventListener("simrah-chats", arrived); drawerFill?.();
-    if (!convo.messages.length || convo.messages.some((m) => m.status === "thinking" || m.status === "pending")) return; const c = await C.get(convo.id).catch(() => null);
+    if (gone) return; drawerFill?.();
+    if (desk.working || !convo.messages.length || convo.messages.some((m) => m.status === "thinking" || m.status === "pending")) return; const c = await C.get(convo.id).catch(() => null);
     if (c && c.updated > convo.updated && c.messages.length >= convo.messages.length) { convo = c; current = c; draw(); }
   };
   addEventListener("simrah-chats", arrived); setTimeout(() => C.sync().catch(() => {}), 600);
@@ -1120,6 +1157,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     keepToggle.addEventListener("change", async () => { const want = keepToggle.checked; if (!want && !(await confirmDialog("Keep chats only on this phone?", "The copy in your account is deleted. If you clear your browser, your chats can't be brought back.", "Turn off", true))) { keepToggle.checked = true; return; } try { server.archive = await C.keepOnline(want); toast(server.archive ? "Your chats are saved in your account." : "Chats are now only on this phone."); } catch (e) { keepToggle.checked = !want; toast(e.message); } tellKeep(); });
     const card = (ic, title, ...body) => h("section", { class: "ch-scard" }, h("div", { class: "ch-scard-h" }, h("span", null, icon(ic)), h("b", null, title)), ...body);
     return h("div", { class: "ch-settings" },
+      h("button", { class: "ch-srow", type: "button", onclick: () => { close(); go({ research: "/research/plans", business: "/business/plans" }[envOverride] || "/plans"); } }, icon("card"), h("span", null, "Passes and tokens"), icon("next")),
       h("button", { class: "ch-srow", type: "button", onclick: () => { close(); setTimeout(() => styleChip.click(), 230); } }, icon("sparkle"), h("span", null, "How Simrah answers (also in the message box)"), icon("next")),
       card("bookmark", "Memory",
         h("label", { class: "switch-row" }, h("span", null, h("b", null, "Learn about me"), h("small", null, server.memoryAllowed ? "Your name, work, how you like answers and the tools you use, so answers fit you. Never passwords or card numbers." : "Switched off by your administrator.")), h("span", { class: "switch" }, memToggle, h("i"))),
@@ -1129,7 +1167,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       card("lock", "Your chats",
         h("label", { class: "switch-row" }, h("span", null, h("b", null, "Keep my chats safe online"), h("small", null, "Compressed and encrypted in your account, so they come back if you clear your browser or change phone.")), h("span", { class: "switch" }, keepToggle, h("i"))),
         keepNote,
-        h("button", { class: "ch-srow danger", type: "button", onclick: async () => { if (await confirmDialog("Delete all your chats?", "They are deleted from this phone and from your account, on every phone you use. What Simrah remembers about you is kept (manage it above).", "Delete all", true)) { await C.clear(); close(); convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); toast(navigator.onLine === false ? "Deleted here. Your account's copy goes when you're online." : "All your chats are deleted."); } } }, icon("trash"), h("span", null, "Delete all chats"), icon("next"))));
+        h("button", { class: "ch-srow danger", type: "button", onclick: async () => { if (await confirmDialog("Delete all your chats?", "They are deleted from this phone and from your account, on every phone you use. What Simrah remembers about you is kept (manage it above).", "Delete all", true)) { (await C.list().catch(() => [])).forEach((c) => deleted.add(c.id)); deleted.add(convo.id); desks.forEach((d) => { d.queue = []; d.convo.messages.forEach((m) => lives.get(m)?.abort()); }); await C.clear(); close(); newChat({ replace: true }); toast(navigator.onLine === false ? "Deleted here. Your account's copy goes when you're online." : "All your chats are deleted."); } } }, icon("trash"), h("span", null, "Delete all chats"), icon("next"))));
   }, { cls: "ch-sheet" }));
   // v2.42 what Simrah knows, from the compact profile on the server: about you, notes, and how you use Simrah
   const memorySheet = async () => {
@@ -1168,8 +1206,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const nextTop = h("div", { class: "nx-top" }), micSlot = h("span", { class: "nx-micslot" }, mic);
   function startTalk() { return N.talk({ send: sendWait, lastAnswer: () => { const b = convo.messages[convo.messages.length - 1]; return b?.role === "assistant" ? b.content : ""; } }); }
   async function sendWait(text) {
-    if (working) { send(text); return ""; }
-    working = true; try { await sendOne(text, {}, []); } finally { working = false; fit(); }
+    if (desk.working) { send(text); return ""; }
+    await busyWith(() => sendOne(text, {}, []));
     const b = convo.messages[convo.messages.length - 1]; return b?.role === "assistant" && b.status === "done" ? b.content : "";
   }
   N.loadNext().then(() => {
@@ -1190,18 +1228,24 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).
   const vv = window.visualViewport;
-  const place = () => { if (!document.body.contains(root)) { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); return; } const H = vv ? vv.height : innerHeight, T = vv ? vv.offsetTop : 0; root.style.setProperty("--vvh", `${Math.round(H)}px`); root.style.setProperty("--vvt", `${Math.round(T)}px`); root.classList.toggle("kb", innerHeight - H > 120); if (root.classList.contains("kb")) list.lastElementChild?.scrollIntoView({ block: "end" }); };
+  const place = () => { if (!document.body.contains(root)) { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); return; } const H = vv ? vv.height : innerHeight, T = vv ? vv.offsetTop : 0; root.style.setProperty("--vvh", `${Math.round(H)}px`); root.style.setProperty("--vvt", `${Math.round(T)}px`); root.classList.toggle("kb", innerHeight - H > 120); if (atBottom && root.classList.contains("kb")) list.lastElementChild?.scrollIntoView({ block: "end" }); };
   vv?.addEventListener("resize", place); vv?.addEventListener("scroll", place); place();
-  drawChips(); draw(); fit(); drawProj(); drawModes();
+  { const d = readDraft(envOverride, convo.messages.length ? convo.id : ""); if (d) input.value = d; }
+  drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
   if (new URLSearchParams(location.search).get("memory") === "1") { history.replaceState(history.state, "", location.pathname); setTimeout(memorySheet, 200); } // v2.42 from Profile
   const want = new URLSearchParams(location.search).get("q"); if (want) { input.value = want; fit(); history.replaceState(history.state, "", location.pathname); send(); }
-  if (!matchMedia("(pointer: coarse)").matches) input.focus();
+  if (anew || !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
   flushQueue(); refreshPack(uid(), (p) => api.get(p, { noOffline: true })).catch(() => {});
   // v2.41 drop files anywhere on the chat
   root.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); root.classList.add("drop"); } });
   root.addEventListener("dragleave", (e) => { if (e.target === root) root.classList.remove("drop"); });
   root.addEventListener("drop", (e) => { const fl = [...(e.dataTransfer?.files || [])]; root.classList.remove("drop"); if (fl.length) { e.preventDefault(); addFiles(fl); } });
-  return () => { document.body.classList.remove("ch-on"); redraw = null; redrawMsg = null; };
+  onCleanup?.(() => { // v2.97 this was returned, and nothing called it: every visit left its listeners behind
+    clearTimeout(draftT); if (input.value.trim()) keepDraft(envOverride, convo.messages.length ? convo.id : "", input.value);
+    gone = true; if (screen?.own === own) screen = null; document.body.classList.remove("ch-on", "ch-drawer-open"); redraw = null; redrawMsg = null;
+    for (const k of ["online", "offline", "data-prefs"]) removeEventListener(k, drawNet);
+    removeEventListener("simrah-chats", arrived); vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place);
+  });
 }
 
 /* ---------- files in and out ---------- */

@@ -133,7 +133,7 @@ test("the Secondary School plan costs ₦8,000 a month and covers school subject
     assert.equal((await c.call("POST", "/api/school/start", { subject: "chemistry", track: "class", cls: "SS 1" })).status, 200);
     const second = await c.call("POST", "/api/school/start", { subject: "biology", track: "class", cls: "SS 2" });
     assert.equal(second.status, 402);
-    assert.match(second.data.error, /Secondary School plan \(₦8,000 a month\)/);
+    assert.match(second.data.error, /A Learn pass opens more now/);
     db.run("UPDATE users SET plan='school', plan_until=? WHERE email=?", new Date(Date.now() + 86_400_000 * 30).toISOString(), c.email);
     assert.equal((await c.call("POST", "/api/school/start", { subject: "biology", track: "class", cls: "SS 2" })).status, 200);
   } finally { config.billing.enabled = false; }

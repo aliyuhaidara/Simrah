@@ -10,11 +10,15 @@ export class ApiError extends Error {
     // What kind of limit stopped this, when one did: quota = "courses" | "solves" (weekly allowance), budget = the AI budget.
     this.quota = data?.quota || null;
     this.budget = !!data?.budget;
+    this.extra = data; this.pass = data?.pass || null; // v2.97 "auto" or the environment whose pass carries on from here
   }
 }
 
 const OFFLINE_GET = "This page isn't saved on your phone yet. Your courses, lessons, flashcards and quizzes work offline — the rest needs a connection.";
 const OFFLINE_DO = "You're offline. This needs a connection — try again when you're back online.";
+
+/** v2.97 anything that needs a pass opens the same sheet (main.js listens); the store apps can't sell, so they only say it. */
+function offerPass(data) { if (data?.pass && !shell) window.dispatchEvent(new CustomEvent("simrah:pass", { detail: data.error })); }
 
 async function request(method, path, body, opts = {}) {
   // v2.43 a job that takes a while shows Simrah's full-screen "working" animation (simrahBusy.js), the same everywhere.
@@ -52,6 +56,7 @@ async function send(method, path, body, opts = {}) {
   if (!res.ok) {
     if (res.status === 503 && data?.maintenance) window.dispatchEvent(new CustomEvent("maintenance", { detail: data.error }));
     if (res.status === 401 && !path.startsWith("/api/auth")) window.dispatchEvent(new CustomEvent("signedout"));
+    if ((method !== "GET" || data?.schoolTime) && !opts.quiet) offerPass(data);
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
   }
   if (method === "GET" && data && !opts.noOffline && !navigator.serviceWorker?.controller) keep(path, data);
@@ -75,7 +80,8 @@ async function collectHandoff(ticket, opts = {}) {
     if (res.status === 202 && data?.pending) { wait = Math.min(6000, (data.wait || 3000)); continue; }
     if (!res.ok) {
       if (res.status === 401) window.dispatchEvent(new CustomEvent("signedout"));
-      throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
+      offerPass(data);
+    throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
     }
     return data;
   }

@@ -97,7 +97,8 @@ export async function adminLearners({ main, setTitle, query }) {
         u.aiCalls ? h("small", { class: "adm-ai" }, icon("coins"), ` Unpaid AI: ${money(u.aiNgn)} · ${u.aiCalls} call${u.aiCalls === 1 ? "" : "s"}`) : null,
         usage ? h("small", null, usage) : null),
       icon("next"));
-    const sub = kind !== "none" ? h("button", { class: "btn soft small adm-sub", type: "button", onclick: () => planSheet(u) }, icon("crown"), kind === "learn" && !data.billing ? "Plan" : "Add subscription") : null;
+    // v2.97 tokens are the usual way to give someone more; a monthly plan can still be given
+    const sub = kind !== "none" ? h("div", { class: "adm-give" }, h("a", { class: "btn soft small", href: `/admin/passes?give=${encodeURIComponent(u.email)}`, "data-link": "" }, icon("coins"), "Give tokens"), h("button", { class: "btn ghost small", type: "button", onclick: () => planSheet(u) }, "Monthly plan")) : null;
     return h("li", { class: "adm-user-row" }, open, sub);
   };
   const draw = () => {
@@ -234,7 +235,7 @@ export async function adminLearners({ main, setTitle, query }) {
     chips,
     h("section", { class: "card adm-learners", "aria-labelledby": "adm-learners-h" },
       h("div", { class: "row between" }, h("h3", { id: "adm-learners-h" }, "Manage accounts ", count), h("a", { class: "btn ghost small", href: "/admin/who", "data-link": "" }, icon("chart"), "Usage overview")),
-      h("p", { class: "tiny muted", style: { margin: "4px 0 10px" } }, "Tap an account for access, sign-in, allowances and details. Add subscription gives the plan that fits their category; they are emailed what it includes."),
+      h("p", { class: "tiny muted", style: { margin: "4px 0 10px" } }, "Tap an account for access, sign-in, allowances and details. Give tokens adds an AI pass; Monthly plan gives the older plan that fits their category; they are emailed what it includes."),
       h("div", { class: "adm-learner-filters" }, search, h("div", { class: "adm-learner-filter-row" }, statusFilter), h("label", { class: "check-row tiny adm-sort" }, bySpend, h("span", null, "Highest unpaid AI cost first"))),
       listBox),
     h("div", { class: "row wrap admin-learner-shortcuts" },

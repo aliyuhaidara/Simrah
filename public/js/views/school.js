@@ -27,6 +27,7 @@ async function start(btn, body) {
     go(`/pack/${r.packId}`);
   } catch (e) {
     if (btn) btn.disabled = false;
+    if (e.pass) return; // the passes sheet is open
     if (e.status === 402 || e.extra?.upgrade) {
       const see = await modal("Your plan is full", h("p", null, e.message), [{ label: "Not now", class: "ghost", value: false }, { label: "See plans", value: true }]);
       if (see) go("/plans");

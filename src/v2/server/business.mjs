@@ -4,6 +4,10 @@ export const DEFAULT_BUSINESS_FEATURES=["invoices","cashbook","customers","inven
 export const EXTENDED_BUSINESS_FEATURES=['deen','work','school_hub','courses','past_questions','simrah_reads','encyclopedia','daily_hadith','verse_of_day','study_circles','whatsapp_quiz','brain_training','build_lab','jobs','certifications','projects','cv_tools','cgpa_planner','promotion_exams','professional_learning'];
 const ALL_BUSINESS_FEATURES=[...DEFAULT_BUSINESS_FEATURES,...EXTENDED_BUSINESS_FEATURES];
 const DEFAULT_FEATURES=DEFAULT_BUSINESS_FEATURES;
+// v2.97 what every business keeps for free, for good: the daily record-keeping, which costs nothing to run. "ai_tools" is
+// open too, with a few requests a day. A Business pass (src/passes.js) or an older plan opens the rest.
+export const FREE_BUSINESS_FEATURES=["invoices","cashbook","customers","inventory","tasks","ai_tools"];
+const bridge=()=>globalThis.__simrahPasses;
 // v2.22 Deen is part of every business plan unless an administrator hides it (Administration → Features → Business & Research access).
 const envDeen=()=>{try{return globalThis.__simrahEnvApps?.()?.business?.deen!==false;}catch{return true;}};
 // v2.33 the length of the free trial is set in Administration → Free trials (default 14 days).
@@ -18,7 +22,7 @@ const TIERS={
   "biz-scale-year":{name:"Scale",monthlyNaira:15000,features:DEFAULT_FEATURES}
 };
 export function businessAccess(store,user,{startTrial=true}={}){
-  if(user?.role==="admin")return {allowed:true,adminUnlimited:true,trial:{active:false,daysLeft:0,startsAt:null,endsAt:null},subscription:{active:true,tier:"admin",expiresAt:null},features:ALL_BUSINESS_FEATURES,overrides:Object.fromEntries(ALL_BUSINESS_FEATURES.map(f=>[f,true])),tiers:Object.entries(TIERS).filter(([id])=>id.endsWith("month")).map(([id,x])=>({id,...x,annualId:id.replace("-month","-year"),annualNaira:x.monthlyNaira*10})),checkoutRequired:false};
+  if(user?.role==="admin")return {allowed:true,sellPlans:bridge()?.passSettings().sellPlans??true,adminUnlimited:true,trial:{active:false,daysLeft:0,startsAt:null,endsAt:null},subscription:{active:true,tier:"admin",expiresAt:null},features:ALL_BUSINESS_FEATURES,overrides:Object.fromEntries(ALL_BUSINESS_FEATURES.map(f=>[f,true])),tiers:Object.entries(TIERS).filter(([id])=>id.endsWith("month")).map(([id,x])=>({id,...x,annualId:id.replace("-month","-year"),annualNaira:x.monthlyNaira*10})),checkoutRequired:false};
   if(user?.profile?.role!=="self-employed")throw new Fault(403,"This business workspace is available to Business accounts.");
   const at=now();
   let trial=store.get("SELECT * FROM v2_business_trials WHERE user_id=?",user.id);
@@ -30,8 +34,9 @@ export function businessAccess(store,user,{startTrial=true}={}){
   const trialActive=!!trial&&trial.ends_at>at;
   const overrides=Object.fromEntries(store.all("SELECT feature,enabled FROM v2_business_features WHERE user_id=?",user.id).map(x=>[x.feature,!!x.enabled]));
   const tier=paid?.source_key?.match(/^tier:(.+):/)?.[1]||paid?.product_id?.match(/^biz-(starter|growth|scale)-/)?.[1]||"starter";
-  const tierFeatures=tier==="scale"?DEFAULT_FEATURES:tier==="growth"?TIERS["biz-growth-month"].features:["invoices","cashbook","customers"];
-  return {allowed:active||trialActive,trial:{startsAt:trial?.starts_at||null,endsAt:trial?.ends_at||null,daysLeft:trialActive?Math.ceil((trial.ends_at-at)/86400000):0,active:trialActive},subscription:{active,tier:active?tier:null,expiresAt:paid?.expires_at||user.subscription?.expiresAt||null},features:ALL_BUSINESS_FEATURES.filter(f=>overrides[f]??(f==='deen'?envDeen():trialActive||tierFeatures.includes(f))),overrides,tiers:Object.entries(TIERS).filter(([id])=>id.endsWith("month")).map(([id,x])=>({id,...x,annualId:id.replace("-month","-year"),annualNaira:x.monthlyNaira*10})),checkoutRequired:!active&&!trialActive};
+  const pass=bridge()?.passRunning(user.id,"business")||null;
+  const tierFeatures=[...new Set([...FREE_BUSINESS_FEATURES,...(pass||(active&&tier==="scale")?DEFAULT_FEATURES:active&&tier==="growth"?TIERS["biz-growth-month"].features:[])])];
+  return {allowed:true,sellPlans:bridge()?.passSettings().sellPlans??true,pass:pass?{tokens:pass.tokens,until:pass.until}:null,trial:{startsAt:trial?.starts_at||null,endsAt:trial?.ends_at||null,daysLeft:trialActive?Math.ceil((trial.ends_at-at)/86400000):0,active:trialActive},subscription:{active,tier:active?tier:null,expiresAt:paid?.expires_at||user.subscription?.expiresAt||null},features:ALL_BUSINESS_FEATURES.filter(f=>overrides[f]??(f==='deen'?envDeen():trialActive||tierFeatures.includes(f))),overrides,tiers:Object.entries(TIERS).filter(([id])=>id.endsWith("month")).map(([id,x])=>({id,...x,annualId:id.replace("-month","-year"),annualNaira:x.monthlyNaira*10})),checkoutRequired:false};
 }
 export function assignBusinessSubscription(store,actor,userId,input,opId){
   const plan=String(input.plan||""),tier=TIERS[plan];if(!tier)throw new Fault(400,"Choose a supported business plan.");

@@ -18,10 +18,11 @@ import { applyServices } from "./services.js";
 import { handleEvent, signatureValid } from "./paystack.js";
 import { SHARE_CARDS, getShareCard } from "./settings.js";
 import { organizationApiAllowed } from "./organizationAccess.js";
-import { companyName, planLockHit } from "./control.js";
+import { billingOn, companyName, planLockHit } from "./control.js";
 import { getPlan } from "./plans.js";
 import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequest, refreshAt, touchSeen } from "./ops.js";
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
+import { passSettings, startPassTimer } from "./passes.js";
 import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
@@ -335,10 +336,10 @@ function errorAnswer(error, req, path, user = null) {
     const lock = planLockHit(user);
     if (lock) {
       const names = lock.plans.map((id) => getPlan(id)?.name || id);
-      return { status: 402, body: { error: `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.`, upgrade: true, feature: lock.feature } };
+      return { status: 402, body: { error: passSettings().sellPlans ? `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.` : `${lock.label} comes with a Simrah pass.`, upgrade: true, pass: "auto", feature: lock.feature } };
     }
   }
-  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
+  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
   console.error("[request]", req.method, path, error);
   noteServerError(req.method, path, error);
   alertAdmins("error", { title: "A server error", lines: [`${req.method} ${path} failed: ${String(error?.message || error).slice(0, 300)}`, "The learner was told something went wrong. If it keeps happening, send this email to whoever looks after the app."], href: "/admin/live", key: `err:${path.replace(/[0-9a-f-]{8,}/gi, ":id")}:${String(error?.message).slice(0, 60)}`, every: 6 * 3_600_000 });
@@ -426,7 +427,7 @@ export function start() {
   server.listen(config.port, config.host, () => console.log(`[${config.appName}] v${VERSION} listening on http://${config.host}:${config.port}`));
   startWorker();
   startReminderTimer();
-  startAlertTimer(attentionList);
+  startAlertTimer(attentionList); startPassTimer(); // v2.97 AI pass reminders
   startDevTimer(); // v1.34 scheduled reports and webhook retries
   return server;
 }

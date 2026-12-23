@@ -56,7 +56,7 @@ test("research trial is one day by default and the administrator can change each
   const set = await admin.call("POST", `/api/admin/users/${res.id}/trial`, { category: "research", days: 0 });
   assert.equal(set.status, 200); assert.equal(set.data.trial.active, false);
   const blocked = await res.call("POST", "/api/research/projects", { title: "After the trial", question: "q" });
-  assert.equal(blocked.status, 402);
+  assert.equal(blocked.status, 200, "v2.97: the tools stay open after the trial; only the day's AI is limited");
   const again = await admin.call("POST", `/api/admin/users/${res.id}/trial`, { category: "research", days: 5 });
   assert.equal(again.data.trial.active, true);
   await admin.call("PUT", "/api/admin/trials", { trials: { research: 1, business: 14, learners: 0 } });

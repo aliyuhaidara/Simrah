@@ -18,7 +18,7 @@ function log({ userId, model, purpose, input = 0, output = 0, searchRequests = 0
       userId || null, "openrouter", model, purpose, input, 0, output, searchRequests, 0, ok ? 1 : 0, error ? String(error).slice(0, 300) : (costUsd != null ? `cost_usd=${costUsd}` : null), now(), ms == null ? null : Math.round(ms), fToken, fGround, fImage);
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, output, searchRequests, ok, error, ms });
-  try { settleUsage(walletHoldId, { model, input, cachedInput: 0, output, searchRequests, imageCount: 0, ok }); } catch { /* metering must not hide the reply */ }
+  try { settleUsage(walletHoldId, { model, input, cachedInput: 0, output, searchRequests, imageCount: 0, ok, purpose: "research" }); } catch { /* metering must not hide the reply */ }
 }
 
 export async function researchComplete({ system = "", messages = [], json = false, maxTokens = 4000, userId, web = false, fast = false, test = false, model: only = "", timeoutMs = null, reasoningEffort = "", AiError, purpose = "research" }) {

@@ -11,7 +11,8 @@ import { VISUALS } from "../chatVisuals.js";
 import { webSearchEnabled } from "../config.js";
 import { featureOn } from "../control.js";
 import { agentFor } from "../agentSettings.js";
-import { researchSettings, researchCallsLeft, registerToolCatalogue, assertToolOn, toolOn, toolsOff } from "./researchAdmin.js";
+import { passSettings } from "../passes.js";
+import { outOfResearch, researchSettings, researchCallsLeft, registerToolCatalogue, assertToolOn, toolOn, toolsOff } from "./researchAdmin.js";
 import { requireResearchPlan, publicResearchPlans, researchAccess } from "../researchPlans.js";
 import { paystackReady, startResearchCheckout, verifyResearchPayment } from "../paystack.js";
 import { requestOrigin } from "../http.js";
@@ -334,7 +335,8 @@ function buildPrompt(task, project, body) {
 }
 
 /** v2.41.2 research chat ignores the daily allowances unless the administrator says otherwise. */
-const chatUnlimited = () => researchSettings().chatUnlimited !== false;
+// v2.97 only for people on a pass (counted in tokens), an older plan or the trial; before, it had no limit for anyone.
+const chatUnlimited = (user) => researchSettings().chatUnlimited !== false && researchAccess(user, { start: false }).full;
 /** What the chat shows while each research tool runs. */
 const TOOL_SAYS = { search_papers: "Searching the literature…", add_papers: "Adding papers to your library…", get_project: "Reading your project…", update_project: "Updating your project…", update_profile: "Updating your research profile…", read_section: "Reading your section…", write_section: "Writing in your project…", add_note: "Saving a note…", ask_library: "Reading your papers…", run_tool: "Running a research tool…", fill_source_details: "Completing your references…", offer_export: "Preparing downloads…", open_page: "Getting the page ready…", critique_text: "Critiquing your writing…", natural_voice: "Rewriting in a natural voice…", plagiarism_check: "Checking similarity…", review_paper: "Reviewing the paper for gaps…", find_gaps: "Comparing papers and finding the gap…", save_to_library: "Saving the paper to your library…" };
 let chatImpl = null;
@@ -354,6 +356,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   router.get("/api/research/plans", (ctx) => { const user = requireUser(ctx); requireResearcher(user); return publicResearchPlans(user, { checkout: paystackReady() }); });
   router.post("/api/research/plans/checkout", async (ctx) => {
     const user = requireUser(ctx); requireResearcher(user);
+    if (!passSettings().sellPlans) throw new HttpError(410, "Research plans are now AI passes. Choose one on the Plans page.", { upgrade: true, pass: "research" });
     const b = await readJson(ctx.req, 2_000);
     return startResearchCheckout(user, String(b.plan || ""), b.interval === "year" ? "year" : "month", requestOrigin(ctx.req));
   });
@@ -742,7 +745,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     if (b.analyse) {
       try {
         if (!user.__researchChat) assertCanAsk(user); assertBudget();
-        if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "Today's research AI allowance is used up, so Simrah's review will have to wait until tomorrow. Your draft is imported.");
+        if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch("Today's research AI allowance is used up, so Simrah's review will have to wait until tomorrow. Your draft is imported.");
         const outline = draft.sections.map((s) => `### ${s.title} (${s.body.split(/\s+/).filter(Boolean).length} words)\n${s.body.slice(0, 1400)}`).join("\n\n").slice(0, 26000);
         const r = await completeFull({
           system: RESEARCH_SYSTEM(user.profile), purpose: "research", task: "import-review", userId: user.id, smart: true, maxTokens: 2600,
@@ -808,7 +811,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     if (b.analyse) {
       try {
         if (!user.__researchChat) assertCanAsk(user); assertBudget();
-        if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "Today's research AI allowance is used up, so Simrah's review will wait until tomorrow. Your foundation is ready.");
+        if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch("Today's research AI allowance is used up, so Simrah's review will wait until tomorrow. Your foundation is ready.");
         const digest = Object.entries(p.parts).map(([k, v]) => `### ${k}\n${v.slice(0, 1600)}`).join("\n\n").slice(0, 22000);
         const r = await completeFull({
           system: RESEARCH_SYSTEM(user.profile), purpose: "research", task: "proposal-foundation", userId: user.id, smart: true, maxTokens: 2200,
@@ -863,7 +866,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const task = String(b.task || "chat");
     // v2.41.2 chatting with Simrah (and everything she runs from the chat) is not held to the daily allowances,
     // unless the administrator turns that off (Administration → Research → "Research chat is unlimited").
-    if (task === "converse" && chatUnlimited()) user = { ...user, __researchChat: true };
+    if (task === "converse" && chatUnlimited(user)) user = { ...user, __researchChat: true };
     if (!user.__researchChat) assertCanAsk(user);
     assertBudget();
     const def = TASKS[task];
@@ -871,7 +874,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const rset = researchSettings();
     if (task === "autopilot" && !rset.autopilot && user.role !== "admin") throw new HttpError(403, "Autopilot is switched off by the administrator.");
     if (!HIDDEN_TASKS.has(task)) assertToolOn(user, task, def.label);
-    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow.");
+    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch();
     const profile = parse(user.profile || "{}", {});
     const brief = projectBrief(proj.id);
     let passages = null;
@@ -1234,7 +1237,7 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
     const user = requireUser(ctx); requireResearcher(user); requireResearchPlan(user); assertToolOn(user, "gaps", "Gap Finder"); if (!user.__researchChat) assertCanAsk(user); assertBudget();
     const proj = db.get("SELECT * FROM research_projects WHERE id=? AND user_id=?", ctx.params.id, user.id);
     if (!proj) throw new HttpError(404, "Project not found.");
-    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow.");
+    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch();
     return { user, proj };
   };
 
@@ -1319,8 +1322,8 @@ export function registerResearch(router, { requireUser, assertCanAsk, assertBudg
   chatImpl = async ({ user: who, projectId = "", history = [], message = "", files = [], web = false, onAction = null, extra = "" }) => {
     let user = who;
     requireResearcher(user); requireResearchPlan(user);
-    if (chatUnlimited()) user = { ...user, __researchChat: true };
-    else { assertCanAsk(user); if (user.role !== "admin" && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow."); }
+    if (chatUnlimited(user)) user = { ...user, __researchChat: true };
+    else { assertCanAsk(user); if (user.role !== "admin" && researchCallsLeft(user.id) <= 0) throw outOfResearch(); }
     assertBudget();
     let proj = projectId ? db.get("SELECT * FROM research_projects WHERE id=? AND user_id=?", String(projectId), user.id) : null;
     proj ||= db.get("SELECT * FROM research_projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 1", user.id);

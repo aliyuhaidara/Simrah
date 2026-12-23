@@ -3,6 +3,7 @@
 // complementary (not three versions of the same paper). They are real records from the literature database, never
 // invented; the choice is stored on the library entry (data.anchor) so the library, the Plan page and the whole-paper
 // writer all see the same three. Used by the Research project routes and by "Write my whole thesis".
+import { outOfResearch } from "./routes/researchAdmin.js";
 import { db, now, parse } from "./db.js";
 import { HttpError, readJson } from "./http.js";
 
@@ -135,7 +136,7 @@ export function registerAnchors(router, d) {
     const have = anchorsOf(proj.id);
     if (have.length && !b.again) return { anchors: have.map(pub), cutoff: anchorCutoff(), kept: true };
     alexOn(user); assertCanAsk(user); assertBudget();
-    if (user.role !== "admin" && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow.");
+    if (user.role !== "admin" && researchCallsLeft(user.id) <= 0) throw outOfResearch();
     const r = await pickAnchors({ alexJson, mapWork, SELECT, insertItem }, proj, user, {
       keywords: parse(proj.meta, {}).keywords || [],
       askJson: async (prompt) => { const j = await completeJson({ system: system(user.profile), purpose: "research", task: "anchors", userId: user.id, smart: true, maxTokens: 900, messages: [{ role: "user", content: prompt }] }); noteAsk(user.id); return j; },

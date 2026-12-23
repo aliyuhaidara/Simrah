@@ -34,7 +34,7 @@ const HEADS = { projects: ["Projects", "Every thesis, journal article and public
   gaps: ["Gap Finder", "Upload journal papers. Simrah reviews each one, compares them with published work and builds your research on the gap.", "target"],
   journey: ["Your research journey", "Everything a study needs, from first idea to defence and publication, with the tool for each step.", "route"],
   resources: ["Research resources", "Trusted databases, reference managers, statistics tools, journals and funders.", "globe"],
-  plans: ["Research plans", "Your plan, your free trial, and what each plan includes.", "crown"] };
+  plans: ["Research passes", "Your tokens, and what a pass opens.", "crown"] };
 const COMPANION_ON = new Set(["home", "projects", "discover", "lab", "apps", "more", "journey", "resources"]);
 const portrait = (cls = "") => h("img", { class: "rw-portrait " + cls, src: "/brand/companion-512.jpg", alt: "", width: 40, height: 40, decoding: "async" });
 /** v2.41.3 "Added source" → "added a source: <title>" (the log keeps short labels; people read sentences). */
@@ -77,7 +77,7 @@ const TOOLS = {
   gaps: ["Gap Finder", "Upload papers; Simrah finds their weaknesses and gaps", "target", "/research/gaps"],
   journey: ["Research journey", "Every step from idea to publication", "route", "/research/journey"],
   resources: ["Research resources", "Databases, statistics, journals and funders", "globe", "/research/resources"],
-  plans: ["Plans and billing", "Your trial, plan and benefits", "crown", "/research/plans"],
+  plans: ["Passes", "Your tokens and prices", "crown", "/research/plans"],
   thesis: ["Write my whole thesis", "Chapters 1–5 with a real experiment on data, references and appendices", "cap", { act: "thesis" }],
   critique: ["Critique", "Examiner-style feedback, scores and the questions you will face", "eye", "/research/critique"],
   humanize: ["Natural voice", "Make a draft read like you wrote it", "user", "/research/humanize"],
@@ -211,12 +211,13 @@ async function planStatus(btn, content, path) {
     }
     if (a.exempt || !a.enforce) return;
     if (path === "/research/plans") return;
-    const ended = !a.allowed;
+    if (a.pass) { btn.classList.add("on"); btn.title = "Your research pass"; btn.setAttribute("aria-label", "Your research pass"); return; }
+    const ended = !a.full; if (ended && !["/research", "/research/more", "/research/projects"].includes(path)) return; // v2.97 the tools stay open; only the day's AI is limited
     if (!ended && !(a.trial?.active && ["/research", "/research/more", "/research/projects"].includes(path))) return;
     btn.classList.add(ended ? "ended" : "trial");
-    content.prepend(trialBanner = h("div", { class: "bw-banner rw-trial" + (ended ? " ended" : "") }, icon(ended ? "lock" : "clock"),
-      h("span", null, ended ? "Your free trial has ended. Choose a plan to keep using Simrah's research tools; your projects are safe." : (a.trial.daysLeft <= 1 ? `${a.trial.hoursLeft || 1} hour${(a.trial.hoursLeft || 1) === 1 ? "" : "s"} of your free trial left` : `${a.trial.daysLeft} days of your free trial left`)),
-      h("a", { href: "/research/plans", "data-link": "", class: "bw-link" }, ended ? "Choose a plan" : "See plans")));
+    content.prepend(trialBanner = h("div", { class: "bw-banner rw-trial" + (ended ? " ended" : "") }, icon(ended ? "sparkle" : "clock"),
+      h("span", null, ended ? `Every research tool is open. You have ${a.freeDaily} free requests to Simrah a day.` : (a.trial.daysLeft <= 1 ? `${a.trial.hoursLeft || 1} hour${(a.trial.hoursLeft || 1) === 1 ? "" : "s"} of your free trial left` : `${a.trial.daysLeft} days of your free trial left`)),
+      h("a", { href: "/research/plans", "data-link": "", class: "bw-link" }, ended ? "Get a pass" : "See passes")));
   } catch { /* the header keeps its crown */ }
 }
 

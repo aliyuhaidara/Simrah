@@ -1,3 +1,17 @@
+# Learn with Simrah 2.97.0 — Pay only for the AI you use, and a steadier chat
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.96.0. New tables are created by themselves; there are no new settings to fill in. Prices are under Administration → AI passes. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.
+
+- **AI passes instead of subscriptions.** Buy tokens when they are needed: a week from ₦1,000 for 500,000 tokens. Nothing renews by itself. Buying again before a pass ends, or within 48 hours, carries the rest over. Learn, Research and Business each have their own tokens and prices, and tokens work only where they were bought.
+- **Free without a pass.** Every tool that uses no AI, a daily allowance of questions, and 3 research and 3 business requests a day. Research and business pages no longer close when the trial ends.
+- **Secondary school students** read every lesson already written, in all subjects, free: 90 minutes a day and 7 hours a week. The time left is shown on the lesson.
+- **Your profit is protected.** When an answer costs more to make, it takes more tokens, so at least 65% of the price is left after the AI's cost. An answer that fails takes nothing. Business AI and Simrah Next had no limit for each person; they do now.
+- **Administration → AI passes.** Change prices, sizes, limits and lesson time, give or take back tokens, and see income, cost and tokens used. People who already pay for a monthly plan keep it; a switch sells those plans again.
+- **Chat: nothing gets lost.** Opening another chat while Simrah was answering could save the answer in the wrong chat, or lose it. Each chat now finishes on its own, its waiting messages go on, and you are told when it is ready.
+- **Chat: getting around.** Back closes an open menu or sheet first, then returns to the chat before. Chats can be renamed and pinned. A half-written message is kept. A chat that no longer exists says so.
+- **Chat: weak network.** An answer cut off half way is kept, with a Continue button. A connection that dies silently is noticed instead of waiting for ever.
+- **Dark mode.** The list of waiting messages in the chat can be read.
+
 # Learn with Simrah 2.96.0 — Everyday tools that work without AI, and a shop till
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.95.0. New tables are created by themselves; there are no new settings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.

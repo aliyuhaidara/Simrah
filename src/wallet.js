@@ -111,7 +111,7 @@ function guard(user, amount, kind) {
 async function tell(userId, title, body, url = "/wallet") { try { const { notifyUser } = await import("./inbox.js"); await notifyUser(userId, { kind: "wallet", title, body, url }); } catch { /* the money moved; the note is a courtesy */ } }
 
 /* ---------- what the wallet page shows ---------- */
-const KIND = { topup: "Top-up", bill: "Bill", bank: "Sent to bank", send: "Sent", receive: "Received", refund: "Refund", adjust: "Adjustment" };
+const KIND = { topup: "Top-up", bill: "Bill", bank: "Sent to bank", send: "Sent", receive: "Received", refund: "Refund", adjust: "Adjustment", pass: "AI pass" };
 const pub = (r) => ({ id: r.id, kind: r.kind, label: KIND[r.kind] || r.kind, amount: r.amount, balance: r.balance, title: r.title, ref: r.ref, details: parse(r.details, null), at: r.created_at });
 export async function walletView(user) {
   const w = rowOf(user.id), s = walletSettings();

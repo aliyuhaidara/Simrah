@@ -14,6 +14,7 @@
 //   • day and week passes in naira (Paystack), on top of the normal monthly plans;
 //   • bills inside the chat: airtime, data and electricity (Monnify, or VTpass) paid with Paystack, and bank transfers
 //     (Paystack Transfers), each only after the person has paid and the amount is confirmed.
+import { passSettings } from "./passes.js";
 import { monnifyBills, checkMonnify } from "./monnifyBills.js";
 import { NG_LANGS, NG_LANG_BY } from "./nigerianLanguages.js";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -86,7 +87,7 @@ export const featureSwitch = (k) => nextSettings().on[k] !== false;
 export function ready(k) {
   if (k === "payments") return vendReady() && paystackOk();
   if (k === "transfers") return paystackOk();
-  if (k === "passes") return paystackOk();
+  if (k === "passes") return paystackOk() && passSettings().sellPlans; // v2.97 one way to pay for AI: src/passes.js
   if (k === "whatsappChat") return !!(config.whatsapp?.token && config.whatsapp?.phoneId);
   return true;
 }

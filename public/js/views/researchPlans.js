@@ -9,10 +9,10 @@ const day = (iso) => new Date(iso).toLocaleDateString("en-NG", { day: "numeric",
 export const planBadge = (p, size = "") => h("span", { class: "rpl-badge " + size, style: p?.color ? { "--rp": p.color } : null, "aria-hidden": "true" }, icon(p?.icon || "crown"));
 
 export async function researchPlans({ main, setTitle }) {
-  setTitle("Research plans");
+  setTitle("Research passes");
   main.className = "main rs-main rpl";
   const q = new URLSearchParams(location.search), ref = q.get("reference") || q.get("trxref");
-  if (ref) {
+  if (ref && !/^lws_pass_/.test(ref)) {
     history.replaceState(history.state, "", location.pathname);
     main.replaceChildren(h("div", { class: "rs-working" }, h("span", { class: "rs-dots3" }, h("i"), h("i"), h("i")), "Confirming your payment…"));
     try {
@@ -21,9 +21,12 @@ export async function researchPlans({ main, setTitle }) {
       toast(r.status === "success" ? "Payment confirmed. Your plan is active, and we've emailed you what it includes." : r.status === "pending" ? "Your payment is still being confirmed. This page updates when it is done." : "That payment didn't go through. You haven't been charged.");
     } catch (e) { toast(e.message); }
   }
+  // v2.97 passes, unless the administrator also sells the older research plans or this person still has one
+  { const box = h("div"); main.replaceChildren(box); try { await (await import("./passes.js")).passPage(box, { onChange: forgetResearchAccess }); } catch (e) { box.replaceChildren(h("p", { class: "rs-ai-err" }, e.message)); } main = h("div", { class: "stack" }); box.after(main); }
   let d;
   try { d = await api.get("/api/research/plans"); } catch (e) { main.replaceChildren(h("p", { class: "rs-ai-err" }, e.message)); return; }
   const a = d.access, plans = d.plans || [];
+  if (!d.sellPlans && !(a.subscription?.active)) return main.remove();
   let interval = "month";
   const current = a.subscription?.active ? plans.find((p) => p.id === a.subscription.plan) || { name: a.subscription.name, icon: a.subscription.icon, color: a.subscription.color, benefits: [] } : null;
 
@@ -56,6 +59,6 @@ export async function researchPlans({ main, setTitle }) {
   drawSeg(); drawGrid();
   main.replaceChildren(status,
     current?.benefits?.length ? h("section", { class: "rpl-have" }, h("h3", null, "What your plan includes"), h("ul", { class: "rpl-list" }, ...current.benefits.map((b) => h("li", null, icon("check"), h("span", null, b))))) : null,
-    h("div", { class: "rpl-top" }, h("h2", null, current ? "Change or extend your plan" : "Choose your plan"), seg), grid,
-    h("p", { class: "small muted" }, `Prepaid: a month or a year, with no automatic renewal. Every new researcher gets a free trial (${d.trialDays} day${d.trialDays === 1 ? "" : "s"}). When you subscribe we email you everything your plan includes.`));
+    ...(!d.sellPlans ? [] : [h("div", { class: "rpl-top" }, h("h2", null, current ? "Change or extend your plan" : "Choose your plan"), seg), grid,
+    h("p", { class: "small muted" }, `Prepaid: a month or a year, with no automatic renewal. Every new researcher gets a free trial (${d.trialDays} day${d.trialDays === 1 ? "" : "s"}). When you subscribe we email you everything your plan includes.`)]));
 }

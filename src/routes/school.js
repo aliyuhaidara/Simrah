@@ -132,7 +132,7 @@ export function registerSchool(router, { requireUser, requireAdmin, assertBudget
     if (user.role !== "admin") {
       const count = db.get("SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL", user.id).n;
       if (count >= MAX_SCHOOL_COURSES) throw new HttpError(409, `You have ${count} school courses. Delete one you've finished before starting another.`);
-      assertSchoolAllowance(user);
+      assertSchoolAllowance(user, { ready: !!entry });
     }
     if (entry && forCatalogue) return { packId: null, already: true };
     if (entry) {

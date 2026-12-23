@@ -5,7 +5,8 @@ import { HttpError, readJson } from "../http.js";
 import { getSetting, putSetting } from "../settings.js";
 import { completeFull, AiError } from "../engine/ai.js";
 import { researchRouted } from "../engine/researchAi.js";
-import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrialDays, setResearchTrial } from "../researchPlans.js";
+import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrial, researchTrialDays, setResearchTrial } from "../researchPlans.js";
+import { passOf, passSettings } from "../passes.js";
 import { allTrialDays, saveTrialDays } from "../trials.js";
 import { sendEnvPlanMail } from "../notify/envPlanMail.js";
 import { writerAdmin, saveWriterAdmin, grantWriter } from "../researchWriterAccess.js";
@@ -24,15 +25,20 @@ export function assertToolOn(user, id, label = "") { if (user?.role !== "admin" 
 /** Calls a learner's research AI may still make today (0 limit = unlimited). Used by the learner route. */
 export function researchCallsLeft(userId) {
   // v2.30 a research plan sets its own daily allowance; the trial (and no plan) uses the general one.
+  const pass = passOf(userId, "research"); if (pass?.usable) return 999; // v2.97 counted in tokens
   const sub = activeResearchSub(userId);
   const planCalls = sub ? researchPlans()[sub.plan]?.dailyCalls : null;
-  const lim = Number(planCalls ?? researchSettings().dailyCalls) || 0;
+  const freeOnly = !sub && subscriptionsOn() && !researchTrial(userId, { start: false }).active;
+  const lim = freeOnly ? passSettings().researchFree : Number(planCalls ?? researchSettings().dailyCalls) || 0;
+  if (freeOnly && !lim) return 0;
   if (!lim) return 999;
   const day = new Date().toISOString().slice(0, 10);
   const used = Number(db.get("SELECT COUNT(*) n FROM ai_usage WHERE user_id=? AND (purpose='research' OR purpose LIKE 'research-%') AND created_at>=?", userId, day)?.n || 0);
   return Math.max(0, lim - used);
 }
 
+/** v2.97 the one message when the day's research AI is used up, with the way to carry on. */
+export const outOfResearch = (text = "You've used today's research allowance. More opens tomorrow, or carry on now with a Research pass.") => new HttpError(402, text, { upgrade: true, pass: "research" });
 const clip = (v, n) => String(v || "").trim().slice(0, n);
 
 export function registerResearchAdmin(router, { requireAdmin, adminLog }) {

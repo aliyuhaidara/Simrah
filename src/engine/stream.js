@@ -138,7 +138,9 @@ async function streamFullInner(opts) {
     logAiUsage({ userId, model, purpose: ledger, input, cachedInput, output, ok: true, walletHoldId, ms: performance.now() - t0 });
     return { text, sources: [], streamed: true, cut, firstMs: Math.round(firstAt), ms: Math.round(performance.now() - t0) };
   } catch (error) {
-    logAiUsage({ userId, model, purpose: ledger, input, cachedInput, output: output || Math.ceil(text.length / 4), ok: false, error: error.message, walletHoldId, ms: performance.now() - t0 });
+    const stopped = !!signal?.aborted && text.trim().length > 0; // v2.97 an answer stopped half way still used what was read and written
+    if (stopped && !input) input = Math.ceil((system.length + msgs.reduce((n, m) => n + m.parts.reduce((k, p) => k + (p.text?.length || 3000), 0), 0)) / 4);
+    logAiUsage({ userId, model, purpose: ledger, input, cachedInput, output: output || Math.ceil(text.length / 4), ok: false, partial: stopped, error: error.message, walletHoldId, ms: performance.now() - t0 });
     if (signal?.aborted) throw new AiError("Stopped.");
     // Nothing was shown yet: answer the ordinary way, in one piece (a proxy that won't stream, a network blip).
     if (!said && !/API error (401|402|403|404)\b/.test(error.message)) {

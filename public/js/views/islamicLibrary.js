@@ -36,6 +36,7 @@ async function addBook(b, btn) {
     go(`/pack/${r.packId}`);
   } catch (e) {
     btn.disabled = false;
+    if (e.pass) return;
     if (e.extra?.upgrade || e.status === 402) { if (await modal("Your plan is full", h("p", null, e.message), [{ label: "Not now", class: "ghost", value: false }, { label: "See plans", value: true }])) go("/plans"); } else toast(e.message);
   }
 }
