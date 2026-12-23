@@ -14,7 +14,7 @@ const WATCH = [["livetv", "News, documentaries, kids"], ["hausatv", "Arewa24, Sa
 const TRY = [["docs", "Scan a document"], ["sports", "Live football"], ["hausatv", "Hausa TV"], ["translate", "Translate"], ["write", "Write a letter"], ["image", "Passport photo"]];
 export async function home({ main, setTitle }) {
   setTitle("");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
   main.className = "main hm-main";
   const first = String(state.user?.name || "").split(" ")[0], hr = new Date().getHours();
   const hello = `${hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"}${first ? `, ${first}` : ""}`;
@@ -49,7 +49,7 @@ export async function home({ main, setTitle }) {
     h("section", { class: "hm-sec" }, h("div", { class: "ap-sh" }, h("h3", null, "Everything Simrah can do"), h("small", { class: "muted" }, `${all.length} tools · ${groups.length} categories`)), find, feat)));
   // what you were working on (all from this phone)
   const items = [];
-  try { const d = await new Promise((res, rej) => { const r = indexedDB.open(`simrah-chat-${state.user?.id || "guest"}`, 1); r.onupgradeneeded = () => r.result.createObjectStore("convos", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); const list = await new Promise((res) => { const q = d.transaction("convos").objectStore("convos").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); for (const c of list) items.push({ at: c.updated, ic: "chat", t: c.title, s: "Chat", href: `/chat/${c.id}` }); } catch { /* none */ }
+  try { const { convos } = await import("../chat/convos.js"); const list = await convos(state.user?.id || "guest").list(); for (const c of list) items.push({ at: c.updated, ic: "chat", t: c.title, s: "Chat", href: `/chat/${c.id}` }); } catch { /* none */ }
   try { const { docStore } = await import("../docs/store.js"); for (const d of await docStore(state.user?.id || "guest").list()) items.push({ at: d.updated, ic: "scan", t: d.title, s: `Document · ${d.pages.length} page${d.pages.length === 1 ? "" : "s"}`, href: `/docs/${d.id}` }); } catch { /* none */ }
   try { const { listOffice } = await import("../docs/office.js"); for (const f of await listOffice()) items.push({ at: f.updated, ic: f.kind === "sheet" ? "calc" : f.kind === "slides" ? "layers" : "paper", t: f.title, s: f.kind === "sheet" ? "Spreadsheet" : f.kind === "slides" ? "Presentation" : "Document", href: `/docs/${f.kind}?f=${f.id}` }); } catch { /* none */ }
   items.sort((a, b) => b.at - a.at);

@@ -1,4 +1,4 @@
-// v2.93 Pro Centre: the front page for working people, finding a certification, and a course's own page: how ready you are,
+// v2.93 Professional Center: the front page for working people, finding a certification, and a course's own page: how ready you are,
 // what to do today, the syllabus with its lessons, past questions, mocks, files and videos.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
@@ -18,7 +18,7 @@ export const row = (href, ic, title, sub, end = null) => h("a", { class: "prc-ro
 /** Runs a button's job once at a time and says what went wrong. */
 export async function act(button, fn, busy = "") { const was = [...button.childNodes]; button.disabled = true; if (busy) button.replaceChildren(busy); try { return await fn(); } catch (e) { toast(e.message, "bad"); return undefined; } finally { button.disabled = false; if (busy) button.replaceChildren(...was); } }
 const TABS = [["/pro", "Today", "home"], ["/pro/find", "Find", "search"], ["/pro/map", "Career", "compass"], ["/pro/licences", "Licences", "shield"]];
-export const tabs = (at) => h("nav", { class: "prc-tabs", "aria-label": "Pro Centre" }, TABS.map(([href, t, ic]) => h("a", { href, "data-link": "", class: href === at ? "on" : "", "aria-current": href === at ? "page" : null }, icon(ic), t)));
+export const tabs = (at) => h("nav", { class: "prc-tabs", "aria-label": "Professional Center" }, TABS.map(([href, t, ic]) => h("a", { href, "data-link": "", class: href === at ? "on" : "", "aria-current": href === at ? "page" : null }, icon(ic), t)));
 
 /** The syllabus as one strip: each topic is as wide as its share of the marks, and highlighted as far as it is ready. */
 export function strip(topics, { onpick = null } = {}) {
@@ -35,7 +35,7 @@ const credRow = (c) => h("article", { class: "prc-cred" }, h("div", null, h("b",
   h("div", { class: "prc-acts" }, c.course ? linkBtn("Start preparing", "target", `/pro/c/${c.course}`, "") : (() => { const b = btn(c.asked ? "Asked for" : "Ask for this course", c.asked ? "check" : "bell", () => askFor(c, b)); b.disabled = !!c.asked; return b; })(), c.url ? h("a", { class: "btn ghost", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), /placng\.org/.test(c.url) ? "The law behind it" : "Official site") : null));
 
 export async function proHub(ctx) {
-  const main = page(ctx, "Pro Centre", "/home"); main.replaceChildren(tabs("/pro"), loading());
+  const main = page(ctx, "Professional Center", "/home"); main.replaceChildren(tabs("/pro"), loading());
   let d; try { d = await api.get("/api/pro", { quiet: true }); } catch (e) { main.replaceChildren(tabs("/pro"), trouble(e, () => proHub(ctx))); return; }
   const first = d.courses[0], next = first?.next[0], on = (f) => state.config?.features?.[f] !== false;
   const hero = first ? h("section", { class: "prc-hero" }, h("p", { class: "prc-over" }, daysText(first.daysLeft) || first.name), h("h1", null, next ? next.title : "You're up to date"), h("p", null, next ? `${next.sub}${first.daysLeft != null ? ` · ${first.name}` : ""}` : `${first.name}: ${first.says.toLowerCase()}`), linkBtn(next ? "Do this now" : "Open the course", next?.icon || "book", next?.href || `/pro/c/${first.id}`, ""))
@@ -81,7 +81,7 @@ export function startMock(d, p) {
 /** What one topic holds: lessons first, then practice. */
 function topicBox(d, t, openIt) {
   const box = h("details", { class: "prc-topic", id: `t-${t.id}`, open: openIt }, h("summary", null, h("span", { class: "grow" }, h("b", null, t.title), h("small", null, [t.weight ? `${t.weight}% of the marks` : "", t.lessons.length ? `${t.lessons.filter((l) => l.done).length} of ${plural(t.lessons.length, "lesson")}` : "", t.answered ? `${t.right} of ${t.answered} right` : ""].filter(Boolean).join(" · ") || "Coming soon")), h("span", { class: "prc-mark", style: { "--r": `${t.ready}%` } }, `${t.ready}%`)),
-    h("div", null, t.lessons.map((l) => h("a", { class: `prc-les ${l.done ? "done" : ""}`, href: `/pro/lesson/${l.id}`, "data-link": "" }, icon(l.done ? "check" : "book"), h("span", { class: "grow" }, l.title), l.done ? h("small", null, `${l.score}%`) : null)), t.coming ? h("p", { class: "muted" }, `${plural(t.coming, "more lesson")} being prepared.`) : null,
+    h("div", null, t.lessons.map((l) => h("a", { class: `prc-les ${l.done ? "done" : ""}`, href: `/pro/lesson/${l.id}`, "data-link": "" }, icon(l.done ? "check" : "book"), h("span", { class: "grow" }, l.title), l.done ? h("small", null, `${l.score}%`) : l.fresh ? h("small", null, "New") : null)), t.coming ? h("p", { class: "muted" }, `${plural(t.coming, "more lesson")} being prepared.`) : null,
       t.questions ? linkBtn(`Practise this topic (${plural(t.questions, "question")})`, "pencil", `/pro/c/${d.id}/practice?mode=topic&topic=${t.id}`) : null, t.outcomes.length ? h("details", { class: "prc-out" }, h("summary", null, "What the syllabus expects"), h("ul", null, t.outcomes.map((o) => h("li", null, o)))) : null)); return box;
 }
 const week = (trail, ready) => { const k = Object.keys(trail || {}).sort(), cut = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), was = k.filter((x) => x <= cut).pop() || k[0]; const n = was ? ready - trail[was] : 0; return n > 0 ? `Up ${n} points since ${nice(was)}` : ""; };

@@ -27,6 +27,7 @@ import { pocketAsk, pocketInstalled, pocketPossible } from "../pocket/engine.js"
 import { localFact, needsFacts } from "../chat/facts.js";
 import { aiOnTap, liteAi, phoneFirst, recall as recallAnswer, remember as rememberAnswer } from "../chat/saver.js"; // v2.65 fewer AI requests, less data
 import { DATA_MODES, dataMode, dataPrefs, setDataPrefs } from "../dataMode.js";
+import { convos } from "../chat/convos.js";
 import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
 
@@ -48,19 +49,8 @@ const newId = () => `c_${Date.now().toString(36)}${Math.random().toString(36).sl
 const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* not on this phone */ } };
 
 /* ---------- conversations on the phone ---------- */
-let dbp = null, dbu = "";
-const idb = () => { if (dbp && dbu === uid()) return dbp; dbu = uid(); dbp = new Promise((res, rej) => { const r = indexedDB.open(`simrah-chat-${dbu}`, 1); r.onupgradeneeded = () => r.result.createObjectStore("convos", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return dbp; };
-// v2.42 a missing chat (a new phone, a deleted chat) gives undefined, not the request object (which crashed the screen)
-const txp = async (mode, fn) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction("convos", mode); const out = fn(t.objectStore("convos")); t.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); t.onerror = () => rej(t.error); }); };
-/** What is stored: live-only fields (the streaming flag, status words) stay off the disk. */
-const storable = (c) => ({ ...c, messages: c.messages.map(({ live, say, ...m }) => (m.status === "thinking" ? { ...m, status: "error", content: m.content || "This answer was interrupted. Try again." } : m)) });
-const C = {
-  list: async () => (await txp("readonly", (s) => s.getAll())).sort((a, b) => b.updated - a.updated),
-  get: (id) => txp("readonly", (s) => s.get(id)),
-  put: (c) => { c.updated = Date.now(); const copy = storable(c); return txp("readwrite", (s) => s.put(copy)); },
-  del: (id) => txp("readwrite", (s) => s.delete(id)),
-  clear: () => txp("readwrite", (s) => s.clear()),
-};
+// v2.95 kept by chat/convos.js: on this phone, with an encrypted copy in the person's account
+const C = Object.fromEntries(["list", "get", "put", "del", "clear", "sync", "keepOnline"].map((k) => [k, (...a) => convos(uid())[k](...a)]));
 const prefsKey = () => `simrah.chat.prefs.${uid()}`;
 const readPrefs = () => { try { return JSON.parse(localStorage.getItem(prefsKey())) || {}; } catch { return {}; } };
 const writePrefs = (p) => { try { localStorage.setItem(prefsKey(), JSON.stringify(p)); } catch { /* private */ } };
@@ -139,7 +129,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
+  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -221,7 +211,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
   const base = envOverride ? `/${envOverride}/chat` : "/chat";
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
-  let drawModes = null; // v2.59 set below, once the message box exists
+  let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0 };
   const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
   api.get("/api/chat/prefs").then((p) => { server = p; prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); drawNet(); drawModes?.(); }).catch(() => {});
@@ -231,6 +221,8 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   // Simrah is mid-answer), else for Business and Research the latest one from the last 6 hours.
   const wanted = params?.id || getOpen(envOverride);
   let convo = wanted && current?.id === wanted ? current : wanted ? await C.get(wanted).catch(() => null) : null;
+  // v2.95 a chat that isn't on this phone (a cleared browser, a new phone): fetched from the account first
+  if (wanted && !convo && state.user) { await Promise.race([C.sync().catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]); convo = await C.get(wanted).catch(() => null); }
   if (convo && (!mine(convo) || !Array.isArray(convo.messages))) convo = null;
   if (!convo && envOverride) convo = (await C.list().catch(() => [])).find((c) => mine(c) && Date.now() - c.updated < 6 * 3600e3) || null;
   if (!convo) convo = fresh();
@@ -328,7 +320,9 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   addEventListener("online", drawNet); addEventListener("offline", drawNet); addEventListener("data-prefs", drawNet); drawNet();
   const streaming = () => !!(live && convo.messages.includes(live.msg));
   const fit = () => {
-    input.style.setProperty("height", "auto"); input.style.setProperty("height", `${Math.min(180, input.scrollHeight)}px`);
+    // v2.95 a message longer than a line gets the full width, with the buttons under it; it goes back once the box is nearly empty
+    const boxEl = input.closest(".ch-box"); input.style.setProperty("height", "auto"); if (boxEl) { if (input.value.length < 12 && !input.value.includes("\n")) boxEl.classList.remove("tall"); else if (input.scrollHeight > 52) boxEl.classList.add("tall"); }
+    input.style.setProperty("height", `${Math.min(innerHeight < 480 ? 76 : 180, input.scrollHeight)}px`);
     const typed = !!(input.value.trim() || attach.length), stop = streaming() && !typed; // v2.51.1 typing while she answers queues the message
     sendBtn.disabled = !stop && !typed;
     sendBtn.classList.toggle("stop", stop); sendBtn.classList.toggle("queue", working && typed);
@@ -1078,18 +1072,19 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
   }[envOverride] || [["home", "Home", "/home"], ["scan", "Docs", "/docs"], ["menuGrid", "Apps", "/apps"], ["bell", "Notifications", "/inbox"], ["user", "Profile", "/me"]];
   const dayGroup = (t) => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const age = (d0 - new Date(t).setHours(0, 0, 0, 0)) / 86400000; return age <= 0 ? "Today" : age === 1 ? "Yesterday" : age < 7 ? "This week" : age < 31 ? "This month" : "Older"; };
   const openDrawer = async () => {
-    haptic(); const all = (await C.list().catch(() => [])).filter(mine);
+    haptic(); let all = (await C.list().catch(() => [])).filter(mine);
+    drawerFill = async () => { if (!panel.isConnected) { drawerFill = null; return; } all = (await C.list().catch(() => [])).filter(mine); drawH(); }; let looking = !all.length && !!state.user; C.sync().catch(() => {}).then(() => { looking = false; drawerFill?.(); }); // always redrawn after the look, whichever finished first
     const q = h("input", { class: "ch-dsearch", type: "search", placeholder: "Search your chats", "aria-label": "Search your chats" }), box = h("div", { class: "ch-dlist" });
     const back = h("div", { class: "ch-dback" }), panel = h("aside", { class: "ch-drawer", role: "dialog", "aria-modal": "true", "aria-label": "Your chats" });
     const close = () => { document.body.classList.remove("ch-drawer-open"); panel.classList.remove("open"); back.classList.remove("open"); removeEventListener("keydown", esc); setTimeout(() => { panel.remove(); back.remove(); }, 220); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     const drawH = () => {
       const t = q.value.trim().toLowerCase(), rows = all.filter((c) => !t || `${c.title} ${c.messages.map((m) => m.content).join(" ")}`.toLowerCase().includes(t));
-      if (!rows.length) return box.replaceChildren(h("p", { class: "ch-dempty" }, all.length ? "No chats match." : "Your chats appear here."));
+      if (!rows.length) return box.replaceChildren(h("p", { class: "ch-dempty" }, all.length ? "No chats match." : looking ? "Bringing your chats back…" : "Your chats appear here."));
       const groups = new Map(); for (const c of rows) { const g = dayGroup(c.updated); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
       box.replaceChildren(...[...groups].flatMap(([g, list]) => [h("small", { class: "ch-dg" }, g), ...list.map((c) => h("div", { class: "ch-drow" + (c.id === convo.id ? " on" : "") },
         h("button", { type: "button", class: "ch-dopen", onclick: () => { close(); openConvo(c); } }, icon(c.env === "research" ? "cap" : c.env === "business" ? "briefcase" : "chat"), h("span", null, h("b", null, c.title || "New chat"), h("small", null, new Date(c.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })))),
-        h("button", { type: "button", class: "ch-ddel", "aria-label": `Delete ${c.title}`, onclick: async () => { if (await confirmDialog("Delete this chat?", "It is removed from this phone.", "Delete", true)) { await C.del(c.id); all.splice(all.indexOf(c), 1); if (c.id === convo.id) { convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); } drawH(); } } }, icon("trash"))))]));
+        h("button", { type: "button", class: "ch-ddel", "aria-label": `Delete ${c.title}`, onclick: async () => { if (await confirmDialog("Delete this chat?", "It is deleted from this phone and from your account, on every phone you use.", "Delete", true)) { await C.del(c.id); all.splice(all.indexOf(c), 1); if (c.id === convo.id) { convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); } drawH(); } } }, icon("trash"))))]));
     };
     q.addEventListener("input", drawH); drawH();
     // v2.45 the menu, redesigned: new chat and search on top, the places as one clear list, then your chats, and
@@ -1107,10 +1102,21 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
     if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => q.focus(), 240);
   };
   histBtn.addEventListener("click", openDrawer);
+  // v2.95 chats arriving from the account: the menu fills in, and the open chat follows a newer copy (never mid-answer)
+  const arrived = async () => {
+    if (!root.isConnected) return removeEventListener("simrah-chats", arrived); drawerFill?.();
+    if (!convo.messages.length || convo.messages.some((m) => m.status === "thinking" || m.status === "pending")) return; const c = await C.get(convo.id).catch(() => null);
+    if (c && c.updated > convo.updated && c.messages.length >= convo.messages.length) { convo = c; current = c; draw(); }
+  };
+  addEventListener("simrah-chats", arrived); setTimeout(() => C.sync().catch(() => {}), 600);
   moreBtn.addEventListener("click", () => sheet("Chat settings", (close) => {
     const seg = (opts, val, on) => h("div", { class: "dc-seg" }, opts.map(([v, l]) => h("button", { type: "button", class: v === val ? "on" : "", onclick: (e) => { e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); on(v); } }, l)));
     const memToggle = h("input", { type: "checkbox", checked: server.memory !== false, disabled: !server.memoryAllowed });
     memToggle.addEventListener("change", async () => { await api.put("/api/chat/prefs", { memory: memToggle.checked }).catch(() => {}); server.memory = memToggle.checked; toast(memToggle.checked ? "Simrah will learn what helps her answer you." : "Memory is off."); });
+    const keepToggle = h("input", { type: "checkbox", checked: server.archive !== false }), keepNote = h("small", { class: "muted ch-keepnote" });
+    const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+    const tellKeep = () => api.get("/api/chat/archive", { quiet: true, noOffline: true }).then((r) => { keepNote.textContent = r.on ? (r.count ? `${r.count} ${r.count === 1 ? "chat" : "chats"} saved · ${size(r.bytes)}${r.bytes > 57e6 || r.count > 2950 ? ". Almost full: delete old chats so new ones can be saved." : ""}` : "Your next chat will be saved.") : "Off. Chats are only on this phone."; }).catch(() => {}); tellKeep();
+    keepToggle.addEventListener("change", async () => { const want = keepToggle.checked; if (!want && !(await confirmDialog("Keep chats only on this phone?", "The copy in your account is deleted. If you clear your browser, your chats can't be brought back.", "Turn off", true))) { keepToggle.checked = true; return; } try { server.archive = await C.keepOnline(want); toast(server.archive ? "Your chats are saved in your account." : "Chats are now only on this phone."); } catch (e) { keepToggle.checked = !want; toast(e.message); } tellKeep(); });
     const card = (ic, title, ...body) => h("section", { class: "ch-scard" }, h("div", { class: "ch-scard-h" }, h("span", null, icon(ic)), h("b", null, title)), ...body);
     return h("div", { class: "ch-settings" },
       h("button", { class: "ch-srow", type: "button", onclick: () => { close(); setTimeout(() => styleChip.click(), 230); } }, icon("sparkle"), h("span", null, "How Simrah answers (also in the message box)"), icon("next")),
@@ -1119,7 +1125,10 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
         h("button", { class: "ch-srow", type: "button", onclick: () => { close(); memorySheet(); } }, icon("eye"), h("span", null, "What Simrah remembers"), icon("next"))),
       card("home", "Your home screen", seg([["chat", "Chat first"], ["app", "Classic app"]], uiMode(), (v) => { setUiMode(v); toast(v === "chat" ? "Simrah AI is now your home." : "The classic app is now your home. Chat stays one tap away."); }),
         h("small", { class: "muted" }, "Chat first: talk to Simrah and she opens the tools. Classic app: menus and screens, with chat one tap away.")),
-      card("trash", "Chats on this phone", h("button", { class: "ch-srow danger", type: "button", onclick: async () => { if (await confirmDialog("Delete all your chats?", "They are removed from this phone. What Simrah remembers is kept (manage it above).", "Delete all", true)) { await C.clear(); close(); convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); } } }, icon("trash"), h("span", null, "Delete all chats"), icon("next"))));
+      card("lock", "Your chats",
+        h("label", { class: "switch-row" }, h("span", null, h("b", null, "Keep my chats safe online"), h("small", null, "Compressed and encrypted in your account, so they come back if you clear your browser or change phone.")), h("span", { class: "switch" }, keepToggle, h("i"))),
+        keepNote,
+        h("button", { class: "ch-srow danger", type: "button", onclick: async () => { if (await confirmDialog("Delete all your chats?", "They are deleted from this phone and from your account, on every phone you use. What Simrah remembers about you is kept (manage it above).", "Delete all", true)) { await C.clear(); close(); convo = fresh(); current = convo; setOpen(envOverride, ""); draw(); toast(navigator.onLine === false ? "Deleted here. Your account's copy goes when you're online." : "All your chats are deleted."); } } }, icon("trash"), h("span", null, "Delete all chats"), icon("next"))));
   }, { cls: "ch-sheet" }));
   // v2.42 what Simrah knows, from the compact profile on the server: about you, notes, and how you use Simrah
   const memorySheet = async () => {
@@ -1135,7 +1144,7 @@ export async function chat({ main, setTitle, params, envOverride = "" }) {
       ] : [h("p", { class: "muted small" }, "Nothing yet. As you chat, Simrah learns what helps her answer you: your name, work, how you like answers, the tools you use. You can delete any of it.")]));
       drawM();
       return h("div", { class: "stack" },
-        h("p", { class: "small muted", style: { margin: 0 } }, icon("lock"), " Kept on Simrah's server in a small profile so every phone you sign in on knows you. Never passwords or card numbers."),
+        h("p", { class: "small muted", style: { margin: 0 } }, icon("lock"), " Compressed and encrypted in your account, so every phone you sign in on knows you. Only Simrah uses it. Never passwords or card numbers."),
         box, h("form", { class: "dc-ask", onsubmit: async (e) => { e.preventDefault(); if (add.value.trim().length < 3) return; try { const r = await api.post("/api/chat/memory", { text: add.value.trim() }); items = r.items || items; add.value = ""; drawM(); } catch (er) { toast(er.message); } } }, add, h("button", { class: "btn", type: "submit", "aria-label": "Add" }, icon("plus"))),
         items.length ? h("button", { class: "btn ghost danger", type: "button", onclick: async () => { if (await confirmDialog("Forget everything?", "Simrah will start learning about you afresh.", "Forget all", true)) { await api.delete("/api/chat/memory"); items = []; drawM(); } } }, "Forget everything") : null);
     }, { cls: "ch-sheet" });

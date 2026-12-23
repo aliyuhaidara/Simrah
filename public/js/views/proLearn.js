@@ -1,4 +1,4 @@
-// v2.93 Pro Centre: a lesson in small steps, practice with marking schemes, and timed mock exams.
+// v2.93 Professional Center: a lesson in small steps, practice with marking schemes, and timed mock exams.
 import { api } from "../api.js";
 import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
@@ -18,7 +18,13 @@ function choices(q, onpick) {
 /* ---------- a lesson ---------- */
 export async function proLesson(ctx) {
   const main = page(ctx, "Lesson", "/pro", "prc-play"); main.replaceChildren(loading()); let l; try { l = await api.get(`/api/pro/lessons/${ctx.params.id}`, { quiet: true }); } catch (e) { main.replaceChildren(trouble(e, () => proLesson(ctx))); return; }
-  ctx.setTitle(l.course.name, `/pro/c/${l.course.id}`); const b = l.body, cards = [];
+  ctx.setTitle(l.course.name, `/pro/c/${l.course.id}`);
+  if (l.writing) { // v2.95 the first person to reach a lesson waits a moment while it is written, once, for everybody
+    const wait = h("div", { class: "prc-card prc-empty", role: "status" }, loading("Preparing this lesson…"), h("h2", null, l.title), h("p", null, "You're the first to reach it. Simrah is writing it now. This can take a minute or two. The next one will be waiting for you."), linkBtn("Back to the course", "back", `/pro/c/${l.course.id}`, "ghost")); main.replaceChildren(wait);
+    for (let i = 0; i < 80 && l.writing; i++) { await new Promise((r) => setTimeout(r, 3000)); if (!wait.isConnected) return; try { l = await api.get(`/api/pro/lessons/${ctx.params.id}`, { quiet: true, noOffline: true }); } catch (e) { if (e.status === 0) continue; main.replaceChildren(trouble(e, () => proLesson(ctx))); return; } }
+    if (l.writing) { main.replaceChildren(trouble(new Error("This is taking longer than usual. Try again in a few minutes."), () => proLesson(ctx))); return; }
+  }
+  const b = l.body, cards = [];
   const text = (kick, title, body, speak) => cards.push({ kick, title, body, speak: speak ?? [title, ...body.map((x) => x.textContent)].join(". ") });
   text(l.topic?.title || "", l.title, [b.why ? h("p", { class: "prc-lead" }, b.why) : null, h("p", { class: "muted" }, `${plural(b.steps.length, "short step")}${b.example ? ", a worked example" : ""} and ${plural(b.check.length, "quick question")}.`), videoShelf("cert", `prog-${l.course.id}`, { title: "Watch", topic: l.title, quiet: true })].filter(Boolean), `${l.title}. ${b.why}`);
   b.steps.forEach((s, i) => text(`Step ${i + 1} of ${b.steps.length}`, s.h || l.title, paras(s.t)));

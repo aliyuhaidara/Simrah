@@ -428,3 +428,12 @@ body:has(.msg-wrap) .chat-fab, body:has(.msg-wrap) .companion { display: none !i
 .call-ui.rshare.audio .call-top{position:relative;z-index:1;background:rgba(0,0,0,.45);border-radius:14px}
 /* v2.92 My Faith: the same featured button, in violet. */
 .dock-btn.featured.d-faith .dock-ico, .dock-btn.featured.d-faith.active .dock-ico { background: linear-gradient(145deg, #37205f, #5b3a96 55%, #c9a227); box-shadow: 0 8px 20px rgba(74, 44, 122, .38), 0 0 0 4px var(--surface, #fff), inset 0 1px 0 rgba(255, 255, 255, .35); }
+
+/* v2.95 voice and video in one call screen */
+.call-ui [hidden] { display: none !important; }
+.call-ui.video.live:not(.peercam) .call-remote { opacity: 0; }
+.call-ui.video.live:not(.peercam) .call-av { display: grid; }
+.call-ui.video.live:not(.peercam) .call-top { margin: auto; align-items: center; }
+.call-ask { position: absolute; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); transform: translateX(-50%); width: min(92%, 380px); padding: 14px 16px; border-radius: 18px; background: rgba(12, 10, 24, .86); color: #fff; display: grid; gap: 10px; text-align: center; box-shadow: 0 12px 34px rgba(0, 0, 0, .4); }
+.call-ask div { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; } .call-ask .call-chip { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.call-ui.video.live.peercam:not(.mini) .call-top { padding-left: 64px; }

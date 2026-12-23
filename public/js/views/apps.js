@@ -74,7 +74,7 @@ const CATALOG = [
     ["law", "Simrah Law", "Your rights and legal letters", "scale", "/law", "law", "#0b2a45"],
     ["desk", "Simrah Desk", "Letters, applications, planners", "sparkle", "/helpers", "helpers", "#c9a227"],
     ["chef", "Chef Simrah", "Recipes, pantry cooking and meal plans", "flame", "/chef", "chef", "#c2410c"],
-    ["pro", "Pro Centre", "Certifications, licences and career skills", "award", "/pro", "proCentre", "#12343b", "adult"],
+    ["pro", "Professional Center", "Certifications, licences and career skills", "award", "/pro", "proCentre", "#12343b", "adult"],
     ["promotion", "Promotion exams", "Civil service and job tests", "trend", "/promotion", "promotion", "#0e7490"],
     ["newlife", "Reset & Rise", "Private recovery support", "heart", "/new-life", "recovery", "#0f766e"],
   ]],
@@ -145,7 +145,7 @@ export function visibleApps() {
 
 export async function apps({ main, setTitle }) {
   setTitle("Apps");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
   main.className = "main ap-main";
   const groups = visibleApps(), all = groups.flatMap(([, , items]) => items), byId = new Map(all.map((a) => [a[0], a]));
   const q = h("input", { class: "input ap-search", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off" });

@@ -307,3 +307,12 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 .ch-ideas-row[hidden]{display:none}
 .ch-ideas-row button{flex:none;display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line,#e2e8f0);background:var(--card,#fff);color:inherit;border-radius:14px;padding:9px 12px;font:inherit;font-size:.85rem;white-space:nowrap}
 .ch-ideas-row svg{width:16px;height:16px;color:#0e7c86}
+
+/* v2.95 fits every screen: long messages use the whole width, small phones lose nothing, a phone on its side keeps room to read */
+.ch-box.tall { flex-wrap: wrap; border-radius: 24px; } .ch-box.tall .ch-input { order: -1; flex: 1 0 100%; padding-inline: 10px; } .ch-box.tall > :nth-child(2) { margin-inline-end: auto; }
+.ch-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch table { max-width: 100%; }
+@media (max-width: 360px) { .ch-note { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ch-box { gap: 2px; padding: 5px; } .ch-input { font-size: 16px; } }
+@media (max-height: 480px) { .ch-note { display: none; } .ch-head { padding-block: 2px; } .ch-compose { padding-bottom: 6px; } }
+@media (min-width: 900px) { .ch { --chrome: 65px; } }
+:root[data-theme="dark"] .ch-send:not(:disabled):not(.stop) { background: #0e7490; color: #fff; } :root[data-theme="dark"] .ch .md :is(th, td) { border-color: #ffffff2b; }

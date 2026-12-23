@@ -1,4 +1,4 @@
-// v2.93 Pro Centre: career growth, skills and certification preparation for working people. This file keeps the courses
+// v2.93 Professional Center: career growth, skills and certification preparation for working people. This file keeps the courses
 // (a certifying body's papers → syllabus topics → lessons and questions with marking schemes) and what each person has done.
 // Administrators build and check the courses (build.js); learn.js teaches, tests and works out how ready each person is.
 import { createHash, randomUUID } from "node:crypto";
@@ -47,13 +47,16 @@ export function ensure() {
     CREATE TABLE IF NOT EXISTS pro_licences (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', number TEXT NOT NULL DEFAULT '', expires TEXT NOT NULL DEFAULT '', target REAL NOT NULL DEFAULT 0, unit TEXT NOT NULL DEFAULT 'hours', log TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS pro_licences_user ON pro_licences (user_id);
     CREATE TABLE IF NOT EXISTS pro_sent (user_id TEXT NOT NULL, k TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (user_id, k));`);
+  // v2.95 lessons can be written when somebody first reaches them; answers to "explain this" are kept for the next person
+  if (!db.all("PRAGMA table_info(pro_courses)").some((c) => c.name === "ondemand")) db.exec("ALTER TABLE pro_courses ADD COLUMN ondemand INTEGER NOT NULL DEFAULT 1");
+  db.exec("CREATE TABLE IF NOT EXISTS pro_explained (k TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, data TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS pro_explained_lesson ON pro_explained (lesson_id); CREATE TABLE IF NOT EXISTS pro_started (user_id TEXT NOT NULL, lesson_id TEXT NOT NULL, at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS pro_started_user ON pro_started (user_id, at);");
   made = true; seedSkills();
 }
 
 /** Working people and older students. Secondary pupils have the School hub; administrators can always look. */
 export function proUser(user) {
-  if (!featureOn("proCentre", user)) throw new HttpError(403, "The Pro Centre is switched off at the moment.");
-  if (user.role !== "admin" && learnerType(readProfile(user)) === "secondary") throw new HttpError(403, "The Pro Centre is for working people and older students. Your School hub has your subjects and exam practice.");
+  if (!featureOn("proCentre", user)) throw new HttpError(403, "The Professional Center is switched off at the moment.");
+  if (user.role !== "admin" && learnerType(readProfile(user)) === "secondary") throw new HttpError(403, "The Professional Center is for working people and older students. Your School hub has your subjects and exam practice.");
   ensure(); return user;
 }
 
@@ -67,6 +70,8 @@ export function cleanLesson(b = {}) {
     terms: list(b.terms, 12, (t) => (str(t?.w, 80) && str(t?.m, 300) ? { w: str(t.w, 80), m: str(t.m, 300) } : null)), remember: list(b.remember, 7, (t) => str(t, 220)), traps: list(b.traps, 6, (t) => str(t, 260)), exam: para(b.exam, 900), check: list(b.check, 6, check) };
 }
 export const goodLesson = (b) => b.steps.length >= 2 && b.check.length >= 2;
+/** Rich enough to teach from: used to decide whether the economical model's lesson is good, or the main model writes it. */
+export const richLesson = (b) => b.steps.length >= 4 && b.steps.reduce((n, s) => n + s.t.split(/\s+/).length, 0) >= 260 && b.steps.every((s) => s.t.split(/\s+/).length >= 25) && (b.example?.t || "").split(/\s+/).length >= 60 && b.check.length >= 4 && b.check.every((c) => c.why) && new Set(b.check.map((c) => c.a)).size >= 2 && b.remember.length >= 3 && !!b.why;
 export const cleanExam = (e = {}) => ({ minutes: clamp(e.minutes, 10, 480, 60), pass: clamp(e.pass, 1, 100, 50), mcq: clamp(e.mcq, 0, 200, 40), written: clamp(e.written, 0, 12, 0), format: str(e.format, 400), est: !!e.est || !Number(e.minutes) || !Number(e.pass) }); // est: figures the source did not give
 export function cleanQuestion(x = {}) {
   const q = para(x.q, 6000); if (q.length < 6) return null;
@@ -104,4 +109,4 @@ function seedSkills() {
 }
 
 /** Everything about one person is removed with their account. */
-export function forgetPro(uid) { ensure(); for (const t of ["joined", "done", "answers", "mocks", "wanted", "reports", "people", "licences", "sent"]) db.run(`DELETE FROM pro_${t} WHERE user_id=?`, uid); }
+export function forgetPro(uid) { ensure(); for (const t of ["joined", "done", "answers", "mocks", "wanted", "reports", "people", "licences", "sent", "started"]) db.run(`DELETE FROM pro_${t} WHERE user_id=?`, uid); }

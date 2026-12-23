@@ -1,4 +1,4 @@
-// v2.93 Pro Centre: the career map (from the job you have to the one you want) and licences, memberships and CPD.
+// v2.93 Professional Center: the career map (from the job you have to the one you want) and licences, memberships and CPD.
 import { api } from "../api.js";
 import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
 import { act, btn, linkBtn, loading, nice, page, plural, tabs, trouble } from "./pro.js";

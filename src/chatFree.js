@@ -170,7 +170,7 @@ export function shareable(b) {
   if (/\b(today|tonight|now|latest|current|recent|this (week|month|year)|yesterday|tomorrow|news|price|rate|weather|score|who won|20\d\d)\b/.test(t)) return false;
   return true;
 }
-export const shareKey = (b, style = "") => createHash("sha256").update(`${norm(b.messages?.[0]?.content).replace(/[.,!?]+$/g, "")}|${b.env || ""}|${style}|v1`).digest("hex").slice(0, 40);
+export const shareKey = (b, style = "") => createHash("sha256").update(`${norm(b.messages?.[0]?.content).replace(/[.,!?]+$/g, "")}|${b.env || ""}|${style}|v2`).digest("hex").slice(0, 40);
 export function savedAnswer(key) {
   table();
   const r = db.get("SELECT reply, meta, created_at FROM chat_answers WHERE key=?", key);

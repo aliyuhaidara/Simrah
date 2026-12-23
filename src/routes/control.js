@@ -1,4 +1,5 @@
 import { forgetSimchat, settleGroups } from "../simchat.js";
+import { forgetChats } from "../chatVault.js";
 import { forgetFaith } from "../faith.js";
 import { forgetPro } from "../pro/store.js";
 import { config } from "../config.js";
@@ -41,6 +42,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
     db.run("DELETE FROM settings WHERE key=?", `examReflect:${u.id}`); // v1.32
     // v2.42 Simrah Chat's memory, preferences and daily counts go with the account
     for (const t of ["chat_profile", "chat_memory", "chat_prefs", "chat_daily"]) { try { db.run(`DELETE FROM ${t} WHERE user_id=?`, u.id); } catch { /* table not created yet */ } }
+    forgetChats(u.id); // v2.95
     forgetFaith(u.id); // v2.92
     forgetPro(u.id); // v2.93
     // Payment and AI records stay for the accounts, without the person.

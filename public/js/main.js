@@ -177,7 +177,7 @@ const routes = [
   ["/faith/calendar", () => import("./views/faithTools.js").then((m) => m.churchCalendar), { tab: "faith" }],
   ["/faith/giving", () => import("./views/faithTools.js").then((m) => m.giving), { tab: "faith" }],
   ["/faith/settings", () => import("./views/faithTools.js").then((m) => m.faithSettings), { tab: "faith" }],
-  // v2.93 Pro Centre: certifications, licences, career skills and the career map.
+  // v2.93 Professional Center: certifications, licences, career skills and the career map.
   ["/pro", () => import("./views/pro.js").then((m) => m.proHub), { tab: "grow" }],
   ["/pro/find", () => import("./views/pro.js").then((m) => m.proFind), { tab: "grow" }],
   ["/pro/c/:id", () => import("./views/pro.js").then((m) => m.proCourse), { tab: "grow" }],
@@ -601,6 +601,7 @@ async function render() {
   watchMessages();
   setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
   setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
+  { const who = state.user?.id; if (who) setTimeout(() => { if (state.user?.id === who) import("./chat/convos.js").then((m) => m.convos(who).sync()).catch(() => {}); }, 3500); } // v2.95 Simrah AI chats come back after a cleared browser
   import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./reminderRing.js").then((m) => m.initReminderRing()).catch(() => {}); // v2.90.4 reminders you ask Simrah for ring
   import("./pocket/background.js").then((m) => m.bgResume()).catch(() => {}); // v2.90.4 a Pocket Simrah download that finished in the background is saved
@@ -666,6 +667,7 @@ function setTitle(text, back) {
     if (document.querySelector(".rw-host-bar")) import("./views/researchShell.js").then((m) => m.hostedTitle(text, back, () => (history.length > 1 ? history.back() : go(back))));
     return;
   }
+  bar.classList.toggle("long-title", String(text || "").length > 17);
   document.title = text ? `${text} · ${state.config.appName}` : state.config.appName;
   bar.replaceChildren(
     back ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => (history.length > 1 ? history.back() : go(back)) }, icon("back")) : appBrand(state.config.appName),
@@ -755,7 +757,7 @@ export function watchMessages() {
 }
 function messageBanner(m) {
   document.querySelector(".msg-banner")?.remove();
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
   const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
   document.body.append(b);
   setTimeout(() => b.remove(), 8000);

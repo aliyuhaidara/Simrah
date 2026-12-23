@@ -84,7 +84,7 @@ function uniCourses() {
   try { return db.all("SELECT id, code, title, institution, programme, level FROM uni_courses ORDER BY updated_at DESC LIMIT 600"); } catch { return []; }
 }
 /** The subjects of a scope, for the admin page's pickers. */
-/** v2.93 Pro Centre courses hold videos too: "prog-" and the course id. */
+/** v2.93 Professional Center courses hold videos too: "prog-" and the course id. */
 const proCourses = () => { try { ensurePro(); return db.all("SELECT id, name, body FROM pro_courses WHERE note<>'removed' ORDER BY kind, name"); } catch { return []; } };
 export function subjectsOf(scope) {
   if (scope === "deen") return [
@@ -97,7 +97,7 @@ export function subjectsOf(scope) {
     const have = new Set(built.map((c) => c.cred));
     return [
       { id: "general", title: "Other professional courses and certifications", group: "General" },
-      ...proCourses().map((c) => ({ id: `prog-${c.id}`, title: c.name, group: "Pro Centre" })),
+      ...proCourses().map((c) => ({ id: `prog-${c.id}`, title: c.name, group: "Professional Center" })),
       ...built.map((c) => ({ id: c.id, title: c.title, group: c.group })),
       ...PAPERS.map((p) => ({ id: `promo-${p.id}`, title: p.name, group: "Promotion exams" })),
       ...CREDENTIALS.filter((c) => !have.has(c.id)).map((c) => ({ id: `cred-${c.id}`, title: c.name, group: c.body || "Professional certifications" })),

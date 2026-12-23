@@ -33,7 +33,7 @@ test("simchat apps, calls, notifications, background download and the mic: wirin
   const msgs = r("public/js/views/messages.js") + r("public/js/simchat/conversation.js"), calls = r("public/js/calls.js"), cs = r("src/calls.js"), sw = r("public/sw.js"), ui = r("public/js/pocket/ui.js"), next = r("public/js/next/chat.js");
   assert.match(msgs, /setText = \(v\) => \{ ta\.value = v; grow\(\); sync\(\)/); // the mic comes back after sending
   assert.match(msgs, /appsSheet\(/); assert.match(msgs, /inviteCard\(f, m\)/); assert.match(msgs, /clearShade\(/);
-  assert.match(cs, /calleeIce/); assert.match(cs, /\/api\/calls\/poll/); assert.match(calls, /api\/calls\/poll\?after=/); assert.match(calls, /toggleSpeaker/); assert.match(calls, /armConnect/);
+  assert.match(cs, /calleeIce/); assert.match(cs, /\/api\/calls\/poll/); assert.match(calls, /api\/calls\/poll\?after=/); assert.match(calls, /makeRoute/); assert.match(calls, /armConnect/);
   assert.match(sw, /backgroundfetchsuccess/); assert.match(sw, /skipIfOpen/); assert.match(sw, /answer=1/); assert.match(ui, /bgDownload/);
   assert.match(next, /export function todayEl\(\) \{ return null; \}/);
   assert.match(r("src/messages.js"), /closeAfter: 1/);

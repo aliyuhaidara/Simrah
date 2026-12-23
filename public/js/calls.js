@@ -4,11 +4,12 @@
 import { api } from "./api.js";
 import { h, icon, toast } from "./ui.js";
 import { FILTERS, makeFx } from "./callFx.js";
+import { makeRoute, NO_ROUTE, onPhone, ROUTE_WORDS } from "./audioRoute.js";
 
 let cfg = null, es = null, cur = null;
 const rang = new Set();
 
-const css = () => { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" })); };
+const css = () => { if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" })); };
 /** A profile picture (or the first letter of the name when there isn't one). */
 const pic = (url, name) => (url ? h("img", { src: url, alt: "", onerror: (e) => e.target.replaceWith((name || "?").slice(0, 1).toUpperCase()) }) : (name || "?").slice(0, 1).toUpperCase());
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -42,6 +43,7 @@ export async function initCalls() {
       if (!cur || cur.id !== d.id) return;
       if (cur.haveRemote) cur.pc.addIceCandidate(d.candidate).catch(() => {}); else cur.pending.push(d.candidate);
     },
+    media: (d) => { if (cur?.id === d.id) peerMedia(d); }, // v2.95 the other person's camera or screen went on or off
     taken: (d) => { if (ringing?.id === d.id) closeRing(); },
     ended: (d) => {
       if (ringing?.id === d.id) closeRing(d.outcome === "missed" ? "Missed call" : null);
@@ -159,18 +161,60 @@ async function meter() {
   try { const r = await cur.pc.getStats(); let b = 0; r.forEach((x) => { if ((x.type === "outbound-rtp" || x.type === "inbound-rtp") && !x.isRemote) b += (x.bytesSent || 0) + (x.bytesReceived || 0); }); cur.dataEl.textContent = `≈ ${(b / 1048576).toFixed(2)} MB used`; } catch { /* not offered */ }
 }
 function attachLocal() {
-  cur.fx = cur.kind === "video" ? makeFx(cur.local) : null; // the camera drawn through the filter picture
+  cur.fx = cur.local.getVideoTracks().length ? makeFx(cur.local) : null; // the camera drawn through the filter picture
   cur.lv.srcObject = cur.fx ? cur.fx.stream : cur.local;
-  if (!cur.fx) cur.fxBtn?.remove();
+  cur.fxBtn.hidden = !cur.fx;
 }
-function addTracks() {
+function addTracks(offering = false) {
   for (const t of cur.local.getAudioTracks()) cur.pc.addTrack(t, cur.local);
   if (cur.fx) cur.pc.addTrack(cur.fx.track, cur.fx.stream); else for (const t of cur.local.getVideoTracks()) cur.pc.addTrack(t, cur.local);
-  // v2.90.4 a voice call also holds a (silent) video line, so either person can share their screen without renegotiating
-  if (!cur.local.getVideoTracks().length) { try { cur.pc.addTransceiver("video", { direction: "sendrecv" }); } catch { /* old browser: no screen sharing */ } }
+  // v2.90.4 a voice call also holds a (silent) video line, so either person can turn on a camera or share their screen
+  // without renegotiating. Only the caller adds it; the other side uses the same line (v2.95: it used to add a spare, dead one).
+  if (offering && !cur.local.getVideoTracks().length) { try { cur.pc.addTransceiver("video", { direction: "sendrecv" }); } catch { /* old browser: no screen sharing */ } }
   tune();
 }
-const videoSender = () => cur?.pc?.getSenders().find((x) => x.track?.kind === "video") || cur?.pc?.getTransceivers().find((t) => t.sender && (t.receiver?.track?.kind === "video"))?.sender;
+/** The one video line both phones agreed on. */
+const videoLine = () => cur?.pc?.getTransceivers().find((t) => t.mid !== null && t.receiver?.track?.kind === "video");
+const videoSender = () => videoLine()?.sender;
+
+/* ---- v2.95 voice ⇄ video: either person can turn their camera on or off at any time, in any call ---- */
+const tellMedia = () => { if (cur?.id) api.post(`/api/calls/${cur.id}/media`, { video: !!cur.myCam, share: !!cur.sharing }, { quiet: true }).catch(() => {}); };
+function layout() {
+  if (!cur) return; const c = cur, video = !!(c.myCam || c.peerCam), was = c.ui.classList.contains("video");
+  c.ui.classList.toggle("video", video); c.ui.classList.toggle("audio", !video); c.ui.classList.toggle("mycam", !!c.myCam); c.ui.classList.toggle("peercam", !!c.peerCam); c.ui.classList.toggle("rshare", !!c.peerShare);
+  c.ui.setAttribute("aria-label", `${video ? "Video" : "Voice"} call with ${c.peerName}`);
+  c.camBtn.classList.toggle("off", video && !c.myCam); c.camBtn.replaceChildren(icon(c.myCam ? "videocam" : "videooff")); c.camBtn.setAttribute("aria-label", c.myCam ? "Turn camera off" : c.peerCam ? "Turn camera on" : "Switch to video"); c.camBtn.title = c.camBtn.getAttribute("aria-label");
+  c.fxBtn.hidden = !c.fx; if (!c.fx) c.tray.hidden = true; if (c.flip) c.flip.hidden = !c.myCam; c.lv.hidden = !c.myCam;
+  if (video !== was && !c.spoke) setSpeaker(video, { auto: true }); // video is held away from the face: loudspeaker; voice goes back to the ear
+}
+async function setCam(on) {
+  const c = cur; if (!c?.local || c.camBusy) return; c.camBusy = true;
+  try {
+    const sender = videoSender();
+    if (on) {
+      if (!sender) return toast("The other phone needs the newest Simrah for video. Start a video call instead.");
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: c.facing, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } } });
+      if (cur !== c) return s.getTracks().forEach((t) => t.stop());
+      c.local.addTrack(s.getVideoTracks()[0]); attachLocal(); c.lv.classList.toggle("back", c.facing === "environment"); c.lv.play?.().catch(() => {});
+      const tr = videoLine(); if (tr.direction !== "sendrecv") tr.direction = "sendrecv";
+      if (!c.sharing) await sender.replaceTrack(c.fx ? c.fx.track : c.local.getVideoTracks()[0]);
+      c.myCam = true; tune();
+    } else {
+      if (!c.sharing) await sender?.replaceTrack(null);
+      try { c.fx?.stop(); } catch { /* gone */ } c.fx = null;
+      for (const t of c.local.getVideoTracks()) { t.stop(); c.local.removeTrack(t); } // the camera light goes off too
+      c.myCam = false;
+    }
+    c.ask?.remove(); layout(); tellMedia();
+  } catch (e) { toast(deny(e)); } finally { c.camBusy = false; }
+}
+function peerMedia({ video, share }) {
+  const c = cur, turnedOn = video && !c.peerCam; c.peerCam = !!video; c.peerShare = !!share; layout(); c.rv.play?.().catch(() => {});
+  if (!turnedOn || c.myCam) { if (!video) c.ask?.remove(); return; }
+  c.ask?.remove(); // like a request to switch: their picture is shown, yours stays off until you say so
+  c.ask = h("div", { class: "call-ask", role: "alertdialog", "aria-label": `${c.peerName} switched to video` }, h("b", null, `${c.peerName} switched to video`), h("div", null, h("button", { type: "button", class: "call-chip", onclick: () => c.ask.remove() }, "Stay on voice"), h("button", { type: "button", class: "call-chip on", onclick: () => setCam(true) }, "Turn on my camera")));
+  c.ui.classList.remove("mini"); c.ui.append(c.ask);
+}
 async function shareScreen(btn) {
   if (!cur?.pc) return;
   if (cur.sharing) return stopShare(btn);
@@ -180,22 +224,23 @@ async function shareScreen(btn) {
     if (!sender) { t.stop(); return toast("This browser can't share its screen in a call."); }
     t.contentHint = "detail"; await sender.replaceTrack(t);
     const tr = cur.pc.getTransceivers().find((x) => x.sender === sender); if (tr && tr.direction !== "sendrecv") tr.direction = "sendrecv";
-    cur.sharing = { track: t, sender, stream: ds }; btn.classList.add("off"); btn.setAttribute("aria-pressed", "true"); toast("You're sharing your screen");
+    cur.sharing = { track: t, sender, stream: ds }; btn.classList.add("off"); btn.setAttribute("aria-pressed", "true"); tellMedia(); toast("You're sharing your screen");
     t.onended = () => stopShare(btn);
   } catch (e) { if (e?.name !== "NotAllowedError") toast("Couldn't share the screen."); }
 }
 async function stopShare(btn) {
   const sh = cur?.sharing; if (!sh) return; cur.sharing = null;
   try { sh.track.stop(); await sh.sender.replaceTrack(cur.fx ? cur.fx.track : cur.local?.getVideoTracks()[0] || null); } catch { /* the call may be over */ }
-  btn?.classList.remove("off"); btn?.setAttribute("aria-pressed", "false");
+  btn?.classList.remove("off"); btn?.setAttribute("aria-pressed", "false"); tellMedia();
 }
 
 function makePc(ice) {
   const pc = new RTCPeerConnection({ iceServers: ice?.length ? ice : cfg?.ice || [] });
-  pc.ontrack = (e) => {
-    // v2.90.4 a shared screen arrives as the other person's video: show it big while it carries pictures
-    if (e.track.kind === "video" && cur) { const ui = cur.ui; e.track.onunmute = () => ui.classList.add("rshare"); e.track.onmute = () => ui.classList.remove("rshare"); e.track.onended = () => ui.classList.remove("rshare"); }
-    const s = e.streams[0]; if (cur && s) { cur.rv.srcObject = s; cur.ra.srcObject = s; cur.rv.play?.().catch(() => {}); cur.ra.play?.().catch(() => {}); } };
+  // v2.95 every track goes into one picture-and-sound stream: a camera or screen that arrives later in a voice call has no
+  // stream of its own, and used to be dropped
+  pc.ontrack = (e) => { if (!cur) return; const got = (cur.remote ||= new MediaStream()); if (!got.getTracks().includes(e.track)) got.addTrack(e.track);
+    if (e.track.kind === "video") cur.rv.srcObject = got; else cur.ra.srcObject = new MediaStream([e.track]);
+    cur.rv.play?.().catch(() => {}); cur.ra.play?.().catch(() => {}); };
   pc.onicecandidate = (e) => { if (!e.candidate || !cur) return; const c = e.candidate.toJSON(); if (cur.id) api.post(`/api/calls/${cur.id}/ice`, { candidate: c }, { quiet: true }).catch(() => {}); else cur.outbox.push(c); };
   pc.onconnectionstatechange = () => {
     if (!cur || cur.pc !== pc) return;
@@ -224,48 +269,40 @@ function screen({ name, kind, avatar }) {
   const st = h("small", { class: "call-st" }, "Starting…");
   const btn = (ic, label, fn, cls = "") => h("button", { class: `call-btn ${cls}`, type: "button", "aria-label": label, title: label, onclick: fn }, icon(ic));
   const mute = btn("mic", "Mute", () => { const t = cur?.local?.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; mute.classList.toggle("off", !t.enabled); mute.replaceChildren(icon(t.enabled ? "mic" : "micoff")); mute.setAttribute("aria-label", t.enabled ? "Mute" : "Unmute"); });
-  const cam = kind === "video" ? btn("videocam", "Turn camera off", () => { const t = cur?.fx?.track || cur?.local?.getVideoTracks()[0]; if (!t) return; t.enabled = !t.enabled; cam.classList.toggle("off", !t.enabled); cam.replaceChildren(icon(t.enabled ? "videocam" : "videooff")); lv.hidden = !t.enabled; }) : null;
-  // v2.90.4 loudspeaker: a video call starts on the speaker, a voice call at the ear; the button switches. Where the browser lets
-  // a page choose the output (setSinkId) the phone's speaker or earpiece is chosen; otherwise the volume goes full / lower.
-  const spk = btn("speaker", "Loudspeaker", () => toggleSpeaker(spk));
+  const cam = btn(kind === "video" ? "videocam" : "videooff", kind === "video" ? "Turn camera off" : "Switch to video", () => setCam(!cur?.myCam));
+  // v2.95 a voice call is heard at the ear, a video call on the loudspeaker (src: audioRoute.js); the button switches
+  const spk = btn("speaker", "Loudspeaker", () => { if (cur) { cur.spoke = true; setSpeaker(!cur.speaker); } }); spk.hidden = !onPhone();
   const share = navigator.mediaDevices?.getDisplayMedia && !matchMedia("(pointer: coarse)").matches ? btn("share", "Share screen", () => shareScreen(share)) : null;
-  const flip = kind === "video" && matchMedia("(pointer: coarse)").matches ? btn("flipcam", "Switch camera", flipCam) : null;
+  const flip = onPhone() ? btn("flipcam", "Switch camera", flipCam) : null;
   // v2.89 filters (video) and the data saver chip
   const dataEl = h("small", { class: "call-data" }, "");
   const lowBtn = h("button", { class: "call-chip on", type: "button", "aria-pressed": "true", onclick: () => { if (!cur) return; cur.lowData = cur.lowData === false; lowBtn.classList.toggle("on", cur.lowData !== false); lowBtn.setAttribute("aria-pressed", String(cur.lowData !== false)); lowBtn.textContent = cur.lowData === false ? "Standard quality" : "Low data"; tune(); } }, "Low data");
   const tray = h("div", { class: "call-fx", hidden: true, role: "listbox", "aria-label": "Video filters" }, FILTERS.map((f) => h("button", { type: "button", role: "option", class: `call-fx-chip${f.id === "none" ? " on" : ""}`, "aria-label": f.name, onclick: (e) => { cur?.fx?.setFilter(f.id); tray.querySelectorAll(".call-fx-chip").forEach((x) => x.classList.toggle("on", x === e.currentTarget)); } }, h("span", null, f.e), h("small", null, f.name))));
-  const fxBtn = kind === "video" ? btn("sparkle", "Filters", () => { tray.hidden = !tray.hidden; fxBtn.classList.toggle("off", !tray.hidden); }) : null;
+  const fxBtn = btn("sparkle", "Filters", () => { tray.hidden = !tray.hidden; fxBtn.classList.toggle("off", !tray.hidden); }); fxBtn.hidden = kind !== "video"; if (flip) flip.hidden = kind !== "video"; lv.hidden = kind !== "video";
   // v2.89.4 minimize: the call shrinks to a small card (a pill for voice, a picture-in-picture card for video) you can
   // tap to open again, so you can read messages or use Simrah while you talk.
   const mini = h("button", { class: "call-min", type: "button", "aria-label": "Minimize the call", title: "Minimize", onclick: (e) => { e.stopPropagation(); ui.classList.add("mini"); mini.setAttribute("aria-label", "Open the call"); } }, icon("down"));
-  const ui = h("div", { class: `call-ui ${kind}`, role: "dialog", "aria-label": `${kind === "video" ? "Video" : "Voice"} call with ${name}`,
+  const ui = h("div", { class: `call-ui ${kind}${kind === "video" ? " mycam peercam" : ""}`, role: "dialog", "aria-label": `${kind === "video" ? "Video" : "Voice"} call with ${name}`,
     onclick: (e) => { if (ui.classList.contains("mini") && !e.target.closest(".call-btn")) { ui.classList.remove("mini"); mini.setAttribute("aria-label", "Minimize the call"); } } },
-    rv, ra, kind === "video" ? lv : null, mini,
+    rv, ra, lv, mini,
     h("div", { class: "call-top" }, h("div", { class: "call-av" }, pic(avatar, name)), h("b", { class: "call-name" }, name), st, h("div", { class: "call-meta" }, lowBtn, dataEl)),
     tray,
     h("div", { class: "call-bar" }, mute, spk, cam, share, fxBtn, flip, btn("hangup", "End call", hangUp, "end")));
   document.body.append(ui);
-  setTimeout(() => { if (cur) setSpeaker(cur.kind === "video", spk, true); }, 0);
-  return { ui, rv, ra, lv, st, dataEl, fxBtn, spk };
+  return { ui, rv, ra, lv, st, dataEl, fxBtn, spk, camBtn: cam, flip, tray, myCam: kind === "video", peerCam: kind === "video", speaker: kind === "video" };
 }
 
-async function setSpeaker(on, btn, quiet) {
-  if (!cur) return;
-  cur.speaker = on;
-  btn?.classList.toggle("off", on); btn?.setAttribute("aria-pressed", String(on)); btn?.setAttribute("aria-label", on ? "Loudspeaker on" : "Loudspeaker off");
-  const ra = cur.ra; if (ra) ra.volume = on ? 1 : 0.55;
-  try {
-    if (ra?.setSinkId && navigator.mediaDevices?.enumerateDevices) {
-      const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput");
-      const sp = outs.find((d) => /speaker/i.test(d.label) && !/head/i.test(d.label)), ear = outs.find((d) => /earpiece|receiver|handset/i.test(d.label));
-      const want = on ? sp : ear;
-      if (want) await ra.setSinkId(want.deviceId);
-      else if (!on && !ear) await ra.setSinkId("default");
-    }
-  } catch { /* this browser keeps its own choice: the volume change above still applies */ }
-  if (!quiet) toast(on ? "Loudspeaker on" : "Loudspeaker off");
+/** Puts a new microphone track (another route of the phone) into the call. */
+async function useMic(t) { const c = cur; if (!c?.local) return t.stop(); for (const o of c.local.getAudioTracks()) { o.stop(); c.local.removeTrack(o); } c.local.addTrack(t); await c.pc?.getTransceivers().find((x) => x.receiver?.track?.kind === "audio")?.sender.replaceTrack(t).catch(() => {}); tune(); }
+async function setSpeaker(on, { auto = false } = {}) {
+  const c = cur; if (!c || !onPhone()) return;
+  c.route ||= makeRoute({ mic: () => c.local?.getAudioTracks()[0], useMic, players: () => [c.ra] });
+  c.speaker = on; const got = await c.route.set(on, { auto }); if (cur !== c) return;
+  if (got) c.speaker = got === "speaker"; else if (!auto) c.speaker = on;
+  c.ra.volume = got || c.speaker ? 1 : 0.5; // a browser that keeps its own choice: at least quieter
+  c.spk.classList.toggle("off", c.speaker); c.spk.setAttribute("aria-pressed", String(c.speaker)); c.spk.setAttribute("aria-label", c.speaker ? "Loudspeaker on" : "Loudspeaker off");
+  if (!auto) toast(got ? ROUTE_WORDS[got] : NO_ROUTE);
 }
-const toggleSpeaker = (btn) => { if (cur) setSpeaker(!cur.speaker, btn); };
 
 async function flipCam() {
   if (!cur?.local) return;
@@ -273,7 +310,7 @@ async function flipCam() {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: cur.facing, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } } });
     const t = s.getVideoTracks()[0], old = cur.local.getVideoTracks()[0];
-    if (cur.fx) cur.fx.setSource(t); else await cur.pc.getSenders().find((x) => x.track?.kind === "video")?.replaceTrack(t);
+    if (cur.fx) cur.fx.setSource(t); else if (!cur.sharing) await videoSender()?.replaceTrack(t);
     if (old) { cur.local.removeTrack(old); old.stop(); }
     cur.local.addTrack(t); cur.lv.srcObject = cur.fx ? cur.fx.stream : cur.local;
     cur.lv.classList.toggle("back", cur.facing === "environment");
@@ -318,9 +355,10 @@ export async function startCall({ threadId, media: kind = "audio", name = "", av
   Object.assign(cur, screen({ name, kind, avatar }));
   try { cur.local = await media(kind); } catch (e) { teardown(deny(e)); return; }
   if (!cur) return; // hung up while the permission prompt was open
+  await setSpeaker(kind === "video", { auto: true }); if (!cur) return;
   attachLocal();
   cur.pc = makePc();
-  addTracks();
+  addTracks(true);
   try {
     const made = await cur.pc.createOffer(), offer = { type: made.type, sdp: lean(made.sdp) };
     await cur.pc.setLocalDescription(offer);
@@ -341,6 +379,7 @@ async function answer(d) {
   status("Connecting…");
   try { cur.local = await media(d.media); } catch (e) { const id = d.id; teardown(deny(e)); api.post(`/api/calls/${id}/decline`, {}, { quiet: true }).catch(() => {}); return; }
   if (!cur) return;
+  await setSpeaker(d.media === "video", { auto: true }); if (!cur) return;
   attachLocal();
   cur.pc = makePc();
   addTracks();
@@ -367,4 +406,4 @@ export async function callFromLink() {
   } catch { toast("That call has ended."); }
 }
 
-export const _callState = () => (cur ? { id: cur.id, state: cur.pc?.connectionState, secs: talked() } : null); // for tests
+export const _callState = () => (cur ? { id: cur.id, state: cur.pc?.connectionState, secs: talked(), myCam: !!cur.myCam, peerCam: !!cur.peerCam, speaker: !!cur.speaker, remote: cur.remote?.getTracks().map((t) => t.kind) || [] } : null); // for tests

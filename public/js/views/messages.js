@@ -30,7 +30,7 @@ async function clearShade(id) {
 
 export async function messages({ main, setTitle, params = {}, query, onCleanup }) {
   css();
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.89.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
   setTitle("Simchat", "/me");
   if (state.config?.features?.gist === false && state.user?.role !== "admin") { main.replaceChildren(h("div", { class: "card" }, h("h2", null, "Simchat"), h("p", { class: "muted" }, "This isn't available on your account right now."))); return; } // v2.88 switched off for this person
   main.className = "main msg";

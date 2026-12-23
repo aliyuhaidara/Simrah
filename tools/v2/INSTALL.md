@@ -1,3 +1,17 @@
+# Learn with Simrah 2.95.0 — Simrah remembers, and your chats are safe
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.94.0. New tables are created by themselves; there are no new settings. Chats and memory are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.
+
+- **Your chats come back.** Simrah AI chats are now also kept in the person's account, compressed and encrypted. If Chrome's data is cleared or the phone is changed, signing in brings them back. A chat continued on two phones keeps both sides.
+- **You can delete it all.** Deleting one chat, or all of them, removes them from the account and from every phone. Chat settings → Your chats shows how much is saved and has a switch to keep chats only on this phone. Deleting an account deletes its chats and memory.
+- **Simrah remembers.** What Simrah knows about a person is encrypted too, and only what matters to the question is used. Ask "what did you tell me last time about my farm?" and Simrah looks through earlier chats. Memory can be read, corrected, switched off or erased.
+- **Simrah understands better.** Simrah works out what is meant behind short forms, spelling mistakes and Pidgin mixed with English, and answers at the length the question needs: a line for a small one, a full explanation with an example for "explain". When told "that's not what I meant", Simrah starts afresh on the stronger model.
+- **AI cost in chat.** Long chats send less of the earlier answers, small questions get short answers, and only real problem-solving goes to the main model.
+- **Chat fits every screen.** A long message uses the full width while it is typed, nothing is cut off on small phones, a phone held sideways keeps room to read, and the empty space under the message box on computers is gone.
+- **Pro Centre is now the Professional Center.**
+- **Professional lessons cost far less.** A lesson is written once, the first time a learner opens it, and kept for everyone; the next one is prepared while they read. The economical model writes first, and the main model steps in when a lesson isn't full enough, and always for tax, law and calculations. A lesson's own questions also fill the practice bank, and a question already asked about a lesson is answered without the AI. Administration → Professional Center can still write everything at once.
+- **Calls:** voice calls start at the ear and video calls on the loudspeaker, with a button to change it. A voice call can become a video call and go back, and the other person is asked before their own camera turns on. Group calls have the loudspeaker button too.
+
 # Learn with Simrah 2.94.0 — Simchat grows up, and Igala joins Simrah
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.93.4. New tables are created by themselves; there are no new settings.

@@ -22,7 +22,7 @@ export const AREAS = [
     pages: ["/admin/library", "/admin/school", "/admin/catalogue", "/admin/books", "/admin/build-ahead", "/admin/university", "/admin/law", "/admin/training-programs", "/admin/certificates", "/admin/games", "/admin/modules", "/admin/videos"] },
   { id: "deen", label: "My Deen", about: "Recordings, Hijri date, Zakat prices, hadith notes, Usrah",
     api: ["deen", "usrah"], pages: ["/admin/deen"] },
-  { id: "pro", label: "Pro Centre", about: "Professional courses, past questions, requests and how ready learners are",
+  { id: "pro", label: "Professional Center", about: "Professional courses, past questions, requests and how ready learners are",
     api: ["pro"], pages: ["/admin/pro"] },
   { id: "faith", label: "My Faith", about: "Daily devotions and how My Faith is used",
     api: ["faith"], pages: ["/admin/faith"] },

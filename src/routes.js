@@ -2390,7 +2390,7 @@ import { registerPro } from "./routes/pro.js";
 import { getDeenAdmin } from "./deen.js";
 registerDeen(router, { requireUser, requireAdmin, adminLog, assertBudget });
 registerFaith(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.92 My Faith
-registerPro(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.93 Pro Centre
+registerPro(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.93 Professional Center
 import { registerVideos } from "./routes/videos.js";
 registerVideos(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v1.54
 import { registerUsrah } from "./routes/usrah.js";

@@ -8,6 +8,7 @@
 //   GET  /api/calls/:id             a call still ringing (opened from a notification)
 //   POST /api/calls/:id/answer      { answer } → { ice: caller's candidates so far }
 //   POST /api/calls/:id/ice         { candidate }  passed to the other side
+//   POST /api/calls/:id/media       { video, share }  my camera or screen went on or off
 //   POST /api/calls/:id/decline | /end   { secs?, failed? }
 //
 // A conversation with the Simrah team rings every administrator; the first to answer takes the call.
@@ -166,6 +167,14 @@ export function registerCalls(router, { requireUser }) {
     // v2.90.4 the answering phone starts sending its connection details a moment before the server has recorded the answer:
     // those were being thrown away, which is what stopped many calls from connecting. They are kept and passed on with the answer.
     else if (c.state === "ringing" && c.to.includes(user.id) && (c.calleeIce ||= []).length < 80) c.calleeIce.push({ uid: user.id, cand });
+    return { ok: true };
+  });
+
+  /** v2.95 a camera or shared screen went on or off during the call: the other side changes its screen to match. */
+  router.post("/api/calls/:id/media", async (ctx) => {
+    const { user, c } = mine(ctx); const b = await readJson(ctx.req, 2000), to = user.id === c.from ? c.answeredBy : user.id === c.answeredBy ? c.from : null;
+    if (b.video) c.media = "video"; // written into the conversation as a video call
+    if (to) send(to, "media", { id: c.id, video: !!b.video, share: !!b.share });
     return { ok: true };
   });
 

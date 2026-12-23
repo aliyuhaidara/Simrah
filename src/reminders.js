@@ -129,7 +129,7 @@ export function startReminderTimer() {
     // Study nudges every five minutes (each learner gets at most one a day).
     if (n++ % 5 === 0) {
       runNudges().catch((e) => console.error("[nudges]", e));
-      // v2.93 Pro Centre: licences about to run out and exams coming up. In the daytime only (Nigeria is UTC+1).
+      // v2.93 Professional Center: licences about to run out and exams coming up. In the daytime only (Nigeria is UTC+1).
       if (new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) import("./pro/learn.js").then((m) => m.runProReminders()).catch((e) => console.error("[pro]", e));
       import("./future.js").then((m) => m.runDailyBriefNotifications()).catch((e) => console.error("[daily briefs]", e));
       // v1.9: Sunday-evening parent reports and the WhatsApp morning quiz.

@@ -1,4 +1,4 @@
-// v2.93 /api/pro: the Pro Centre for learners, and /api/admin/pro: the course builder.
+// v2.93 /api/pro: the Professional Center for learners, and /api/admin/pro: the course builder.
 import { createReadStream, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { aiEnabled, config } from "../config.js";
@@ -17,7 +17,7 @@ export function registerPro(router, { requireUser, requireAdmin, adminLog, asser
   get("", (u) => L.hub(u)); get("/catalogue", (u, ctx) => L.catalogue(u, q(ctx, "q"))); write("post", "/want", (u, b) => L.want(u, b));
   get("/courses/:id", (u, ctx) => L.courseHome(u, ctx.params.id)); write("post", "/courses/:id/join", (u, b, ctx) => L.join(u, ctx.params.id, b)); write("delete", "/courses/:id/join", (u, _b, ctx) => L.leave(u, ctx.params.id));
   get("/courses/:id/practice", (u, ctx) => L.practice(u, ctx.params.id, Object.fromEntries(ctx.url.searchParams)));
-  get("/lessons/:id", (u, ctx) => L.lesson(u, ctx.params.id)); write("post", "/lessons/:id/done", (u, b, ctx) => L.lessonDone(u, ctx.params.id, b.score)); write("post", "/lessons/:id/ask", (u, b, ctx) => withAi(u, () => L.explain(u, ctx.params.id, b.question)));
+  get("/lessons/:id", (u, ctx) => L.openLesson(u, ctx.params.id)); write("post", "/lessons/:id/done", (u, b, ctx) => L.lessonDone(u, ctx.params.id, b.score)); write("post", "/lessons/:id/ask", (u, b, ctx) => withAi(u, () => L.explain(u, ctx.params.id, b.question)));
   write("post", "/answers", (u, b) => L.answer(u, b)); write("post", "/mark", (u, b) => withAi(u, () => L.markAnswer(u, b))); write("post", "/report", (u, b) => L.report(u, b));
   write("post", "/courses/:id/mock", (u, b, ctx) => L.startMock(u, ctx.params.id, b.paper)); get("/mocks/:id", (u, ctx) => { const m = L.mock(u, ctx.params.id); return m.finished ? { ...m, busy: L.isMarking(m.id) } : { ...m, saved: L.savedAnswers(u, m.id) }; });
   write("put", "/mocks/:id", (u, b, ctx) => L.saveMock(u, ctx.params.id, b.answers)); write("post", "/mocks/:id", (u, b, ctx) => { let mark = true; try { assertBudget(); } catch { mark = false; } const m = L.submitMock(u, ctx.params.id, b.answers, { mark }); return { ...m, busy: L.isMarking(m.id) }; }); write("post", "/mocks/:id/self", (u, b, ctx) => L.selfMark(u, ctx.params.id, b));

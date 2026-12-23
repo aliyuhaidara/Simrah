@@ -1,4 +1,4 @@
-/* v2.93 Pro Centre. One idea: a study text worked over with a yellow highlighter. The syllabus is a strip whose parts are as
+/* v2.93 Professional Center. One idea: a study text worked over with a yellow highlighter. The syllabus is a strip whose parts are as
    wide as their share of the marks, highlighted as far as they are ready. Ink for words and buttons; yellow only for progress. */
 .prc-main { --ink: #12343b; --soft: #e4eef0; --hl: #ffe14d; --track: #dbe3e4; --ok: #1c7a4a; --no: #b3372b; display: grid; gap: 16px; align-content: start; max-width: 700px; }
 .prc-sheet, .prc-sheet .modal-body { --ink: #12343b; --soft: #e4eef0; --hl: #ffe14d; --track: #dbe3e4; }
