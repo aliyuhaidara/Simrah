@@ -84,8 +84,8 @@ test("the reader tells file types apart by their bytes", async () => {
 
 test("v2.51.1 chat queues messages while Simrah answers; the player turns with the phone", () => {
   const c = read("public/js/views/chat.js");
-  assert.match(c, /if \(working\) \{ queue\.push\(/);
-  assert.match(c, /const next = queue\.shift\(\)/);
+  assert.match(c, /if \(desk\.working\) \{ desk\.queue\.push\(/);
+  assert.match(c, /const next = desk\.queue\.shift\(\)/);
   assert.match(c, /"Add to the queue"/);
   const p = read("public/js/views/player.js");
   assert.match(p, /orientation\?\.lock\?\.\(o\)/);
