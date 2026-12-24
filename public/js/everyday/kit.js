@@ -1,5 +1,5 @@
 // v2.96 What Simrah Safe, Scam Shield, Handshake, Ajo and Power Planner share: the page frame, fields, sharing, and signing with a finger.
-import { h, icon, sheet, toast } from "../ui.js";
+import { h, icon, sheet, toast, skeleton } from "../ui.js";
 import { qrSvg } from "./qr.js";
 
 export function frame(main, cls) {
@@ -43,4 +43,4 @@ export function inkPad() {
   clear.addEventListener("click", () => { d = ""; pts = 0; path.setAttribute("d", ""); tip.hidden = false; });
   return { el: h("div", { class: "ev-pad-wrap" }, box, clear), value: () => (pts > 5 ? d : "") };
 }
-export const wait = () => h("div", { class: "skeleton", style: { height: "180px" } });
+export const wait = () => skeleton("page");

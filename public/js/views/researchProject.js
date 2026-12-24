@@ -199,7 +199,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       const save = h("button", { class: "btn big", type: "button" }, icon("check"), "Save");
       save.addEventListener("click", async () => { save.disabled = true; try { await patchProject({ title: title.value.trim() || proj.title, field: field.value.trim(), mode: mode.value, meta: { ...(proj.meta || {}), citeStyle: st.value, kind: kind.value, venue: venue.value.trim() } }); close(); draw(); toast("Saved."); } catch (e) { toast(e.message); save.disabled = false; } });
       const del = h("button", { class: "btn ghost small bad", type: "button" }, icon("trash"), "Delete project");
-      del.addEventListener("click", async () => { close(); if (!(await confirmDialog("Delete this project and everything in it? This cannot be undone."))) return; try { await api.delete(`/api/research/projects/${proj.id}`); go("/research", { replace: true }); } catch (e) { toast(e.message); } });
+      del.addEventListener("click", async () => { close(); if (!(await confirmDialog("Delete this project?", "The project and everything in it are deleted. This cannot be undone.", "Delete project", "hold"))) return; try { await api.delete(`/api/research/projects/${proj.id}`); go("/research", { replace: true }); } catch (e) { toast(e.message); } });
       return h("div", { class: "stack" }, h("label", { class: "field" }, h("span", null, "Title"), title), h("label", { class: "field" }, h("span", null, "Field"), field),
         h("label", { class: "field" }, h("span", null, "What are you writing?"), kind), h("label", { class: "field" }, h("span", null, "Target journal or outlet"), venue), h("label", { class: "field" }, h("span", null, "Citation style"), st), h("label", { class: "field" }, h("span", null, "How Simrah works with you"), mode), save, del);
     });
@@ -696,7 +696,7 @@ export async function researchProject({ main, setTitle, params, onCleanup }) {
       editing = null; draw();
     } }, icon("back"), "Sections");
     const del = h("button", { class: "rs-icon-btn sm", type: "button", "aria-label": "Delete section", onclick: async () => {
-      if (!(await confirmDialog("Delete this section?", `“${clip(title.value || "Untitled", 60)}” and its ${words(doc.innerText).toLocaleString("en-NG")} words will be deleted. This can't be undone.`, "Delete", true))) return;
+      if (!(await confirmDialog("Delete this section?", `“${clip(title.value || "Untitled", 60)}” and its ${words(doc.innerText).toLocaleString("en-NG")} words will be deleted. This can't be undone.`, "Delete", "hold"))) return;
       clearTimeout(t);
       try { await api.delete(`/api/research/items/${it.id}`); leaveEditor?.({ save: false }); clearBackup(); items = items.filter((x) => x.id !== it.id); editing = null; draw(); toast("Section deleted."); }
       catch (e) { toast(e.message); }

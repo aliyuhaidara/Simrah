@@ -2,6 +2,7 @@ import { seesChristian, seesIslamic } from "./profileRules.js";
 import { isPostgrad } from "./proTracks.js";
 import { isPro, isSecondary, learnerType, state } from "./main.js";
 import { h, icon } from "./ui.js";
+import { growFrom } from "./craft.js";
 import { DESK_NAME, superAdmin } from "./navroles.js";
 import { appAllowed, openFeatureHub } from "./featureHub.js";
 
@@ -270,6 +271,7 @@ export function dock(activeTab) {
     tray.hidden = false;
     for (const [id, b] of buttons) if (b.tagName === "BUTTON") b.setAttribute("aria-expanded", String(id === p.id));
     document.documentElement.classList.add("dock-open");
+    growFrom(tray); // v2.99 the tray rises out of the place that was tapped
     requestAnimationFrame(() => { root.classList.add("open"); tray.querySelector(".dock-item")?.focus({ preventScroll: true }); });
     document.addEventListener("keydown", onKey);
   };

@@ -6,7 +6,7 @@
 // v2.83 one conversation per person; "Delete conversation"; share documents made in Simrah Docs; send money from the wallet.
 import { api } from "../api.js";
 import { state, go } from "../main.js";
-import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, skeleton } from "../ui.js";
 import { enablePush } from "../push.js";
 import { callsOn, callsReady, startCall, callFromLink } from "../calls.js";
 // v2.94 the open conversation, status, groups and everything around them are in simchat/ (WhatsApp's features and more)
@@ -211,7 +211,7 @@ export async function messages({ main, setTitle, params = {}, query, onCleanup }
     return h("div", { class: "msg-pane" }, search, h("div", { class: "sx-chips sx-pad" }, FILTERS.map(([k, l]) => h("button", { type: "button", class: `chip${filter === k ? " on" : ""}`, "aria-pressed": String(filter === k), onclick: () => { filter = k; archived = false; redrawList(); } }, l))), pushAsk(), results());
   }
   function callsPane() {
-    if (!calls) { api.get("/api/messages/calls", { quiet: true }).then((r) => { calls = r.calls; redrawList(); }).catch((e) => { calls = []; toast(e.message); redrawList(); }); return h("div", { class: "msg-pane" }, h("p", { class: "muted msg-note" }, "Loading calls…")); }
+    if (!calls) { api.get("/api/messages/calls", { quiet: true }).then((r) => { calls = r.calls; redrawList(); }).catch((e) => { calls = []; toast(e.message); redrawList(); }); return h("div", { class: "msg-pane" }, skeleton()); }
     return h("div", { class: "msg-pane" }, calls.length ? h("ul", null, calls.map(callRow)) : h("div", { class: "msg-empty" }, h("p", { class: "muted" }, "No calls yet. Open a chat and tap the phone or video button.")));
   }
   function contactsPane() {
@@ -246,7 +246,7 @@ export async function messages({ main, setTitle, params = {}, query, onCleanup }
   // v2.87 Back returns to the page before (the list, or wherever the conversation was opened from) instead of adding
   // another "Messages" page to the history; with nothing before it (opened from a notification) it shows the list.
   const backOut = () => { if (history.length > 1) history.back(); else go("/messages", { replace: true }); };
-  const convEl = () => (!open ? h("section", { class: "msg-conv msg-none" }, h("p", { class: "muted" }, "Choose a conversation, or start a new one.")) : conv ? conv.el : h("section", { class: "msg-conv" }, h("p", { class: "muted" }, "Loading…")));
+  const convEl = () => (!open ? h("section", { class: "msg-conv msg-none" }, h("p", { class: "muted" }, "Choose a conversation, or start a new one.")) : conv ? conv.el : h("section", { class: "msg-conv" }, skeleton()));
   const draw = () => main.replaceChildren(h("div", { class: `msg-wrap${open ? " has-open" : ""}` }, listEl(), convEl()));
   async function openConv(id, jump = "") {
     conv?.stop(); conv = null; open = id; const t = list.threads.find((x) => x.id === id);

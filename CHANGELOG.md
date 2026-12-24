@@ -1,3 +1,14 @@
+## 2.99.0 — Seven small movements
+
+- **Switches.** The colour washes across a switch from its knob, and the knob stretches as it travels.
+- **Hold to confirm.** Deleting a course, a CV, a document, all your chats and other things that can't be brought back now needs the button held until it fills. So does sending money or paying from the wallet, drawing an ajo, signing everyone out, and restoring a database. A quick tap does nothing. It works with a keyboard and with screen readers. An SOS is still one tap and a yes.
+- **Tabs.** The marker slides to the tab you tapped, also on the bottom bar and the side menu.
+- **Loading.** Pages show the shape of what is coming in place of an empty screen or the word Loading, and the shape dissolves into the real page.
+- **Buttons.** A button whose work takes a moment shows it on the button itself. Uploads, the app update included, fill it by how much has gone.
+- **Search from every page.** A search icon at the top opens out into a search box: apps, your own things, or ask Simrah. On a keyboard, press /. Menus, and dialogs on a computer, grow out of what opened them.
+- **Shelves lean.** Rows of cards that slide sideways lean with the speed of the swipe, then settle.
+- **Still when it should be.** With reduced motion on the phone, or Smooth mode in Make it yours (Auto turns it on for slower phones), nothing moves; holding and progress still work.
+
 ## 2.98.1 — Two faults the old tests had been pointing at
 
 - **A stopped course can be built again.** Pressing Stop while Simrah was still reading the file could leave it stuck: it could not be built or removed. That no longer happens, and files already stuck are freed when the server starts.

@@ -1,6 +1,6 @@
 // v2.94 Simchat status: words, photos, videos and voice notes that last 24 hours, seen by the people you chat with.
 import { api } from "../api.js";
-import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, sheet, toast, skeleton } from "../ui.js";
 import { ago, avatar, button, words } from "./kit.js";
 import { statusPrivacy } from "./extras.js";
 import { shrink } from "./conversation.js";
@@ -9,7 +9,7 @@ const M = "/api/messages/status", LOOKS = ["teal", "night", "sunset", "plum", "f
 let data = null;
 export function statusPane({ redraw, files, maxMb = 15 }) {
   const load = async () => { try { data = await api.get(M, { quiet: true }); redraw(); } catch (e) { data = data || { mine: { items: [], name: "My status" }, people: [] }; toast(e.message); redraw(); } };
-  if (!data) { load(); return h("div", { class: "msg-pane" }, h("p", { class: "muted msg-note" }, "Loading status…")); }
+  if (!data) { load(); return h("div", { class: "msg-pane" }, skeleton()); }
   const again = async () => { data = await api.get(M, { quiet: true }).catch(() => data); redraw(); };
   const write = () => sheet("New status", (close) => { let look = LOOKS[Math.floor(Math.random() * LOOKS.length)]; const ta = h("textarea", { class: "sx-write", maxlength: 700, placeholder: "Type a status", "aria-label": "Type a status" }), card = h("div", { class: `sx-st-text ${look}` }, ta), dots = h("div", { class: "sx-looks" }, LOOKS.map((l) => h("button", { type: "button", class: `sx-st-text ${l}`, "aria-label": `Colour ${l}`, onclick: () => { look = l; card.className = `sx-st-text ${l}`; } }))); setTimeout(() => ta.focus(), 60); return h("div", { class: "stack" }, card, dots, button("Share for 24 hours", "send", async () => { data = await api.post(M, { body: ta.value, look }); close(); redraw(); toast("Your status is up"); })); });
   const put = async (f, text = "") => { if (f.size > maxMb * 1048576) return toast(`Up to ${maxMb} MB.`); toast("Sharing…"); try { data = await api.put(`${M}/file?name=${encodeURIComponent(f.name)}&text=${encodeURIComponent(text)}`, f, { quiet: true, headers: { "content-type": f.type || "application/octet-stream" } }); redraw(); toast("Your status is up"); } catch (e) { toast(e.message); } };

@@ -1,11 +1,11 @@
 // v1.12 CGPA planner for universities, polytechnics and colleges: courses per semester, the CGPA and class so far,
 // and the average needed in the units still to come to reach a target class. No AI, saved as the learner types.
 import { api } from "../api.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 import { askCompanion } from "../companion.js";
 
 export async function cgpaPlanner(box) {
-  box.replaceChildren(h("div", { class: "skeleton", style: { height: "200px" } }));
+  box.replaceChildren(skeleton("card", { height: 200 }));
   let d;
   try { d = await api.get("/api/career/cgpa"); } catch (e) { box.replaceChildren(h("div", { class: "card empty" }, h("p", null, e.message))); return; }
   let c = d.cgpa;

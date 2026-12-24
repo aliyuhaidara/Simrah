@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, icon } from "../ui.js";
+import { h, icon, skeleton } from "../ui.js";
 import { PRO_PATHWAYS, pathwayForProfile } from "../proPathways.js";
 
 const ROLE_LABELS = { secondary: "Secondary school", university: "University", tertiary: "Polytechnic / college", professional: "Working professional", both: "Working and studying" };
@@ -41,7 +41,7 @@ function exampleProfile(track) {
 export async function adminLearnerPaths({ main, setTitle }) {
   setTitle("Learner pathways", "/admin");
   main.className = "main wide admin-page";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "220px" } }));
+  main.replaceChildren(skeleton("page", { height: 220 }));
   let data;
   try { data = await api.get("/api/admin/learner-paths"); }
   catch (error) {

@@ -2,6 +2,7 @@ import { keep, offlineAnswer } from "./offline.js";
 import { shell } from "./native.js"; // v1.41 which phone app this is, for the stores' rule on selling plans
 import { countData, countRequest } from "./datameter.js";
 import { kindFor } from "./busyKind.js";
+import { portion, sent } from "./netPulse.js"; // v2.99 a pressed button shows its request under way (craft.js)
 
 export class ApiError extends Error {
   constructor(status, message, data = null) {
@@ -22,6 +23,7 @@ function offerPass(data) { if (data?.pass && !shell) window.dispatchEvent(new Cu
 
 async function request(method, path, body, opts = {}) {
   // v2.43 a job that takes a while shows Simrah's full-screen "working" animation (simrahBusy.js), the same everywhere.
+  if (!opts.quiet && !opts.pulsed) { const over = sent(); try { const r = await request(method, path, body, { ...opts, pulsed: true }); over(true); return r; } catch (e) { over(false); throw e; } }
   const kind = opts.quiet || /^\/chat\b/.test(location.pathname) || document.body?.classList.contains("ch-on") ? null : opts.busy?.kind || kindFor(method, path);
   if (!kind) return send(method, path, body, opts);
   let b = null, off = false;
@@ -98,11 +100,12 @@ export const api = {
   delete: (p, b) => request("DELETE", p, b),
   /** Uploads one file with progress via XHR (fetch has no upload progress). */
   upload(path, file, onProgress) {
+    const over = sent();
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", path);
       xhr.setRequestHeader("content-type", "application/octet-stream");
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) { portion(e.loaded / e.total); onProgress?.(e.loaded / e.total); } };
       xhr.onload = () => {
         countData(file.size + (xhr.responseText?.length || 0), 0, { uploads: file.size + (xhr.responseText?.length || 0) });
         let data = null;
@@ -112,6 +115,6 @@ export const api = {
       };
       xhr.onerror = () => reject(new ApiError(0, "Upload failed — check your connection."));
       xhr.send(file);
-    });
+    }).then((r) => { over(true); return r; }, (e) => { over(false); throw e; });
   },
 };

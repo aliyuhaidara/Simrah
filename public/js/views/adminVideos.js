@@ -368,7 +368,7 @@ export async function adminDeenSubjects({ main, setTitle }) {
       h("ol", { class: "dsub-lessons" }, a.lessons.map((l) => h("li", null, h("a", { href: `/deen/school/custom/${l.id}`, "data-link": "" }, l.title)))),
       h("details", null, h("summary", null, "Edit"), form(a)),
       h("button", { class: "btn ghost small danger", type: "button", onclick: async () => {
-        if (!(await confirmDialog("Delete this subject?", `“${a.title}” and its ${a.lessons.length} lessons leave Deen Academy. Learners' scores are kept.`, "Delete", true))) return;
+        if (!(await confirmDialog("Delete this subject?", `“${a.title}” and its ${a.lessons.length} lessons leave Deen Academy. Learners' scores are kept.`, "Delete", "hold"))) return;
         try { d = await api.del(`/api/admin/deen/subjects/${a.id}`); draw(); } catch (e) { toast(e.message); }
       } }, icon("trash"), "Delete the subject"))) : [h("p", { class: "small muted" }, "None yet.")]),
     h("details", { class: "card", open: !d.custom.length }, h("summary", null, h("b", null, "Add a subject")), form()),

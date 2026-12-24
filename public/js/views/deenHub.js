@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { companionFace, h, icon, sheet, toast } from "../ui.js";
+import { companionFace, h, icon, sheet, toast, skeleton } from "../ui.js";
 import { stop as stopVoice } from "../voice.js";
 import { FIVE, HIJRI_MONTHS, PRAYERS, countdown } from "../deen/prayer.js";
 import { SESSIONS, SESSION_ORDER } from "../deen/azkar.js";
@@ -68,7 +68,7 @@ function skyArc(t, d) {
 export async function deenHub({ main, setTitle, onCleanup, query }) {
   setTitle("My Deen", "/");
   main.className = "main deen-main dn2";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "300px", borderRadius: "28px" } }));
+  main.replaceChildren(skeleton("page", { height: 300 }));
   flushQueue();
   const d = await deenData({ fresh: true });
   const who = state.config.assistantName;
@@ -170,7 +170,7 @@ export async function deenHub({ main, setTitle, onCleanup, query }) {
   const panes = {
     today: () => todayPane(d, t, log, { drawStreak, streakBox }),
     school: () => {
-      const box = h("div", { class: "dn-stack" }, h("div", { class: "skeleton", style: { height: "160px", borderRadius: "22px" } }));
+      const box = h("div", { class: "dn-stack" }, skeleton("page", { height: 160 }));
       import("./deenCampus.js").then((m) => box.replaceChildren(m.campus(d))).catch(() => box.replaceChildren(h("p", { class: "notice info small" }, "Deen Academy couldn't open. Check your connection.")));
       return box;
     },
@@ -233,7 +233,7 @@ function portals(d) {
 
 /* ---------- v2.24 the Library tab ---------- */
 function libraryPane() {
-  const box = h("div", { class: "dn-stack" }, h("div", { class: "skeleton", style: { height: "220px", borderRadius: "22px" } }));
+  const box = h("div", { class: "dn-stack" }, skeleton("page", { height: 220 }));
   Promise.all([import("./deenLibrary.js"), api.get("/api/deen/library")]).then(([m, lib]) => {
     box.replaceChildren(
       h("a", { class: "dn3-lib-hero", href: "/deen/library", "data-link": "" }, h("p", { class: "lb-hero-ar", dir: "rtl", lang: "ar" }, "المكتبة الإسلامية"), h("b", null, "The Islamic Library"), h("small", null, `${lib.stats.books} books · ${lib.stats.hadith.toLocaleString()} hadith · ${lib.stats.videos} videos`), h("span", { class: "dn3-lib-go" }, "Open the library", icon("next"))),

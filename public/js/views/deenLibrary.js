@@ -6,7 +6,7 @@
 // libraryForLesson() adds "From the Library" under Deen Academy lessons. Reading uses no AI.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const css = () => { if (!document.getElementById("v224-style")) document.head.append(h("link", { id: "v224-style", rel: "stylesheet", href: "/css/v224.css?v=2.24.0" })); };
 const KIND = { collection: "Hadith collection", tafsir: "Tafsir", topic: "Topic book", book: "Book · Deen Academy" };
@@ -44,7 +44,7 @@ export async function deenLibrary({ main, setTitle }) {
   css();
   setTitle("Islamic Library", "/deen");
   main.className = "main deen-main lb-main";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "260px", borderRadius: "26px" } }));
+  main.replaceChildren(skeleton("page", { height: 260 }));
   // v2.65 the Encyclopedia of Islam lives on the phone: shown first, and still there when the shelves can't be fetched.
   const { encyclopediaBlock } = await import("./islamicEncyclopedia.js");
   let d;

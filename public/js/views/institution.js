@@ -2,7 +2,7 @@
 // polytechnic and college, then what they're studying for and the level. "Can't find yours?" asks an administrator to add it.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const lists = {};
 const loadList = async (type) => (lists[type] ??= api.get(`/api/institutions?type=${encodeURIComponent(type)}`).then((r) => r.institutions).catch(() => { delete lists[type]; return []; }));
@@ -109,7 +109,7 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
         h("button", { type: "button", class: "btn ghost small", onclick: () => { chosen = null; drawInst(); } }, "Change")));
     }
     const search = h("input", { class: "input", type: "search", id: "inst-search", placeholder: "Search by name, short name or state", autocomplete: "off", "aria-label": "Search for your institution" });
-    const results = h("div", { class: "inst-results", role: "listbox" }, h("p", { class: "small muted" }, "Loading the list…"));
+    const results = h("div", { class: "inst-results", role: "listbox" }, skeleton());
     const add = h("div");
     instBox.replaceChildren(search, results, add);
     const list = await loadList(type);

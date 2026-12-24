@@ -1,7 +1,7 @@
 // Administration → Occasions & announcements: greetings for holidays and special days, and announcements, sent now or
 // scheduled. They go to every learner's inbox (and phone, if they allowed it), and optionally by email and as a banner.
 import { api } from "../api.js";
-import { confirmDialog, h, icon, toast } from "../ui.js";
+import { confirmDialog, h, icon, toast, skeleton } from "../ui.js";
 
 const num = (n) => Number(n || 0).toLocaleString("en-NG");
 const fmtDate = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -20,7 +20,7 @@ const ago = (iso) => { if (!iso) return "never"; const d = Math.floor((Date.now(
  * `chosen` is a Set of user ids, shared with the composer.
  */
 function learnerPicker(chosen, onChange) {
-  const box = h("div", { class: "pick-learners" }, h("p", { class: "small muted" }, "Loading learners…"));
+  const box = h("div", { class: "pick-learners" }, skeleton());
   let all = [], type = "", plan = "", active = "";
   const search = h("input", { class: "input", type: "search", placeholder: "Search by name or email", "aria-label": "Search learners" });
   const planSel = h("select", { class: "input", "aria-label": "Plan" });

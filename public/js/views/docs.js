@@ -220,7 +220,7 @@ function docMenu(d, after) {
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); const t = prompt("New name", d.title); if (t && t.trim()) { d.title = t.trim().slice(0, 120); await store().put(d); after(); } } }, icon("pencil"), h("span", { class: "grow" }, "Rename")),
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); const b = busy("Making the PDF…"); try { const bytes = await E.toPdf(store(), d, { onStatus: (s) => b.set(s) }); b.done(); deliver(new Blob([bytes], { type: "application/pdf" }), `${E.safeName(d.title)}.pdf`, true); } catch (e) { b.done(); toast(e.message); } } }, icon("share"), h("span", { class: "grow" }, "Share as PDF")),
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); await duplicate(d); after(); } }, icon("copy"), h("span", { class: "grow" }, "Make a copy")),
-    h("button", { class: "row-link danger", type: "button", onclick: async () => { close(); if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", true)) { await store().remove(d); toast("Deleted."); after(); } } }, icon("trash"), h("span", { class: "grow" }, "Delete"))));
+    h("button", { class: "row-link danger", type: "button", onclick: async () => { close(); if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", "hold")) { await store().remove(d); toast("Deleted."); after(); } } }, icon("trash"), h("span", { class: "grow" }, "Delete"))));
 }
 async function duplicate(d, title) {
   const S = store(), copy = { ...JSON.parse(JSON.stringify(d)), id: newId("d"), title: title || `${d.title} (copy)`, created: Date.now(), pages: [], pdfKeys: [] };
@@ -685,7 +685,7 @@ async function docPage(main, id, todo) {
       t("shrink", "Compress", "A smaller PDF", compressTool),
       t("layers", "Merge another document", "Add one of your documents to this one", () => mergeFromLibrary(doc, drawGrid)),
       t("copy", "Make a copy", "Keep this one as it is", async () => { const c = await duplicate(doc); go(`/docs/${c.id}`); }),
-      t("trash", "Delete document", "Remove it from this phone", async () => { if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", true)) { await S.remove(doc); go("/docs", { replace: true }); } }));
+      t("trash", "Delete document", "Remove it from this phone", async () => { if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", "hold")) { await S.remove(doc); go("/docs", { replace: true }); } }));
   }, { cls: "dc-sheet" });
 
   const watermarkTool = () => sheet("Watermark", (close) => {

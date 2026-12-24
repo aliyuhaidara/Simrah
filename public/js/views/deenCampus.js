@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { companionFace, confetti, h, icon, toast } from "../ui.js";
+import { companionFace, confetti, h, icon, toast, skeleton } from "../ui.js";
 import { KINDS } from "../deen/together.js";
 import { ACADEMY_AR_NAME, ACADEMY_NAME, ACADEMY_SHORT_NAME, facultyById, facultyOfSubject } from "../deen/faculties.js";
 import { deenData, deenHead, first, forgetDeen } from "./deen.js";
@@ -213,7 +213,7 @@ async function schoolPage({ main, setTitle }, k) {
     return main.replaceChildren(back, pathHead(k), schoolBlock(d, e), academyRecords(d), reportButton(), schoolOfflineCard(),
       h("h3", { class: "section-title" }, "More to learn"), ...individual(d, e).slice(1));
   }
-  const list = h("div", { class: "dn-stack" }, h("p", { class: "muted small center" }, "Loading your circles…"));
+  const list = h("div", { class: "dn-stack" }, skeleton());
   main.replaceChildren(back, list);
   try {
     const r = await api.get("/api/usrah");

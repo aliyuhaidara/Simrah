@@ -2,7 +2,7 @@
 // what to do today, the syllabus with its lessons, past questions, mocks, files and videos.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { h, icon, sheet, toast } from "../ui.js";
+import { h, icon, sheet, toast, skeleton } from "../ui.js";
 import { stop as stopVoice } from "../voice.js";
 import { videoShelf } from "./videos.js";
 
@@ -12,7 +12,7 @@ export const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export function page(ctx, title, back = "/pro", cls = "") { css(); ctx.setTitle(title, back); ctx.main.className = `main prc-main ${cls}`; ctx.onCleanup?.(() => stopVoice()); return ctx.main; }
 export const btn = (label, ic, onclick, cls = "soft") => h("button", { class: `btn ${cls}`, type: "button", onclick }, ic ? icon(ic) : null, label);
 export const linkBtn = (label, ic, href, cls = "soft") => h("a", { class: `btn ${cls}`, href, "data-link": "" }, ic ? icon(ic) : null, label);
-export const loading = (t = "One moment…") => h("div", { class: "prc-load", role: "status" }, h("i"), h("p", null, t));
+export const loading = (t) => !t ? skeleton("page") : h("div", { class: "prc-load", role: "status" }, h("i"), h("p", null, t));
 export const trouble = (e, again) => h("div", { class: "prc-card prc-empty" }, icon("cloud"), h("p", null, e?.message || "This couldn't be opened."), again ? btn("Try again", "refresh", again) : null);
 export const row = (href, ic, title, sub, end = null) => h("a", { class: "prc-row", href, "data-link": "" }, h("i", null, icon(ic)), h("span", { class: "grow" }, h("b", null, title), sub ? h("small", null, sub) : null), end || icon("next"));
 /** Runs a button's job once at a time and says what went wrong. */

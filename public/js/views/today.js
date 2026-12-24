@@ -4,7 +4,7 @@ import { fmtMinutes } from "../charts.js";
 import { dailyBriefCard, futureCard } from "./future.js";
 import { circlesCard } from "./circles.js";
 import { go, isPro, isSecondary, learnerType, setUnread, state } from "../main.js";
-import { h, icon, companionFace, plural, productOf } from "../ui.js";
+import { h, icon, companionFace, plural, productOf, skeleton } from "../ui.js";
 import { askCompanion } from "../companion.js";
 import { installBanner } from "../install.js";
 import { inviteCard } from "./share.js";
@@ -188,7 +188,7 @@ export async function today({ main, setTitle }) {
   // v2.36 the study dashboard is for students; everyone else gets the new Home (Ask Simrah, tools, recent files).
   if (!["secondary", "university", "tertiary", "both"].includes(state.user?.profile?.role === "student" ? "university" : state.user?.profile?.role || "") && !superAdminHome()) return (await import("./home.js")).home({ main, setTitle });
   setTitle("");
-  main.append(h("div", { class: "skeleton", style: { height: "160px", borderRadius: "28px" } }));
+  main.append(skeleton("page", { height: 160 }));
   const pro = isPro();
   const secondary = isSecondary() && state.config.features?.school !== false;
   const f = state.config.features || {};

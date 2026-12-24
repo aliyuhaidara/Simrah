@@ -1,7 +1,7 @@
 // v2.18 Administration → Research: provider (OpenRouter), model, access limits, usage and every research project.
 import { envLinksCard } from "../envLinks.js";
 import { api } from "../api.js";
-import { h, icon, toast, sheet, confirmDialog, mdEl } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, mdEl, skeleton } from "../ui.js";
 
 const n = (v) => Number(v || 0).toLocaleString("en-NG");
 const day = (at) => { const d = new Date(at); return isNaN(d) ? "" : d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }); };
@@ -99,7 +99,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
     const list = h("div", { class: "ar-projects" });
     const q = h("input", { class: "input", type: "search", placeholder: "Search by title, researcher or field", "aria-label": "Search research projects" });
     const load = async () => {
-      list.replaceChildren(h("p", { class: "small muted" }, "Loading…"));
+      list.replaceChildren(skeleton());
       try {
         const r = await api.get(`/api/admin/research/projects?q=${encodeURIComponent(q.value.trim())}`);
         list.replaceChildren(...(r.projects.length ? r.projects.map((p) => h("button", { class: "ar-proj", type: "button", onclick: () => view(p.id) },
@@ -113,10 +113,10 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   function view(id) {
     sheet("Research project", async (close) => {
-      const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
+      const box = h("div", { class: "stack" }, skeleton());
       api.get(`/api/admin/research/projects/${id}`).then((p) => {
         const del = h("button", { class: "btn ghost small bad", type: "button" }, icon("trash"), "Delete project");
-        del.addEventListener("click", async () => { if (!(await confirmDialog("Delete this project for the researcher? This cannot be undone."))) return; try { await api.delete(`/api/admin/research/projects/${id}`); close(); draw(); toast("Project deleted."); } catch (e) { toast(e.message); } });
+        del.addEventListener("click", async () => { if (!(await confirmDialog("Delete this project?", "The project and everything in it are deleted. This cannot be undone.", "Delete project", "hold"))) return; try { await api.delete(`/api/admin/research/projects/${id}`); close(); draw(); toast("Project deleted."); } catch (e) { toast(e.message); } });
         box.replaceChildren(h("h3", null, p.title), h("p", { class: "small muted" }, `${p.name || ""} ${p.email ? `<${p.email}>` : ""} · ${p.field || ""} · ${p.level || ""} · ${p.mode} · ${p.stage}`),
           p.question ? h("blockquote", { class: "rs-question" }, p.question) : null,
           h("h4", null, `Items (${p.items.length})`), ...p.items.map((i) => h("details", { class: "ar-item" }, h("summary", null, `${i.title || i.kind} · ${i.kind}${i.author === "simrah" ? " · Simrah" : ""}`), mdEl(i.body || ""))),
@@ -128,7 +128,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   /* v2.30 research plans: names, prices, daily requests and benefits. Give a plan to someone from Users. */
   const plansCard = () => {
-    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading plans…"));
+    const box = h("div", { class: "stack" }, skeleton());
     api.get("/api/admin/research/plans").then((r) => {
       const ed = {};
       const rows = Object.values(r.plans).map((p) => {
@@ -151,7 +151,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   /* v2.33 free trials: how long each category of user gets free. Applies to trials that start from now on. */
   const trialsCard = () => {
-    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
+    const box = h("div", { class: "stack" }, skeleton());
     api.get("/api/admin/trials").then((r) => {
       const inputs = {};
       const rows = r.trials.map((t) => {
@@ -235,7 +235,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
     return box;
   };
   const toolsCard = () => {
-    const box = h("div", { class: "ar-tools" }, h("p", { class: "small muted" }, "Loading…")), q = h("input", { class: "input", type: "search", placeholder: "Find a tool", "aria-label": "Find a research tool" });
+    const box = h("div", { class: "ar-tools" }, skeleton()), q = h("input", { class: "input", type: "search", placeholder: "Find a tool", "aria-label": "Find a research tool" });
     let tools = [];
     const paint = () => {
       const t = q.value.trim().toLowerCase(), groups = new Map();

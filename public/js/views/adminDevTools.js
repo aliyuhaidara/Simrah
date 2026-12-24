@@ -31,22 +31,25 @@ export async function updateSection() {
     const d = await api.get("/api/admin/dev/update");
     const file = h("input", { type: "file", accept: ".gz,.tgz,application/gzip,application/x-gzip", class: "sr-only", id: "dvt-file" });
     const bar = h("div", { class: "du-prog", hidden: true }, h("i"));
+    // v2.99 the button itself fills as the file goes up (css/craft.css)
+    const pick = h("label", { class: "btn soft", for: "dvt-file" }, icon("upload"), h("span", null, "Choose the update file"));
+    const idle = () => { bar.hidden = true; file.value = ""; pick.classList.remove("cx-prog", "cx-part"); pick.lastChild.textContent = "Choose the update file"; };
     const note = h("p", { class: "small muted", style: { margin: 0 } });
     file.addEventListener("change", () => {
       const f = file.files[0];
       if (!f) return;
-      bar.hidden = false;
+      bar.hidden = false; pick.classList.add("cx-prog", "cx-part"); pick.style.setProperty("--cx-p", "0");
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/admin/dev/update");
       xhr.setRequestHeader("content-type", "application/gzip");
-      xhr.upload.onprogress = (e) => e.lengthComputable && (bar.firstChild.style.width = `${Math.round((e.loaded / e.total) * 100)}%`);
+      xhr.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); bar.firstChild.style.width = `${p}%`; pick.style.setProperty("--cx-p", String(p / 100)); pick.lastChild.textContent = p < 100 ? `Uploading ${p}%` : "Checking the file…"; };
       xhr.onload = () => {
         let r = null;
         try { r = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
         if (xhr.status >= 200 && xhr.status < 300) draw();
-        else { bar.hidden = true; toast(r?.error || "That file couldn't be checked."); }
+        else { idle(); toast(r?.error || "That file couldn't be checked."); }
       };
-      xhr.onerror = () => { bar.hidden = true; toast("Upload failed. Check the connection."); };
+      xhr.onerror = () => { idle(); toast("Upload failed. Check the connection."); };
       xhr.send(f);
     });
     const p = d.pending;
@@ -67,7 +70,7 @@ export async function updateSection() {
       d.history.slice(0, 8).map((x) => h("div", { class: "dvt-hist" },
         h("span", { class: "grow" }, h("b", null, x.kind === "rollback" ? `Rolled back ${x.from} → ${x.to}` : `${x.from} → ${x.to}`), h("small", null, `${when(x.at)}${x.by ? ` · ${x.by}` : ""}${x.kind === "update" ? ` · ${x.changed} changed, ${x.added} new` : ""}`)),
         x.canRollback ? h("button", { class: "btn ghost small", type: "button", onclick: async (e) => {
-          if (!(await confirmDialog(`Roll back to ${x.from}?`, `The files go back to how they were before ${x.to} was installed, and the app restarts. Learners' data isn't touched.`, "Roll back", true))) return;
+          if (!(await confirmDialog(`Roll back to ${x.from}?`, `The files go back to how they were before ${x.to} was installed, and the app restarts. Learners' data isn't touched.`, "Roll back", "hold"))) return;
           e.target.disabled = true;
           try { const r = await api.post(`/api/admin/dev/update/rollback/${encodeURIComponent(x.id)}`, {}); toast(`Back on ${r.entry.to}`); if (r.restarting) waitForRestart(note); else { note.textContent = r.note; draw(); } } catch (err) { e.target.disabled = false; toast(err.message); }
         } }, icon("history"), "Roll back") : null))) : null;
@@ -82,7 +85,7 @@ export async function updateSection() {
         restart),
       p ? pendingCard : h("div", { class: "stack" },
         h("p", { class: "small muted", style: { margin: 0 } }, "Choose the learn-with-simrah-…-update.tar.gz file. It's checked first and nothing changes until you press Install. No cPanel or Terminal needed."),
-        h("label", { class: "btn soft", for: "dvt-file" }, icon("upload"), "Choose the update file"), file, bar),
+        pick, file, bar),
       note, history);
   };
   await draw().catch((e) => box.replaceChildren(h("p", { class: "notice error small" }, e.message)));

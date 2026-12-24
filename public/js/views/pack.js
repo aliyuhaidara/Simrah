@@ -202,7 +202,7 @@ export async function pack({ main, setTitle, params, onCleanup }) {
       }
       go(`/pack/${p.id}`, { replace: true });
     } else if (r === "delete") {
-      if (await confirmDialog("Delete this course?", "All lessons, quiz history and uploaded files for this course will be removed. This can't be undone.", "Delete", true)) {
+      if (await confirmDialog("Delete this course?", "All lessons, quiz history and uploaded files for this course will be removed. This can't be undone.", "Delete", "hold")) {
         await api.del(`/api/packs/${p.id}`);
         toast("Course deleted");
         go("/library", { replace: true });

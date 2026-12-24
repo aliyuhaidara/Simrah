@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { online, saveBundle } from "../offline.js";
-import { h, icon, modal, plural, sheet, toast } from "../ui.js";
+import { h, icon, modal, plural, sheet, toast, skeleton } from "../ui.js";
 import { shareBookPassage } from "../deen/readingCard.js";
 import { openExport } from "../export.js";
 
@@ -221,7 +221,7 @@ export async function adminLibrary({ main, setTitle, onCleanup, query }) {
   const show = () => {
     tabs.replaceChildren(...[["courses", "Courses", "library"], ["books", "Simrah Reads", "book"], ["islamic", "Islamic books", "quran"]].map(([id, label, ic]) =>
       h("button", { type: "button", role: "tab", class: tab === id ? "on" : "", "aria-selected": tab === id ? "true" : "false", onclick: () => { tab = id; history.replaceState(null, "", `/admin/library?tab=${id}${fromDeen && id === "islamic" ? "&from=deen" : ""}`); setTitle("The Library", tab === "islamic" && fromDeen ? "/admin/deen" : "/admin/library"); show(); } }, icon(ic), label)));
-    box.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+    box.replaceChildren(skeleton());
     (tab === "islamic" ? islamicRegister : tab === "books" ? textBookRegister : courseRegister)(box, onCleanup).catch((e) => box.replaceChildren(h("p", { class: "muted" }, e.message)));
   };
   main.replaceChildren(h("h2", { class: "page-title" }, icon("library", "page-ico"), "The Library"), tabs, box);

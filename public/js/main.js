@@ -1,7 +1,7 @@
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook, wearMode } from "./look.js";
-import { avatar, brand, brandMark, closeTopLayer, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
+import { avatar, brand, brandMark, closeTopLayer, h, icon, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
 import "./install.js";
@@ -18,6 +18,7 @@ import { flushDeen } from "./deenOffline.js";
 import { applyCustom, navLabel } from "./custom.js";
 import { sellsHere, startNative } from "./native.js";
 import { initEffects } from "./effects.js";
+import { initCraft } from "./craft.js";
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
 import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
 import { headerMark } from "./portrait.js";
@@ -635,8 +636,11 @@ async function render() {
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
   import("./fabRest.js").then((m) => m.restFabs()).catch(() => {}); // v2.96 floating buttons move aside instead of covering a page
   titled = false;
+  // v2.99 a page still waiting for its answer shows the shape of what is coming, not an empty screen (craft.js takes it away)
+  const hold = bareLayout ? 0 : setTimeout(() => { if (token === navToken && main.isConnected && !main.childElementCount) main.append(skeleton("page", { label: "Loading this page" })); }, 180);
   try {
     await view(ctx);
+    clearTimeout(hold); main.querySelector(":scope > .skel-page")?.remove();
     if (token === navToken && !titled) { const name = pageName(main); if (name) setTitle(name); }
     // v2.42 each screen arrives with a short slide and fade (not when someone asked for less motion)
     if (token === navToken && !matchMedia("(prefers-reduced-motion: reduce)").matches) { main.classList.remove("page-in"); void main.offsetWidth; main.classList.add("page-in"); }
@@ -655,6 +659,7 @@ async function render() {
     }).catch(() => {});
     if (token === navToken) restoreScroll(backTo, token);
   } catch (error) {
+    clearTimeout(hold);
     if (token !== navToken) return;
     // v1.48 a fault in the code (no server status) right after an update: repair the saved app once and reload.
     const codeFault = error?.status === undefined && error instanceof Error && navigator.onLine !== false;
@@ -750,7 +755,9 @@ function topActions() {
   const apps = state.user && currentEnv() ? featureHubButton("icon-btn fh-btn") : null;
   // v2.44 on phones, one tap back to the chat from any screen (wsMode.js).
   const quick = null; // v2.54 the floating Chat button replaces the header one (chatFab.js)
-  return h("div", { class: "top-actions" }, quick, apps, state.user ? plans : null, help, state.user ? bell : null, me, out);
+  // v2.99 the search box opens out of this icon (searchPop.js); "/" on a keyboard does the same
+  const find = state.user ? h("button", { class: "icon-btn cxs-open", type: "button", "aria-label": "Search Simrah", title: "Search (press /)", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: (e) => { const b = e.currentTarget; import("./searchPop.js").then((m) => m.openSearch(b)).catch(() => go("/find")); } }, icon("search")) : null;
+  return h("div", { class: "top-actions" }, quick, find, apps, state.user ? plans : null, help, state.user ? bell : null, me, out);
 }
 export function setUnread(n) {
   state.unread = n || 0;
@@ -1140,6 +1147,11 @@ window.addEventListener("signedout", async () => {
     go("/login", { replace: true });
   }
   clearingSignedOut = false;
+});
+initCraft();
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".modal-back")) return;
+  const b = document.querySelector(".topbar .cxs-open"); if (b?.getClientRects().length) { e.preventDefault(); b.click(); }
 });
 window.addEventListener("scroll", () => { document.querySelector(".topbar")?.classList.toggle("scrolled", scrollY > 4); if (!restoring) keepScroll(); tuckOnScroll(); }, { passive: true });
 // v2.38 the phone's bottom bar gets out of the way: it slides down while you scroll down or type, and comes back when

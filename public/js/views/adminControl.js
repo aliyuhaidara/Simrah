@@ -161,7 +161,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
   function signoutTile() {
     const btn = h("button", { class: "btn small danger", type: "button" }, icon("logout"), "Sign everyone out");
     btn.addEventListener("click", async () => {
-      if (await confirmDialog("Sign everyone out?", `${num(Math.max(0, d.controls.sessions - 1))} signed-in session${d.controls.sessions - 1 === 1 ? "" : "s"} end now. Everyone must sign in again. You stay signed in. Use this if you suspect an account has been taken over.`, "Sign everyone out")) {
+      if (await confirmDialog("Sign everyone out?", `${num(Math.max(0, d.controls.sessions - 1))} signed-in session${d.controls.sessions - 1 === 1 ? "" : "s"} end now. Everyone must sign in again. You stay signed in. Use this if you suspect an account has been taken over.`, "Sign everyone out", "hold")) {
         run(async () => { const r = await api.post("/api/admin/ops/signout-all", {}); toast(`${r.ended} session${r.ended === 1 ? "" : "s"} ended`); return api.get("/api/admin/ops"); });
       }
     });

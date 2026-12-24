@@ -2,7 +2,7 @@ import { placePicker } from "../deen/placePicker.js";
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { online } from "../offline.js";
-import { companionFace, h, icon, plural, sheet, toast } from "../ui.js";
+import { companionFace, h, icon, plural, sheet, toast, skeleton } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { EVENTS, FIVE, HIJRI_MONTHS, PRAYERS, countdown, dayKey, fmtTime, hijri, nextHijriDay, today as todayTimes } from "../deen/prayer.js";
 import { SESSIONS, SESSION_ORDER } from "../deen/azkar.js";
@@ -92,7 +92,7 @@ export function sessionNow(t) {
 export async function deen({ main, setTitle, onCleanup }) {
   setTitle("My Deen", "/");
   main.className = "main deen-main";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "220px", borderRadius: "28px" } }));
+  main.replaceChildren(skeleton("page", { height: 220 }));
   flushQueue();
   const d = await deenData({ fresh: true });
   const who = state.config.assistantName;

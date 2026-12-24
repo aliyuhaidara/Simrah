@@ -3,7 +3,7 @@
 // password the administrator chooses, signing them out everywhere, unlocking sign-in, and a private note.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { confirmDialog, h, icon, modal, toast } from "../ui.js";
+import { confirmDialog, h, icon, modal, toast, skeleton } from "../ui.js";
 import { taskName } from "../aiTasks.js";
 import { recoveryBlock } from "./adminRecovery.js";
 import { editLearner } from "./adminQuota.js";
@@ -54,7 +54,7 @@ export function businessAdminTools(u) {
 
 export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
   // v2.71 one person, one place (ADMIN_AUDIT.md): their allowance, study pathway and uploads are tabs here, not separate screens.
-  const box = h("div", { class: "lrn" }, h("p", { class: "muted small" }, "Loading…"));
+  const box = h("div", { class: "lrn" }, skeleton());
   const outer = h("div", { class: "lrn-wrap" });
   const TABS = [["overview", "Overview"], ["allowance", "Allowance"], ["pathway", "Pathway"], ["uploads", "Uploads"]];
   let tab = "overview";
@@ -63,7 +63,7 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
     tab = id;
     strip.replaceChildren(...TABS.map(([v, l]) => h("button", { type: "button", role: "tab", class: v === tab ? "on" : "", "aria-selected": String(v === tab), onclick: () => show(v) }, l)));
     if (id === "overview") { outer.replaceChildren(strip, box); return; }
-    const pane = h("div", { class: "lrn lrn-pane", "data-tab": id }, h("p", { class: "muted small" }, "Loading…"));
+    const pane = h("div", { class: "lrn lrn-pane", "data-tab": id }, skeleton());
     outer.replaceChildren(strip, pane);
     personTab(id, u, pane, onChange).catch((e) => pane.replaceChildren(h("p", { class: "notice error small" }, e.message)));
   };

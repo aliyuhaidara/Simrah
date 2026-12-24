@@ -7,7 +7,7 @@
 import { api } from "../api.js";
 import { isSecondary, state } from "../main.js";
 import { online } from "../offline.js";
-import { bar, h, icon, mdEl, toast } from "../ui.js";
+import { bar, h, icon, mdEl, toast, skeleton } from "../ui.js";
 import { exportButton, nodesBlocks } from "../export.js";
 import { askCompanion } from "../companion.js";
 import { listen, Recognition } from "../listen.js";
@@ -316,7 +316,7 @@ export async function career({ main, setTitle, query, only = "" }) {
   const certsOn = state.config.features?.career !== false;
   const futureOn = state.config.features?.futureReady !== false;
   main.className = "main wide";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "180px" } }));
+  main.replaceChildren(skeleton("page", { height: 180 }));
   const [d, f] = await Promise.all([
     certsOn ? api.get("/api/career").catch(() => null) : null,
     futureOn ? api.get("/api/future").catch((e) => ({ error: e.message })) : null,
@@ -401,7 +401,7 @@ export async function career({ main, setTitle, query, only = "" }) {
       button.disabled = true;
       button.replaceChildren(icon("refresh"), " Searching current adverts…");
       status.textContent = "Starting a live search in the background. This page will stay responsive.";
-      results.replaceChildren(h("div", { class: "skeleton", style: { height: "220px" } }));
+      results.replaceChildren(skeleton("card", { height: 220 }));
       try {
         const started = await api.post("/api/career/jobs", { search: search.value, category: category.value, region: region.value, location: location.value }, { noOffline: true });
         if (started.state === "done") { draw(started.data); return; }

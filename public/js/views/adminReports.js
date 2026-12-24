@@ -1,7 +1,7 @@
 // v2.65 Administration → Reports: what each person did with the AI and what it cost, for any dates.
 // Phone first: totals on top, the tasks that cost most, then one card per person; tap a person for day-by-day detail.
 import { api } from "../api.js";
-import { h, icon, sheet, toast } from "../ui.js";
+import { h, icon, sheet, toast, skeleton } from "../ui.js";
 import { taskName, areaOf } from "../aiTasks.js";
 
 const naira = (n) => { n = Number(n) || 0; return n >= 100 ? `₦${Math.round(n).toLocaleString("en-NG")}` : n >= 1 ? `₦${n.toFixed(2)}` : n > 0 ? `₦${n.toFixed(3)}` : "₦0"; };
@@ -41,7 +41,7 @@ export async function adminReports({ main, setTitle }) {
   const reportBtn = h("button", { type: "button", class: "btn" }, icon("file"), "Simrah report");
   reportBtn.addEventListener("click", () => { if (data) exportReport("all", data, "Usage, cost & activity: everyone"); });
   const chips = h("div", { class: "rp-chips", role: "tablist", "aria-label": "Dates" });
-  const body = h("div", { class: "rp-body", "aria-live": "polite" }, h("p", { class: "muted" }, "Loading…"));
+  const body = h("div", { class: "rp-body", "aria-live": "polite" }, skeleton());
 
   const params = () => new URLSearchParams({ from, to, ...(q ? { q } : {}), ...(kind ? { kind } : {}), ...(everyone ? { everyone: "1" } : {}) });
   const drawChips = () => chips.replaceChildren(...P.map(([id, label, f, t]) => {
@@ -99,7 +99,7 @@ export async function adminReports({ main, setTitle }) {
   }
   async function person(u) {
     sheet(u.name, (close) => {
-      const box = h("div", { class: "stack rp-sheet" }, h("p", { class: "muted" }, "Loading…"));
+      const box = h("div", { class: "stack rp-sheet" }, skeleton());
       api.get(`/api/admin/reports/usage/user/${encodeURIComponent(u.id)}?${new URLSearchParams({ from, to })}`).then((d) => {
         const maxDay = Math.max(1, ...d.daily.map((x) => x.ngn));
         box.replaceChildren(

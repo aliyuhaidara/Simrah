@@ -1,3 +1,16 @@
+# Learn with Simrah 2.99.0 — Seven small movements
+
+Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.98.1. There are no new settings. If nothing moves on a phone, look at Make it yours → Smooth mode: Auto turns movement off on slower phones, and Off turns it on.
+
+- **Switches.** The colour washes across a switch from its knob, and the knob stretches as it travels.
+- **Hold to confirm.** Deleting a course, a CV, a document, all your chats and other things that can't be brought back now needs the button held until it fills. So does sending money or paying from the wallet, drawing an ajo, signing everyone out, and restoring a database. A quick tap does nothing. It works with a keyboard and with screen readers. An SOS is still one tap and a yes.
+- **Tabs.** The marker slides to the tab you tapped, also on the bottom bar and the side menu.
+- **Loading.** Pages show the shape of what is coming in place of an empty screen or the word Loading, and the shape dissolves into the real page.
+- **Buttons.** A button whose work takes a moment shows it on the button itself. Uploads, the app update included, fill it by how much has gone.
+- **Search from every page.** A search icon at the top opens out into a search box: apps, your own things, or ask Simrah. On a keyboard, press /. Menus, and dialogs on a computer, grow out of what opened them.
+- **Shelves lean.** Rows of cards that slide sideways lean with the speed of the swipe, then settle.
+- **Still when it should be.** With reduced motion on the phone, or Smooth mode in Make it yours (Auto turns it on for slower phones), nothing moves; holding and progress still work.
+
 # Learn with Simrah 2.98.1 — Two faults the old tests had been pointing at
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.98.0. New tables are created by themselves. Email must already be set up (Administration → Developer → Keys & services). After installing, open Administration → Emails → Sent, tap "Send me a test", and set the hourly limit your mail server allows. Greetings start by themselves on the next Friday and Sunday; look at them first under Greetings. Chats, memory, books and answers are locked with the key in the data folder (secrets.key): if the app is moved to another server, move the whole data folder, or saved chats cannot be opened.

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { companionFace, confirmDialog, h, icon, toast } from "../ui.js";
+import { companionFace, confirmDialog, h, icon, toast, skeleton } from "../ui.js";
 import { ROLES, KINDS, COUPLE_ROLES, FAMILY_ROLES, GOAL_IDEAS, NOTE_KINDS, coupleQuestionFor } from "../deen/together.js";
 import { sessionById } from "../deen/togetherYear.js";
 import { STAGES, academyLesson, academyLessons, academyOf, academySubject } from "../deen/academy.js";
@@ -413,7 +413,7 @@ export async function deenCircleSubject({ main, setTitle, params }) {
   const sub = x.subject;
   setTitle(sub.title, `/deen/together/${c.id}`);
   const done = new Set(c.academy.done);
-  const shelf = h("div", { class: "stack" }, h("p", { class: "muted small" }, "Loading the videos and books…"));
+  const shelf = h("div", { class: "stack" }, skeleton());
   main.replaceChildren(
     h("section", { class: `ac-subject-head tone-${sub.tone}` }, h("span", { class: "dn-month-ico" }, icon(sub.ic)),
       h("small", null, `${x.academy.name} · stage ${sub.stage} · ${STAGES[sub.stage - 1].title}`), h("h2", null, sub.title), h("p", { class: "dn-track-ar", dir: "rtl", lang: "ar" }, sub.ar), h("p", null, sub.blurb)),

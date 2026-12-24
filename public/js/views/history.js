@@ -30,7 +30,7 @@ export async function history({ main, setTitle, query }) {
     } catch (e) { toast(e.message, "error"); }
   };
   const clearKind = async (k) => {
-    if (!(await confirmDialog(`Delete all of ${name(k)}?`, `${k.count} item${k.count === 1 ? "" : "s"} will be deleted for good. Your courses and progress stay.`, "Delete all", true))) return;
+    if (!(await confirmDialog(`Delete all of ${name(k)}?`, `${k.count} item${k.count === 1 ? "" : "s"} will be deleted for good. Your courses and progress stay.`, "Delete all", "hold"))) return;
     try { await api.del(`/api/history/${k.id}`); toast("Deleted"); await load(); draw(); } catch (e) { toast(e.message, "error"); }
   };
 
@@ -67,7 +67,7 @@ export async function history({ main, setTitle, query }) {
           const also = h("input", { type: "checkbox" });
           return h("div", { class: "stack" }, h("label", { class: "row small", style: { gap: "8px" } }, also, `Also forget what I told ${who} about myself`),
             h("button", { class: "btn danger", type: "button", onclick: async () => {
-              if (!(await confirmDialog("Delete everything?", "Every question you asked and every answer is deleted for good. Your courses, lessons and progress stay.", "Delete everything", true))) return;
+              if (!(await confirmDialog("Delete everything?", "Every question you asked and every answer is deleted for good. Your courses, lessons and progress stay.", "Delete everything", "hold"))) return;
               try { const r = await api.del(`/api/history${also.checked ? "?knowme=1" : ""}`); toast(`Deleted ${r.removed} item${r.removed === 1 ? "" : "s"}`); kind = ""; await load(); draw(); } catch (e) { toast(e.message, "error"); }
             } }, icon("trash"), "Delete everything"));
         })()) : null,

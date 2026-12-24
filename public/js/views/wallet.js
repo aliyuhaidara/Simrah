@@ -61,7 +61,7 @@ export async function wallet({ main, setTitle }) {
         h("button", { class: "btn", type: "button", onclick: () => { if (!to.value.trim() || !(Number(amt.value) >= 50)) return toast("Fill in who and how much (at least ₦50)."); close({ to: to.value.trim(), amount: Number(amt.value), note: note.value }); } }, "Continue"));
     });
     if (!data) return;
-    if (!(await confirmDialog(`Send ${naira(data.amount)}?`, `To ${data.to}. It arrives instantly and can't be pulled back.`, "Send"))) return;
+    if (!(await confirmDialog(`Send ${naira(data.amount)}?`, `To ${data.to}. It arrives instantly and can't be pulled back.`, "Send", "send"))) return;
     const pin = await askPin(); if (!pin) return;
     try { const r = await api.post("/api/wallet/send", { ...data, pin }); toast(`Sent to ${r.to.name}`); load(); } catch (e) { toast(e.message); }
   };
@@ -97,7 +97,7 @@ export async function wallet({ main, setTitle }) {
     });
     if (!body) return;
     const { q } = body;
-    if (!(await confirmDialog(`${q.title}: ${naira(q.total)}`, `To ${q.to}${q.fee ? ` · includes ${naira(q.fee)} fee` : ""}. Paid from your wallet (balance ${naira(w.balance)}).`, "Pay now"))) return;
+    if (!(await confirmDialog(`${q.title}: ${naira(q.total)}`, `To ${q.to}${q.fee ? ` · includes ${naira(q.fee)} fee` : ""}. Paid from your wallet (balance ${naira(w.balance)}).`, "Pay now", "send"))) return;
     const pin = await askPin(); if (!pin) return;
     try {
       const r = await api.post("/api/wallet/pay", { ...body.v, pin, confirm: true });

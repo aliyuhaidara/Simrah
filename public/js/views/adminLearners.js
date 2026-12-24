@@ -3,7 +3,7 @@
 // Research plan with its trial — and an "Add subscription" button that gives the right kind of plan. Tapping an
 // account still opens the full account tools.
 import { api } from "../api.js";
-import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, skeleton } from "../ui.js";
 import { manageAccount } from "./admin.js";
 
 // Category: [label, icon, plan kind]
@@ -170,7 +170,7 @@ export async function adminLearners({ main, setTitle, query }) {
     return h("div", { class: "stack" }, h("b", null, "Free trial for this person"), h("div", { class: "row wrap", style: { gap: "8px", alignItems: "center" } }, days, h("span", { class: "small muted" }, "days from today (0 ends it)"), go));
   }
   function researchPlanBox(u, close) {
-    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
+    const box = h("div", { class: "stack" }, skeleton());
     api.get(`/api/admin/users/${u.id}/research-plan`).then((d) => {
       const a = d.access;
       const status = a.subscription.active ? `On ${a.subscription.name} until ${fmt(a.subscription.until)}.` : a.trial.active ? `Free trial: ${a.trial.daysLeft} day${a.trial.daysLeft === 1 ? "" : "s"} left (ends ${fmt(a.trial.endsAt)}).` : a.trial.started ? "The free trial has ended and there is no plan." : "Their free trial starts when they first open Research.";
@@ -186,7 +186,7 @@ export async function adminLearners({ main, setTitle, query }) {
         catch (e) { toast(e.message); save.disabled = false; }
       });
       const hist = d.history.length ? h("div", { class: "stack" }, h("b", null, "Plan history"), ...d.history.map((s) => h("div", { class: "row between wrap" }, h("small", null, `${d.plans.find((p) => p.id === s.plan)?.name || s.plan} · ${fmt(s.starts_at)} to ${fmt(s.ends_at)} · ${s.source}${s.revoked ? " · ended" : ""}${s.note ? ` · ${s.note}` : ""}`),
-        !s.revoked && s.ends_at > new Date().toISOString() ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (!(await confirmDialog("End this plan now?", `${u.name} loses the plan straight away (their trial does not come back).`, "End it", true))) return; try { await api.post(`/api/admin/users/${u.id}/research-plan/${s.id}/revoke`, {}); delete research.users[u.id]?.plan; toast("Plan ended."); close(); draw(); } catch (e) { toast(e.message); } } }, "End now") : null))) : null;
+        !s.revoked && s.ends_at > new Date().toISOString() ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (!(await confirmDialog("End this plan now?", `${u.name} loses the plan straight away (their trial does not come back).`, "End it", "hold"))) return; try { await api.post(`/api/admin/users/${u.id}/research-plan/${s.id}/revoke`, {}); delete research.users[u.id]?.plan; toast("Plan ended."); close(); draw(); } catch (e) { toast(e.message); } } }, "End now") : null))) : null;
       box.replaceChildren(h("p", { class: "notice small" }, status), plan, dur.el, note, h("label", { class: "rs-check" }, mail, h("span", null, "Email them the plan and everything it includes")), save, trialControl(u, "research", close), hist);
     }).catch((e) => box.replaceChildren(h("p", { class: "notice error small" }, e.message)));
     return box;

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, refreshUser, state } from "../main.js";
-import { h, icon, companionFace, toast } from "../ui.js";
+import { h, icon, companionFace, toast, skeleton } from "../ui.js";
 import { studyFields } from "./institution.js";
 import { GENDERS, missingGender, missingProfile, okPhone } from "../profileRules.js";
 import {makeLogo} from '../business/palette.js';
@@ -187,7 +187,7 @@ export async function welcome({ main, setTitle, query }) {
   if (organizationIjmb) { schoolClass.value = "IJMB A-Level (after SS 3)"; exams.set(["IJMB"]); }
   const examYear = h("select", { class: "input" }, h("option", { value: "" }, "Choose…"), [0, 1, 2, 3, 4].map((n) => String(new Date().getFullYear() + n)).map((y) => h("option", { value: y, selected: p.examYear === y }, y)));
   const dreamCourse = input("dreamCourse", "e.g. Medicine and Surgery, Law, Computer Science", 100);
-  const subjectBox = h("div", { class: "chip-pick" }, h("p", { class: "small muted" }, "Loading subjects…"));
+  const subjectBox = h("div", { class: "chip-pick" }, skeleton());
   let subjects = null;
   const drawSubjects = async () => {
     const s = await loadSchool();

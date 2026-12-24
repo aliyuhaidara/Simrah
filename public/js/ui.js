@@ -1,6 +1,7 @@
 // Small UI toolkit: DOM builder (no innerHTML for user data), icons, safe Markdown, toast, modal, confetti, speech.
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
+import { calm, growFrom, holdToConfirm } from "./craft.js";
 
 // Let views pass arrays and conditional (null/false) children straight to append/replaceChildren.
 for (const proto of [Element.prototype, DocumentFragment.prototype]) {
@@ -410,6 +411,8 @@ function dialogOpened(back, close) {
   const leave = layerOpened(close);
   document.documentElement.classList.add("dialog-open");
   const dialog = back.querySelector('[role="dialog"]');
+  // v2.99 on a computer the dialog grows out of the control that opened it
+  if (dialog && !calm() && matchMedia("(min-width: 700px)").matches && growFrom(dialog)) dialog.classList.add("cx-grow");
   if (dialog && !dialog.querySelector(".modal-grip")) dialog.prepend(h("span", { class: "modal-grip", "aria-hidden": "true" }));
   const trap = (e) => {
     if (dialogStack[dialogStack.length - 1] !== back) return;
@@ -459,7 +462,8 @@ export function modal(title, body, actions = []) {
       h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
         h("div", { class: "row between" }, h("h3", null, title), h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => close(null) }, icon("close"))),
         body,
-        actions.length ? h("div", { class: "row wrap", style: { marginTop: "16px", justifyContent: "flex-end" } }, actions.map((a) => h("button", { class: "btn " + (a.class || ""), onclick: () => close(a.value) }, a.label))) : null,
+        actions.length ? h("div", { class: "row wrap", style: { marginTop: "16px", justifyContent: "flex-end" } }, actions.map((a) => { const b = h("button", { class: "btn " + (a.class || ""), type: "button", "aria-describedby": a.hold ? "cx-hold-note" : null, onclick: a.hold ? null : () => close(a.value) }, a.label); return a.hold ? holdToConfirm(b, () => close(a.value)) : b; }),
+          actions.some((a) => a.hold) ? h("p", { class: "cx-hold-note", id: "cx-hold-note" }, actions.find((a) => a.hold).note || "Press and hold the button until it fills.") : null) : null,
       ),
     );
     document.body.append(back);
@@ -523,8 +527,22 @@ export function productOf(_company, { cls = "", size = 256 } = {}) {
     h("img", { src: `/brand/haidar-badge-${size >= 256 ? 256 : 128}.webp`, srcset: size >= 256 ? "/brand/haidar-badge-256.webp 1x, /brand/haidar-badge-512.webp 2x" : "/brand/haidar-badge-128.webp 1x, /brand/haidar-badge-256.webp 2x", alt: "A product of Haidar IT Solutions, www.haidar.com.ng", width: size, height: size, loading: "lazy", decoding: "async" }));
 }
 
-export const confirmDialog = (title, text, ok = "Yes", danger = false) =>
-  modal(title, h("p", null, text), [{ label: "Cancel", class: "ghost", value: false }, { label: ok, class: danger ? "danger" : "", value: true }]);
+/**
+ * Asks before something happens. `danger`: true makes the button red. v2.99 "hold" is for what can't be undone or reaches
+ * everyone: red, and it has to be held down. "send" is the same hold in the usual colour, for money leaving a wallet.
+ */
+export const confirmDialog = (title, text, ok = "Yes", danger = false) => {
+  const own = typeof danger === "object" && danger, hold = !!own || danger === "hold" || danger === "send"; // own: { label, note } in the person's language
+  return modal(title, h("p", null, text), [{ label: own?.cancel || "Cancel", class: "ghost", value: false }, { label: own?.label || (hold ? `Hold to ${ok[0].toLowerCase()}${ok.slice(1)}` : ok), class: danger && danger !== "send" ? "danger" : "", value: true, hold, note: own?.note }]);
+};
+
+/** v2.99 The grey shape of what is on its way: "page" (a heading, a panel and rows), "list" or "card". craft.js hands it over. */
+export function skeleton(kind = "list", { rows = 3, height = 150, label = "Loading" } = {}) {
+  const bone = (cls, i = 0, style) => h("div", { class: `skeleton ${cls}`, style: { "--i": i, ...style } });
+  const row = (i) => h("div", { class: "skel-row" }, bone("", i), bone("skel-line", i), bone("skel-line short", i));
+  return h("div", { class: `skel skel-${kind}`, role: "status", "aria-label": label },
+    kind === "page" ? bone("skel-title") : null, kind !== "list" ? bone("skel-hero", 1, { height: `${height}px` }) : null, kind !== "card" ? Array.from({ length: rows }, (_, i) => row(i + 2)) : null);
+}
 
 export function confetti() {
   // Kept for school learners only (and a finished payment): to university students and professionals it read as a game.

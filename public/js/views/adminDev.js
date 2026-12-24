@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { confirmDialog, fmtBytes, h, icon, toast } from "../ui.js";
+import { confirmDialog, fmtBytes, h, icon, toast, skeleton } from "../ui.js";
 import { VIEW_AS, viewAs } from "../devbar.js";
 import { aiSection, audienceSection, databaseSection, diagnosticsSection, logSection, trafficSection, updateSection } from "./adminDevTools.js";
 import { blueprintSection, savedQueries, toolbox } from "./adminDevPro.js";
@@ -124,7 +124,7 @@ export async function adminDev({ main, setTitle }) {
     const box = h("div", { class: "stack" }), hours = h("select", { class: "input dv2-sort", "aria-label": "Period" }, [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"]].map(([v, l]) => h("option", { value: v, selected: v === "24" }, l)));
     const body = h("div", { class: "stack" });
     const load = async () => {
-      body.replaceChildren(h("p", { class: "muted small" }, "Loading…"));
+      body.replaceChildren(skeleton());
       let m; try { m = await api.get(`/api/admin/dev/ai-monitor?hours=${hours.value}`); } catch (e) { body.replaceChildren(h("p", { class: "notice error small" }, e.message)); return; }
       const top = Math.max(...m.tasks.map((t) => t.p95 || 0), 1);
       body.replaceChildren(
@@ -310,7 +310,7 @@ export async function adminDev({ main, setTitle }) {
     bar.querySelectorAll("button").forEach((b) => { const on = b.dataset.id === t.id; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); if (on) b.scrollIntoView({ inline: "center", block: "nearest" }); });
     for (const [k, el] of built) el.hidden = k !== t.id;
     if (!built.has(t.id)) {
-      const pane = h("div", { class: "dv2-pane", role: "tabpanel" }, h("p", { class: "muted small" }, "Loading…"));
+      const pane = h("div", { class: "dv2-pane", role: "tabpanel" }, skeleton());
       built.set(t.id, pane); panes.append(pane);
       try { pane.replaceChildren(...(await t.build()).filter(Boolean)); } catch (e) { pane.replaceChildren(h("p", { class: "notice error" }, e.message)); }
     }

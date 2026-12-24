@@ -2,7 +2,7 @@
 // for more allowance, Reset & Rise access and call-backs, and open support messages. Allowance requests are answered
 // here; the others open where they are answered.
 import { api } from "../api.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -12,7 +12,7 @@ const ago = (iso) => {
 export async function adminRequests({ main, setTitle }) {
   setTitle("Requests", "/admin");
   main.className = "main wide admin-page";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "200px" } }));
+  main.replaceChildren(skeleton("page", { height: 200 }));
   const draw = async () => {
     const [q, rec, sup] = await Promise.all([
       api.get("/api/admin/quota").catch(() => null),

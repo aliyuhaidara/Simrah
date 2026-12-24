@@ -3,7 +3,7 @@
 // everyone, study nudges, a message to all learners, and the company shown as "A product of …".
 import { api } from "../api.js";
 import { refreshUser, state } from "../main.js";
-import { confirmDialog, h, icon, modal, productOf, toast } from "../ui.js";
+import { confirmDialog, h, icon, modal, productOf, toast, skeleton } from "../ui.js";
 import { SKINS, STYLES, WALLS } from "../look.js";
 
 const naira = (n) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
@@ -276,7 +276,7 @@ export async function adminSettings({ main, setTitle, only = "" }) {
 
   /** v1.11: the weekly parent report's branding and wording, with a live preview of a made-up week. */
   function parentReportCard() {
-    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
+    const box = h("div", { class: "stack" }, skeleton());
     const card = section("parent-report", "mail", "Parent report", "The weekly report parents and guardians get by email (and the text of the WhatsApp version). The preview shows a made-up week. You can write {child}, {parent}, {app}, {assistant} and {week} and they're filled in for each family.", box);
     api.get("/api/admin/parent-report").then(({ brand, email }) => {
       const input = (k, max, rows = 0) => (rows ? h("textarea", { class: "input", rows, maxlength: max }, brand[k] || "") : h("input", { class: "input", value: brand[k] || "", maxlength: max }));
