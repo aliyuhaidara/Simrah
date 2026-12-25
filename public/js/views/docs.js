@@ -16,7 +16,7 @@ import { parseRanges, markdownTables } from "../docs/pdfkit.js";
 import { buildDocx } from "../research/docx.js";
 const partOn = (href) => state.user?.role === "admin" || hrefOn(href, state.config?.features); // v3.0 Writer, Sheets, Slides and PDF have their own switches
 
-const V = "2.91.0";
+const V = "3.0.0";
 const MODES = [
   { id: "document", label: "Document", ic: "file", filter: "auto", hint: "Fit the page inside the frame" },
   { id: "book", label: "Book", ic: "book", filter: "auto", hint: "Both pages of the open book: Simrah splits them" },

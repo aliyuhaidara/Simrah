@@ -15,7 +15,7 @@ import { api } from "../api.js";
 
 // v2.40: edit the PDF's own text (tap a line and retype it), underline, strike, lines, arrows, ovals, stamps, redact,
 // watermark, page numbers, merge, extract, blank pages, a flattened copy, and "Ask Simrah" (her own engine first).
-const V = "2.40.0";
+const V = "3.0.0";
 const store = () => docStore(state.user?.id || "guest");
 const css = () => { if (!document.getElementById("pdfr-style")) document.head.append(h("link", { id: "pdfr-style", rel: "stylesheet", href: `/css/pdfreader.css?v=${V}` })); };
 const newId = () => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

@@ -17,7 +17,7 @@ import { writeLocal } from "./writebrain.js";
 import { openAssistant } from "./simrahbar.js";
 import { portraitBytes, badgeBytes } from "./brand.js";
 
-const V = "2.40.0";
+const V = "3.0.0";
 export const OFFICE_ACCEPT = ".docx,.dotx,.txt,.md,.markdown,.html,.htm,.xlsx,.xlsm,.csv,.tsv,.pptx,.ppsx";
 const store = () => docStore(state.user?.id || "guest");
 const LANGS_W = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
