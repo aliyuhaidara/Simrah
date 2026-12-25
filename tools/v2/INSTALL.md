@@ -1,3 +1,9 @@
+# Learn with Simrah 3.2.1 — A larger link preview card
+
+Send one file under Administration → Developer. The small one is for 3.1.0 or 3.2.0, the full one for any version from 2.90.14. WhatsApp may show the old card until it fetches the address again.
+
+- **The link preview cards show Simrah herself, large,** beside three of her best screens. The cartoon and the row of coloured spines are gone. Simrah, Simrah Research and Simrah Business each have their own.
+
 # Learn with Simrah 3.2.0 — Insight Studio for very large data, a new likeness, a new Apps page and link cards
 
 Send one file under Administration → Developer: the small one on 3.1.0, or the full one on any version from 2.90.14. There are no new settings. WhatsApp and Facebook may show the old link card until they fetch the address again.

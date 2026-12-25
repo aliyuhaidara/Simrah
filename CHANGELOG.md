@@ -1,3 +1,7 @@
+## 3.2.1 — A larger link preview card
+
+- **The link preview cards show Simrah herself, large,** beside three of her best screens. The cartoon and the row of coloured spines are gone. Simrah, Simrah Research and Simrah Business each have their own.
+
 ## 3.2.0 — Insight Studio for very large data, a new likeness, a new Apps page and link cards
 
 - **Insight Studio opens about a million rows.** The old engine stopped at about 150,000. The new one opened a file of 1,000,040 rows in about 5 seconds on a computer, and 300,040 rows in about 2 seconds at the speed of a mid-range phone. Finding, sorting, charts, 3D, forecasts and statistics answer in under a second or two, with progress shown for the longer jobs.

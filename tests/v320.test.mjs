@@ -9,7 +9,7 @@ test("every scene and badge carries the new cartoon, and no page asks for an old
   for (const f of ["public/index.html", "src/app.v1.99.14.js", "src/sharePreviews.js", "src/seo.js", "src/settings.js", "public/js/scenes.js", "public/js/poweredBy.js"]) assert.doesNotMatch(read(f), /v=?310/, f);
 });
 test("link preview cards: four, new, and small enough for WhatsApp", () => {
-  for (const f of ["og-simrah-1200x630-v320.jpg", "og-simrah-1200x1200-v320.jpg", "og-research-1200x630.jpg", "og-business-1200x630.jpg"]) assert.ok(readFileSync(new URL(`../public/brand/${f}`, import.meta.url)).length < 300_000, f);
+  for (const f of ["og-simrah-1200x630-v321.jpg", "og-simrah-1200x1200-v321.jpg", "og-research-1200x630.jpg", "og-business-1200x630.jpg"]) assert.ok(readFileSync(new URL(`../public/brand/${f}`, import.meta.url)).length < 300_000, f);
 });
 test("the Apps page: groups to jump to, a search, two views and pins", () => {
   const s = read("public/js/views/apps.js"), css = read("public/css/apps.css");

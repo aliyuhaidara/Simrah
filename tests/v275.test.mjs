@@ -41,14 +41,14 @@ test("PDF pages, reports and every export path pass the badge", () => {
   assert.match(io, /brandPackage\(title, \{ forWhom, portrait: await portraitBytes\(\), badge: await badgeBytes\(\) \}\)/); // v2.81 header band
 });
 
-test("every link preview card is new (v320) and on disk", () => {
+test("every link preview card is new (v321) and on disk", () => {
   const settings = readFileSync("src/settings.js", "utf8"), share = readFileSync("src/sharePreviews.js", "utf8"), ck = readFileSync("src/careerkit.js", "utf8"), env = readFileSync("public/js/envLinks.js", "utf8");
-  for (const f of ["og-simrah-1200x630-v320", "og-simrah-1200x1200-v320"]) {
+  for (const f of ["og-simrah-1200x630-v321", "og-simrah-1200x1200-v321"]) {
     assert.match(settings, new RegExp(f)); assert.ok(existsSync(new URL(`../public/brand/${f}.jpg`, import.meta.url)), f);
   }
-  assert.doesNotMatch(share, /v=2750/); assert.match(share, /v=320/);
-  assert.match(ck, /og-passport-1200x630\.jpg\?v=2750/); assert.match(env, /\?v=320/);
-  assert.match(readFileSync("src/seo.js", "utf8"), /v320\.jpg/);
+  assert.doesNotMatch(share, /v=2750/); assert.match(share, /v=321/);
+  assert.match(ck, /og-passport-1200x630\.jpg\?v=2750/); assert.match(env, /\?v=321/);
+  assert.match(readFileSync("src/seo.js", "utf8"), /v321\.jpg/);
 });
 
 test("the reply toolbar (copy, read aloud, share, Download, Edit) keeps its own styled class, not the tool picker's", () => {

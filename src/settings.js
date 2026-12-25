@@ -87,8 +87,8 @@ export const SHARE_CARDS = {
   // v3.0 the composition of the Haidar IT Solutions portal's card: what Simrah does, a real answer in the chat, and her
   // workspaces as coloured spines (tools/make-og-v300.mjs). New file names, so WhatsApp, Facebook and others fetch it
   // instead of showing their saved copy of the old card.
-  wide: { path: "/brand/og-simrah-1200x630-v320.jpg", width: 1200, height: 630 },
-  square: { path: "/brand/og-simrah-1200x1200-v320.jpg", width: 1200, height: 1200 },
+  wide: { path: "/brand/og-simrah-1200x630-v321.jpg", width: 1200, height: 630 },
+  square: { path: "/brand/og-simrah-1200x1200-v321.jpg", width: 1200, height: 1200 },
 };
 export const getShareCard = () => {
   const c = get("shareCard", "wide");
