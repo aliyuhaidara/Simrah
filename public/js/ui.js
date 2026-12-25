@@ -1,4 +1,5 @@
 // Small UI toolkit: DOM builder (no innerHTML for user data), icons, safe Markdown, toast, modal, confetti, speech.
+import { BADGE, CAPTION, LOGO, SITE, slogan } from "./poweredBy.js";
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
 import { calm, growFrom, holdToConfirm } from "./craft.js";
@@ -519,12 +520,14 @@ export function sheet(title, build, { cls = "" } = {}) {
 }
 
 /**
- * The Haidar IT Solutions sticker, shown wherever the app introduces itself (v1.12). It replaces the old
- * "A product of …" text everywhere, whatever company name is set in App settings (v1.12.2).
+ * The Haidar IT Solutions credit, shown wherever the app introduces itself: the badge (v1.12), and since v3.0 the logo
+ * with "Powered by" above it and the slogan below.
  */
 export function productOf(_company, { cls = "", size = 256 } = {}) {
-  return h("a", { class: "product-of badge " + cls, href: "https://www.haidar.com.ng", target: "_blank", rel: "noopener", title: "A product of Haidar IT Solutions" },
-    h("img", { src: `/brand/haidar-badge-${size >= 256 ? 256 : 128}.webp`, srcset: size >= 256 ? "/brand/haidar-badge-256.webp 1x, /brand/haidar-badge-512.webp 2x" : "/brand/haidar-badge-128.webp 1x, /brand/haidar-badge-256.webp 2x", alt: "A product of Haidar IT Solutions, www.haidar.com.ng", width: size, height: size, loading: "lazy", decoding: "async" }));
+  const big = size >= 256, w = big ? 256 : 128;
+  return h("a", { class: "product-of badge " + cls, href: `https://${SITE}`, target: "_blank", rel: "noopener", "aria-label": `${CAPTION}. ${slogan()}` },
+    h("img", { class: "po-badge", src: BADGE[w], srcset: `${BADGE[w]} 1x, ${BADGE[w * 2]} 2x`, alt: "", width: w, height: Math.round(w * BADGE.ratio), loading: "lazy", decoding: "async" }),
+    h("span", { class: "po-by" }, h("small", null, "Powered by"), h("img", { class: "po-logo", src: LOGO.webp, alt: "Haidar IT Solutions", width: 759, height: 160, loading: "lazy", decoding: "async" }), h("em", null, slogan())));
 }
 
 /**

@@ -4,7 +4,8 @@
 // redactions. Nothing here needs the network.
 
 import { detectPage, refineQuad } from "./detect.js";
-import { drawPortrait, drawBadge, SLOGAN } from "./brand.js";
+import { drawPortrait, drawBadge, logoImage, LOGO_RATIO, SLOGAN } from "./brand.js";
+import { CAPTION, slogan } from "../poweredBy.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
 
@@ -375,15 +376,15 @@ export function typeset(md, { title = "", brand = false, portrait = null, badge 
   pages.forEach((p, i) => {
     const px = ctx2d(p.canvas); px.direction = "ltr";
     if (brand) {
-      // header band: navy, her portrait in its gold ring, "Simrah", the Haidar IT Solutions badge, a gold strip
+      // header band: navy, her portrait in its gold ring, "Simrah", the Haidar IT Solutions logo and badge, a gold strip
       px.fillStyle = "#0b2a45"; px.fillRect(0, 0, W, 120); px.fillStyle = "#c9a24a"; px.fillRect(0, 120, W, 6);
       drawPortrait(px, portrait, M + 36, 60, 38);
       px.textBaseline = "middle"; px.textAlign = "left"; px.fillStyle = "#ffffff"; px.font = `700 36px ${SERIF}`; px.fillText("Simrah", M + 92, 62);
-      if (badge) drawBadge(px, badge, W - M - 84, 18, 84); else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
-      // footer band: teal hairline, "Simrah · A product of Haidar IT Solutions", the slogan, "Page n of N", a navy strip
+      if (badge) { drawBadge(px, badge, W - M - 84, 16, 84); const lw = 220, lg = logoImage(); if (lg) px.drawImage(lg, W - M - 100 - lw, Math.round(60 - lw * LOGO_RATIO / 2), lw, Math.round(lw * LOGO_RATIO)); } else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
+      // footer band: teal hairline, "Simrah · Powered by Haidar IT Solutions" and its slogan, "Ask. Create. Done.", "Page n of N", a navy strip
       px.fillStyle = "#e6f3f6"; px.fillRect(0, H - 104, W, 76); px.fillStyle = "#0b7a8f"; px.fillRect(0, H - 106, W, 3); px.fillStyle = "#0b2a45"; px.fillRect(0, H - 28, W, 28);
       px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `700 22px ${SERIF}`; px.fillText("Simrah", M, H - 66); const fw = px.measureText("Simrah").width;
-      px.fillStyle = "#5b6b80"; px.font = `18px ${FONT}`; px.fillText("·  A product of Haidar IT Solutions", M + fw + 12, H - 65);
+      px.fillStyle = "#5b6b80"; px.font = `18px ${FONT}`; px.fillText(`·  ${CAPTION}`, M + fw + 12, H - 74); px.font = `italic 15px ${FONT}`; px.fillText(slogan(), M + fw + 32, H - 50);
       px.textAlign = "center"; px.fillStyle = "#c9a24a"; px.font = `italic 700 19px ${SERIF}`; px.fillText(SLOGAN, W * 0.62, H - 65);
       px.textAlign = "right"; px.font = `18px ${FONT}`; px.fillStyle = "#0b2a45"; px.fillText(`Page ${i + 1} of ${pages.length}`, W - M, H - 65);
       px.textBaseline = "top";

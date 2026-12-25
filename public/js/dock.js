@@ -1,4 +1,5 @@
 import { seesChristian, seesIslamic } from "./profileRules.js";
+import { hrefOn } from "./appSwitches.js";
 import { isPostgrad } from "./proTracks.js";
 import { isPro, isSecondary, learnerType, state } from "./main.js";
 import { h, icon } from "./ui.js";
@@ -28,7 +29,13 @@ const on = (key) => superAdmin() || f()[key] !== false;
 // v1.65.2 a part an administrator gave this learner shows whatever kind of learner they are.
 const gave = (...keys) => keys.some((k) => (state.config?.given || []).includes(k));
 
+/** v3.0 The places in the bar and side bar, without the apps an administrator switched off. */
 export function places() {
+  const list = allPlaces(); if (superAdmin() || state.user?.organizationProgram) return list;
+  const open = (x) => !x.href || hrefOn(x.href, f());
+  return list.map((p) => (p.group ? { ...p, group: p.group.filter(open) } : p)).filter((p) => (p.group ? p.group.length : open(p)));
+}
+function allPlaces() {
   const all = superAdmin();
   // v2.17 an organization learner has a short bar of its own: Home, Courses, Services, AI credit and Profile.
   const org = state.user?.organizationProgram;
@@ -146,7 +153,7 @@ export function places() {
   // professionals get Grow (promotion exams, certifications, Law, Medical Desk…); everyone else keeps Home.
   const lt = learnerType();
   const libraryTab = { id: "library", href: "/library", also: ["/pack", "/topic", "/catalogue", "/exam-kit", "/notes", "/new", "/review", "/mistakes", "/record", "/find-courses", "/school"], label: "Library", ic: "library" }; // v2.47 no flashcard badge
-  const growHome = { id: "home", href: "/home", also: ["/grow", "/pro", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
+  const growHome = { id: "home", href: "/home", also: ["/study", "/grow", "/pro", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
   // v2.50 students (secondary school, university, college) now have Grow where the Library was; the Library is in Apps and on their Grow home.
   const student = ["secondary", "university", "tertiary"].includes(lt);
   // v2.53 everyone has Home in the bar, and it is a different home for each kind of person.

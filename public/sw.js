@@ -19,6 +19,7 @@ const DATA = "lwm-data-v1"; // also written by the page (public/js/offline.js) w
 const AUDIO = "lwm-audio-v1"; // recitations and voice clips saved for offline (public/js/deenOffline.js)
 const FONTS = "lwm-fonts-v1"; // v2.22 the Qur'an typefaces (served by /api/deen/font/…), kept across releases
 const VENDOR = "lwm-vendor-v1"; // v2.42.2 the PDF libraries Docs needs offline (2.3 MB), kept across releases
+const SUITE = "lwm-suite-v1"; // v3.0 Insight Studio and Audit House, saved whole the first time each is opened (views/suites.js)
 const SLOW = 4000; // on a slow line, show the saved copy after this long rather than a blank screen
 const HEADERS = 350; // about what the request and response headers cost, on top of the body
 
@@ -224,6 +225,19 @@ self.addEventListener("fetch", (e) => {
         note(clientId, "app", 0, wire(hit) + HEADERS); return hit;
       }
       return get();
+    }));
+  }
+  // v3.0 the pages of Insight Studio and Audit House are pages of their own, not the app's shell. Their scripts carry a
+  // fingerprint in the address, so a saved one is always the right one.
+  if (url.pathname.startsWith("/suite/")) {
+    if (url.pathname === "/suite/files.json") return;
+    if (url.pathname.endsWith(".html")) return e.respondWith(networkFirst(req, SUITE, url.pathname, { clientId, kind: "app" }));
+    return e.respondWith(caches.open(SUITE).then(async (c) => {
+      const key = url.pathname + url.search, hit = await c.match(key);
+      if (hit) { note(clientId, "app", 0, wire(hit) + HEADERS); return hit; }
+      const res = await fetch(req); note(clientId, "app", wire(res) + HEADERS, 0);
+      if (res.ok) c.put(key, res.clone()).catch(() => {});
+      return res;
     }));
   }
   if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/media/") || url.pathname === "/sw.js" || url.pathname === "/asset-manifest.json" || url.pathname === "/healthz") return;

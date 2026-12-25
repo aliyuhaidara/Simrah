@@ -12,7 +12,8 @@ export const envKey = (env) => (env === "research" || env === "business" ? env :
 const key = (env) => (envKey(env) === "main" ? `simrah.ui.${state.user?.id || "guest"}` : `simrah.wsui.${env}`);
 export const isPhone = () => { try { return matchMedia("(max-width: 899px)").matches; } catch { return false; } };
 const CHAT = { main: "/chat", research: "/research/chat", business: "/business/chat" };
-const HOME = { main: "/?home=1", research: "/research?home=1", business: "/business?home=1" };
+// v3.0 "/?home=1" opened the dashboard that Home (/home) replaced; the four squares now open the current Home.
+const HOME = { main: "/home", research: "/research?home=1", business: "/business?home=1" };
 export const chatPath = (env) => CHAT[envKey(env)];
 export const homePath = (env) => HOME[envKey(env)];
 

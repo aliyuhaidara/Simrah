@@ -162,7 +162,7 @@ export function growthSummary(userId) {
 export function registerGrowth(router, { requireUser, assertBudget }) {
   const growthUser = (ctx) => {
     const user = requireUser(ctx);
-    if (!featureOn("career", user) && !featureOn("futureReady", user)) throw new HttpError(403, "My Path is switched off at the moment.");
+    if (!featureOn("buildLab", user) && !featureOn("futureReady", user)) throw new HttpError(403, "My Path is switched off at the moment.");
     return user;
   };
 

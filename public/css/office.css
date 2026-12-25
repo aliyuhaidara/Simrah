@@ -123,4 +123,5 @@
 .lx-thanks .of-st { top: 34%; } .lx-thanks .of-sb { top: 60%; }
 .lx-agenda .of-sb, .lx-three .of-sb, .lx-cards .of-sb, .lx-stats .of-sb, .lx-timeline .of-sb, .lx-compare .of-sb { font-size: calc(2.1cqw * var(--k, 1)); }
 .lx-compare .of-sb { column-count: 2; column-gap: 6%; }
-.lx-stats .of-sb, .lx-timeline .of-sb { font-weight: 600; }
+.lx-stats .of-sb, .lx-timeline .of-sb { font-weight: 600; }/* v3.0 The editor is never wider than the phone: long tool rows scroll inside themselves. */
+.of { grid-template-columns: minmax(0, 1fr); } .of > * { min-width: 0; }

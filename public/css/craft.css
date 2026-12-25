@@ -73,5 +73,24 @@ html .cx-done { position: relative; overflow: hidden; } .cx-done::after { animat
 .cx-lean { perspective: 800px; }
 .cx-lean > * { rotate: y var(--cx-lean, 0deg); }
 
-@media (prefers-reduced-motion: reduce) { .cx-prog:not(.cx-part)::after { width: 100%; animation: none; opacity: .5; } .cx-done::after { opacity: 0; } }
+/* v3.0 An app opens out of its icon (js/craftPages.js). */
+.cx-door { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; will-change: clip-path, opacity; }
+.cx-door-ic { width: 72px !important; height: 72px !important; object-fit: contain; border-radius: 14px; }
+
+/* While Simrah works on an answer the send button carries a turning ring; a tap stops her. */
+.ch-send.stop { position: relative; } .ch-send.stop::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2.5px solid transparent; border-top-color: var(--primary); border-right-color: var(--primary); animation: cx-turn .9s linear infinite; pointer-events: none; }
+@keyframes cx-turn { to { transform: rotate(360deg); } }
+
+/* A section that opens grows to its own height. */
+@supports (interpolate-size: allow-keywords) {
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .lrn-feats, .msg-wrap) details, details.lrn-feats { interpolate-size: allow-keywords; }
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .msg-wrap) details::details-content, details.lrn-feats::details-content { block-size: 0; overflow: clip; transition: block-size .3s cubic-bezier(.2, .8, .2, 1), content-visibility .3s allow-discrete; }
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .msg-wrap) details[open]::details-content, details.lrn-feats[open]::details-content { block-size: auto; }
+}
+/* The switches on Apps and features wash like the others. */
+html .af-sw { --cx-r: 0px; overflow: hidden; background-image: radial-gradient(circle at 14px 50%, var(--primary) var(--cx-r), transparent calc(var(--cx-r) + .5px)); transition: --cx-r .42s cubic-bezier(.25, .8, .3, 1); }
+html .af-sw:checked { --cx-r: 52px; background-color: color-mix(in srgb, var(--text) 28%, var(--surface)); }
+html .af-sw::before { transition: transform .36s cubic-bezier(.3, 1.35, .5, 1); }
+
+@media (prefers-reduced-motion: reduce) { .ch-send.stop::after { animation-duration: 3s; } :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .lrn-feats) details::details-content { transition: none; } .cx-prog:not(.cx-part)::after { width: 100%; animation: none; opacity: .5; } .cx-done::after { opacity: 0; } }
 :root[data-lite] .cx-prog:not(.cx-part)::after { width: 100%; opacity: .5; } :root[data-lite] .cx-done::after { opacity: 0; }

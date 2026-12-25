@@ -45,6 +45,9 @@ const VERSION = JSON.parse(readFileSync(resolve(config.root, "package.json"), "u
 /** Files the app needs to open with no connection (the service worker saves them when it installs). */
 const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\//;
 let assets;
+/** v3.0 the pages of Insight Studio and Audit House carry their own scripts and are shown in a frame, by Simrah only. They
+ *  may talk to this server and nowhere else, so nothing a file or an AI answer carries can send figures away. */
+const SUITE_PAGE = { frameable: true, headers: { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" } };
 function assetList() {
   if (assets) return assets;
   const out = ["/"];
@@ -58,7 +61,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/brand/haidar-badge-256.png", "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp?v=300", "/brand/haidar-badge-256.webp?v=300", "/brand/haidar-badge-256.png?v=300", "/brand/haidar-logo-wide.webp?v=300", "/brand/haidar-logo-tab.png?v=300", "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */
@@ -281,7 +284,7 @@ export async function handle(req, res) {
       if (r) return send(res, r.status || 200, r.body, { "Content-Type": r.type || "text/html; charset=utf-8", "Cache-Control": r.cache || "public, max-age=600", ...securityHeaders(req) });
     }
     if (path.startsWith("/api/")) {
-      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req) && path !== "/api/email-prefs") // v2.98 a mail app's Unsubscribe button has no origin; the link itself is signed
+      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req) && path !== "/api/email-prefs" && path !== "/api/suite/partner") // v2.98 a mail app's Unsubscribe button has no origin; the link itself is signed. v3.0 nor has a partner's system, which signs every request
         throw new HttpError(403, "Please use the app to make this request.");
       // v2.49 the app collects an answer that was handed off because it took long (src/handoff.js)
       const ho = /^\/api\/handoff\/(ho_[0-9a-f-]{36})$/.exec(path);
@@ -314,7 +317,7 @@ export async function handle(req, res) {
       // app updates the moment it next talks to the server (the long-poll below makes that seconds, not minutes).
       return send(res, 200, out ?? { ok: true }, { ...securityHeaders(req), "X-App-Version": VERSION, "X-Refresh-At": refreshAt() || "" });
     }
-    if ((req.method === "GET" || req.method === "HEAD") && path !== "/" && path !== "/index.html" && serveStatic(req, res, publicDir, path)) return;
+    if ((req.method === "GET" || req.method === "HEAD") && path !== "/" && path !== "/index.html" && serveStatic(req, res, publicDir, path, path.startsWith("/suite/") ? SUITE_PAGE : undefined)) return;
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Method not allowed.");
     if (/\.[a-z0-9]{2,5}$/i.test(path)) return send(res, 404, "Not found", securityHeaders(req));
     // Single-page app: every other path renders the app shell.

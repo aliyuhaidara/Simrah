@@ -1,6 +1,7 @@
 // Share pictures: a Quick Solve answer, an achievement or a streak, drawn as a branded "Simrah" image
 // (1080 × 1350, the shape WhatsApp Status, Instagram and X all show well). Drawn on a canvas in the browser, so
 // nothing is uploaded; the learner shares it with the phone's own share sheet or saves it.
+import { CAPTION, LOGO, drawCredit, picture } from "./poweredBy.js";
 import { state } from "./main.js";
 import { h, icon, sheet, toast } from "./ui.js";
 import { composeShareCanvas, imageDesignControls } from "./deen/canvasArt.js";
@@ -108,7 +109,7 @@ async function frame(kicker) {
   glow(W - 80, 60, 520, "rgba(22,201,194,.35)");
   glow(60, H - 40, 520, "rgba(237,171,114,.20)");
 
-  const [mark, face] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6")]);
+  const [mark, face, company] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6"), loadImage(LOGO.tab)]);
   if (mark) ctx.drawImage(mark, 64, 60, 92, 92);
   ctx.fillStyle = "#cfe9f2"; ctx.font = `600 26px ${FONT}`; ctx.textBaseline = "alphabetic";
   ctx.fillText("", 176, 98);
@@ -134,8 +135,9 @@ async function frame(kicker) {
   ctx.fillText(location.host || "study.haidar.com.ng", 196, fy + 90);
   ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(64, H - 72, W - 128, 2);
   ctx.fillStyle = "#cfe0ea"; ctx.font = `800 23px ${FONT}`; ctx.textAlign = "center";
-  ctx.fillText("SIMRAH · A THOUGHT WORTH SHARING", W / 2, H - 30);
+  ctx.fillText(`SIMRAH · ${CAPTION.toUpperCase()}`, W / 2, H - 30);
   ctx.textAlign = "left";
+  if (company) ctx.drawImage(company, W - 64 - 250, fy + 22, 250, Math.round(250 * LOGO.tabRatio)); // v3.0
   return { canvas, ctx };
 }
 
@@ -218,7 +220,7 @@ export async function answerCard({ question = "", answer = "", name = "", photo 
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const [mark, face] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6")]);
+  const [mark, face, company] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6"), picture(LOGO.wide)]);
   ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
   // A fine paper grain: faint diagonal hairlines.
   ctx.strokeStyle = "rgba(120,100,60,.045)"; ctx.lineWidth = 1;
@@ -275,6 +277,7 @@ export async function answerCard({ question = "", answer = "", name = "", photo 
   }
   ctx.fillStyle = NAVY; ctx.font = `700 34px ${SERIF}`; ctx.fillText("Simrah", x + 118, fy + 56);
   ctx.fillStyle = MUTED; ctx.font = `500 25px ${FONT}`; ctx.fillText(`${name && photo ? `For ${name} · ` : ""}${location.host || "learn with Simrah"}`, x + 118, fy + 96);
+  drawCredit(ctx, company, x + w, fy + 16, 210, { align: "right", ink: MUTED, font: FONT });
   return toBlob(canvas);
 }
 

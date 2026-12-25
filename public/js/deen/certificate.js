@@ -1,5 +1,6 @@
 // v1.24.1 Deen Academy certificate: an A4 landscape picture in emerald and gold, drawn on the phone so the same
 // picture is shown, printed, saved and shared. The wording comes from Administration → Certificates.
+import { BADGE, LOGO, drawCredit } from "../poweredBy.js";
 import { h } from "../ui.js";
 import { ACADEMY_AR_NAME, ACADEMY_NAME } from "./faculties.js";
 import { ARABIC, SANS, SERIF, hijriYear, lattice, loadFonts, loadImage, pictureSheet, roundRect, spaced, star8, wrap } from "./canvasArt.js";
@@ -17,7 +18,7 @@ function goldGradient(ctx, x0, y0, x1, y1) {
 /** Draws the certificate onto a canvas. */
 export async function drawCertificate(canvas, c, d = {}, { app = "Simrah", company = "", host = location.host } = {}) {
   await loadFonts();
-  const [mark, badge] = await Promise.all([loadImage("/brand/mark.svg"), loadImage("/brand/haidar-badge-256.png")]);
+  const [mark, badge, credit] = await Promise.all([loadImage("/brand/mark.svg"), loadImage(BADGE.png), loadImage(LOGO.wide)]);
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
@@ -204,7 +205,8 @@ export async function drawCertificate(canvas, c, d = {}, { app = "Simrah", compa
   ctx.fillStyle = "#6c7a72";
   ctx.font = `400 24px ${SANS}`;
   ctx.fillText(`Certificate ${c.id} · Check it at ${host}/cert/${c.id}${company ? ` · ${company}` : ""}`, cx, H - M - 58);
-  if (badge) ctx.drawImage(badge, W - M - 190, H - M - 190, 130, 130);
+  if (badge) ctx.drawImage(badge, W - M - 190, H - M - 194, 128, 134);
+  drawCredit(ctx, credit, M + 92, H - M - 128, 168, { font: SANS });
   if (c.revoked) {
     ctx.save();
     ctx.translate(cx, H / 2);

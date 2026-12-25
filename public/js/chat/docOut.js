@@ -63,7 +63,7 @@ export function docOut({ title = "Your document", formats }) {
     const card = (fmt) => { const b = (ic, label, how) => { const el = h("button", { type: "button", class: "btn small " + (how === "save" ? "" : "ghost"), onclick: () => run(fmt, how, el) }, icon(ic), label); return el; };
       return h("div", { class: "co-fmt" }, h("div", { class: "co-fmt-t" }, h("b", null, fmt.label), h("small", { class: "muted" }, fmt.sub)), h("div", { class: "co-fmt-b" }, b("download", "Download", "save"), b("share", "Share", "share"), b("mail", "Email", "mail"))); };
     const hasTemplate = formats.some((f) => !f.plain);
-    wrap.append(hasTemplate ? h("div", { class: "co-tplbox" }, h("small", { class: "muted" }, "Look"), seg, h("small", { class: "muted" }, "The Simrah template adds her portrait and name on an elegant cover with the Haidar IT Solutions badge, teal headings and a “Simrah · Page” foot. Choose No template for a plain document.")) : null, ...formats.map(card));
+    wrap.append(hasTemplate ? h("div", { class: "co-tplbox" }, h("small", { class: "muted" }, "Look"), seg, h("small", { class: "muted" }, "The Simrah template adds her portrait and name on an elegant cover with the Haidar IT Solutions badge and logo, teal headings and a “Simrah · Page” foot. Choose No template for a plain document.")) : null, ...formats.map(card));
     return wrap;
   });
 }

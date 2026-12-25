@@ -5,6 +5,7 @@
 import { offerMail, mailBlob } from "../mailOffer.js";
 import { api } from "../api.js";
 import { go, state } from "../main.js";
+import { hrefOn } from "../appSwitches.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 import { docStore, newId } from "../docs/store.js";
 import * as E from "../docs/engine.js";
@@ -13,6 +14,7 @@ import { FILTERS, detectQuad, detectPage, fullQuad, decode, toCanvas, warp, appl
 import { ANY_ACCEPT } from "../docs/reader.js";
 import { parseRanges, markdownTables } from "../docs/pdfkit.js";
 import { buildDocx } from "../research/docx.js";
+const partOn = (href) => state.user?.role === "admin" || hrefOn(href, state.config?.features); // v3.0 Writer, Sheets, Slides and PDF have their own switches
 
 const V = "2.91.0";
 const MODES = [
@@ -200,10 +202,10 @@ async function home(main) {
     h("section", { class: "dc-group" },
       h("div", { class: "dc-ghead" }, h("h3", null, "Create"), h("small", null, "Word, Excel, PowerPoint and PDF")),
       h("div", { class: "dc2-create" },
-        ...[["write", "Document", "/docs/write"], ["sheet", "Spreadsheet", "/docs/sheet"], ["slides", "Slides", "/docs/slides"]].map(([k, t, href]) => h("a", { class: `dc2-new k-${k}`, href, "data-link": "" }, h("span", null, icon(OFK[k][0])), h("b", null, t))),
-        h("a", { class: "dc2-new k-pdf", href: "/docs/pdf", "data-link": "" }, h("span", null, icon("file")), h("b", null, "PDF reader")),
+        ...[["write", "Document", "/docs/write"], ["sheet", "Spreadsheet", "/docs/sheet"], ["slides", "Slides", "/docs/slides"]].filter(([, , href]) => partOn(href)).map(([k, t, href]) => h("a", { class: `dc2-new k-${k}`, href, "data-link": "" }, h("span", null, icon(OFK[k][0])), h("b", null, t))),
+        !partOn("/docs/pdf") ? null : h("a", { class: "dc2-new k-pdf", href: "/docs/pdf", "data-link": "" }, h("span", null, icon("file")), h("b", null, "PDF reader")),
         h("a", { class: "dc2-new k-open", href: "/docs/file", "data-link": "" }, h("span", null, icon("upload")), h("b", null, "Edit a file"))),
-      h("div", { class: "row wrap dc-tpl" }, h("small", null, "Templates:"), h("a", { class: "chip", href: "/docs/write?t=letter", "data-link": "" }, "Formal letter"), h("a", { class: "chip", href: "/docs/sheet?t=budget", "data-link": "" }, "Monthly budget"))),
+      h("div", { class: "row wrap dc-tpl" }, h("small", null, "Templates:"), !partOn("/docs/write") ? null : h("a", { class: "chip", href: "/docs/write?t=letter", "data-link": "" }, "Formal letter"), !partOn("/docs/sheet") ? null : h("a", { class: "chip", href: "/docs/sheet?t=budget", "data-link": "" }, "Monthly budget"))),
     h("section", { class: "dc-group" },
       h("div", { class: "dc-ghead" }, h("h3", null, "Recent"), items.length ? h("small", null, `${items.length} file${items.length === 1 ? "" : "s"}`) : null),
       items.length > 5 ? q : null, list),

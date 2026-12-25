@@ -18,7 +18,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const slugify = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "course";
 const brand = () => config.appName || "Simrah";
 const LOGO = "/brand/portrait-circle-512.png";
-const CARD = "/brand/og-simrah-best-1200x630-v2750.jpg";
+const CARD = "/brand/og-simrah-1200x630-v300.jpg";
 
 /** Search settings an administrator can change (verification codes, social profiles). */
 export function seoSettings() {
@@ -96,6 +96,16 @@ export const FEATURES = [
     description: "Write memos, letters and reports, build budgets and tables, and make presentations, with Simrah helping draft, fix and design. Save as Word, Excel, PowerPoint or PDF.",
     keywords: ["write letter app", "presentation maker", "budget spreadsheet", "Word on phone", "Excel on phone", "PowerPoint maker AI"],
     points: ["Writer: letters, memos, reports and applications", "Sheets: budgets, tables and formulas", "Slides: presentations from a topic or your notes", "Export to Word, Excel, PowerPoint and PDF"], faqs: [] },
+  { slug: "insight-studio", name: "Insight Studio", title: "Insight Studio: data analysis, charts, forecasts and reports from your own spreadsheet", app: "/insight",
+    description: "Bring in Excel, CSV or survey data and say what you need. Insight Studio, an application by Haidar IT Solutions inside Simrah, cleans it, tests it, charts it and presents it, on your phone and without a connection.",
+    keywords: ["data analysis app", "SPSS alternative", "analyse Excel on phone", "ANOVA and regression", "sales forecast", "dashboard maker", "KoboToolbox analysis", "Chapter Four data analysis"],
+    points: ["Ask in your own words and get tables, tests and charts", "Regression, ANOVA, t tests, chi square and forecasts", "Dashboards, maps and 3D charts", "Reports in Word, slides in PowerPoint, data in Excel", "Your data stays on your device"],
+    faqs: [["Does it need the internet?", "The built-in engine works on your device without a connection or AI. Bringing in online sheets needs a connection."], ["Can I use it for my project?", "Yes. It runs the tests a results chapter needs and writes what each one means."]] },
+  { slug: "audit-house", name: "Audit House", title: "Audit House: audit working papers, trial balance, sampling and reports for accountants", app: "/audit",
+    description: "Audit House, an application by Haidar IT Solutions inside Simrah, takes an engagement from planning to the signed report: trial balance, materiality, sampling, evidence, findings and financial statements.",
+    keywords: ["audit software Nigeria", "audit working papers", "trial balance", "materiality calculator", "audit sampling", "financial statements IFRS for SMEs"],
+    points: ["Engagements, trial balance and lead schedules", "Materiality, risk and sampling", "Evidence matching, client requests and a findings register", "Financial statements and audit reports", "Share one file with partners and staff"],
+    faqs: [["Can several people work on one file?", "Yes. Invite partners and staff to the practice and their work comes together."], ["Does the audit file leave my phone?", "Only when you choose to share it with your practice."]] },
   { slug: "cv-studio", name: "CV Studio", title: "CV Studio: professional CV and cover letter maker with interview practice", app: "/cv",
     description: "Build a professional or academic CV from beautiful templates, write cover letters for each job, and practise interview questions with feedback. Download as PDF or Word.",
     keywords: ["CV maker Nigeria", "resume builder", "cover letter generator", "academic CV", "interview practice", "CV template"],
@@ -217,7 +227,7 @@ ${noindex ? "" : `<link rel="canonical" href="${esc(url)}">\n`}${verifyTags()}<m
 <link rel="icon" type="image/png" sizes="192x192" href="/brand/favicon-192.png?v=7">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=6">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/css/seo.css?v=2.48.0">
+<link rel="stylesheet" href="/css/seo.css?v=3.0.0">
 ${ld({ "@context": "https://schema.org", "@graph": [orgLd(origin), ...graph] })}
 </head>
 <body>

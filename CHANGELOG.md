@@ -1,3 +1,14 @@
+## 3.0.0 — Insight Studio, Audit House and a new front page
+
+- **Insight Studio and Audit House are Simrah applications.** Both open inside Simrah with every tool they have on the Haidar IT Solutions portal, fitted to the phone, signed in as the same person, in light and dark, and with or without a connection. Audit House keeps shared practice work, partners and sealed packs. A sheet in Simrah Docs opens in Insight Studio from its download menu.
+- **Simrah Work analyses data by itself.** Send it a sheet, a trial balance or a table and it cleans it, tests it, charts it, forecasts, checks it as an auditor would, answers the next question, and writes the Word report, the PowerPoint and the Excel file. None of this needs AI or a connection. An administrator can allow the same in ordinary chat, for everyone or for one person.
+- **A switch for every app.** Administration, Simrah, Apps and features lists all 69 apps, each with its own switch, and the features inside them. A person's own page lets you give or remove any of them for that person, even when it is off for everyone.
+- **A new front page and Home.** Both follow the Haidar IT Solutions portal. The four squares in the chat now open this Home; the old dashboard is a page called Study plan.
+- **Powered by Haidar IT Solutions.** The new badge, the logo and the slogan are on key pages, documents, slides, certificates, emails and share pictures. The slogan can be changed under Administration, App settings, Company. CVs, letters and a shop's own invoices stay free of it.
+- **New link preview cards** for Simrah, Simrah Research and Simrah Business.
+- **Movement where people spend their time.** An app opens out of its own icon from Apps, Home, Profile and Docs. A message leaves from the box it was typed in, in the chat and in Simchat. A person's picture travels to the top of the conversation. The small player grows into the big one and shrinks back. Tabs in the player, Medical Desk and the spreadsheet bring their page in from their side. Nothing moves with reduced motion or Smooth mode.
+- **Fixed.** The spreadsheet editor was wider than the phone, which cut off its download button. The research top bar cut off the profile picture on small phones.
+
 ## 2.99.0 — Seven small movements
 
 - **Switches.** The colour washes across a switch from its knob, and the knob stretches as it travels.

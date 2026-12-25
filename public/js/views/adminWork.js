@@ -32,6 +32,10 @@ export async function adminWork({ main, setTitle }) {
       save({ everyone: { unrestrictedChat: everyoneUnr.checked } }, everyoneUnr.checked ? "Unrestricted chat is on for everyone." : "Unrestricted chat is off for everyone (people you gave it to keep it).");
     });
 
+    // v3.0 data analysis and audit checks without AI belong to Work; this lets ordinary chat use them as well
+    const inChat = chk(d.everyone.analystInChat);
+    inChat.addEventListener("change", () => save({ everyone: { analystInChat: inChat.checked } }, inChat.checked ? "Ordinary chat can now analyse sheets too." : "Sheets are analysed in Work only (people you gave it to keep it in chat)."));
+
     /* people */
     const peopleBox = h("div"), results = h("div");
     const three = (person, key) => {
@@ -39,15 +43,15 @@ export async function adminWork({ main, setTitle }) {
         try { await api.put(`/api/admin/users/${person.id}/access`, { features: { [key]: v } }); person[key] = v; toast(v === true ? "Given." : v === false ? "Taken away." : "Back to the setting for everyone."); renderPeople(); }
         catch (e) { failed(e); }
       };
-      return h("span", { class: "aw-3", role: "group", "aria-label": key === "work" ? "Work" : "Unrestricted chat" },
+      return h("span", { class: "aw-3", role: "group", "aria-label": ({ work: "Work", unrestrictedChat: "Unrestricted chat", analystInChat: "Data analysis in ordinary chat" })[key] },
         h("button", { type: "button", "aria-pressed": String(cur === null), onclick: () => set(null) }, "Default"),
         h("button", { type: "button", "aria-pressed": String(cur === true), onclick: () => set(true) }, "On"),
         h("button", { type: "button", class: "off", "aria-pressed": String(cur === false), onclick: () => set(false) }, "Off"));
     };
     const personRow = (x) => h("div", { class: "aw-person" }, h("span", null, h("b", null, x.name || x.email), h("small", { class: "muted" }, ` ${x.email}${x.role === "admin" ? " · administrator" : ""}`)),
-      x.role === "admin" ? h("small", { class: "muted" }, "Administrators always have both") : h("span", { class: "row wrap", style: { gap: "10px" } }, h("span", null, h("small", { class: "muted" }, "Work "), three(x, "work")), h("span", null, h("small", { class: "muted" }, "Unrestricted "), three(x, "unrestrictedChat"))));
+      x.role === "admin" ? h("small", { class: "muted" }, "Administrators always have all three") : h("span", { class: "row wrap", style: { gap: "10px" } }, h("span", null, h("small", { class: "muted" }, "Work "), three(x, "work")), h("span", null, h("small", { class: "muted" }, "Unrestricted "), three(x, "unrestrictedChat")), h("span", null, h("small", { class: "muted" }, "Analysis in chat "), three(x, "analystInChat"))));
     let shown = d.grants;
-    const renderPeople = () => { peopleBox.replaceChildren(...(shown.length ? shown.map(personRow) : [h("small", { class: "muted" }, "Nobody has been given or refused either one yet.")])); };
+    const renderPeople = () => { peopleBox.replaceChildren(...(shown.length ? shown.map(personRow) : [h("small", { class: "muted" }, "Nobody has been given or refused any of these yet.")])); };
     const search = h("input", { class: "input", type: "search", placeholder: "Find a person by name or email to give them access", "aria-label": "Find a person" });
     let timer = 0;
     search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(async () => { const q = search.value.trim(); if (q.length < 2) { shown = d.grants; renderPeople(); return; } try { shown = (await api.get(`/api/admin/work/people?q=${encodeURIComponent(q)}`)).people; renderPeople(); } catch (e) { failed(e); } }, 300); });
@@ -150,6 +154,7 @@ export async function adminWork({ main, setTitle }) {
         h("p", { class: "small muted", style: { margin: 0 } }, "Both are off for everyone by default. Administrators always have both. Switch one on for everyone, or give it to chosen people below (or from a person's own page under Access)."),
         h("div", { class: "aw-warn" }, d.ai ? "Unrestricted chat removes Simrah AI's everyday limits (daily cap, plan limits, blocked topics, short answers) and gives much more context. Simrah's own safety rules and your monthly AI budget cap still apply." : "The AI is not switched on yet (Administration → Keys & services). Work still runs its built-in tools and plugins without it."),
         switchRow(everyoneWork, "Work for everyone", "A Work mode in Simrah AI: several jobs at once, tools and plugins first, the AI only for what is left."),
+        switchRow(inChat, "Data analysis in ordinary chat too", "Off: sheets are analysed, reconciled and audited in Work only. On: ordinary chat does it as well, with no AI."),
         switchRow(everyoneUnr, "Unrestricted chat for everyone", "Not recommended for everyone: it can use a lot of AI. Give it to chosen people instead."),
         h("h4", { style: { margin: "6px 0 0" } }, "People with their own setting"), search, results, peopleBox),
       h("section", { class: "card stack" }, h("h3", null, "Work settings"),

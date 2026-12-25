@@ -36,9 +36,9 @@ const PRO = {
     ]],
     ["Office", [
       ["docs", "Docs", "Scan, sign, convert", "scan", "/docs", "docs", "#0891b2"],
-      ["write", "Writer", "Memos and letters", "paper", "/docs/write", "docs", "#2563eb"],
-      ["sheet", "Sheets", "Budgets and tables", "calc", "/docs/sheet", "docs", "#16a34a"],
-      ["slides", "Slides", "Presentations", "layers", "/docs/slides", "docs", "#ea580c"],
+      ["write", "Writer", "Memos and letters", "paper", "/docs/write", "docWriter", "#2563eb"],
+      ["sheet", "Sheets", "Budgets and tables", "calc", "/docs/sheet", "docSheets", "#16a34a"],
+      ["slides", "Slides", "Presentations", "layers", "/docs/slides", "docSlides", "#ea580c"],
     ]],
   ],
 };
@@ -68,8 +68,8 @@ const UNI = {
     ]],
     ["Write and present", [
       ["docs", "Docs", "Scan, sign, convert", "scan", "/docs", "docs", "#0891b2"],
-      ["write", "Writer", "Reports and letters", "paper", "/docs/write", "docs", "#2563eb"],
-      ["slides", "Slides", "Presentations", "layers", "/docs/slides", "docs", "#ea580c"],
+      ["write", "Writer", "Reports and letters", "paper", "/docs/write", "docWriter", "#2563eb"],
+      ["slides", "Slides", "Presentations", "layers", "/docs/slides", "docSlides", "#ea580c"],
       ["reads", "Reads", "Books to read offline", "book", "/library/books", "reads", "#9a3412"],
       ["build", "Build Lab", "Turn a goal into a plan", "wand", "/growth", "buildlab", "#be185d"],
     ]],

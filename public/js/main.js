@@ -1,3 +1,4 @@
+import { setSlogan } from "./poweredBy.js";
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook, wearMode } from "./look.js";
@@ -21,6 +22,7 @@ import { initEffects } from "./effects.js";
 import { initCraft } from "./craft.js";
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
 import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
+import { switchFor } from "./appSwitches.js";
 import { headerMark } from "./portrait.js";
 
 export const state = { config: null, user: null, dueBadge: 0, unread: 0 };
@@ -112,7 +114,9 @@ const routes = [
   ["/privacy", () => import("./views/privacy.js").then((m) => m.privacy), { tab: "me", any: true, public: true }],
   ["/support", () => import("./views/support.js").then((m) => m.support), { tab: "me", any: true, public: true }],
   ["/admin/support", () => import("./views/support.js").then((m) => m.adminSupport), { tab: "me", noCompanion: true }],
-  ["/", () => import("./views/today.js").then((m) => m.today), { tab: "home" }],
+  // v3.0 the old dashboard is no longer a home page. "/" is Simrah AI or Home; a student's plan for the day is at /study.
+  ["/", () => import("./views/homeHub.js").then((m) => m.homeHub), { tab: "home" }],
+  ["/study", () => import("./views/today.js").then((m) => m.studyPlan), { tab: "home" }],
   // v2.36 Simrah Chat (the all-in-one chat), the Apps launcher and the one-screen Start.
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
@@ -139,6 +143,10 @@ const routes = [
   ["/medical-desk", () => import("./views/healthDesk.js").then((m) => m.healthDesk), { tab: "health" }],
   ["/cv", () => import("./views/cvStudio.js").then((m) => m.cvStudio), { tab: "me" }],
   ["/cv/:id", () => import("./views/cvStudio.js").then((m) => m.cvStudio), { tab: "me" }],
+  // v3.0 the applications by Haidar IT Solutions (public/suite/), each with its own bar
+  ["/insight", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/audit", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/audit/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/docs", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }], // v2.34 Simrah Docs
   ["/docs/:id", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }],
   ["/recall", () => import("./views/recall.js").then((m) => m.recall), { tab: "library" }],
@@ -512,6 +520,7 @@ export function go(path, { replace = false } = {}) {
 }
 
 async function render() {
+  if (window.simrahSuite?.take?.(new URL(location.href))) return; // v3.0 moving inside Audit House or Insight Studio keeps its page
   const token = ++navToken;
   const backTo = restoreTo;
   restoreTo = 0;
@@ -575,11 +584,15 @@ async function render() {
       return go(`/p/${encodeURIComponent(organizationProgram.code)}`, { replace: true });
     }
   }
+  // v3.0 any old link to the dashboard ("/", "/?home=1") opens Home under its own address, so the bar shows where you are.
+  if (state.user && url.pathname === "/" && found.opts.tab !== "chat") return go("/home", { replace: true });
   // v1.9: secondary school learners add a parent or guardian (for the weekly report) before anything else.
   // v2.36 adding a parent or guardian is offered (Profile, and on Home), not forced before anything else.
+  // v3.0 an app that is switched off says so, wherever the link to it was (administrators can always look).
+  const shut = state.user && state.user.role !== "admin" && !(organizationProgram && !organizationProgram.hasExtraCredit) ? switchFor(url.pathname + url.search) : null;
   let view;
   try {
-    view = await found.load();
+    view = shut && state.config?.features?.[shut] === false ? (await import("./views/appOff.js")).appOff(shut) : await found.load();
     try { sessionStorage.removeItem(RELOAD_KEY); } catch { /* fine */ }
   } catch (loadError) {
     // A lazy screen can be missing from the saved app shell after an update. Clear only app-code caches and retry once.
@@ -694,10 +707,10 @@ function organizationPathAllowed(program, pathname) {
 }
 
 /** v2.96 pages reached from the bottom bar or the start of an environment: they show their name, but no Back. */
-const ROOTS = new Set(["/", "/apps", "/chat", "/library", "/record", "/me", "/deen", "/faith", "/grow", "/career", "/school", "/ijmb", "/admin", "/business", "/research", "/messages", "/login", "/signup"]);
+const ROOTS = new Set(["/", "/home", "/apps", "/chat", "/library", "/record", "/me", "/deen", "/faith", "/grow", "/career", "/school", "/ijmb", "/admin", "/business", "/research", "/messages", "/login", "/signup"]);
 let titled = false;
 /** The name of a page that gave none: its entry in the app catalogue, or its own heading. */
-const pageName = (main) => { const path = location.pathname.replace(/\/$/, ""); return SIMRAH_APPS.find((a) => a.href === path)?.label || (main?.querySelector("h1, h2")?.textContent || "").trim().slice(0, 60); };
+const pageName = (main) => { const path = location.pathname.replace(/\/$/, ""); return path === "/home" ? "" : SIMRAH_APPS.find((a) => a.href === path)?.label || (main?.querySelector("h1, h2")?.textContent || "").trim().slice(0, 60); };
 function setTitle(text, back) {
   titled = !!text;
   const path = location.pathname.replace(/\/$/, "") || "/", home = path === "/";
@@ -868,7 +881,7 @@ function tabbar(active) {
   } catch (e) { console.warn("[side bar]", e); }
   return h("nav", { class: "tabbar nav", "aria-label": "Main" },
     brand(state.config.appName, { cls: "side-brand" }),
-    tab("home", "/", "Dashboard", "home"),
+    tab("home", "/home", "Home", "home"),
     tab("library", "/library", "My courses", "library", { cls: school ? "tab-wide" : "", short: "Courses" }),
     state.user ? tab("reads", "/library/books", "Simrah Reads", "book", { cls: "tab-wide" }) : null,
     state.user && featureOn("encyclopedia") ? tab("encyclopedia", "/library/encyclopedia", "Simrah Encyclopedia", "encyclopedia", { cls: "tab-wide" }) : null,
@@ -876,7 +889,6 @@ function tabbar(active) {
     ijmbLearner ? tab("ijmb", "/ijmb", "IJMB A-Level", "cap", { short: "IJMB" }) : null,
     // v1.12.3: for every learner the studio takes Review's place on a phone (flashcards stay on Today / the Overview,
     // and Review stays in the side bar on a computer).
-    tab("home2", "/home", "Home", "compass"),
     // v1.24: Helpers, Law and Get to know me are one place, the Desk (with tabs along its top).
     state.user && (learnerType() || admin) && (featureOn("helpers") || featureOn("knowMe")) ? tab("helpers", featureOn("helpers") ? "/helpers" : "/know-me", DESK_NAME(), "sparkle", { cls: "tab-wide" }) : null,
     // v1.30 Simrah Law on its own.
@@ -1085,6 +1097,7 @@ function maintenanceScreen(m) {
 export async function refreshUser({ fresh = true } = {}) {
   const cfg = await api.get("/api/config" + (fresh ? "?fresh=" + Date.now() : ""));
   state.config = cfg;
+  setSlogan(cfg?.slogan);
   if (cfg?.extraReciters?.length) import("./deen/reciterMoods.js").then((m) => m.setExtraReciters(cfg.extraReciters)).catch(() => {}); // v2.65
   setNaturalVoice(!!cfg.voice?.natural);
   setHearing(!!cfg.voice?.hear); // v1.56 Hausa speech is written down on the server

@@ -5,8 +5,8 @@ import { go, refreshUser, state } from "../main.js";
 import { MODULE_TONES } from "../dock.js";
 import { drawBlock, moduleHero } from "./module.js";
 
-const PLACE = { grow: "Grow menu", study: "Study menu", home: "Dashboard card", link: "Link only" };
-const PLACE_NOTE = { grow: "A tile in the Grow tray (and the side menu).", study: "A tile in the Study tray.", home: "A card on everyone's Dashboard.", link: "Not in any menu: share its link (in a message, WhatsApp or a button in another module)." };
+const PLACE = { grow: "Grow menu", study: "Study menu", home: "Home card", link: "Link only" };
+const PLACE_NOTE = { grow: "A tile in the Grow tray (and the side menu).", study: "A tile in the Study tray.", home: "A card on everyone's Home.", link: "Not in any menu: share its link (in a message, WhatsApp or a button in another module)." };
 const TYPES = { secondary: "Secondary", university: "University", tertiary: "Poly / college", professional: "Professional", both: "Work + study" };
 const FAITH = { islam: "Islam", christianity: "Christianity", personal: "Personal" };
 const FIELD = { text: "Short answer", long: "Long answer", choice: "One choice", multi: "Several choices", number: "Number", email: "Email", phone: "Phone", date: "Date", rating: "Rating (1–5 stars)" };

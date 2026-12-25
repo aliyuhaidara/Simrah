@@ -7,7 +7,7 @@
 //                       the page it came from, tables, the details on a receipt / invoice / ID / form / business card,
 //                       deadlines and to-dos, or a cleaned-up copy.
 import { HttpError, readJson } from "../http.js";
-import { featureOn } from "../control.js";
+import { appOrPartOn, featureOn } from "../control.js";
 import { aiEnabled } from "../config.js";
 import { complete, completeJson } from "../engine/ai.js";
 import { CHECK_SYSTEM, PLAN_SYSTEM, cleanEditPlan } from "../../public/js/docs/editplan.js";
@@ -51,7 +51,7 @@ const TASKS = {
 };
 
 export function registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk }) {
-  const gate = (ctx) => { const user = requireUser(ctx); if (!featureOn("docs", user)) throw new HttpError(404, "Simrah Docs is switched off by an administrator."); return user; };
+  const gate = (ctx) => { const user = requireUser(ctx); if (!appOrPartOn("docs", user)) throw new HttpError(404, "Simrah Docs is switched off by an administrator."); return user; };
   const needAi = () => { if (!aiEnabled()) throw new HttpError(409, "Simrah's AI is not switched on, so reading and explaining documents needs an administrator. Scanning, PDF and every other tool still work."); };
 
   router.get("/api/docs/status", (ctx) => { gate(ctx); return { ai: aiEnabled(), langs: DOC_LANGS }; });

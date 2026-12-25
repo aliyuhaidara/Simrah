@@ -165,7 +165,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
     if (form.who === "chosen" && !chosen.size) return toast("Choose at least one learner.");
     const a = form.who === "chosen" ? { app: chosen.size, email: chosen.size } : d.audience;
     const when = form.when === "later" ? `on ${fmtDate(new Date(form.at).toISOString())}` : "now";
-    const ok = await confirmDialog(form.when === "now" ? (form.who === "chosen" ? `Send this to ${num(chosen.size)} learner${chosen.size === 1 ? "" : "s"} now?` : "Send this to everyone now?") : "Schedule this message?", `“${form.title.replaceAll("{name}", "Aisha")}” will go ${when} to ${num(a.app)} learner${a.app === 1 ? "" : "s"} in the app${form.email ? ` and ${num(a.email)} by email` : ""}${form.banner ? ", with a banner on the Dashboard" : ""}${form.files.length ? `, with ${form.files.map((f) => f.name).join(", ")}` : ""}. You can cancel a scheduled message until it goes out.`, form.when === "now" ? "Send" : "Schedule");
+    const ok = await confirmDialog(form.when === "now" ? (form.who === "chosen" ? `Send this to ${num(chosen.size)} learner${chosen.size === 1 ? "" : "s"} now?` : "Send this to everyone now?") : "Schedule this message?", `“${form.title.replaceAll("{name}", "Aisha")}” will go ${when} to ${num(a.app)} learner${a.app === 1 ? "" : "s"} in the app${form.email ? ` and ${num(a.email)} by email` : ""}${form.banner ? ", with a banner on Home" : ""}${form.files.length ? `, with ${form.files.map((f) => f.name).join(", ")}` : ""}. You can cancel a scheduled message until it goes out.`, form.when === "now" ? "Send" : "Schedule");
     if (!ok) return;
     send.disabled = true;
     const r = await run(() => api.post("/api/admin/occasions", { title: form.title, body: form.body, url: form.url, email: form.email, banner: form.banner, tone: form.tone, includeAdmins: form.includeAdmins, occasion: form.occasion, files: form.files.map(({ id, name }) => ({ id, name })), sendAt: form.when === "later" ? new Date(form.at).toISOString() : undefined, to: form.who === "chosen" ? [...chosen] : undefined }));
@@ -243,7 +243,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
       h("div", { class: "rows-tight" },
         h("div", { class: "switch-row off" }, h("span", null, h("b", null, "In the app (inbox and phone notification)"), h("small", null, "Always included. The phone notification goes to learners who turned notifications on.")), h("span", { class: "switch" }, h("input", { type: "checkbox", checked: true, disabled: true }), h("i"))),
         check("email", "Also by email", !d.emailReady ? "Email isn't set up yet. Finish it in the command centre first." : direct ? "Sent from Simrah, in her branded layout, to each chosen learner. It's a personal message, so it goes even to people who opted out of announcements." : "Sent from Simrah, in her branded layout, to learners who haven't opted out. Hosts often cap outgoing email per hour, so large lists may be slow.", !d.emailReady),
-        direct ? null : check("banner", "Also show a banner on the Dashboard", "Stays until you remove it in App settings → Announcement."),
+        direct ? null : check("banner", "Also show a banner on Home", "Stays until you remove it in App settings → Announcement."),
         direct ? null : check("includeAdmins", "Include administrators", "Off by default.")),
       form.banner ? field("Banner style", tone) : null,
       h("div", { class: "occ-preview" }, h("small", { class: "muted" }, "Preview"), sample),

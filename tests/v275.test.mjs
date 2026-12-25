@@ -1,4 +1,4 @@
-// v2.75: the "A product of Haidar IT Solutions" badge on every Simrah template (Word, PDF, PowerPoint, reports)
+// v2.75: the "Powered by Haidar IT Solutions" badge on every Simrah template (Word, PDF, PowerPoint, reports)
 // and on every link preview card.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,14 +12,14 @@ const text = async (blob) => Buffer.from(await (blob instanceof Blob ? blob : ne
 const THEME = { name: "Simrah", bg: "#ffffff", title: "#0b2a45", text: "#111111", muted: "#666666", accent: "#0891b2", font: "Calibri" };
 
 test("the Word cover and footer carry the Haidar IT Solutions badge", async () => {
-  assert.equal(BADGE_TEXT, "A product of Haidar IT Solutions");
+  assert.equal(BADGE_TEXT, "Powered by Haidar IT Solutions");
   assert.ok(existsSync(new URL(`../public${BADGE_URL}`, import.meta.url)));
   const cover = coverXml("Report", { portraitRid: "rId9", badgeRid: "rId10" });
-  assert.match(cover, /r:embed="rId10"/); assert.match(cover, /prst="rect"/); assert.match(cover, /A product of Haidar IT Solutions/);
+  assert.match(cover, /r:embed="rId10"/); assert.match(cover, /prst="rect"/); assert.match(cover, /Powered by Haidar IT Solutions/);
   assert.doesNotMatch(coverXml("Report", { portraitRid: "rId9" }), /rId10/); // offline: no badge picture, the cover still works
-  assert.match(footerXml, /A product of Haidar IT Solutions/);
+  assert.match(footerXml, /Powered by Haidar IT Solutions/);
   const doc = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], brand: true, portrait: png, badge: png }));
-  assert.ok(doc.includes("word/media/brand-haidar.png")); assert.ok(doc.includes('Id="rIdB"')); // v2.81 in the header band assert.ok(doc.includes("A product of Haidar IT Solutions"));
+  assert.ok(doc.includes("word/media/brand-haidar.png")); assert.ok(doc.includes('Id="rIdB"')); // v2.81 in the header band assert.ok(doc.includes("Powered by Haidar IT Solutions"));
   const plain = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hello" }], badge: png }));
   assert.ok(!plain.includes("haidar.png")); // "No template" stays plain
 });
@@ -41,14 +41,14 @@ test("PDF pages, reports and every export path pass the badge", () => {
   assert.match(io, /brandPackage\(title, \{ forWhom, portrait: await portraitBytes\(\), badge: await badgeBytes\(\) \}\)/); // v2.81 header band
 });
 
-test("every link preview card is new (v2750) and on disk", () => {
+test("every link preview card is new (v300) and on disk", () => {
   const settings = readFileSync("src/settings.js", "utf8"), share = readFileSync("src/sharePreviews.js", "utf8"), ck = readFileSync("src/careerkit.js", "utf8"), env = readFileSync("public/js/envLinks.js", "utf8");
-  for (const f of ["og-simrah-1200x630-v2750", "og-simrah-1200x1200-v2750", "og-simrah-best-1200x630-v2750", "og-simrah-best-1200x1200-v2750"]) {
+  for (const f of ["og-simrah-1200x630-v300", "og-simrah-1200x1200-v300"]) {
     assert.match(settings, new RegExp(f)); assert.ok(existsSync(new URL(`../public/brand/${f}.jpg`, import.meta.url)), f);
   }
-  assert.doesNotMatch(share, /v=2730/); assert.match(share, /v=2750/);
-  assert.match(ck, /og-passport-1200x630\.jpg\?v=2750/); assert.match(env, /\?v=2750/);
-  assert.match(readFileSync("src/seo.js", "utf8"), /v2750\.jpg/);
+  assert.doesNotMatch(share, /v=2750/); assert.match(share, /v=300/);
+  assert.match(ck, /og-passport-1200x630\.jpg\?v=2750/); assert.match(env, /\?v=300/);
+  assert.match(readFileSync("src/seo.js", "utf8"), /v300\.jpg/);
 });
 
 test("the reply toolbar (copy, read aloud, share, Download, Edit) keeps its own styled class, not the tool picker's", () => {

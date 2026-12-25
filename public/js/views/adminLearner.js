@@ -1,6 +1,7 @@
 // v1.29 more of what an administrator can do for one learner, inside the account sheet (Administration → tap a
 // learner): their numbers, unlimited use, giving or taking away each part of the app, a password reset link or a
 // password the administrator chooses, signing them out everywhere, unlocking sign-in, and a private note.
+import { appCatalogue } from "./apps.js";
 import { api } from "../api.js";
 import { state } from "../main.js";
 import { confirmDialog, h, icon, modal, toast, skeleton } from "../ui.js";
@@ -101,6 +102,20 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
         h("div", { class: "grow" }, h("b", null, f.label), h("small", null, `${f.theirs ? "They have it" : "Hidden from them"}${f.everyone ? "" : " · off for everyone"}${f.set === null ? "" : " · your choice for them"}`)),
         seg);
     };
+    /** v3.0 the apps by their own names first, then the features inside them, with a search box. */
+    const featureList = () => {
+      const apps = new Map(appCatalogue().filter((a) => a.flag).map((a) => [a.flag, a])), box = h("div");
+      const mine = [...apps].map(([k, a]) => { const f = d.features.find((x) => x.id === k); return f && { ...f, label: a.label, words: `${a.label} ${a.sub} ${f.label}` }; }).filter(Boolean);
+      const other = d.features.filter((f) => !apps.has(f.id)).map((f) => ({ ...f, words: `${f.label} ${f.note}` }));
+      const q = h("input", { class: "input", type: "search", placeholder: "Find an app or feature", "aria-label": "Find an app or feature" });
+      const paint = () => {
+        const t = q.value.trim().toLowerCase(), part = (title, list) => { const rows = list.filter((f) => !t || f.words.toLowerCase().includes(t)); return rows.length ? [h("h5", { class: "lrn-sub" }, title), ...rows.map(featureRow)] : []; };
+        const out = [...part("Set just for them", t ? [] : [...mine, ...other].filter((f) => f.set !== null)), ...part("Apps", mine), ...part("Features inside the apps", other)];
+        box.replaceChildren(...(out.length ? out : [h("p", { class: "small muted" }, "Nothing matches that.")]));
+      };
+      q.addEventListener("input", paint); paint();
+      return h("div", null, q, box);
+    };
     const changed = d.features.filter((f) => f.set !== null).length;
 
     // Passwords and sign-in.
@@ -165,7 +180,7 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
       h("details", { class: "lrn-feats", open: changed > 0 },
         h("summary", null, h("b", null, "What they can use"), h("small", { class: "muted" }, changed ? ` · ${changed} set just for them` : " · as everyone")),
         h("p", { class: "tiny muted" }, "Give: they have it even if it's off for everyone. Remove: hidden from them alone. As everyone: follows App settings and Who sees what."),
-        ...d.features.map(featureRow)),
+        featureList()),
       // v1.64 each brain-training game for this learner alone
       d.games?.length ? h("details", { class: "lrn-feats", open: d.games.some((g) => g.set !== null) },
         h("summary", null, h("b", null, "Brain training games"), h("small", { class: "muted" }, d.games.some((g) => g.set !== null) ? ` · ${d.games.filter((g) => g.set !== null).length} set just for them` : " · as everyone")),

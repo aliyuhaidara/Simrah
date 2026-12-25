@@ -242,8 +242,8 @@ test("the document template: no title in the header; the footer carries the Haid
   assert.equal(SLOGAN, "Ask. Create. Done.");
   assert.doesNotMatch(headerBandXml("Resignation Letter - Head of IT", {}), /Resignation Letter/);
   const f = footerBandXml();
-  assert.match(f, /A product of Haidar IT Solutions/);
-  assert.match(f, /Ask\. Create\. Done\./);
+  assert.match(f, /Powered by Haidar IT Solutions/);
+  assert.match(f, /Ask\. Create\. Done\./); assert.match(f, /Applications that do the work/); // v3.0 the company's slogan beside Simrah's own
   assert.doesNotMatch(f, /Learn with Simrah/);
   assert.doesNotMatch(read("public/js/docs/imaging.js"), /Learn with Simrah/);
 });

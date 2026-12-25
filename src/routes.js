@@ -46,7 +46,7 @@ import { lessonTick } from "./passes.js";
 import { registerPasses } from "./routes/passes.js";
 import { PLAN_IDS, aiLessonsLeft, assertCanAsk, assertCanUploadMedia, assertSchoolAllowance, getPlans, lessonsTimed, planOf, publicPlans } from "./plans.js";
 import { existingCourse, syllabusFromKey } from "./school.js";
-import { getAppsScreen, billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor } from "./control.js";
+import { getAppsScreen, billingOn, featureOn, getAnnouncement, getDefaultLook, getFeatures, getHomeLayout, featuresFor, signupMode, companyName, envAppsFor, planLocksOf } from "./control.js";
 import { GRADES, MASTERY, XP, addDays, awardXp, dueCards, dueCount, levelFor, localDay, schedule, streak, todayStart, topicMastery } from "./study.js";
 import { lookupPast } from "./answerbank.js";
 
@@ -172,6 +172,7 @@ router.get("/api/config", (ctx) => ({
   appName: getCustom().on && getCustom().brand.name ? getCustom().brand.name : config.appName,
   origin: config.origin || "", // v2.22 share links use the public address
   assistantName: config.assistantName,
+  slogan: getContact().slogan, // v3.0 shown under the Haidar IT Solutions logo
   billing: billingOn(),
   appLinks: Object.fromEntries(Object.entries({ ...config.appLinks, ...Object.fromEntries(Object.entries(appsForPage().links).filter(([, v]) => v)) }).filter(([, v]) => /^https?:\/\//.test(v))),
   apps: appsForPage(), // v1.41 whether the Android and iPhone apps may sell plans, and their store links
@@ -189,6 +190,7 @@ router.get("/api/config", (ctx) => ({
   appsScreen: getAppsScreen(), // v2.88 hidden and featured apps
   services: { messages: messagesSettings().on !== false, wallet: walletSettings().on !== false }, // v2.88 Gist and the wallet can be switched off by an administrator
   features: featuresFor(ctx.user), // v1.28: with who each feature is for (Developer → Who sees what)
+  planLocks: planLocksOf(ctx.user), // v3.0 switched off because their plan leaves it out
   envApps: ctx.user ? envAppsFor(ctx.user) : null, // v2.22 what a Business or Research user can open from "All Simrah features"
   // v1.65.2 parts an administrator gave this learner: shown even when they are meant for another kind of learner
   given: ctx.user ? Object.entries(readAccess(ctx.user).features).filter(([, v]) => v === true).map(([k]) => k) : [],
@@ -2417,6 +2419,7 @@ import { registerHealthDesk } from "./routes/healthDesk.js";
 import { registerCvStudio } from "./routes/cvStudio.js";
 import { registerRecall } from "./routes/recall.js";
 import { registerDocs } from "./routes/docs.js";
+import { registerSuites } from "./routes/suites.js";
 import { registerChat, portraitSetting } from "./routes/chat.js";
 import { registerNext } from "./routes/next.js";
 import { registerWallet, walletSettings } from "./wallet.js";
@@ -2466,6 +2469,7 @@ registerHealthDesk(router, { requireUser, assertCanAsk, assertBudget, noteAsk: q
 registerCvStudio(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 CV Studio
 registerRecall(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.32 Simrah Gizmo
 registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.34 Simrah Docs
+registerSuites(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v3.0 Insight Studio and Audit House
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });

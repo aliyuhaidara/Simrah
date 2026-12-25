@@ -8,6 +8,7 @@
 //   velocity tilt     a shelf of cards leans with the speed of the swipe, then settles
 // They watch the page rather than being wired into each screen. With "reduce motion" on the phone, or Smooth mode on in
 // Make it yours (it turns itself on for slower phones), nothing moves: only the parts that carry meaning (the held press, the progress) still show.
+import { initCraftPages } from "./craftPages.js";
 import { onPulse, pulse } from "./netPulse.js";
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-lite");
@@ -132,7 +133,7 @@ function handoff(el, added) {
 }
 
 /* ---------- button to progress ---------- */
-const WORK = ".btn, .rx-btn, .link-btn, .rs-pill-btn, .rx3-new, .rx3-go";
+const WORK = ".btn, .rx-btn, .link-btn, .rs-pill-btn, .rx3-new, .rx3-go, .dc-big, .hd-tile, .hh-btn, .fp-btn, .af-links button";
 let working = null; // the button now showing progress
 function maybeWork(btn) {
   if (!btn.matches(WORK) || btn.closest(".cx-no") || working?.btn === btn) return;
@@ -158,7 +159,7 @@ function endWork() {
 }
 
 /* ---------- origin aware menus ---------- */
-const MENUS = ".wl-menu, .smp-menu, .dn-action-menu-items, .fav-tray, .dv2-hits, .fw-menu, .cx-menu";
+const MENUS = ".wl-menu, .smp-menu, .dn-action-menu-items, .fav-tray, .dv2-hits, .fw-menu, .cx-menu, .ch-pk, .sx-rx, .sx-more-menu, .pr-sub, .pr-search, .of-tablebar, .ap-menu";
 const shown = (m) => m.getClientRects().length > 0;
 function watchMenus() {
   if (calm()) return;
@@ -169,7 +170,9 @@ function watchMenus() {
 }
 
 /* ---------- velocity tilt ---------- */
-const RAILS = ".db-courses, .db-chips, .db-acts, .lib-row, .dn-video-row, .vh-shelf, .el-rail, .enc-strip, .gx-hand, .cx-rail";
+const RAILS = ".db-courses, .db-chips, .db-acts, .lib-row, .dn-video-row, .vh-shelf, .el-rail, .enc-strip, .gx-hand, .cx-rail, " +
+  // v3.0 chat, Simchat, Medical Desk, players, readers and editors
+  ".ch-files, .ch-mfiles, .ch-sugg, .ch-follow, .ch-pics, .sx-chips, .sx-shots, .sx-tiles, .sx-emo-tabs, .hd-chips, .smp-chips, .smp-filters, .smp-shelf, .sp-modes, .dc-modes, .dc-cmodes, .dc-estrip, .dc-tpl, .of-strip, .of-tabs, .of-tabs2, .od-tabs, .pr-stamps, .pr-thumbs, .me-quick, .me-chips, .af-chips";
 const MOST = 9; // degrees
 const rails = new Map();
 let turning = 0;
@@ -207,6 +210,7 @@ export function leanWhileDragged(el) {
 export function initCraft() {
   if (window.__craftOn) return;
   window.__craftOn = true;
+  initCraftPages(calm);
   document.addEventListener("pointerdown", notePress, true);
   document.addEventListener("click", (e) => { notePress(e); watchMenus(); watchTabs(e); }, true);
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });

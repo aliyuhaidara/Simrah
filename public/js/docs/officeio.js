@@ -3,7 +3,8 @@
 // formulas), PowerPoint (.pptx) ⇄ Slides (titles, bullets, pictures, backgrounds), Markdown and HTML.
 import { readZip } from "./reader.js";
 import { zipFiles } from "./pdfkit.js";
-import { brandStyles, brandPackage, portraitBytes, badgeBytes, BADGE_RATIO, BADGE_TEXT } from "./brand.js";
+import { slogan } from "../poweredBy.js";
+import { brandStyles, brandPackage, portraitBytes, badgeBytes, BADGE_RATIO, BADGE_TEXT, LOGO_RATIO, logoBytes } from "./brand.js";
 import { colIndex, colName } from "./sheetcalc.js";
 
 const xe = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
@@ -245,7 +246,10 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
   // v2.75 the "A product of Haidar IT Solutions" badge: large on the title slide, small in every foot
   const seal = brand && badge && badge.length ? badge : null;
   if (seal) media.push(["ppt/media/haidar.png", seal]);
-  const sealPic = (id, x, y, w) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Haidar IT Solutions" descr="${BADGE_TEXT}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId8"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(w)}" cy="${Math.round(w * BADGE_RATIO)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  const logo = seal && logoBytes()?.length ? logoBytes() : null; // v3.0 the logo, "Powered by" and the slogan beside it
+  if (logo) media.push(["ppt/media/haidar-logo.png", logo]);
+  const logoPic = (id, x, y, w) => sealPic(id, x, y, w, "rId7", LOGO_RATIO);
+  const sealPic = (id, x, y, w, rid = "rId8", ratio = BADGE_RATIO) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Haidar IT Solutions" descr="${BADGE_TEXT}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(w)}" cy="${Math.round(w * ratio)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   const rect = (id, x, y, w, h, c) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Rule ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(w)}" cy="${Math.round(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
   const face = (id, x, y, d) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Simrah"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId9"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(d)}" cy="${Math.round(d)}"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   const serifRun = (t, sz, color) => `<a:r><a:rPr lang="en-US" sz="${sz}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Georgia"/></a:rPr><a:t>${xe(t)}</a:t></a:r>`;
@@ -258,6 +262,8 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
     const bodyParas = lines.map((l) => para(run(l.replace(/^[-•*]\s*/, ""), 2200, T.text, false), { bullet: s.layout !== "quote" })).join("") || para("", {});
     if (brand) rels += `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/simrah.png"/>`;
     if (seal) rels += `<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/haidar.png"/>`;
+    if (logo) rels += `<Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/haidar-logo.png"/>`;
+    const credit = (id, y, ink) => (logo ? logoPic(id, m * 0.6, y, SH * 0.3) + box(id + 1, "Powered by", m * 0.6 + SH * 0.3, y, SW * 0.4, SH * 0.3 * LOGO_RATIO, para(run(BADGE_TEXT, 1100, ink, true)) + para(run(slogan(), 1000, ink, false)), "ctr") : "");
     if (brand && s.layout === "title") {
       const d = SH * 0.24;
       shapes += rect(20, 0, 0, SW, SH * 0.018, "0B2A45") + rect(21, 0, SH * 0.018, SW, SH * 0.006, "C9A24A");
@@ -266,12 +272,12 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.42, SW * 0.08, SH * 0.005, "C9A24A");
       shapes += box(2, "Title", m, SH * 0.45, SW - 2 * m, SH * 0.2, para(serifRun(s.title || " ", 4000, hex(T.title)), { algn: "ctr" }), "t");
       shapes += box(3, "Subtitle", m, SH * 0.67, SW - 2 * m, SH * 0.14, (lines.length ? lines : [new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })]).map((l) => para(run(l, 1800, T.muted, false), { algn: "ctr" })).join(""));
-      if (seal) { const w = SH * 0.17; shapes += sealPic(25, SW - w - SH * 0.04, SH - w * BADGE_RATIO - SH * 0.04, w); }
+      if (seal) { const w = SH * 0.17; shapes += sealPic(25, SW - w - SH * 0.04, SH - w * BADGE_RATIO - SH * 0.04, w) + credit(40, SH * 0.87, T.muted); }
     } else if (brand && s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(serifRun(s.title || " ", 4000, "FFFFFF"), { algn: "ctr" }), "b");
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.58, SW * 0.08, SH * 0.006, "C9A24A");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.62, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2000, "D7E6EA", false), { algn: "ctr" })).join(""));
-      if (seal) { const w = SH * 0.12; shapes += sealPic(25, SW - w - SH * 0.035, SH - w * BADGE_RATIO - SH * 0.035, w); }
+      if (seal) { const w = SH * 0.12; shapes += sealPic(25, SW - w - SH * 0.035, SH - w * BADGE_RATIO - SH * 0.035, w) + credit(40, SH * 0.87, "D7E6EA"); }
     } else if (s.layout === "title" || s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(run(s.title || " ", s.layout === "section" ? 4000 : 4800, T.title, true), { algn: "ctr" }), "b");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.58, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2200, T.muted, false), { algn: "ctr" })).join(""));
@@ -296,7 +302,7 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
     if (brand && s.layout !== "title" && s.layout !== "section") { // the foot: a gold hairline, a small portrait, "Simrah", the slide number
       const fy = SH - SH * 0.075, d = SH * 0.05;
       shapes += rect(30, m, fy - SH * 0.012, SW - 2 * m, 9000, "C9A24A") + face(31, m, fy, d);
-      shapes += box(32, "Foot", m + d + 90000, fy, SW * 0.4, d, para(serifRun("Simrah", 1200, "0B7A8F")), "ctr");
+      shapes += box(32, "Foot", m + d + 90000, fy, SW * 0.4, d, para(serifRun("Simrah", 1200, "0B7A8F") + (seal ? run(`  ·  ${BADGE_TEXT}`, 900, T.muted, false) : "")), "ctr");
       const bw = seal ? d * 1.5 : 0, by = fy + d / 2 - (bw * BADGE_RATIO) / 2;
       if (seal) shapes += sealPic(34, SW - m - bw, by, bw);
       shapes += box(33, "Number", SW - m - SW * 0.2 - (bw ? bw + 60000 : 0), fy, SW * 0.2, d, para(run(String(i + 1), 1100, T.muted, false), { algn: "r" }), "ctr");

@@ -8,6 +8,7 @@ import { db, parse } from "./db.js";
 
 const DEFAULT_CONTACT = {
   company: "Haidar IT Solutions",
+  slogan: "Applications that do the work, not just record it", // v3.0 shown under the logo
   phone: "+2347037573658",
   whatsapp: "",
   email: "info@haidar.com.ng",
@@ -38,7 +39,7 @@ export function getContact() {
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 export function saveContact(input) {
   const c = {
-    company: text(input.company, 80), phone: text(input.phone, 30), whatsapp: text(input.whatsapp, 30), email: text(input.email, 120),
+    company: text(input.company, 80), slogan: text(input.slogan, 90) || getContact().slogan, phone: text(input.phone, 30), whatsapp: text(input.whatsapp, 30), email: text(input.email, 120),
     website: text(input.website, 200), address: text(input.address, 200), hours: text(input.hours, 120), about: text(input.about, 600),
   };
   if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) throw new Error("Enter a valid support email.");
@@ -82,19 +83,15 @@ export function contactMarkdown() {
  * Apps decide for themselves how big to draw it, so both are shipped and an administrator can switch.
  */
 export const SHARE_CARDS = {
-  // v2.44 the card: Simrah, the Haidar IT Solutions badge and every one of her 39 apps with its own icon, read from
-  // the Apps launcher (tools/make-og-v244.mjs).
-  // New file names, so WhatsApp, Facebook and others fetch it instead of showing their saved copy of the old card.
-  // v2.45.1 Simrah in a circular frame with her name beside her (tools/make-og-v2451.mjs), and a second card with only
-  // her best apps and features.
-  wide: { path: "/brand/og-simrah-1200x630-v2750.jpg", width: 1200, height: 630 },
-  square: { path: "/brand/og-simrah-1200x1200-v2750.jpg", width: 1200, height: 1200 },
-  best: { path: "/brand/og-simrah-best-1200x630-v2750.jpg", width: 1200, height: 630 },
-  bestSquare: { path: "/brand/og-simrah-best-1200x1200-v2750.jpg", width: 1200, height: 1200 },
+  // v3.0 the composition of the Haidar IT Solutions portal's card: what Simrah does, a real answer in the chat, and her
+  // workspaces as coloured spines (tools/make-og-v300.mjs). New file names, so WhatsApp, Facebook and others fetch it
+  // instead of showing their saved copy of the old card.
+  wide: { path: "/brand/og-simrah-1200x630-v300.jpg", width: 1200, height: 630 },
+  square: { path: "/brand/og-simrah-1200x1200-v300.jpg", width: 1200, height: 1200 },
 };
 export const getShareCard = () => {
   const c = get("shareCard", "wide");
-  return SHARE_CARDS[c] ? c : "wide";
+  return SHARE_CARDS[c] ? c : c === "bestSquare" ? "square" : "wide"; // v3.0 the "best apps" cards were retired
 };
 export function saveShareCard(card) {
   if (!SHARE_CARDS[card]) throw new Error("Choose one of the link preview cards.");

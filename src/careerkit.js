@@ -1,3 +1,4 @@
+import { getContact } from "./settings.js";
 import { randomBytes } from "node:crypto";
 import { config } from "./config.js";
 import { db, json, now, parse } from "./db.js";
@@ -245,7 +246,7 @@ h1{margin:0;font-size:26px;line-height:1.15}.hl{margin:4px 0 0;color:#d4e6f3;fon
 .sk{display:flex;flex-wrap:wrap;gap:6px}.sk span{background:#eef6f9;color:#0b4f7a;border-radius:99px;padding:6px 11px;font-size:13px;font-weight:600}
 .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}.row:last-child{border:0}.row a{color:var(--navy);font-weight:700}
 .bar{height:7px;background:#e7edf2;border-radius:6px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
-.foot{text-align:center;margin-top:24px;color:var(--muted);font-size:12.5px}.foot img{width:120px;height:auto;display:block;margin:12px auto 0}
+.foot{text-align:center;margin-top:24px;color:var(--muted);font-size:12.5px}.foot .by{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px auto 0;color:inherit;text-decoration:none;text-align:left}.foot .by span{max-width:200px}.foot .by span img{display:block;margin:4px 0 5px -10px}
 .cta{display:inline-block;margin-top:10px;background:var(--navy);color:#fff;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:12px}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}}
 </style></head><body><div class="wrap">
@@ -260,6 +261,6 @@ ${d.courses.length ? `<div class="card"><h2>Courses</h2>${d.courses.map((c) => `
 ${d.planDays ? `<div class="card"><h2>Future-ready</h2><p style="margin:0">${d.planDays} days of a 30-day AI-ready plan completed, and ${d.futureDone} future-skills lessons.</p></div>` : ""}
 <div class="foot">Records come from ${esc(app)}, where ${esc(d.name.split(" ")[0])} studies. Certificates open their own verification page.<br>
 <a class="cta" href="/">Simrah</a>
-<a href="https://www.haidar.com.ng"><img src="/brand/haidar-badge-256.webp" alt="A product of Haidar IT Solutions"></a></div>
+<a class="by" href="https://www.haidar.com.ng"><img src="/brand/haidar-badge-256.webp?v=300" alt="" width="92" height="96"><span>Powered by<img src="/brand/haidar-logo-tab.png?v=300" alt="Haidar IT Solutions" width="190" height="49">${esc(getContact().slogan)}</span></a></div>
 </div></body></html>`;
 }

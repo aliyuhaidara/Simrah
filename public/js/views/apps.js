@@ -5,6 +5,7 @@
 import { go, state, learnerType, isSecondary } from "../main.js";
 import { h, icon, toast } from "../ui.js";
 import { envOf } from "../simrahFeatures.js";
+import { APP_PARTS } from "../appSwitches.js";
 import { appAllowed } from "../featureHub.js";
 import { seesChristian, seesIslamic } from "../profileRules.js";
 import { superAdmin } from "../navroles.js";
@@ -21,10 +22,10 @@ const CATALOG = [
   // v2.51.2 the player and the reader get their own section at the top (they were easy to miss under Your studies)
   ["Watch, listen & open", "Videos, music, free TV, radio and any document", [
     ["player", "Simrah Player", "Your videos, music and pictures", "play", "/player", "player", "#0b6e99"],
-    ["livetv", "Live TV", "Free news, documentaries, kids and more", "tv", "/player?tab=tv", "player", "#b91c1c"],
-    ["hausatv", "Hausa & Arewa TV", "Arewa24, Saira Movies, Algaita TV", "film", "/player?tab=tv&shelf=hausa", "player", "#15803d"],
-    ["sports", "Live sports", "Free sports channels and every league", "trophy", "/player?tab=sports", "player", "#0f766e"],
-    ["radio", "Radio", "Free stations, Nigeria first", "radio", "/player?tab=radio", "player", "#7c3aed"],
+    ["livetv", "Live TV", "Free news, documentaries, kids and more", "tv", "/player?tab=tv", "liveTv", "#b91c1c"],
+    ["hausatv", "Hausa & Arewa TV", "Arewa24, Saira Movies, Algaita TV", "film", "/player?tab=tv&shelf=hausa", "hausaTv", "#15803d"],
+    ["sports", "Live sports", "Free sports channels and every league", "trophy", "/player?tab=sports", "liveSports", "#0f766e"],
+    ["radio", "Radio", "Free stations, Nigeria first", "radio", "/player?tab=radio", "radio", "#7c3aed"],
     ["reader", "Open a document", "PDF, Word, Excel, PowerPoint, text", "file", "/open", "reader", "#1d4ed8"],
   ]],
   ["Everyday", "Translate, identify and the news", [
@@ -34,27 +35,32 @@ const CATALOG = [
   ]],
   ["Documents", "Scan, sign, edit and convert", [
     ["docs", "Simrah Docs", "Scanner, PDF tools, sign, convert", "scan", "/docs", "docs", "#0891b2"],
-    ["write", "Writer", "Word documents and letters", "paper", "/docs/write", "docs", "#2563eb"],
-    ["sheet", "Sheets", "Spreadsheets and budgets", "calc", "/docs/sheet", "docs", "#16a34a"],
-    ["slides", "Slides", "Presentations, 30 designs", "layers", "/docs/slides", "docs", "#ea580c"],
-    ["pdf", "PDF reader", "Read, edit text, sign, watermark", "file", "/docs/pdf", "docs", "#dc2626"],
-    ["image", "Image tools", "Compress, passport photo, crop", "image", "/docs/image", "docs", "#7c3aed"],
+    ["write", "Writer", "Word documents and letters", "paper", "/docs/write", "docWriter", "#2563eb"],
+    ["sheet", "Sheets", "Spreadsheets and budgets", "calc", "/docs/sheet", "docSheets", "#16a34a"],
+    ["slides", "Slides", "Presentations, 30 designs", "layers", "/docs/slides", "docSlides", "#ea580c"],
+    ["pdf", "PDF reader", "Read, edit text, sign, watermark", "file", "/docs/pdf", "docPdf", "#dc2626"],
+    ["image", "Image tools", "Compress, passport photo, crop", "image", "/docs/image", "docImage", "#7c3aed"],
     ["cv", "CV Studio", "CVs, cover letters, interviews", "file", "/cv", "cvStudio", "#0f4c5c"],
   ]],
+  // v3.0 the applications by Haidar IT Solutions
+  ["Analysis & audit", "By Haidar IT Solutions. They work with no internet", [
+    ["insight", "Insight Studio", "Charts, forecasts, dashboards and reports from your data", "chart", "/insight", "insight", "#0b5d7a"],
+    ["audit", "Audit House", "Audits, books, reconciliation and tax", "clipboard", "/audit", "audit", "#0b4a6f"],
+  ]],
   ["Your studies", "Courses, exams and practice", [
-    ["library", "Library", "Your courses, review, mistakes and new study packs", "library", "/library", null, "#1f6fb2", "student"],
-    ["notes", "Notes", "Your study notes", "paper", "/notes", null, "#0891b2", "student"],
-    ["examkit", "Exam kit", "Past questions and exam practice", "target", "/exam-kit", null, "#be123c", "student"],
-    ["ijmb", "IJMB", "IJMB subjects and papers", "school", "/ijmb", null, "#7c3aed", "student"],
-    ["mark", "Mark my work", "Get your answers marked", "check", "/mark", null, "#15803d", "student"],
-    ["calculator", "Calculator", "Scientific calculator", "calc", "/calculator", null, "#475569"],
+    ["library", "Library", "Your courses, review, mistakes and new study packs", "library", "/library", "library", "#1f6fb2", "student"],
+    ["notes", "Notes", "Your study notes", "paper", "/notes", "notes", "#0891b2", "student"],
+    ["examkit", "Exam kit", "Past questions and exam practice", "target", "/exam-kit", "examKit", "#be123c", "student"],
+    ["ijmb", "IJMB", "IJMB subjects and papers", "school", "/ijmb", "ijmb", "#7c3aed", "student"],
+    ["mark", "Mark my work", "Get your answers marked", "check", "/mark", "marking", "#15803d", "student"],
+    ["calculator", "Calculator", "Scientific calculator", "calc", "/calculator", "calculator", "#475569"],
     ["school", "School hub", "WAEC, NECO, JAMB by subject", "school", "/school", "school", "#7c3aed", "secondary"],
     ["unifind", "Find my courses", "Your department's courses", "search", "/find-courses", "uniCourses", "#0e7490", "uni"],
     ["solve", "Quick Solve", "Snap a question, get the working", "scan", "/solve", "quickSolve", "#be123c", "student"],
     ["gizmo", "Simrah Gizmo", "Flashcards, quizzes, live games", "bolt", "/recall", "recall", "#7c3aed"],
-    ["records", "Study records", "Timetable, progress and saved questions", "paper", "/record", null, "#334155", "student"],
-    ["cgpa", "CGPA calculator", "Work out and plan your grade", "calc", "/cgpa", "career", "#0f766e", "student"],
-    ["certs", "Certificates", "Your certificates and achievements", "trophy", "/certs", null, "#b45309", "student"],
+    ["records", "Study records", "Timetable, progress and saved questions", "paper", "/record", "records", "#334155", "student"],
+    ["cgpa", "CGPA calculator", "Work out and plan your grade", "calc", "/cgpa", "cgpa", "#0f766e", "student"],
+    ["certs", "Certificates", "Your certificates and achievements", "trophy", "/certs", "certsPage", "#b45309", "student"],
     ["focus", "Focus", "Study timer and a calmer reset", "target", "/focus", "focus", "#0b7a5a", "student"],
     ["reads", "Simrah Reads", "Books to read and save offline", "book", "/library/books", "reads", "#9a3412"],
     ["encyclopedia", "Encyclopedia", "Reliable reference articles", "encyclopedia", "/library/encyclopedia", "encyclopedia", "#1f4e79"],
@@ -63,10 +69,10 @@ const CATALOG = [
   ]],
   ["Create", "Pictures, video and code", [
     ["imagestudio", "Image Studio", "Generate or edit pictures with AI", "wand", "/image-studio", "images", "#6d28d9"],
-    ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "images", "#be123c"],
+    ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "videoStudio", "#be123c"],
     ["code", "Coding Studio", "Web code with live preview", "code", "/code-studio", "coding", "#1e3a8a"],
     ["lab3d", "3D Lab", "3D models and labelled scenes", "cube", "/3d-lab", "threeDLab", "#4f46e5"],
-    ["buildlab", "Build Lab", "Grow skills by building things", "wand", "/growth", null, "#6d28d9"],
+    ["buildlab", "Build Lab", "Grow skills by building things", "wand", "/growth", "buildLab", "#6d28d9"],
     ["games", "Games", "Brain training and live games with friends", "puzzle", "/games", "games", "#7e22ce"],
   ]],
   ["Study & work kit", "No AI needed; most of it works with no internet", [
@@ -94,13 +100,13 @@ const CATALOG = [
   ]],
   ["Faith", "Scripture, prayer and learning", [
     ["faith", "My Faith", "Bible, devotions, prayer, plans and fellowship", "cross", "/faith", "myFaith", "#4a2c7a", "christian"],
-    ["bible", "Bible", "Read, listen, highlight and search", "book", "/faith/bible", "myFaith", "#7a2f4a", "christian"],
+    ["bible", "Bible", "Read, listen, highlight and search", "book", "/faith/bible", "bible", "#7a2f4a", "christian"],
     ["deen", "My Deen", "Prayer times, qibla, duas, hadith, zakat, Deen School", "crescent", "/deen", "myDeen", "#0b6b4f", "muslim"],
-    ["quran", "Qur'an", "Read and listen", "quran", "/deen/quran", "myDeen", "#0b6b4f", "muslim"],
+    ["quran", "Qur'an", "Read and listen", "quran", "/deen/quran", "quran", "#0b6b4f", "muslim"],
   ]],
   ["Workspaces", "Business and research", [
-    ["business", "Business", "Sales, stock, money and brand", "briefcase", "/business", null, "#b45309", "business"],
-    ["research", "Research", "Projects, papers, writing", "book", "/research", null, "#1e3a8a", "research"],
+    ["business", "Business", "Sales, stock, money and brand", "briefcase", "/business", "businessApp", "#b45309", "business"],
+    ["research", "Research", "Projects, papers, writing", "book", "/research", "research", "#1e3a8a", "research"],
     ["circles", "Study Circles", "Learn with others", "group", "/circles", "circles", "#0e7490", "student"],
   ]],
   ["Administration", "Run the app", [
@@ -109,6 +115,8 @@ const CATALOG = [
 ];
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
+  insight: "data analysis analyse excel csv spreadsheet chart graph dashboard statistics regression forecast anova correlation kobo kobotoolbox dhis2 google sheets report powerpoint presentation power bi tableau spss",
+  audit: "auditor auditing accounting accountant bookkeeping ledger trial balance reconciliation bank statement cash flow tax firs vat engagement working papers evidence benford sampling fraud financial statements oversight",
   classes: "attendance 75 percent lecture lectures present absent missed exam eligible",
   logbook: "siwes it industrial training nysc teaching practice housemanship internship diary supervisor daily record work appraisal cpd",
   recorder: "record audio voice lecture class meeting sound tape note",
@@ -131,14 +139,16 @@ export const FIND_BY = {
   chat: "ask simrah ai assistant assistant question questions chatbot",
   reader: "pdf word excel powerpoint doc docx xls xlsx ppt pptx txt csv rtf odt reader viewer open file files document documents",
 };
-const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", faith: "faith", bible: "faith", imagestudio: "studio", video: "studio", code: "studio", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
+const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", faith: "faith", bible: "faith", imagestudio: "studio", video: "studio", code: "studio", insight: "insight", audit: "audit", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
 const key = (k) => `simrah.apps.${k}.${state.user?.id || "guest"}`;
 const read = (k) => { try { return JSON.parse(localStorage.getItem(key(k))) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v.slice(0, 12))); } catch { /* private */ } };
 export const noteAppUse = (id) => write("recent", [id, ...read("recent").filter((x) => x !== id)]);
 
+/** The name of the app behind a switch. */
+export const appLabelFor = (key) => APP_PARTS[key]?.label || CATALOG.flatMap(([, , items]) => items).find((a) => a[5] === key)?.[1] || "This app";
 /** Every app in the launcher (for Administration → Features → Apps screen). */
-export const appCatalogue = () => CATALOG.flatMap(([section, , items]) => items.map((a) => ({ id: a[0], label: a[1], section, only: a[7] || "" })));
+export const appCatalogue = () => CATALOG.flatMap(([section, sectionSub, items]) => items.map((a) => ({ sectionSub, id: a[0], label: a[1], sub: a[2], icon: a[3], href: a[4], flag: a[5], tone: a[6], section, only: a[7] || "" })));
 
 export function visibleApps() {
   const env = envOf(state.user?.profile), admin = superAdmin(), lt = learnerType();
@@ -147,6 +157,7 @@ export function visibleApps() {
     if (a[0] === "gist" && state.config?.services?.messages === false) return false; // v2.88 switched off in Administration
     if (a[0] === "wallet" && state.config?.services?.wallet === false) return false;
     if (flag && !on(flag)) return false;
+    if (flag && (state.config?.given || []).includes(flag)) return true; // given on their own page, whatever kind of user they are
     if (only === "admin") return state.user?.role === "admin";
     if (only === "student") return admin || student();
     if (only === "secondary") return admin || isSecondary();

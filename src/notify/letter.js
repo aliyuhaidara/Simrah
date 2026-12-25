@@ -1,4 +1,5 @@
 import { config } from "../config.js";
+import { getContact } from "../settings.js";
 
 /*
  * v2.22, made over in v2.98: the look of every email Simrah sends, redesigned: a coloured masthead that carries
@@ -11,9 +12,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 /** Where email pictures are loaded from: the app's address, or the live site when APP_ORIGIN isn't set. */
 export const mailOrigin = () => config.origin || "https://study.haidar.com.ng";
 
-/** v1.12: the Haidar IT Solutions sticker at the foot of every email, in place of the "A product of …" text. */
+/** The credit at the foot of every email: the badge (v1.12), and since v3.0 the logo on a white tab, "Powered by" and the slogan. */
 export function productBadge(_colour = "#062a4a") {
-  return `<a href="https://www.haidar.com.ng" style="text-decoration:none"><img src="${esc(mailOrigin())}/brand/haidar-badge-256.png" width="96" height="95" alt="A product of Haidar IT Solutions" style="display:inline-block;border:0;outline:none"></a>`;
+  const at = `${esc(mailOrigin())}/brand`, say = (t, more = "") => `<div style="font:400 12px/1.5 ${FONT};color:${MUTED};letter-spacing:0;${more}">${esc(t)}</div>`;
+  return `<a href="https://www.haidar.com.ng" style="text-decoration:none;color:${MUTED}"><table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr>
+<td style="padding-right:14px;vertical-align:middle"><img src="${at}/haidar-badge-256.png?v=300" width="76" height="80" alt="" style="display:block;border:0;outline:none"></td>
+<td align="left" style="vertical-align:middle;text-align:left">${say("Powered by")}<img src="${at}/haidar-logo-tab.png?v=300" width="170" height="44" alt="Haidar IT Solutions" style="display:block;border:0;outline:none;margin:3px 0 4px -9px">${say(getContact().slogan, "max-width:190px")}</td></tr></table></a>`;
 }
 
 const FONT = "'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif", ARABIC = "'Geeza Pro','Traditional Arabic','Noto Naskh Arabic','Scheherazade New',Amiri,serif";

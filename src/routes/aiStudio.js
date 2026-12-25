@@ -77,7 +77,7 @@ export function registerAiStudio(router, { requireUser, requireAdmin, adminLog, 
   });
   router.post("/api/ai-video", async (ctx) => {
     const user = requireUser(ctx);
-    if (!featureOn("images", user)) throw new HttpError(404, "AI video is turned off for this account.");
+    if (!featureOn("videoStudio", user)) throw new HttpError(404, "AI video is turned off for this account.");
     if (!videoEnabled()) throw new HttpError(409, "AI video has not been switched on by the administrator.");
     const b = await readJson(ctx.req, 6_000); const prompt = cleanPrompt(b.prompt);
     if (prompt.length < 8) throw new HttpError(400, "Describe the video you want in a sentence or two.");

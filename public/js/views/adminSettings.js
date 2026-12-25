@@ -1,6 +1,7 @@
 // Administration → App settings: the administrator's control room. Whether learners pay, plans and prices (with
 // what the AI is likely to cost on each), Paystack, which features are on, who can sign up, an announcement for
 // everyone, study nudges, a message to all learners, and the company shown as "A product of …".
+import { setSlogan } from "../poweredBy.js";
 import { api } from "../api.js";
 import { refreshUser, state } from "../main.js";
 import { confirmDialog, h, icon, modal, productOf, toast, skeleton } from "../ui.js";
@@ -210,7 +211,7 @@ export async function adminSettings({ main, setTitle, only = "" }) {
     const on = h("input", { type: "checkbox", checked: a.on });
     const go = h("button", { class: "btn", type: "button" }, icon("send"), "Save announcement");
     go.addEventListener("click", () => save({ announcement: { text: text.value, link: link.value, label: label.value, tone, on: on.checked } }, on.checked && text.value.trim() ? "Announcement is showing on Today" : "Announcement saved (not showing)"));
-    return section("announce", "mail", "Announcement", "A message at the top of every learner's Dashboard until they close it. Changing the text shows it again to everyone.",
+    return section("announce", "mail", "Announcement", "A message at the top of every learner's Home until they close it. Changing the text shows it again to everyone.",
       h("label", { class: "field" }, h("span", null, "Message"), text),
       h("div", { class: "pe-grid" }, h("label", { class: "field" }, h("span", null, "Link"), link), h("label", { class: "field" }, h("span", null, "Link text"), label)),
       h("div", { class: "field" }, h("span", null, "Style"), tones),
@@ -264,12 +265,13 @@ export async function adminSettings({ main, setTitle, only = "" }) {
 
   function brandCard() {
     const company = h("input", { class: "input", value: d.company, maxlength: 80 });
+    const words = h("input", { class: "input", value: d.slogan, maxlength: 90 });
     const preview = h("div", { class: "brand-preview" }, productOf(d.company));
-    company.addEventListener("input", () => preview.replaceChildren(productOf(company.value || d.company)));
+    words.addEventListener("input", () => { setSlogan(words.value || d.slogan); preview.replaceChildren(productOf(d.company)); });
     const saveB = h("button", { class: "btn soft", type: "button" }, icon("check"), "Save");
-    saveB.addEventListener("click", () => save({ company: company.value }, "Company name saved"));
-    return section("brand", "shield", "Company", "Used on certificates and in Simrah’s answers. The Haidar IT Solutions sticker is shown across the app, in emails and on share pictures.",
-      h("label", { class: "field" }, h("span", null, "Company name"), company), preview,
+    saveB.addEventListener("click", () => save({ company: company.value, slogan: words.value }, "Company saved"));
+    return section("brand", "shield", "Company", "Used on certificates and in Simrah’s answers. The badge, the logo and the slogan are shown across the app, in emails, in documents and on share pictures.",
+      h("label", { class: "field" }, h("span", null, "Company name"), company), h("label", { class: "field" }, h("span", null, "Slogan, shown under the logo"), words), preview,
       h("div", { class: "row", style: { justifyContent: "flex-end" } }, saveB));
   }
 

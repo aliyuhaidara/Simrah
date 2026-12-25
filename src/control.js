@@ -3,6 +3,7 @@ import { getContact, getSetting, putSetting } from "./settings.js";
 import { cleanLook } from "../public/js/look.js";
 import { cleanHomeLayout } from "../public/js/homeLayout.js";
 import { readAccess } from "./access.js";
+import { APP_PARTS, closeParts, partsOf } from "../public/js/appSwitches.js";
 import { rolledOut, rolloutRules } from "./rollout.js";
 import { organizationForUser } from "./organizationAccess.js";
 import { APP_GROUPS, APP_IDS, ENVIRONMENTS, SIMRAH_APPS, cleanEnvApps, envOf } from "../public/js/simrahFeatures.js";
@@ -53,6 +54,11 @@ export const FEATURES = {
   pocketAi: { label: "Pocket Simrah (offline model on the phone)", off: true, note: "A small language model (SmolLM2 360M) that learners can download to their own phone and use with no connection and no AI request: short answers, rewrites and summaries. It runs in the learner's browser, so it costs the server nothing but the one-off download (about 390 MB). Off by default. Download the model to the server in Administration → Simrah Work → Pocket Simrah." },
   unrestrictedChat: { label: "Unrestricted chat", off: true, note: "Simrah AI without the everyday limits: no daily message cap, no plan limits on files, web or documents, no blocked-topic list, full-length answers, much more conversation and file context, and the main model. Simrah's own safety rules still apply. Off by default; the monthly AI budget cap still applies." },
   docsImageAi: { label: "AI in Image tools", off: true, note: "Off by default: every image tool works on the phone with no AI. Switch on to add Simrah's optional picture actions (describe a picture, read its text) to the Image tools." },
+  // v3.0 apps that had no switch of their own (Live TV, Writer, Notes, Calculator and more)
+  ...APP_PARTS,
+  analystInChat: { label: "Data analysis in ordinary chat", off: true, note: "Simrah analyses sheets, makes charts, forecasts, audit checks and presentations inside Simrah Work. Switch on to allow the same in ordinary chat, for everyone here or for one person on their own page. Works offline and uses no AI." },
+  insight: { label: "Insight Studio", note: "Data analysis on the phone, by Haidar IT Solutions: open Excel, CSV, Google Sheets, KoboToolbox or DHIS2, clean the data, get findings, charts, forecasts and statistical tests, and make dashboards, PowerPoint and Word reports. The built-in engine works without internet and uses no AI; an optional question to the AI counts as one of the day's questions." },
+  audit: { label: "Audit House", note: "Audit and accounting work, by Haidar IT Solutions: engagements, working papers, evidence, bookkeeping, reconciliation, cash flow, tax audit, supervision and an audit assistant. Records stay on the phone, or are shared inside a practice when its owner turns sharing on. The built-in engine uses no AI." },
   docs: { label: "Simrah Docs", note: "Document scanner and PDF/Office tools on the phone: scan, crop, clean, sign, merge, split, compress, convert any file; Simrah reads, explains, translates and answers questions." },
   recall: { label: "Simrah Gizmo", note: "AI flashcards and quizzes from notes, files or a topic, spaced repetition, exam mode, live group quizzes and shared decks." },
   healthDesk: { label: "Simrah Medical Desk", note: "Symptom checks, medicines and interactions, lab results, nursing tools, clinical calculators, first aid, and a clinician mode for health workers." },
@@ -70,7 +76,7 @@ export const FEATURES = {
   player: { label: "Simrah Player", note: "Play videos, music and pictures from the phone, and free live TV and radio channels. Uses no AI." },
   reader: { label: "Document reader", note: "Opens PDF, Word, Excel, PowerPoint and text files as they are, with editing and saving. Uses no AI." },
   skillHub: { label: "Skill Hub", note: "A free library of courses and resources to learn any skill, with search across open course catalogues." },
-  career: { label: "Certification suggestions", note: "Certifications and memberships suggested to working learners from their workplace, role and qualifications." },
+  career: { label: "Career tools", note: "Jobs, goals, the career toolkit, the CGPA planner and Build Lab. Certifications and memberships suggested to working learners from their workplace, role and qualifications." },
   watch: { label: "Animated lessons", note: "A Watch button on lessons: short animated scenes read aloud by the phone. School lessons are written by the AI once and shared; others are made from the lesson at no cost." },
   summary: { label: "Course summaries", note: "A summary of a whole course for learners with an exam soon, with an optional one-page cram sheet from the AI." },
   invites: { label: "Invite friends", note: "Each learner gets an invitation link; when a friend joins and finishes a lesson, both get an extra course upload." },
@@ -205,6 +211,8 @@ export function planLockHit(user) {
   const plans = featurePlans()[k] || [];
   return { feature: k, label: FEATURES[k]?.label || k, plans };
 }
+/** The features this person's plan leaves out (after featuresFor has looked). */
+export const planLocksOf = (user) => { if (!user || user.role === "admin") return []; const f = featuresFor(user); return [...(planLocks.get(user) || [])].filter((k) => f[k] === false); };
 const typeOfUser = (user) => {
   let role = "";
   try { role = (typeof user?.profile === "string" ? JSON.parse(user.profile || "{}") : user?.profile || {})?.role || ""; } catch { /* unreadable */ }
@@ -213,7 +221,7 @@ const typeOfUser = (user) => {
 /** The switches as this person sees them: off for everyone, or off because the feature is for other kinds of learner. */
 export function featuresFor(user = null) {
   const f = getFeatures();
-  if (!user) return f;
+  if (!user) return closeParts(f);
   // An administrator's own session is a safe preview space. This only shapes that account's
   // navigation/config response; the saved switches remain unchanged for learners and settings.
   if (user.role === "admin") { for (const key of Object.keys(f)) f[key] = true; return f; }
@@ -222,6 +230,7 @@ export function featuresFor(user = null) {
     for (const key of Object.keys(f)) f[key] = false;
     if (organization.modules.includes("school") || organization.isIjmb) f.school = true;
     if (organization.modules.includes("ijmb") || organization.isIjmb) f.ijmb = true;
+    f.library = f.records = f.notes = true; // v3.0 these had no switch before; the programme's own page rules still decide
     f.videos = true; // Curated videos are available in organization lessons; admins control what is built and approved.
     for (const id of organization.featureIds || []) if (FEATURES[id] && (!FEATURES[id].aiRequired || organization.hasAllowance)) f[id] = true;
     return f;
@@ -244,7 +253,7 @@ export function featuresFor(user = null) {
   // v1.29: what an administrator gave or took away from this learner comes last, so it always wins.
   for (const [k, on] of Object.entries(readAccess(user).features)) if (k in f) f[k] = on;
   if (!recoveryOn) f.recovery = false;
-  return f;
+  return closeParts(f, readAccess(user).features); // v3.0 Live TV goes with the Player, Writer with Docs, and so on
 }
 /**
  * v2.22 which Simrah features Business and Academic Research users can open from their "All Simrah features" drawer
@@ -263,9 +272,9 @@ export function envAppsFor(user) {
   try { profile = typeof user?.profile === "string" ? JSON.parse(user.profile || "{}") : user?.profile || {}; } catch { /* unreadable */ }
   const env = envOf(profile);
   if (!env && user?.role !== "admin") return null;
-  const all = getEnvApps(), flags = featuresFor(user);
+  const all = getEnvApps(), flags = featuresFor(user), given = readAccess(user).features;
   const list = env ? all[env] : Object.fromEntries(APP_IDS.map((id) => [id, true]));
-  return { env: env || "admin", apps: Object.fromEntries(SIMRAH_APPS.map((a) => [a.id, user?.role === "admin" || (!!list[a.id] && (!a.flag || flags[a.flag] !== false))])) };
+  return { env: env || "admin", apps: Object.fromEntries(SIMRAH_APPS.map((a) => [a.id, user?.role === "admin" || ((!!list[a.id] || (a.flag && given[a.flag] === true)) && (!a.flag || flags[a.flag] !== false))])) };
 }
 globalThis.__simrahEnvApps = getEnvApps; // read by the v2 business layer (a separate database)
 export const ENV_APP_CATALOGUE = () => ({ groups: APP_GROUPS, apps: SIMRAH_APPS.map(({ id, group, label, sub, href, icon }) => ({ id, group, label, sub, href, icon })), environments: ENVIRONMENTS });
@@ -273,10 +282,13 @@ export const ENV_APP_CATALOGUE = () => ({ groups: APP_GROUPS, apps: SIMRAH_APPS.
 /** Is this part of the app on for this person? Administrators always have everything, so they can try it out. */
 export const featureOn = (key, user = null) => {
   if (user?.role === "admin") return true;
-  const on = (user ? featuresFor(user) : getFeatures())[key] !== false;
+  const on = featuresFor(user)[key] !== false;
   if (!on && user && typeof user === "object" && planLocks.get(user)?.has(key) && readAccess(user).features[key] !== false) lastLock.set(user, key);
   return on;
 };
+
+/** The app, or a part of it an administrator gave this person (Radio without the rest of the Player). */
+export const appOrPartOn = (key, user) => featureOn(key, user) || partsOf(key).some((k) => featureOn(k, user) || partsOf(k).some((x) => featureOn(x, user)));
 
 /** Who can create an account: anyone ("open"), people with an invitation ("invite"), or nobody for now ("closed"). */
 export const SIGNUP_MODES = ["open", "invite", "closed"];
@@ -312,6 +324,7 @@ export function saveAnnouncement(input = {}) {
 
 /** The company behind the app (certificates, Simrah's answers). The sticker is shown in place of the old "A product of …" text. */
 export const companyName = () => (getContact().company || "Haidar IT Solutions").trim();
+export const companySlogan = () => getContact().slogan;
 
 /**
  * The look new visitors start with (colour skin, wallpaper, layout style). Learners can still change it for

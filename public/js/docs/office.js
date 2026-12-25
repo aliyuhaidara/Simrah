@@ -442,6 +442,7 @@ function sheets(ctx) {
     ["calc", "Excel (.xlsx)", "Formulas kept; opens in Excel, WPS, Google Sheets", () => deliver(bookToXlsx(book.sheets, wb.value), `${safe(file.title)}.xlsx`)],
     ["paper", "CSV (this sheet)", null, () => deliver(new Blob([csvOf(cur(), wb.value, si)], { type: "text/csv;charset=utf-8" }), `${safe(file.title)}-${safe(cur().name)}.csv`)],
     ["download", "PDF (this sheet)", "A4 table", async () => { const s = cur(); let maxR = 0, maxC = 0; for (const k of Object.keys(s.cells)) { const p = parseRef(k); maxR = Math.max(maxR, p.r); maxC = Math.max(maxC, p.c); } const rows = []; for (let r = 0; r <= maxR; r++) { const row = []; for (let c = 0; c <= Math.min(maxC, 11); c++) row.push(String(formatValue(wb.value(si, refName(r, c)), s.fmt?.[refName(r, c)]?.f)).replace(/\|/g, "/") || " "); rows.push(`| ${row.join(" | ")} |`); } if (rows.length > 1) rows.splice(1, 0, `| ${rows[0].split("|").slice(1, -1).map(() => "---").join(" | ")} |`); deliver(await textPdf(rows.join("\n"), `${file.title} – ${s.name}`), `${safe(file.title)}.pdf`); }],
+    ["chart", "Open in Insight Studio", "Findings, charts, forecasts and a dashboard from this sheet", async () => (await import("../views/suites.js")).openInInsight(new File([bookToXlsx(book.sheets, wb.value)], `${safe(file.title)}.xlsx`))],
     ["share", "Share as Excel", null, () => deliver(bookToXlsx(book.sheets, wb.value), `${safe(file.title)}.xlsx`, true)],
   ]);
   /* v2.40 Ask Simrah in Sheets: formulas, totals, sorting, clean-up, highlights, summaries and templates from plain words. */

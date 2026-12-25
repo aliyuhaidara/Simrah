@@ -67,7 +67,7 @@ export async function focus({ main, setTitle, onCleanup }) {
         h("div", { class: "row wrap fc-done-acts" },
           h("button", { class: "btn", type: "button", onclick: () => setup() }, icon("refresh"), "Another session"),
           h("button", { class: "btn soft", type: "button", onclick: () => breatheSheet() }, icon("heart"), "Breathe for two minutes"),
-          h("a", { class: "btn ghost", href: "/", "data-link": "" }, "Dashboard"))),
+          h("a", { class: "btn ghost", href: "/study", "data-link": "" }, "Study plan"))),
       totals());
   }
 

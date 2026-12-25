@@ -5,12 +5,13 @@ import { forgetBooks } from "../life/books.js";
 import { forgetSurveys } from "../life/survey.js";
 import { forgetFaith } from "../faith.js";
 import { forgetPro } from "../pro/store.js";
+import { forgetSuites } from "../suites.js";
 import { config } from "../config.js";
 import { db, now, parse } from "../db.js";
 import { createReadStream, statSync } from "node:fs";
 import { HttpError, readJson, requestOrigin, saveBody, securityHeaders } from "../http.js";
 import * as auth from "../auth.js";
-import { ENV_APP_CATALOGUE, getAppsScreen, saveAppsScreen, getEnvApps, saveEnvApps, FEATURES, SIGNUP_MODES, billingOn, companyName, getAnnouncement, getDefaultLook, getHomeLayout, saveHomeLayout, getFeatures, saveAnnouncement, saveDefaultLook, saveBilling, saveFeatures, saveSignupMode, signupMode } from "../control.js";
+import { ENV_APP_CATALOGUE, getAppsScreen, saveAppsScreen, getEnvApps, saveEnvApps, FEATURES, SIGNUP_MODES, billingOn, companyName, companySlogan, getAnnouncement, getDefaultLook, getHomeLayout, saveHomeLayout, getFeatures, saveAnnouncement, saveDefaultLook, saveBilling, saveFeatures, saveSignupMode, signupMode } from "../control.js";
 import { ALLOW_KEYS, PLAN_IDS, featuresOf, getPlans, resetPlans, savePlans } from "../plans.js";
 import { unitCosts } from "../cost.js";
 import { cancelSubscription, checkConnection, paymentsSummary, paystackMode, paystackReady } from "../paystack.js";
@@ -49,6 +50,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
     forgetFaith(u.id); // v2.92
     forgetPro(u.id); // v2.93
     forgetLife(u.id); forgetBooks(u.id); forgetSurveys(u.id); // v2.96
+    forgetSuites(u.id); // v3.0
     // Payment and AI records stay for the accounts, without the person.
     db.run("UPDATE payments SET user_id=NULL, email=NULL WHERE user_id=?", u.id);
     db.run("UPDATE ai_usage SET user_id=NULL WHERE user_id=?", u.id);
@@ -83,6 +85,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
 
     nudges: getNudgeSettings(),
     company: companyName(),
+    slogan: companySlogan(),
     look: getDefaultLook(),
     contact: getContact(),
     paystack: {
@@ -107,7 +110,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
       db.tx(() => {
       if (b.billing !== undefined) { saveBilling(!!b.billing); changed.push(`billing=${!!b.billing}`); }
       if (b.signup !== undefined) { saveSignupMode(b.signup); changed.push(`signup=${b.signup}`); }
-      if (b.features) { saveFeatures(b.features); changed.push("features"); }
+      if (b.features) { saveFeatures(b.features); changed.push("features: " + Object.entries(b.features).filter(([, v]) => typeof v === "boolean").slice(0, 12).map(([k, v]) => `${k} ${v ? "on" : "off"}`).join(", ")); }
       if (b.appsScreen && typeof b.appsScreen === "object") { saveAppsScreen(b.appsScreen); changed.push("appsScreen"); }
       if (b.envApps && typeof b.envApps === "object") { saveEnvApps(b.envApps); changed.push("envApps"); }
       if (b.announcement) { saveAnnouncement(b.announcement); changed.push("announcement"); }
@@ -117,7 +120,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
       if (typeof b.company === "string") {
         const name = b.company.trim().slice(0, 80);
         if (!name) throw new Error("Enter the company name.");
-        saveContact({ ...getContact(), company: name });
+        saveContact({ ...getContact(), company: name, ...(typeof b.slogan === "string" ? { slogan: b.slogan } : {}) });
         changed.push("company");
       }
       });

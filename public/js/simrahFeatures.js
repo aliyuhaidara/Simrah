@@ -17,11 +17,11 @@ export const APP_GROUPS = [
 ];
 
 export const SIMRAH_APPS = [
-  { id: "gist", group: "people", label: "Simchat", sub: "Message, call and share with people on Simrah", href: "/messages", icon: "chat", paths: ["/messages"], env: { business: true, research: true } },
-  { id: "wallet", group: "people", label: "Simrah Wallet", sub: "Top up, pay bills and send money", href: "/wallet", icon: "wallet", paths: ["/wallet"], env: { business: true, research: true } },
+  { id: "gist", group: "people", label: "Simchat", sub: "Message, call and share with people on Simrah", href: "/messages", icon: "chat", flag: "gist", paths: ["/messages"], env: { business: true, research: true } },
+  { id: "wallet", group: "people", label: "Simrah Wallet", sub: "Top up, pay bills and send money", href: "/wallet", icon: "wallet", flag: "wallet", paths: ["/wallet"], env: { business: true, research: true } },
   // Deen: the same experience standard learners have.
   { id: "deen", group: "deen", label: "My Deen", sub: "Prayer times, azkar, duas and daily faith", href: "/deen", icon: "crescent", flag: "myDeen", paths: ["/deen/settings", "/deen/calendar", "/deen/fasting", "/deen/names", "/deen/cycle", "/deen/qada", "/deen/khatm", "/deen/ramadan", "/deen/learn"], exact: ["/deen"], env: { business: true, research: true } },
-  { id: "quran", group: "deen", label: "The Qur'an", sub: "Uthmani & IndoPak script, 100+ reciters", href: "/deen/quran", icon: "quran", flag: "myDeen", paths: ["/deen/quran"], env: { business: true, research: true } },
+  { id: "quran", group: "deen", label: "The Qur'an", sub: "Uthmani & IndoPak script, 100+ reciters", href: "/deen/quran", icon: "quran", flag: "quran", paths: ["/deen/quran"], env: { business: true, research: true } },
   { id: "academy", group: "deen", label: "Deen Academy", sub: "Structured Islamic learning with certificates", href: "/deen/school", icon: "cap", flag: "myDeen", paths: ["/deen/school", "/deen/knowledge", "/deen/together"], env: { business: true, research: true } },
   { id: "library", group: "deen", label: "Islamic Library", sub: "Books on every subject, tafsir and videos, by subject", href: "/deen/library", icon: "library", flag: "myDeen", paths: ["/deen/library", "/islamic"], env: { business: true, research: true } },
   { id: "hadith", group: "deen", label: "Hadith Collections", sub: "Bukhari, Muslim, the Sunan, Muwatta, Riyad as-Salihin, 40 Nawawi", href: "/deen/books", icon: "book", flag: "myDeen", paths: ["/deen/books", "/deen/hadith"], env: { business: true, research: true } },
@@ -32,14 +32,14 @@ export const SIMRAH_APPS = [
   { id: "studio", group: "create", label: "Simrah", sub: "Code, image and video, and every Simrah tool in one place", href: "/simrah", icon: "sparkle", paths: ["/studio", "/simrah"], env: { business: true, research: true } },
   { id: "code", group: "create", label: "Coding Studio", sub: "Multi-file editor, live preview and a code tutor", href: "/code-studio", icon: "code", flag: "coding", paths: ["/code-studio", "/studio/code"], env: { business: true, research: true } },
   { id: "image", group: "create", label: "Image Studio", sub: "Generate, edit and enhance pictures", href: "/image-studio", icon: "image", flag: "images", paths: ["/image-studio", "/studio/image"], env: { business: true, research: true } },
-  { id: "video", group: "create", label: "Video Studio", sub: "Short AI videos from a prompt", href: "/studio/video", icon: "video", flag: "images", paths: ["/studio/video"], env: { business: true, research: true } },
-  { id: "buildlab", group: "create", label: "Build Lab", sub: "Goals, ideas, sprints, habits and a portfolio", href: "/growth", icon: "layers", flag: "career", paths: ["/growth"], env: { business: false, research: true } },
+  { id: "video", group: "create", label: "Video Studio", sub: "Short AI videos from a prompt", href: "/studio/video", icon: "video", flag: "videoStudio", paths: ["/studio/video"], env: { business: true, research: true } },
+  { id: "buildlab", group: "create", label: "Build Lab", sub: "Goals, ideas, sprints, habits and a portfolio", href: "/growth", icon: "layers", flag: "buildLab", paths: ["/growth"], env: { business: false, research: true } },
   // Study
-  { id: "library", group: "study", label: "My courses", sub: "Turn any material into lessons and quizzes", href: "/library", icon: "library", paths: ["/library", "/pack", "/topic", "/new", "/catalogue", "/play", "/review", "/mistakes", "/record", "/progress", "/notes", "/exam-kit"], exact: ["/library"], env: { business: false, research: true } },
+  { id: "library", group: "study", label: "My courses", sub: "Turn any material into lessons and quizzes", href: "/library", icon: "library", flag: "library", paths: ["/library", "/pack", "/topic", "/new", "/catalogue", "/play", "/review", "/mistakes", "/record", "/progress", "/notes", "/exam-kit"], exact: ["/library"], env: { business: false, research: true } },
   { id: "reads", group: "study", label: "Simrah Reads", sub: "Books and public-domain texts, offline", href: "/library/books", icon: "book", flag: "reads", paths: ["/library/books"], env: { business: true, research: true } },
   { id: "encyclopedia", group: "study", label: "Simrah Encyclopedia", sub: "Reliable reference articles explained", href: "/library/encyclopedia", icon: "encyclopedia", flag: "encyclopedia", paths: ["/library/encyclopedia"], env: { business: true, research: true } },
   { id: "school", group: "study", label: "School hub & JAMB", sub: "WAEC, NECO, JAMB with diagrams in every lesson", href: "/school", icon: "school", flag: "school", paths: ["/school"], env: { business: false, research: false } },
-  { id: "ijmb", group: "study", label: "IJMB A-Level", sub: "IJMB lessons, mocks and certificates", href: "/ijmb", icon: "cap", flag: "school", paths: ["/ijmb"], env: { business: false, research: false } },
+  { id: "ijmb", group: "study", label: "IJMB A-Level", sub: "IJMB lessons, mocks and certificates", href: "/ijmb", icon: "cap", flag: "ijmb", paths: ["/ijmb"], env: { business: false, research: false } },
   { id: "practicals", group: "study", label: "Practical Hub", sub: "Real lab diagrams, procedures and observations", href: "/school/practicals", icon: "flask", flag: "school", paths: ["/school/practicals"], env: { business: false, research: true } },
   { id: "lab3d", group: "study", label: "3D Lab", sub: "Explore 3D models and labelled scenes", href: "/3d-lab", icon: "cube", flag: "threeDLab", paths: ["/3d-lab"], env: { business: false, research: true } },
   { id: "solve", group: "study", label: "Quick Solve", sub: "Snap a question, get a worked answer", href: "/solve", icon: "scan", flag: "quickSolve", paths: ["/solve", "/mark", "/calculator"], env: { business: false, research: true } },
@@ -49,6 +49,9 @@ export const SIMRAH_APPS = [
   { id: "docs", group: "study", label: "Simrah Docs", sub: "Scan, convert, sign, merge and understand any document", href: "/docs", icon: "scan", flag: "docs", paths: ["/docs"], env: { business: true, research: true } },
   { id: "player", group: "media", label: "Simrah Player", sub: "Videos, music, pictures, free live TV and radio", href: "/player", icon: "tv", flag: "player", paths: ["/player"], env: { business: true, research: true } },
   { id: "reader", group: "media", label: "Document reader", sub: "Open, edit and save PDF, Word, Excel, PowerPoint and text", href: "/open", icon: "file", flag: "reader", paths: ["/open"], env: { business: true, research: true } },
+  // v3.0 by Haidar IT Solutions
+  { id: "insight", group: "study", label: "Insight Studio", sub: "Data analysis, charts, forecasts, dashboards and reports", href: "/insight", icon: "chart", flag: "insight", paths: ["/insight"], env: { business: true, research: true } },
+  { id: "audit", group: "grow", label: "Audit House", sub: "Engagements, evidence, bookkeeping, reconciliation and tax", href: "/audit", icon: "clipboard", flag: "audit", paths: ["/audit"], env: { business: true, research: true } },
   { id: "recall", group: "study", label: "Simrah Gizmo", sub: "AI flashcards, quizzes and live games from anything", href: "/recall", icon: "bolt", flag: "recall", paths: ["/recall"], env: { business: true, research: true } },
   { id: "focus", group: "study", label: "Focus", sub: "A calm timer for deep work", href: "/focus", icon: "target", flag: "focus", paths: ["/focus", "/methods"], env: { business: true, research: true } },
   // Grow

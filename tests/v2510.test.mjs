@@ -155,10 +155,10 @@ test("v2.52 Hausa TV, sports and the new home: directory, filters, tabs, home se
   assert.deepEqual(searchTv(list, { hausa: true }).items.map((c) => c.name), ["Arewa24"]);
   assert.deepEqual(searchTv(list, { cat: "sports", sport: "football" }).items.map((c) => c.name), ["SuperSport Football"]);
   assert.equal(searchTv(list, { cat: "sports" }).sportCounts.cricket, 1); assert.ok(HAUSA_RE.test("Saira Movies") && HAUSA_RE.test("Algaita"));
-  const player = rd("public/js/views/player.js"), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/home.js");
+  const player = rd("public/js/views/player.js"), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/homeHub.js");
   assert.match(player, /\["sports", "Sports", "trophy"\]/); assert.match(player, /tvTab\(b, "sports"\)/); assert.match(player, /Hausa & Arewa TV/);
   assert.match(apps, /\["hausatv", "Hausa & Arewa TV"/); assert.match(apps, /\["sports", "Live sports"/); assert.match(apps, /export const FIND_BY/);
-  assert.match(home, /Everything Simrah can do/); assert.match(home, /Watch and listen/); assert.match(rd("src/routes/media.js"), /\/api\/media\/guide/);
+  assert.match(home, /Watch and listen/); assert.match(rd("src/routes/media.js"), /\/api\/media\/guide/);
   assert.match(rd("src/media/channels.js"), /links: Array\.isArray\(s\.links\)/);
 });
 

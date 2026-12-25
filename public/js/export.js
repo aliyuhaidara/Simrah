@@ -1,6 +1,7 @@
 // v1.14 Save or copy anything Simrah writes: a branded PDF, a Word document, or text to paste.
 // Everything is made on the phone from what is on the screen, so exporting costs no AI and works offline once the
 // fonts have been fetched. The PDF and Word builders are loaded only when a learner asks for one.
+import { CAPTION, LOGO, picture } from "./poweredBy.js";
 import { state } from "./main.js";
 import { h, icon, md, sheet, toast } from "./ui.js";
 
@@ -313,7 +314,7 @@ async function makePicture(doc, p) {
     for (const line of block.lines) { ctx.fillText(line, pad + (block.type === "li" ? 24 : 0), at, inner - 24); at += block.size * (p.layout === "compact" ? 1.35 : p.layout === "airy" ? 1.75 : 1.55); }
   }
   if (p.notes) { ctx.strokeStyle = light ? "#d5dce4" : "#64748b"; ctx.lineWidth = 2; for (let i=0;i<4;i++){ const yy=height-300+i*38; ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(width-pad,yy); ctx.stroke(); } }
-  if (state.user?.role !== "admin" || p.brand) { ctx.fillStyle = theme.dark; ctx.fillRect(0,height-74,width,74); ctx.fillStyle="#fff"; ctx.font="600 21px system-ui"; ctx.fillText(`Made with ${state.config?.appName || "Simrah"}`,pad,height-29); }
+  if (state.user?.role !== "admin" || p.brand) { ctx.fillStyle = theme.dark; ctx.fillRect(0,height-74,width,74); ctx.fillStyle="#fff"; ctx.font="600 21px system-ui"; ctx.fillText(`Made with ${state.config?.appName || "Simrah"}  ·  ${CAPTION}`,pad,height-29); const lg = await picture(LOGO.tab), lh = 52, lw = lh / LOGO.tabRatio; if (lg) ctx.drawImage(lg, width - pad - lw, height - 63, lw, lh); }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Couldn't make the picture. Try a shorter selection.");
   return new File([blob], fileName(doc.title, "png"), { type: "image/png" });
@@ -368,7 +369,7 @@ export function openExport(getDoc, { only } = {}) {
         h("i", { class: "ex-mini-rule" }),
         ...[90, 100, 75, 95, 60].map((w) => h("i", { class: "ex-mini-line", style: { width: w + "%" } })),
         p.notes ? h("div", { class: "ex-mini-notes" }, h("small", null, "My notes"), h("i"), h("i")) : null,
-        h("div", { class: "ex-mini-foot" }, p.brand ? h("img", { src: "/brand/haidar-badge-128.webp", alt: "" }) : null, h("i")));
+        h("div", { class: "ex-mini-foot" }, p.brand ? h("img", { src: "/brand/haidar-badge-128.webp?v=300", alt: "" }) : null, p.brand ? h("img", { class: "ex-mini-logo", src: "/brand/haidar-logo-wide.webp?v=300", alt: "" }) : null, h("i")));
     }
     preview();
     drawSwatches();

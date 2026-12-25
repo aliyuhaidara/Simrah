@@ -4,6 +4,7 @@
 //
 //   match(text, ctx) → args | null     ctx = { now: Date, files: [{ name, text }] }
 //   run(args, ctx)   → { summary, md }   summary is one short line for the task card, md is the answer in Markdown
+import { ANALYST } from "./analyst.js";
 import { MORE } from "./moreTools.js";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { MAX_TEXT, clip, ToolError, fmt, money, num, NUM, subjectOf, MONTHS, DAY_NAMES, DATE_RE, day0, parseDate, longDate, parseCsv, csvCell, mdTable, stripAsk } from "./util.js";
@@ -299,7 +300,7 @@ const BASE = [
 ];
 
 /** The file tools come first (they look for "make … in Excel"), then the everyday tools, then the small ones. */
-export const BUILTINS = [...MORE.slice(0, 3), ...BASE, ...MORE.slice(3)];
+export const BUILTINS = [...MORE.slice(0, 2), ANALYST, ...MORE.slice(2, 3), ...BASE, ...MORE.slice(3)]; // v3.0 the analyst before "text to a sheet": it reads the table first
 export const BUILTIN_BY_ID = Object.fromEntries(BUILTINS.map((t) => [t.id, t]));
 export const builtinCatalogue = (deny = null) => BUILTINS.map(({ id, label, desc }) => ({ id, label, desc, ...(deny?.tools?.has(id) ? { locked: deny.env } : {}) }));
 

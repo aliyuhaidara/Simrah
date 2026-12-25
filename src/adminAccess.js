@@ -33,7 +33,7 @@ export const AREAS = [
     api: ["research"], pages: ["/admin/research", "/admin/plans/research"] },
   { id: "business", label: "Business", about: "Business accounts, subscriptions and the Business AI provider",
     api: ["business"], pages: ["/admin/business", "/admin/plans/business"] },
-  { id: "app", label: "App settings & money", about: "Plans and prices, AI spending and provider payments, features, sign-up, Home screen, customise, phone apps, sign-in options",
+  { id: "app", label: "App settings & money", about: "Plans and prices, AI spending and provider payments, features, sign-up, Study plan page, customise, phone apps, sign-in options",
     api: ["settings", "plans", "customize", "home", "apps", "seo", "signin", "features", "ai-cache", "ai-savings", "budget", "ai-usage", "ai", "paystack", "wallet", "passes"],
     pages: ["/admin/settings", "/admin/plans", "/admin/home", "/admin/customize", "/admin/apps", "/admin/signin", "/admin/features", "/admin/wallet", "/admin/passes"] },
   { id: "developer", label: "Developer & keys", super: true, about: "Code and files, server settings, keys and services, updates, database, integrations and API keys",
