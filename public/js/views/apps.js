@@ -4,6 +4,7 @@
 // Research users see what their administrator allowed. Long-press (or the pin button) to pin an app.
 import { go, state, learnerType, isSecondary } from "../main.js";
 import { h, icon, toast } from "../ui.js";
+import { calm } from "../scenes.js";
 import { envOf } from "../simrahFeatures.js";
 import { APP_PARTS } from "../appSwitches.js";
 import { appAllowed } from "../featureHub.js";
@@ -101,7 +102,7 @@ const CATALOG = [
   ["Faith", "Scripture, prayer and learning", [
     ["faith", "My Faith", "Bible, devotions, prayer, plans and fellowship", "cross", "/faith", "myFaith", "#4a2c7a", "christian"],
     ["bible", "Bible", "Read, listen, highlight and search", "book", "/faith/bible", "bible", "#7a2f4a", "christian"],
-    ["deen", "My Deen", "Prayer times, qibla, duas, hadith, zakat, Deen School", "crescent", "/deen", "myDeen", "#0b6b4f", "muslim"],
+    ["deen", "My Deen", "Prayer times, qibla, duas, hadith, zakat, Rawdatul Ilm Academy", "crescent", "/deen", "myDeen", "#0b6b4f", "muslim"],
     ["quran", "Qur'an", "Read and listen", "quran", "/deen/quran", "quran", "#0b6b4f", "muslim"],
   ]],
   ["Workspaces", "Business and research", [
@@ -178,32 +179,116 @@ export function visibleApps() {
   return feat.length ? [["Featured", "Picked for you by Simrah", feat], ...groups] : groups;
 }
 
+/* ---------- the page ---------- */
+/** The short name and picture each group carries on the rail. */
+const RAIL = { Featured: ["Featured", "award"], "Chat, people & money": ["People & money", "chat"], "Watch, listen & open": ["Watch & listen", "play"], Everyday: ["Everyday", "globe"], Documents: ["Documents", "scan"], "Analysis & audit": ["Analysis", "chart"], "Your studies": ["Studies", "library"], Create: ["Create", "wand"], "Study & work kit": ["Work kit", "clipboard"], "Safety & money": ["Safety", "shield"], "Help for life": ["Life", "heart"], Faith: ["Faith", "book"], Workspaces: ["Workspaces", "briefcase"], Administration: ["Admin", "sliders"] };
+const LOOK = "simrah.apps.look";
+const lookNow = () => { try { const v = localStorage.getItem(LOOK); if (v === "icons" || v === "list") return v; } catch { /* private */ } return innerWidth < 760 ? "icons" : "list"; };
+/** Best answer first: the name itself, then a word of the name, then what it does, then what people call it. */
+export function rankApps(all, words) {
+  const t = String(words).trim().toLowerCase(); if (!t) return [];
+  const score = (a) => { const n = a[1].toLowerCase(); return n.startsWith(t) ? 4 : n.split(/[^a-z0-9']+/).some((w) => w.startsWith(t)) ? 3 : n.includes(t) || a[2].toLowerCase().includes(t) ? 2 : (FIND_BY[a[0]] || "").split(" ").some((w) => w.startsWith(t)) || (FIND_BY[a[0]] || "").includes(t) ? 1 : 0; };
+  const seen = new Set();
+  return all.map((a, i) => ({ a, i, n: score(a) })).filter((x) => x.n && !seen.has(x.a[0]) && seen.add(x.a[0])).sort((x, y) => y.n - x.n || x.i - y.i).map((x) => x.a);
+}
+
+// v3.2 one rail for every group. Its marker follows the page as you scroll, and slides to the group you tap; search opens
+// out of its own icon; press and hold (or right-click) an app for its menu, which grows from the app.
 export async function apps({ main, setTitle }) {
   setTitle("Apps");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   main.className = "main ap-main";
   const groups = visibleApps(), all = groups.flatMap(([, , items]) => items), byId = new Map(all.map((a) => [a[0], a]));
-  const q = h("input", { class: "input ap-search", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off" });
-  const body = h("div", { class: "ap-body" });
-  const tile = (a, { pinned = false } = {}) => {
+  let look = lookNow(), menu = null, still = 0; // still: until when the marker ignores scrolling, because a tap is moving the page
+  const smooth = () => (calm() ? "auto" : "smooth");
+
+  /* what an app offers when it is held */
+  const shut = (back) => { if (!menu) return; const m = menu; menu = null; m.el.remove(); m.tile.classList.remove("held"); if (back) m.tile.focus({ preventScroll: true }); };
+  const pinIt = (id) => { const p = read("pins"), had = p.includes(id); write("pins", had ? p.filter((x) => x !== id) : [id, ...p]); toast(`${byId.get(id)[1]} ${had ? "unpinned" : "pinned"}.`); draw(); };
+  const openMenu = (a, tile) => {
+    shut(); const [id, label, sub, ic, path, , tone] = a, pinned = read("pins").includes(id);
+    const line = (name, text, run) => h("button", { type: "button", role: "menuitem", onclick: () => { shut(); run(); } }, icon(name), text);
+    const el = h("div", { class: "ap-menu apn-menu", role: "menu", "aria-label": label }, h("div", { class: "apn-mh" }, h("span", { class: "ap-ic", style: { "--c": tone } }, icon(ic)), h("span", null, h("b", null, label), h("small", null, sub))),
+      line("next", "Open", () => { noteAppUse(id); go(path); }), line("star", pinned ? "Unpin from the top" : "Pin to the top", () => pinIt(id)));
+    main.append(el); tile.classList.add("held"); menu = { el, tile };
+    const r = tile.getBoundingClientRect(), w = el.offsetWidth, hgt = el.offsetHeight, below = r.bottom + 8 + hgt < innerHeight - 90;
+    const x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)), y = below ? r.bottom + 8 : Math.max(70, r.top - hgt - 8);
+    el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.transformOrigin = `${r.left + r.width / 2 - x}px ${below ? 0 : hgt}px`;
+    if (!calm()) el.animate([{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 220, easing: "cubic-bezier(.3, 1.3, .45, 1)" });
+    el.querySelector("button").focus({ preventScroll: true });
+    el.addEventListener("keydown", (e) => { const b = [...el.querySelectorAll("button")], k = b.indexOf(document.activeElement); if (e.key === "Escape") { e.stopPropagation(); shut(true); } else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); b[(k + (e.key === "ArrowDown" ? 1 : b.length - 1)) % b.length].focus(); } else if (e.key === "Tab") shut(); });
+  };
+  const tile = (a) => {
     const [id, label, sub, ic, path, , tone] = a;
-    const pin = h("button", { class: "ap-pin" + (pinned ? " on" : ""), type: "button", "aria-label": pinned ? `Unpin ${label}` : `Pin ${label}`, title: pinned ? "Unpin" : "Pin to the top" }, icon("star"));
-    pin.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const p = read("pins"); write("pins", p.includes(id) ? p.filter((x) => x !== id) : [id, ...p]); toast(p.includes(id) ? `${label} unpinned.` : `${label} pinned.`); draw(); });
-    const t = h("a", { class: "ap-tile", href: path, "data-link": "", onclick: () => noteAppUse(id) }, h("span", { class: "ap-ic", style: { "--c": tone } }, icon(ic)), h("span", { class: "ap-tx" }, h("b", null, label), h("small", null, sub)), pin);
-    let timer = null; t.addEventListener("touchstart", () => { timer = setTimeout(() => { pin.click(); navigator.vibrate?.(20); }, 600); }, { passive: true }); t.addEventListener("touchend", () => clearTimeout(timer)); t.addEventListener("touchmove", () => clearTimeout(timer));
-    return t;
+    const t = h("a", { class: "ap-tile apn-t", href: path, "data-link": "", title: label, onclick: () => noteAppUse(id) }, h("span", { class: "ap-ic", style: { "--c": tone } }, icon(ic)), h("span", { class: "ap-tx" }, h("b", null, label), h("small", null, sub)));
+    let timer = 0, held = false; const off = () => clearTimeout(timer);
+    t.addEventListener("touchstart", () => { held = false; timer = setTimeout(() => { held = true; navigator.vibrate?.(18); openMenu(a, t); }, 480); }, { passive: true });
+    t.addEventListener("touchend", (e) => { off(); if (held) e.preventDefault(); }); t.addEventListener("touchmove", off, { passive: true }); t.addEventListener("touchcancel", off);
+    t.addEventListener("contextmenu", (e) => { e.preventDefault(); off(); if (!held) openMenu(a, t); });
+    const more = h("button", { class: "apn-more", type: "button", "aria-label": `More about ${label}`, "aria-haspopup": "menu", onclick: () => openMenu(a, t) }, icon("star"));
+    more.classList.toggle("on", read("pins").includes(id));
+    return h("div", { class: "apn-i" }, t, more);
   };
-  const draw = () => {
-    const t = q.value.trim().toLowerCase(), pins = read("pins").filter((id) => byId.has(id));
-    if (t) { const hits = all.filter((a) => `${a[1]} ${a[2]} ${FIND_BY[a[0]] || ""}`.toLowerCase().includes(t)); const everywhere = h("a", { class: "notice info small ap-find", href: `/find?q=${encodeURIComponent(q.value.trim())}`, "data-link": "" }, icon("search"), h("span", null, "Search your courses, documents and chats for ", h("b", null, `“${q.value.trim()}”`)), icon("next")); body.replaceChildren(everywhere, hits.length ? h("div", { class: "ap-grid" }, hits.map((a) => tile(a, { pinned: pins.includes(a[0]) }))) : h("div", { class: "ap-none" }, h("p", null, `No app called “${q.value}”.`), h("a", { class: "btn", href: `/chat?q=${encodeURIComponent(q.value)}`, "data-link": "" }, icon("chat"), "Ask Simrah instead"))); return; }
-    const recent = read("recent").filter((id) => byId.has(id) && !pins.includes(id)).slice(0, 4);
-    body.replaceChildren(
-      pins.length ? h("section", { class: "ap-sec" }, h("h3", null, "Pinned"), h("div", { class: "ap-grid" }, pins.map((id) => tile(byId.get(id), { pinned: true })))) : null,
-      recent.length ? h("section", { class: "ap-sec" }, h("h3", null, "Recently used"), h("div", { class: "ap-grid" }, recent.map((id) => tile(byId.get(id))))) : null,
-      ...groups.map(([title, sub, items]) => h("section", { class: "ap-sec" }, h("div", { class: "ap-sh" }, h("h3", null, title), h("small", null, sub)), h("div", { class: "ap-grid" }, items.map((a) => tile(a, { pinned: pins.includes(a[0]) }))))));
+
+  /* the rail */
+  const q = h("input", { class: "apn-q", type: "search", placeholder: "Search apps", "aria-label": "Search apps", autocomplete: "off", enterkeyhint: "go" });
+  const mark = h("i", { class: "apn-mark", "aria-hidden": "true" }), list = h("div", { class: "apn-list cx-no" }, mark), body = h("div", { class: "apn-body" });
+  const find = h("div", { class: "apn-find" }, h("button", { class: "apn-fb", type: "button", "aria-label": "Search apps", onclick: () => { if (rail.classList.contains("finding") && !q.value) return closeFind(); rail.classList.add("finding"); q.focus(); } }, icon("search")), q, h("button", { class: "apn-fx", type: "button", "aria-label": "Close search", onclick: () => closeFind() }, icon("x")));
+  const rail = h("nav", { class: "apn-rail", "aria-label": "Groups of apps" }, find, list);
+  function closeFind() { q.value = ""; rail.classList.remove("finding"); draw(); }
+  const place = (b, quick) => {
+    if (!b) { mark.style.opacity = "0"; return; }
+    if (quick) mark.style.transition = "none";
+    Object.assign(mark.style, { opacity: "1", width: `${b.offsetWidth}px`, height: `${b.offsetHeight}px`, transform: `translate(${b.offsetLeft}px, ${b.offsetTop}px)` });
+    if (quick) { void mark.offsetWidth; mark.style.transition = ""; }
   };
-  q.addEventListener("input", draw);
-  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = body.querySelector(".ap-tile"); if (first) { e.preventDefault(); first.click(); } } });
-  main.replaceChildren(h("div", { class: "ap" }, h("div", { class: "ap-top" }, h("h2", { class: "page-title" }, "Apps"), h("small", { class: "muted" }, "Simrah's apps, one tap each. Press and hold an app to pin it."), h("button", { class: "btn small ghost ap-widget", type: "button", onclick: async () => (await import("../favDock.js")).editFavs() }, icon("star"), "Favourites widget")), q, body));
+  let current = "";
+  const choose = (key, quick) => {
+    if (key === current && !quick) return; current = key; let on = null;
+    for (const b of list.querySelectorAll("button")) { const y = b.dataset.g === key; b.setAttribute("aria-current", y ? "true" : "false"); if (y) on = b; }
+    place(on, quick);
+    if (on && list.scrollWidth > list.clientWidth) list.scrollTo({ left: on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2, behavior: quick ? "auto" : smooth() });
+  };
+  const topOf = () => rail.getBoundingClientRect().bottom, wide = () => getComputedStyle(rail).flexDirection === "column";
+  const line = () => (wide() ? 150 : topOf() + 40);
+  const follow = () => {
+    if (!main.isConnected || !body.isConnected) return stop();
+    shut(); if (performance.now() < still) return;
+    const secs = [...body.querySelectorAll("[data-sec]")]; if (!secs.length) return;
+    const end = Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 4, at = line();
+    let hit = secs[0]; for (const s of secs) if (s.getBoundingClientRect().top <= at) hit = s;
+    choose((end && scrollY > 40 ? secs.at(-1) : hit).dataset.sec);
+  };
+  const jump = (key) => {
+    const s = body.querySelector(`[data-sec="${CSS.escape(key)}"]`); if (!s) return; choose(key); still = performance.now() + 900;
+    const y = scrollY + s.getBoundingClientRect().top - (wide() ? 84 : topOf() + 14); scrollTo({ top: Math.max(0, y), behavior: smooth() });
+    const hd = s.querySelector("h3"); if (hd) { hd.tabIndex = -1; hd.focus({ preventScroll: true }); }
+  };
+  const outside = (e) => { if (menu && !menu.el.contains(e.target)) shut(); }, size = () => { if (body.isConnected) choose(current, true); else stop(); };
+  const stop = () => { removeEventListener("scroll", follow); removeEventListener("resize", size); document.removeEventListener("pointerdown", outside, true); };
+  addEventListener("scroll", follow, { passive: true }); addEventListener("resize", size); document.addEventListener("pointerdown", outside, true);
+
+  /* icons or details */
+  const views = h("div", { class: "apn-look", role: "group", "aria-label": "How apps are shown" }, [["icons", "grid", "Icons"], ["list", "list", "Details"]].map(([k, ic, label]) => h("button", { type: "button", "data-k": k, "aria-pressed": String(look === k), onclick: () => { if (look === k) return; look = k; try { localStorage.setItem(LOOK, k); } catch { /* private */ } for (const b of views.children) b.setAttribute("aria-pressed", String(b.dataset.k === k)); const keep = current; draw(true); choose(keep, true); } }, icon(ic), label)));
+
+  const section = (key, title, sub, items) => h("section", { class: "apn-sec", "data-sec": key }, h("div", { class: "apn-sh" }, h("h3", null, title), sub ? h("small", null, sub) : null), h("div", { class: "apn-grid" }, items.map(tile)));
+  function draw(moving) {
+    const t = q.value.trim(), pins = read("pins").filter((id) => byId.has(id)), recent = read("recent").filter((id) => byId.has(id) && !pins.includes(id));
+    shut(); body.className = `apn-body ${t || look === "list" ? "list" : "icons"}`; rail.classList.toggle("asked", !!t);
+    if (t) {
+      const hits = rankApps(all, t);
+      body.replaceChildren(h("section", { class: "apn-sec" }, h("p", { class: "apn-count", role: "status" }, hits.length ? `${hits.length} ${hits.length === 1 ? "app" : "apps"} found` : "No app has that name. Try a word for what you want to do."), h("div", { class: "apn-grid" }, hits.map(tile))),
+        h("a", { class: "apn-else", href: `/find?q=${encodeURIComponent(t)}`, "data-link": "" }, icon("search"), h("span", null, "Search your courses, documents and chats for ", h("b", null, `“${t}”`)), icon("next")));
+      return;
+    }
+    const mine = [...pins, ...recent].slice(0, 8), rows = [...(mine.length ? [["mine", "Your apps", "Pinned, then the ones you opened last", mine.map((id) => byId.get(id))]] : []), ...groups.map(([title, sub, items]) => [title, title, sub, items])];
+    body.replaceChildren(...rows.map((r) => section(...r)));
+    list.replaceChildren(mark, ...rows.map(([key, title, , items]) => { const [short, ic] = RAIL[title] || [title, key === "mine" ? "star" : "grid"]; return h("button", { type: "button", "data-g": key, "aria-current": "false", onclick: () => jump(key) }, icon(ic), h("span", null, short), h("em", { "aria-label": `${items.length} apps` }, String(items.length))); }));
+    current = ""; choose(rows[0][0], true); requestAnimationFrame(() => { if (body.isConnected) { const k = current; current = ""; follow(); if (!current) choose(k, true); } });
+    if (moving && !calm()) [...body.querySelectorAll(".apn-i")].slice(0, 28).forEach((n, i) => n.animate([{ opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1 }], { duration: 240, delay: i * 9, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" }));
+  }
+  q.addEventListener("input", () => { draw(); if (q.value && scrollY > 200) scrollTo({ top: 0 }); });
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = body.querySelector(".ap-tile"); if (first) { e.preventDefault(); first.click(); } } else if (e.key === "Escape") closeFind(); });
+  main.replaceChildren(h("div", { class: "apn" }, h("header", { class: "apn-top" }, h("div", null, h("h2", { class: "page-title" }, "Apps"), h("small", null, `${all.length} apps in ${groups.length} groups. Press and hold an app to pin it.`)), h("div", { class: "apn-acts" }, views, h("button", { class: "apn-fav", type: "button", title: "Favourites widget at the edge of the screen", onclick: async () => (await import("../favDock.js")).editFavs() }, icon("star"), h("span", null, "Favourites")))), h("div", { class: "apn-cols" }, rail, body)));
   draw();
 }

@@ -35,12 +35,12 @@ const THEMES = {
 };
 
 /* ---------- the repair ---------- */
-const CX = 1140, LAMP = [[903, 171], [950, 263], [883, 336]], FROM = [[0.76, 0.65], [0.93, 0.36], [0.985, 0.17]];
-const atLamp = (i, back = 0) => { const [vx, vy] = FROM[i], k = 76 + back; return pose(LAMP[i][0] + vx * k - CX, LAMP[i][1] + vy * k, toward(-vx, -vy), "low"); };
+const CX = 1140, K = 0.86, TOP = 600 - 600 * K, at = (x, y) => [(x - CX) / K, (y - TOP) / K], LAMP = [[903, 171], [950, 263], [883, 336]], FROM = [[0.76, 0.65], [0.62, 0.785], [0.985, 0.17]];
+const atLamp = (i, back = 0) => { const [vx, vy] = FROM[i], k = 75 + back; return pose(...at(LAMP[i][0] + vx * k, LAMP[i][1] + vy * k), toward(-vx, -vy), "low"); };
 // the wrist turns the screwdriver while it is on a lamp
 const wring = (i, p, a, b) => { const f = []; for (let t = a, k = 0; t < b - 0.05; t += 0.11, k++) f.push([t, { ...p, hand: p.hand + (k ? (k % 2 ? 8 : -8) : 0) }]); f.push([b, p]); return f; };
-const near = [[0.25, pose(-90, 440, 8, "out")], [0.85, atLamp(0, 8)], ...wring(0, atLamp(0), 0.98, FIX[0]), [1.95, atLamp(0, 12)], [2.25, atLamp(1, 8)], ...wring(1, atLamp(1), 2.36, FIX[1]), [3.12, atLamp(1, 10)], [3.42, atLamp(2, 8)], ...wring(2, atLamp(2), 3.52, FIX[2]), [4.2, atLamp(2, 12)], [4.75, pose(-90, 446, 12, "out")], [OFF + 0.35, pose(-90, 446, 12, "out")], [T, pose(-90, 440, 8, "out")]];
-const UP = pose(116, 318, 178, "low"), far = [[4.55, REST.far], [5.05, { ...UP, y: 302 }], [5.25, UP], [OFF + 0.2, UP], [9.8, REST.far]];
+const near = [[0.25, pose(-112, 366, 8, "out")], [0.85, atLamp(0, 8)], ...wring(0, atLamp(0), 0.98, FIX[0]), [1.95, atLamp(0, 12)], [2.25, atLamp(1, 8)], ...wring(1, atLamp(1), 2.36, FIX[1]), [3.12, atLamp(1, 10)], [3.42, atLamp(2, 8)], ...wring(2, atLamp(2), 3.52, FIX[2]), [4.2, atLamp(2, 12)], [4.75, pose(-112, 366, 10, "out")], [OFF + 0.35, pose(-112, 366, 10, "out")], [T, pose(-112, 366, 8, "out")]];
+const UP = pose(158, 176, 178, "low"), far = [[4.55, REST.far], [5.05, { ...UP, y: 160 }], [5.25, UP], [OFF + 0.2, UP], [9.8, REST.far]];
 const haidar = (dark) => man({ dark, near, far, held: { near: DRIVER }, hands: { far: HAND.fist([[4.75, 0], [5.1, 1.1, "out"], [5.25, 1], [OFF + 0.2, 1], [OFF + 0.45, 0]]) },
   look: [[0, 1], [4.3, 1], [4.75, 0], [OFF + 0.1, 0], [OFF + 0.4, 1]], mouth: [[4.4, "calm"], [4.75, "smile"], [OFF + 0.1, "smile"], [OFF + 0.35, "calm"]], brow: [[0.2, 0], [0.5, 5], [0.9, -1], [4.4, -1], [4.8, 5], [5.4, 2], [OFF, 2], [OFF + 0.3, 7], [T, 0]], blink: [0.45, 3, 6.4, 8.2],
   nod: [[0.3, 0], [0.8, -5], [2, -3], [3.2, -8], [4.2, -8], [4.7, 0], [5.05, 3], [6.6, 3], [7.4, -2], [8.6, 0], [OFF + 0.35, -4], [T, 0]],
@@ -70,7 +70,7 @@ function badge(theme, part = "") {
     on(calm(FLOW, 0.02), clip("r", path(RIB, "url(#d)"), path(RB2, "url(#e)"), path(L3, "url(#f)"))), on(calm(FLOW + 0.25, 0.35), path(RT + RB, "url(#c)")), on(calm(FLOW + 0.6, 0.35), path(LT, "url(#a)"), path(LB, "url(#b)")),
     PATHS.map((d, i) => { const L = 230, runs = [[FIX[i] + 0.1, 0.55], [FLOW, 0.45], [6.2 + i * 0.12, 0.7], [7.8 + i * 0.12, 0.7]]; return line(d, "#fff6cf", 6, { opacity: 0.95, "stroke-dasharray": `26 ${L * 2}`, "stroke-dashoffset": [[0, L], ...runs.flatMap(([a, k]) => [[a, L, "lin"], [a + k, -L, "lin"], [a + k + 0.01, L, "lin"]])] }); }),
     NODE.map(([x, y, r], i) => on(lit(FIX[i]), dot(x, y, r * 0.58, "#fff3c4"))),
-    move([CX, 0], haidar(!!theme)), LAMP.map(([x, y], i) => sparks(x, y, [0.98, 2.36, 3.52][i], FIX[i]))];
+    move([CX, TOP], g({ transform: `scale(${K})` }, haidar(!!theme))), LAMP.map(([x, y], i) => sparks(x, y, [0.98, 2.36, 3.52][i], FIX[i]))];
   const m = c.haloMax, big = (d) => ({ transform: `scale(${d})` }), px = (1075 - W.powered.w * 1.32) / 2, sx = (1075 - W.slogan.w * 1.16) / 2, odd = { "fill-rule": "evenodd" };
   return [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${PARTS[part]}" width="${PARTS[part].split(" ")[2]}" height="${PARTS[part].split(" ")[3]}" role="img" aria-label="Powered by Haidar IT Solutions${part ? "" : ". Solve it right. Live it well."}"><title>Powered by Haidar IT Solutions</title>`, defs,
     part === "name" ? "" : [el("ellipse", { cx: 537, cy: 330, rx: 560, ry: 330, fill: "url(#h)", opacity: [[FLOW, 0], [ALL, m * 0.6], [ALL + 0.18, Math.min(1, m * 2.4), "out"], [ALL + 0.9, m], [7, m * 1.35], [8.2, m], [OFF, m], [OFF + 0.12, 0, "lin"]] }),

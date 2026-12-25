@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html data-gate lang="en"><head><script src="simrah.js?v=0cfa8d17"></script>
-<script src="catalogue.js?v=0cfa8d17"></script><script src="rules.js?v=0cfa8d17"></script>
+<html data-gate lang="en"><head><script src="simrah.js?v=53c84c53"></script>
+<script src="catalogue.js?v=53c84c53"></script><script src="rules.js?v=53c84c53"></script>
 <script>(()=>{const f=()=>{try{const m=localStorage.getItem('haidar-mode');if(m==='light'||m==='dark')document.documentElement.dataset.mode=m}catch(e){}};addEventListener('pageshow',e=>{if(e.persisted)f()});addEventListener('storage',e=>{if(e.key==='haidar-mode')f()})})()</script><script>(() => { const ROOT = "../", GATE = ROOT + "gateway/?do=", TOOL = "file-connect", isSample = () => true;
   /* ---------- trial and subscription ----------
      open: works. read: the trial or plan has ended, so nothing changes, but records and reports still open, print and download.
@@ -54,8 +54,8 @@ textarea{width:100%;min-height:120px;font:15px/1.5 ui-monospace,monospace;paddin
 .sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 @media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
-</style><script>try{const m=localStorage.getItem('haidar-mode');if(m)document.documentElement.dataset.mode=m}catch(e){}</script><link rel="stylesheet" href="shell.css?v=0cfa8d17">
-<link rel="stylesheet" href="simrah.css?v=0cfa8d17">
+</style><script>try{const m=localStorage.getItem('haidar-mode');if(m)document.documentElement.dataset.mode=m}catch(e){}</script><link rel="stylesheet" href="shell.css?v=53c84c53">
+<link rel="stylesheet" href="simrah.css?v=53c84c53">
 </head>
 <body>
 <header style="display:flex;align-items:center"><a href="../" style="color:inherit">HAIDAR</a><small>Bank files</small><button type="button" id="mode" class="g" style="margin-left:auto;min-height:40px">Light or dark</button><script>document.getElementById("mode").onclick=()=>{const r=document.documentElement,d=r.dataset.mode?r.dataset.mode==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.mode=d?"light":"dark";try{localStorage.setItem("haidar-mode",r.dataset.mode)}catch(e){}}</script></header>
@@ -67,8 +67,8 @@ textarea{width:100%;min-height:120px;font:15px/1.5 ui-monospace,monospace;paddin
 <p class="note" id="wm" role="status"></p></div></div></section>
 <section class="band" id="res" hidden><div class="wrap"><h2>Files</h2><ul id="fl"></ul>
 <div id="all" hidden><div class="bar"><h2>One clean list</h2><div class="row" style="margin:0"><button id="sv" type="button">Save as CSV</button><button class="g" id="cp" type="button">Copy the list</button><span id="sm" role="status"></span></div></div><div class="k" id="k"></div><div id="g"></div><div class="sc"><table id="tb"></table></div></div></div></section></main>
-<style>.hbadge{display:block;flex:none;line-height:0}.hbadge img{display:block;height:auto}@media(hover:hover) and (prefers-reduced-motion:no-preference){.hbadge img{transition:transform .2s}.hbadge:hover img{transform:scale(1.05)}}.ftb{display:flex;align-items:flex-end;gap:18px}.ftb>div{flex:1;min-width:0}.ftb>div>p:first-child{margin-top:0}.ftb>div>p:last-child{margin-bottom:0}@media(max-width:520px){.ftb{gap:14px}}</style><footer class="band" style="padding:26px 20px"><div class="wrap ftb"><div>Made by Haidar IT Solutions. Your files are read on this device and are not uploaded.</div><a class="hbadge" href="../"><img class="hb-live" src="/brand/live/haidar.svg?v=310" width="132" height="134" alt="Powered by Haidar IT Solutions" loading="lazy" decoding="async"></a></div></footer>
-<script src="haidar-pdf.js?v=0cfa8d17"></script><script src="files-engine.js?v=0cfa8d17"></script>
+<style>.hbadge{display:block;flex:none;line-height:0}.hbadge img{display:block;height:auto}@media(hover:hover) and (prefers-reduced-motion:no-preference){.hbadge img{transition:transform .2s}.hbadge:hover img{transform:scale(1.05)}}.ftb{display:flex;align-items:flex-end;gap:18px}.ftb>div{flex:1;min-width:0}.ftb>div>p:first-child{margin-top:0}.ftb>div>p:last-child{margin-bottom:0}@media(max-width:520px){.ftb{gap:14px}}</style><footer class="band" style="padding:26px 20px"><div class="wrap ftb"><div>Made by Haidar IT Solutions. Your files are read on this device and are not uploaded.</div><a class="hbadge" href="../"><img class="hb-live" src="/brand/live/haidar.svg?v=320" width="132" height="134" alt="Powered by Haidar IT Solutions" loading="lazy" decoding="async"></a></div></footer>
+<script src="haidar-pdf.js?v=53c84c53"></script><script src="files-engine.js?v=53c84c53"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n2=k=>(k/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}),iso=d=>new Date(d*864e5).toISOString().slice(0,10),day=d=>new Date(d*864e5).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
@@ -95,7 +95,7 @@ if(self===top&&self.showDirectoryPicker){$('wt').hidden=false;let dir=null,tm=0;
  const look=async()=>{try{const L=[];for await(const h of dir.values())if(h.kind==='file'&&/\.(pdf|jpe?g|png|webp|csv|tsv|xlsx)$/i.test(h.name))L.push(await h.getFile());add(L,()=>$('wm').textContent='Watching "'+dir.name+'". Last checked '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'. Keep this page open.')}catch(e){clearInterval(tm);$('wm').textContent='The folder can no longer be opened. Choose it again.'}};
  $('wt').onclick=async()=>{try{dir=await showDirectoryPicker({mode:'read'})}catch(e){return}clearInterval(tm);tm=setInterval(look,6e4);look()}}
 }
-</script><script src="craft.js?v=0cfa8d17"></script>
-<script src="core.js?v=0cfa8d17"></script>
-<script src="shell.js?v=0cfa8d17"></script>
+</script><script src="craft.js?v=53c84c53"></script>
+<script src="core.js?v=53c84c53"></script>
+<script src="shell.js?v=53c84c53"></script>
 </body></html>

@@ -17,7 +17,7 @@ const WHO = [
 const SCHOOL = { jss: { exams: ["BECE"] }, ss: { exams: ["WAEC", "NECO", "JAMB"] }, ijmb: { schoolClass: "IJMB A-Level (after SS 3)", exams: ["IJMB"] } };
 export async function start({ main, setTitle }) {
   setTitle("Welcome");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   main.className = "main";
   let who = "", ui = "chat", level = "";
   // v2.71 a secondary-school learner says where they are, IJMB (A-Level after SS 3) included

@@ -74,11 +74,11 @@ function share(f, body) { if (files.has(f) && files.get(f) !== body) throw new E
 
 /** v3.1 the badge that mends its own lights, in place of the portal's still one. On white, because these pages have a dark side too. */
 function badge(s) {
-  return s.replace(/<img src="\.\.\/assets\/haidar-badge-256\.webp" width="64" height="67" alt="[^"]*"/g, '<img class="hb-live" src="/brand/live/haidar.svg?v=310" width="132" height="134" alt="Powered by Haidar IT Solutions"')
-    .replace("window.HAIDAR_BADGE='../assets/haidar-badge-256.webp'", "window.HAIDAR_BADGE='/brand/live/haidar.svg?v=310'")
+  return s.replace(/<img src="\.\.\/assets\/haidar-badge-256\.webp" width="64" height="67" alt="[^"]*"/g, '<img class="hb-live" src="/brand/live/haidar.svg?v=320" width="132" height="134" alt="Powered by Haidar IT Solutions"')
+    .replace("window.HAIDAR_BADGE='../assets/haidar-badge-256.webp'", "window.HAIDAR_BADGE='/brand/live/haidar.svg?v=320'")
     .replace('alt="A product of Haidar IT Solutions" width="76" height="80"', 'class="hb-live" alt="Powered by Haidar IT Solutions" width="152" height="154"')
     .replace('" width="68" alt="A product of Haidar IT Solutions"', '" width="96" alt="Powered by Haidar IT Solutions"')
-    .replace('class="ap-bg" src="../assets/haidar-badge-256.webp" width="76" height="80" alt="A product of Haidar IT Solutions"', 'class="ap-bg hb-live" src="/brand/live/haidar.svg?v=310" width="152" height="154" alt="Powered by Haidar IT Solutions"');
+    .replace('class="ap-bg" src="../assets/haidar-badge-256.webp" width="76" height="80" alt="A product of Haidar IT Solutions"', 'class="ap-bg hb-live" src="/brand/live/haidar.svg?v=320" width="152" height="154" alt="Powered by Haidar IT Solutions"');
 }
 
 /* ---------- pages ---------- */
@@ -121,7 +121,7 @@ for (const f of ["haidar-badge-256.webp", "haidar-badge-256.png"]) copyFileSync(
 const all = readdirSync(out).sort();
 const list = { version, insight: [], audit: [] };
 const needs = (p) => [`/suite/apps/${p}.html`, ...[...readFileSync(join(out, `${p}.html`), "utf8").matchAll(/(?:src|href)="([\w.-]+\.(?:js|css)\?v=\w+)"/g)].map((m) => `/suite/apps/${m[1]}`)];
-list.insight = [...new Set(needs("insight-studio"))];
+list.insight = [...new Set([...needs("insight-studio"), `/suite/apps/haidar-pdf.js?v=${version}`])]; // the reader of PDF tables and photos is asked for only when it is needed
 list.audit = [...new Set(PAGES.filter((p) => p !== "insight-studio").flatMap(needs))];
 for (const k of ["insight", "audit"]) list[k].push(...PICTURES.map((f) => `/suite/assets/${f}`));
 writeFileSync(join(root, "public", "suite", "files.json"), JSON.stringify(list));

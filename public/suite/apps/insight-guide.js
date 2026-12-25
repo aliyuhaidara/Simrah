@@ -8,16 +8,18 @@ window.GUIDE = [
 <li><b>Explore</b>. Choose what to measure and how to group it, or type a question such as <i>monthly sales by branch</i>. Press <b>Add to dashboard</b> on charts worth keeping.</li>
 <li><b>Findings</b> lists what stands out. Add the useful ones too.</li>
 <li><b>Presentation</b> turns the dashboard into slides you can show, print or open in PowerPoint.</li></ol>
+<p>Short of time? Press <b>Prepare it for me</b> on Dashboard or Presentation. Insight Studio chooses the charts and findings and builds the slides. Read the last slide: it says what to check first.</p>
 <h4>Next month</h4><p>Go to Import and press <b>Replace with a newer file</b>. Every fix, chart and slide is worked out again from the new file.</p>` },
   { id: 'house', title: 'From Audit House', group: 'Prepare', house: 1, body: `
 <p>Each engagement has its own work space here, so one client's figures never mix with another's.</p>
 <ol><li>Press <b>Start an engagement</b> and give the client and the period.</li><li>Open <b>From Audit House</b>. It lists the general journal, balances, the client's journals, trial balance, sampling list, evidence and findings that already hold records. Bring in the ones you need. A copy is made, and nothing is changed in the other pages.</li><li>Work on them under <b>Audit tests</b>, <b>Statistics</b> or <b>Tell Insight</b>.</li><li>Under a result, send the items to <b>Evidence matching</b>, or press <b>Record a finding</b> so it reaches the findings register.</li></ol>
 <p>In a journal, <b>Amount</b> holds the debit side, so a total is not counted twice.</p>` },
   { id: 'import', title: 'Import data', group: 'Prepare', body: `
-<p>Bring in Excel (.xlsx) or CSV files, or paste cells copied from a spreadsheet. Files are read on your device and are not uploaded.</p>
-<ol><li>Drop the file on the page, or press <b>Choose files</b>.</li><li>If a workbook has several sheets, each filled sheet becomes its own table.</li><li>Read the notes under the table. They say if lines above the headings or a closing total were left out.</li></ol>
+<p>Bring in Excel, OpenDocument, CSV, JSON or a zip of them, a table in a PDF, a clear photo of a table, or cells copied from a spreadsheet. Files are read on your device and are not uploaded.</p>
+<ol><li>Drop the file on the page, or press <b>Choose files</b>.</li><li>If a workbook has several sheets, each filled sheet becomes its own table.</li><li>Read the notes under the table. They say if lines above the headings or a closing total were left out.</li><li>Type in <b>Find</b> to search every row, and press a heading to sort by it.</li></ol>
+<h4>Very large files</h4><p>A computer opens about a million rows. A phone opens a few hundred thousand, less if it has little memory. A million rows saved as Excel takes about half a minute; CSV is much quicker.</p>
 <h4>Common questions</h4>
-<p><b>My file will not open.</b> Old .xls files and files with a password must be saved again as .xlsx.</p>
+<p><b>My file will not open.</b> Files with a password must be saved again without it.</p>
 <p><b>Account or phone numbers lost their zeros.</b> Excel removes them before Insight Studio sees the file. Format that column as Text in Excel, then export again.</p>
 <p><b>Dates are wrong.</b> Dates like 03/04/2026 are read as 3 April. On Clean, change the column to <i>Date, month first</i>.</p>` },
   { id: 'connect', title: 'Connect data', group: 'Prepare', body: `

@@ -7,7 +7,7 @@ const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString("en-NG")}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 export async function adminWallet({ main, setTitle }) {
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.95.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   setTitle("Wallet", "/admin");
   main.className = "main";
   let d;

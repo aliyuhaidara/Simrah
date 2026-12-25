@@ -12,5 +12,5 @@ export function envLinksCard(env, { cls = "ar-card" } = {}) {
   return h("section", { class: `${cls} env-links` }, h("h2", null, "Sign-up links"),
     h("p", { class: "small muted" }, `Share these on WhatsApp, Facebook or X: each shows its own ${name} preview card. A new account made from the sign-up link starts in ${name}.`),
     row("Create an account", `/${env}/join`), row("Sign in", `/${env}/login`),
-    h("img", { class: "env-og", src: `/brand/og-${env}-1200x630.jpg?v=310`, alt: `The ${name} link preview card`, loading: "lazy" }));
+    h("img", { class: "env-og", src: `/brand/og-${env}-1200x630.jpg?v=320`, alt: `The ${name} link preview card`, loading: "lazy" }));
 }

@@ -16,7 +16,7 @@ export const mailOrigin = () => config.origin || "https://study.haidar.com.ng";
 export function productBadge(_colour = "#062a4a") {
   const at = `${esc(mailOrigin())}/brand`;
   return `<a href="https://www.haidar.com.ng" style="text-decoration:none;color:${MUTED}"><table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr>
-<td align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:12px;padding:8px 14px"><img src="${at}/live/haidar-email.gif?v=310" width="168" height="154" alt="Powered by Haidar IT Solutions" style="display:block;border:0;outline:none;margin:0 auto;font:400 12px/1.5 ${FONT};color:${MUTED}"><div style="font:600 13px/1.5 ${FONT};color:#07365f;letter-spacing:0;text-align:center;margin-top:4px">${esc(getContact().slogan)}</div></td></tr></table></a>`;
+<td align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:12px;padding:8px 14px"><img src="${at}/live/haidar-email.gif?v=320" width="168" height="154" alt="Powered by Haidar IT Solutions" style="display:block;border:0;outline:none;margin:0 auto;font:400 12px/1.5 ${FONT};color:${MUTED}"><div style="font:600 13px/1.5 ${FONT};color:#07365f;letter-spacing:0;text-align:center;margin-top:4px">${esc(getContact().slogan)}</div></td></tr></table></a>`;
 }
 
 const FONT = "'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif", ARABIC = "'Geeza Pro','Traditional Arabic','Noto Naskh Arabic','Scheherazade New',Amiri,serif";

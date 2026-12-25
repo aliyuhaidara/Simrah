@@ -1,7 +1,7 @@
 // v3.1 "Powered by Haidar IT Solutions": the moving badge, its still pictures and the slogan in one place, for pages (ui.js productOf), for
 // documents (docs/brand.js, export-pdf.js, export-docx.js) and for pictures (certificates, share cards, reports).
 // The slogan can be changed under Administration → App settings; the app hands it over when it starts (main.js).
-const V = "?v=310";
+const V = "?v=320";
 export const COMPANY = "Haidar IT Solutions", CAPTION = `Powered by ${COMPANY}`, SITE = "www.haidar.com.ng";
 export const BADGE = { 128: `/brand/haidar-badge-128.webp${V}`, 256: `/brand/haidar-badge-256.webp${V}`, 512: `/brand/haidar-badge-512.webp${V}`, png: `/brand/haidar-badge-256.png${V}`, ratio: 1090 / 1075, big: `/brand/haidar-badge-512.png${V}` };
 /** The repaired H with him beside it, on white, for the head and foot of a document, where the name stands next to it. */

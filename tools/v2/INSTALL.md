@@ -1,3 +1,17 @@
+# Learn with Simrah 3.2.0 — Insight Studio for very large data, a new likeness, a new Apps page and link cards
+
+Send one file under Administration → Developer: the small one on 3.1.0, or the full one on any version from 2.90.14. There are no new settings. WhatsApp and Facebook may show the old link card until they fetch the address again.
+
+- **Insight Studio opens about a million rows.** The old engine stopped at about 150,000. The new one opened a file of 1,000,040 rows in about 5 seconds on a computer, and 300,040 rows in about 2 seconds at the speed of a mid-range phone. Finding, sorting, charts, 3D, forecasts and statistics answer in under a second or two, with progress shown for the longer jobs.
+- **It reads untidy files.** Several tables on one sheet, titles above the headings, closing totals, naira amounts, Nigerian dates, percentages, other separators and old encodings, in Excel, OpenDocument, CSV, JSON, zip, a PDF table or a clear photo of a table.
+- **It explains more.** Percentages stay percentages everywhere. A few wrong amounts no longer spoil a regression or hide what drives a figure. "Prepare it for me" builds the dashboard and the slides from the data, and the last slide says what to check.
+- **Find and sort in every table,** over all the rows, and the unusual rows are shown when Insight mentions them.
+- **A front page with movement and a clear description:** data analysis, dashboards and presentations. On a phone the answer comes first, with one row of tabs.
+- **The cartoon in the badge and the twenty scenes looks like Haidar,** with natural proportions, arms and posture.
+- **New link preview cards** for Simrah, Simrah Research and Simrah Business, with the same man.
+- **A new Apps page.** A rail of groups follows as you scroll and takes you to any group; choose icons or details; search opens out of its icon; press and hold an app for its menu.
+- **Fixed.** A presentation saved as a web page from Insight Studio had lost its design inside Simrah. Audit House's front page is shorter on a phone.
+
 # Learn with Simrah 3.1.0 — The badge that mends its own lights, and twenty moving scenes
 
 Send one file under Administration → Developer: the small one on 3.0.0, or the full one on any version from 2.90.14. After it, look at Administration → App settings → Company for the slogan.

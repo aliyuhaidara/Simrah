@@ -1,6 +1,7 @@
 // Drawing in motion for the Haidar IT Solutions badge and scenes: shapes whose values can be a list of moments, and the man.
 // SVG's own animation only (no CSS, no scripts), so a picture also plays inside <img> and under a strict content policy.
 // Every moving value also has a resting one, taken at the `still` second, for documents, print and "reduce motion".
+import { readFileSync } from "node:fs";
 export const n = (x) => String(Math.round(x * 100) / 100);
 const EASE = { io: ".45 0 .25 1", out: ".15 .7 .3 1", in: ".6 0 .9 .4", lin: "0 0 1 1" };
 const ctx = { T: 4, live: true, still: 0 };
@@ -41,33 +42,53 @@ export const show = (a, b, d = 0.25, max = 1) => [[a, 0], [a + d, max], [b - d, 
 export const again = (frames, every, times) => Array.from({ length: times }, (_, i) => frames.map(([t, v, e], j) => [t + i * every, v, i && !j ? "lin" : e])).flat();
 
 /* ---------- the man ---------- */
-export const C = { skin: "#9a6547", skin2: "#7b4c34", skinL: "#b37a59", hair: "#15161c", suit: "#5b7fc4", suit2: "#4668ab", suit3: "#37548f", white: "#f6f8fc", shade: "#d5dcea", navy: "#07365f", teal: "#0a8ca9", aqua: "#19b8c9", amber: "#ffb01f", amber2: "#c97f00", glow: "#fff3c4", steel: "#9fb0bd", steel2: "#7c8f9d" };
-const L1 = 82, L2 = 78, deg = 180 / Math.PI, S = { near: { x: -60, y: 310 }, far: { x: 60, y: 310 } };
+export const C = { skin: "#a56b4b", skin2: "#74452f", skinL: "#bd835f", hair: "#15161c", suit: "#5b7fc4", suit2: "#4668ab", suit3: "#37548f", white: "#f6f8fc", shade: "#d5dcea", navy: "#07365f", teal: "#0a8ca9", aqua: "#19b8c9", amber: "#ffb01f", amber2: "#c97f00", glow: "#fff3c4", steel: "#9fb0bd", steel2: "#7c8f9d" };
+const L1 = 120, L2 = 110, HANDS = 1.12, deg = 180 / Math.PI, S = { near: { x: -86, y: 140 }, far: { x: 86, y: 140 } };
 export const toward = (dx, dy) => Math.atan2(-dx, dy) * deg; // the angle of a hand that points along (dx, dy)
 /** A pose: the hand at (x, y) from the man's middle and the ground at 600, pointing at `hand` degrees; elbow: low, high, in or out. */
 export const pose = (x, y, hand = 0, elbow = "low") => ({ x, y, hand, elbow });
 function solve(side, p) {
-  const s = S[side], dx = p.x - s.x, dy = p.y - s.y, d = Math.min(L1 + L2 - 1, Math.max(14, Math.hypot(dx, dy))), th = Math.atan2(-dx, dy), a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
-  const out = side === "near" ? -1 : 1, score = { low: (q) => q.ey, high: (q) => -q.ey, out: (q) => q.ex * out, in: (q) => -q.ex * out }[p.elbow];
-  const e = [th + a, th - a].map((q) => ({ q, ex: s.x - Math.sin(q) * L1, ey: s.y + Math.cos(q) * L1 })).sort((u, v) => score(v) - score(u))[0], k = d / Math.hypot(dx, dy);
-  const f = Math.atan2(-(s.x + dx * k - e.ex), s.y + dy * k - e.ey); return [e.q * deg, (f - e.q) * deg, p.hand - f * deg];
+  if (process.env.REACH) { const d = Math.hypot(p.x - S[side].x, p.y - S[side].y); if (d > L1 + L2) console.log("out of reach by", n(d - L1 - L2), side, n(p.x), n(p.y)); }
+  const s = S[side], out = side === "near" ? -1 : 1, dx = p.x - s.x, dy = p.y - s.y, score = { low: (q) => q.ey, high: (q) => -q.ey, out: (q) => q.ex * out, in: (q) => -q.ex * out }[p.elbow];
+  const d = Math.min(L1 + L2 - 1, Math.max(14, Math.hypot(dx, dy))), th = Math.atan2(-dx, dy), a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))), m = d / Math.hypot(dx, dy);
+  const e = [th + a, th - a].map((q) => ({ q, ex: s.x - Math.sin(q) * L1, ey: s.y + Math.cos(q) * L1 })).sort((u, v) => score(v) - score(u))[0]; let k = 1;
+  // an elbow never folds across his chest: the upper arm hangs at his side and the forearm comes towards us, so it looks shorter
+  if (p.elbow === "low" && (e.ex - s.x) * out < 6) { const q = -out * 0.1; Object.assign(e, { q, ex: s.x - Math.sin(q) * L1, ey: s.y + Math.cos(q) * L1 }); k = Math.max(0.6, Math.min(1, Math.hypot(s.x + dx * m - e.ex, s.y + dy * m - e.ey) / L2)); }
+  const f = Math.atan2(-(s.x + dx * m - e.ex), s.y + dy * m - e.ey); return [e.q * deg, (f - e.q) * deg, p.hand - f * deg, k];
 }
-function track(side, frames) { // three joints, each turning the short way round
+function track(side, frames) { // three joints, each turning the short way round, then how long the forearm looks
   const list = frames.map(([t, p, e]) => [t, solve(side, p), e]);
-  return [0, 1, 2].map((k) => { let last = null; return list.map(([t, a, e]) => { let v = a[k]; if (last === null) v = ((v + 540) % 360) - 180; else while (v - last > 180) v -= 360; while (last !== null && v - last < -180) v += 360; last = v; return [t, v, e]; }); });
+  return [0, 1, 2, 3].map((k) => { let last = null; return list.map(([t, a, e]) => { let v = a[k]; if (k === 3) return [t, v, e]; if (last === null) v = ((v + 540) % 360) - 180; else while (v - last > 180) v -= 360; while (last !== null && v - last < -180) v += 360; last = v; return [t, v, e]; }); });
 }
-const limb = (len, w0, w1) => path(`M${-w0} 0C${-w0} ${-w0 * 1.25} ${w0} ${-w0 * 1.25} ${w0} 0L${w1} ${len}C${w1} ${len + w1 * 1.1} ${-w1} ${len + w1 * 1.1} ${-w1} ${len}Z`, C.suit, { stroke: C.suit3, "stroke-width": 3 });
-const fore = (watch) => [limb(L2 - 24, 20, 17), box(-17, L2 - 27, 34, 15, 4, C.white, { stroke: C.shade, "stroke-width": 2 }), watch ? [box(-14, L2 - 13, 28, 13, 4, "#16181f"), box(-9, L2 - 15, 18, 17, 5, "#262a35", { stroke: "#454b59", "stroke-width": 1.5 })] : ""];
-const digit = (d, w = 11) => line(d, C.skin2, w + 5) + line(d, C.skin, w);
-/** Hands point along +y. up: how far the thumb is raised (0 to 1), can move. */
+const limb = (len, w0, w1) => path(`M${-w0} 0A${w0} ${w0} 0 0 1 ${w0} 0C${w0} ${n(len * 0.4)} ${w1} ${n(len * 0.7)} ${w1} ${len}A${w1} ${w1} 0 0 1 ${-w1} ${len}C${-w1} ${n(len * 0.7)} ${-w0} ${n(len * 0.4)} ${-w0} 0Z`, "url(#ms)");
+const crease = (d, o = 0.35, w = 2.2) => line(d, "#22386a", w, { opacity: o });
+const sleeve = `M-19 0A19 19 0 0 1 19 0C19 28 16 58 15 ${L2 - 21}H-15C-16 58 -19 28 -19 0Z`;
+const fore = (watch) => [path(sleeve, "url(#ms)"), crease("M-15 4C-9 9 2 10 9 6M-13 13C-7 17 0 17 5 15", 0.26, 2), path(`M-13.5 ${L2 - 22}H13.5L13 ${L2 - 12}H-13Z`, "#fbfcfe"), path(`M4 ${L2 - 22}H13.5L13 ${L2 - 12}H4Z`, "#ccd6e4"), watch ? [box(-12.5, L2 - 12, 25, 7, 2, "#16181f"), box(-7, L2 - 15, 14, 12, 4, "#262a35", { stroke: "#7f8798", "stroke-width": 1.4 })] : ""];
+const skin = { stroke: C.skin2, "stroke-width": 1.6, "stroke-linejoin": "round" }, fold = (d, w = 1.5) => line(d, C.skin2, w, { opacity: 0.65 });
+const digit = (d, w = 9) => line(d, C.skin2, w + 2.8) + line(d, C.skin, w);
+const PALM = "M-10 -14C-15 -8 -16 6 -13 16C-8 21 9 21 14 15C17 6 15 -8 10 -14Z";
+/** Hands point along +y, drawn as the one on the viewer's left. up: how far the thumb is raised (0 to 1), can move. */
 export const HAND = {
-  fist: (up) => [up ? grow(isFrames(up) ? up.map(([t, v, e]) => [t, [1, Math.max(0.01, v)], e]) : [1, up], digit("M-10 4L-9 35", 12)) : "", box(-17, -13, 34, 33, 13, C.skin, { stroke: C.skin2, "stroke-width": 2.5 }), line("M-10 1H12M-10 9H12", C.skin2, 2)],
-  point: () => [digit("M-7 8L-6 36", 10), box(-16, -13, 32, 30, 12, C.skin, { stroke: C.skin2, "stroke-width": 2.5 }), line("M2 5H12M2 11H11", C.skin2, 2)],
-  open: () => [digit("M-13 2L-22 14", 9), digit("M-9 10L-11 33", 8), digit("M-1 10L-1 37", 8), digit("M7 10L9 34", 8), digit("M13 8L18 27", 7), box(-16, -13, 33, 30, 12, C.skin)],
+  rest: () => [path("M-9 -14C-13 -6 -15 6 -14 18C-13 31 -10 43 -4 49C1 53 6 50 8 43C11 33 13 20 12 6L10 -14Z", C.skin, skin), path("M7 -4C14 2 18 12 17 23C17 29 11 30 10 24C9 17 8 12 4 8", C.skin, skin), fold("M-8 24C-7 33 -4 41 -1 46M-1 25C0 33 2 39 4 44")],
+  fist: (up) => [up ? grow(isFrames(up) ? up.map(([t, v, e]) => [t, [1, Math.max(0.01, v)], e]) : [1, up], digit("M-9 4C-11 14 -10 24 -8 36", 11)) : "", path("M-10 -14C-16 -9 -18 6 -15 16C-9 24 10 24 16 17C20 8 18 -8 11 -14Z", C.skin, skin), fold("M-3 -2C4 -5 11 -4 16 -1M-4 6C4 3 12 4 17 7M-3 14C4 11 10 12 15 14M-14 2C-10 5 -7 5 -3 2")],
+  point: () => [digit("M-7 8C-8 18 -8 28 -7 40", 8.5), path("M-10 -14C-15 -8 -16 6 -13 14C-8 20 10 21 15 14C18 6 16 -8 10 -14Z", C.skin, skin), fold("M0 4C6 1 11 2 15 5M0 11C5 9 10 9 14 12M-2 -4C-4 2 -4 6 -2 11")],
+  open: () => [digit("M-11 0C-17 6 -21 13 -24 21", 8.5), digit("M-9 12L-12 37", 7.5), digit("M-2 12L-2 42", 7.5), digit("M5 12L8 38", 7.5), digit("M11 10L17 30", 6.8), path(PALM, C.skin), line("M-10 -14C-15 -8 -16 2 -14 9M10 -14C15 -8 16 2 15 9", C.skin2, 1.5), fold("M-7 3C-1 -1 5 -1 10 2", 1.3)],
 };
-const arm = (side, frames, hand, prop, watch) => { const [a, b, c] = track(side, frames); return move([S[side].x, S[side].y], spin(a, limb(L1, 24, 20), move([0, L1], spin(b, fore(watch), move([0, L2], spin(c, prop?.under || "", hand, prop?.over || "")))))); };
-export const REST = { near: pose(-84, 452, 6, "out"), far: pose(84, 452, -6, "out") };
+const arm = (side, frames, hand, prop, watch) => { const [a, b, c, k] = track(side, frames), by = (y) => k.map(([t, v, e]) => [t, y(v), e]); return move([S[side].x, S[side].y], spin(a, limb(L1, 25, 19), move([0, L1], spin(b, grow(by((v) => [1, v]), fore(watch)), move(by((v) => [0, L2 * v]), spin(c, `<g transform="scale(${side === "far" && !prop ? -HANDS : HANDS} ${HANDS})">`, prop?.under || "", hand, prop?.over || "", "</g>")))))); };
+export const REST = { near: pose(-116, 364, 1, "out"), far: pose(116, 364, -1, "out") };
 export const blinks = (...times) => times.flatMap((t) => [[t, [1, 0.24], "lin"], [t + 0.07, [1, 1], "lin"], [t + 0.17, [1, 0.24], "lin"]]);
+/* ---------- his own face: a cartoon made from his portraits (head/, see head/README.md), with his smile and his closed eyes laid over it ---------- */
+const HEAD = JSON.parse(readFileSync(new URL("./head/place.json", import.meta.url), "utf8"));
+/** The scenes show him small, so they carry the smaller pictures: heads.from = "./head/small/". */
+export const heads = { from: "./head/" };
+const part = (name) => { const p = HEAD[name]; return el("image", { x: p.x, y: p.y, width: p.w, height: p.h, preserveAspectRatio: "none", href: `data:image/webp;base64,${readFileSync(new URL(`${heads.from}${name}.webp`, import.meta.url)).toString("base64")}` }); };
+/** A part that is only there for some moments: quick to change, so two never show through each other. */
+const when = (M, is) => { if (M.length < 2) return is(M[0][1]) ? 1 : 0; const out = []; M.forEach(([t, v], i) => { const k = is(v) ? 1 : 0, was = i ? out.at(-1)[1] : k; if (i && k !== was) out.push([Math.max(out.at(-1)[0], t - 0.16), was, "lin"]); out.push([t, k, "lin"]); }); return out; };
+const shut = (times) => times.flatMap((t) => [[t, 0, "lin"], [t + 0.05, 1, "lin"], [t + 0.12, 1, "lin"], [t + 0.17, 0, "lin"]]);
+function face({ M, LK, nod, blink, edge }) {
+  const smile = when(M, (v) => v === "smile"), tilt = LK.map(([t, v, x]) => [t, v * -2.5, x]);
+  return move([0, 92], spin(nod, spin(tilt, move(LK.map(([t, v, x]) => [t, [v * -4, 0], x]), move([0, -74], edge ? el("ellipse", { cx: 0, cy: -8, rx: 62, ry: 76, fill: "#9fb4cc", opacity: 0.16 }) : "", part("calm"), smile === 0 ? "" : g({ opacity: smile }, part("smile")), g({ opacity: shut(blink) }, part("blink")))))));
+}
 const still1 = (v) => (isFrames(v) ? v : [[0, v]]);
 /**
  * near / far: the arm on the viewer's left / right, as a pose or [[second, pose, ease]]. look: 1 to the viewer's left, 0 at us, -1 right.
@@ -75,32 +96,27 @@ const still1 = (v) => (isFrames(v) ? v : [[0, v]]);
  * hands: { near, far }. legs: false when he sits behind a desk. middle: drawn over his body, under his near arm.
  */
 export function man({ near = REST.near, far = REST.far, look = 0, mouth = "smile", brow = 0, nod = 0, blink = [1.3], bob = null, held = {}, hands = {}, legs = true, middle = "", dark = false }) {
-  const T = ctx.T, LK = still1(look), hair = dark ? "#1b1e27" : C.hair, edge = dark ? { stroke: "#5a6a80", "stroke-width": 2.5 } : {};
-  const turn = (k, y = 0) => LK.map(([t, v, e]) => [t, [-v * k, Math.abs(v) * y], e]), by = (f) => still1(f);
-  const MOUTH = { smile: "M-21 39C-10 43 10 43 21 39C15 57 -15 57 -21 39Z", calm: "M-17 41C-8 45 8 45 17 41C11 53 -11 53 -17 41Z", worry: "M-14 48C-7 43 7 43 14 48C8 46 -8 46 -14 48Z", o: "M-8 45C-8 36 8 36 8 45C8 56 -8 56 -8 45Z" };
-  const M = by(mouth), eye = (x) => move([x, -8], el("ellipse", { rx: 13, ry: 10, fill: "#fff" }), move(LK.map(([t, v, e]) => [t, [v * -4.5, 0], e]), dot(0, 0, 7.2, "#2a1a14"), dot(2.2, -2.6, 2.3, "#fff")),
-    move([0, -11], grow(blinks(...blink), box(-15, -1, 30, 23, 3, C.skin2))), line("M-14 -5C-9 -12 9 -12 14 -5", "#1c120f", 3.4));
-  const brows = by(brow).map(([t, v, e]) => [t, [0, -v], e]);
-  const head = move([0, 230], spin(by(nod), move([0, -80], `<g transform="scale(1.06 1)">`,
-    move(turn(-7), path("M-64 -14C-78 -20 -79 14 -62 18Z", C.skin2), path("M64 -14C78 -20 79 14 62 18Z", C.skin2)),
-    path("M-64 -30C-64 -88 64 -88 64 -30V20C64 62 36 95 0 95S-64 62 -64 20Z", C.skin), path("M24 -70C52 -64 64 -48 64 -30V20C64 62 36 95 0 95C34 80 48 40 46 0C45 -30 40 -56 24 -70Z", C.skin2, { opacity: 0.4 }),
-    move(turn(3), path("M-66 -6C-73 -62 -52 -101 0 -102S73 -62 66 -6C60 -10 58 -24 55 -40C52 -56 46 -63 40 -64C20 -69 -20 -69 -40 -64C-46 -63 -52 -56 -55 -40C-58 -24 -60 -10 -66 -6Z", hair, edge), line("M-48 -78C-28 -93 10 -96 34 -87", "#3a3f4d", 5, { opacity: 0.8 })),
-    path("M-64 14C-62 34 -52 46 -40 52C-34 62 -30 58 -26 60C-16 66 16 66 26 60C30 58 34 62 40 52C52 46 62 34 64 14V20C64 62 36 95 0 95S-64 62 -64 20Z", C.hair, { opacity: 0.4 }),
-    move(turn(8), path("M-34 66C-26 58 -14 64 0 64S26 58 34 66C32 84 18 95 0 95S-32 84 -34 66Z", C.hair), path("M-29 40C-25 26 -9 25 0 29C9 25 25 26 29 40C19 33 10 34 0 35C-10 34 -19 33 -29 40Z", C.hair),
-      el("path", { d: M.map(([t, v, e]) => [t, MOUTH[v], e]), fill: M.map(([t, v, e]) => [t, v === "smile" ? "#ffffff" : v === "o" ? "#5a2a26" : "#b56a5e", e]), stroke: "#b56a5e", "stroke-width": 4.5, "stroke-linejoin": "round" }),
-      path("M-7 -4C-8 8 -16 14 -14 20C-11 26 11 26 14 20C16 14 8 8 7 -4Z", C.skinL), line("M-11 21C-5 25 5 25 11 21", C.skin2, 3), eye(-29), eye(29),
-      move(brows, path("M-49 -33C-40 -43 -22 -42 -13 -36C-22 -37 -38 -37 -49 -33ZM49 -33C40 -43 22 -42 13 -36C22 -37 38 -37 49 -33Z", C.hair, { stroke: C.hair, "stroke-width": 3, "stroke-linejoin": "round" })),
-      path("M-54 -23C-52 -30 -8 -30 -6 -22C-3 -2 -12 17 -30 17S-56 -2 -54 -23ZM54 -23C52 -30 8 -30 6 -22C3 -2 12 17 30 17S56 -2 54 -23Z", "#dff1ff", { "fill-opacity": 0.16, stroke: "#0c0d12", "stroke-width": 6, "stroke-linejoin": "round" }), line("M-7 -18C-3 -23 3 -23 7 -18", "#0c0d12", 6), line("M-46 -17L-38 -21M14 -17L22 -21", "#fff", 3, { opacity: 0.85 })),
-    move(turn(2), line("M-55 -20L-67 -14M55 -20L67 -14", "#0c0d12", 6)), `</g>`)));
+  const T = ctx.T, by = still1, head = face({ M: by(mouth), LK: by(look), nod: by(nod).map(([t, v, e]) => [t, v * 0.8, e]), blink, edge: dark });
   const B = bob || [[0, [0, 0]], [T / 4, [0, -2]], [T / 2, [0, 0]], [(T * 3) / 4, [0, -2]], [T, [0, 0]]];
-  return [legs ? [el("ellipse", { cx: 0, cy: 601, rx: 98, ry: 9, fill: dark ? "#000" : "#04223f", opacity: 0.18 }), path("M-60 432H60L58 580H12L0 480L-12 580H-58Z", C.suit2, { stroke: C.suit3, "stroke-width": 3, "stroke-linejoin": "round" }), line("M-36 470V575M36 470V575", C.suit3, 2.5, { opacity: 0.6 }), path("M-62 600C-70 582 -52 573 -36 574H-10V600ZM62 600C70 582 52 573 36 574H10V600Z", "#3a2720")] : "",
-    move(B, arm("far", still1(far), hands.far || HAND.fist(), held.far, false),
-      path("M-40 262H40L46 440H-46Z", C.white), box(-44, 424, 88, 17, 0, "#14151b"), box(-14, 423, 28, 19, 4, "none", { stroke: "#e2b04a", "stroke-width": 5 }),
-      path("M-32 236H32V278H-32Z", C.white), line("M-30 252C-12 262 12 262 30 252", C.shade, 3), path("M-34 262L0 292L34 262L40 288L14 312L0 292L-14 312L-40 288Z", "#fff", { stroke: C.shade, "stroke-width": 2.5, "stroke-linejoin": "round" }), line("M0 296V420", C.shade, 2.5), dot(0, 322, 3.6, C.shade), dot(0, 348, 3.6, C.shade), dot(0, 374, 3.6, C.shade),
-      path("M-34 262C-62 270 -84 276 -86 306L-80 456C-62 466 -40 464 -26 454L-20 400L-34 330ZM34 262C62 270 84 276 86 306L80 456C62 466 40 464 26 454L20 400L34 330Z", C.suit, { stroke: C.suit3, "stroke-width": 3, "stroke-linejoin": "round" }),
-      path("M-34 262L-58 292L-46 300L-52 312L-20 400L-32 318ZM34 262L58 292L46 300L52 312L20 400L32 318Z", C.suit2, { stroke: C.suit3, "stroke-width": 2.5, "stroke-linejoin": "round" }), line("M50 340H70", "#fff", 4, { opacity: 0.9 }), dot(-28, 428, 4, "#26324a"),
-      head, middle, arm("near", still1(near), hands.near || HAND.fist(), held.near, true))];
+  const grad = (id, x1, y1, x2, y2, ...st) => el("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1, y1, x2, y2 }, st.map(([offset, k]) => el("stop", { offset, "stop-color": k })));
+  const suit = dark ? ["#7c9fe0", "#5b7fc4", "#3d5b9b"] : ["#6d90d4", "#4f73b9", "#33508c"];
+  const defs = el("defs", {}, grad("ms", -26, 0, 26, 0, [0, suit[0]], [0.45, suit[1]], [1, suit[2]]), grad("mj", -104, 0, 104, 0, [0, suit[0]], [0.5, suit[1]], [1, suit[2]]), grad("ml", -72, 0, 0, 0, [0, suit[0]], [0.4, suit[1]], [1, suit[2]]), grad("mr", 4, 0, 76, 0, [0, suit[0]], [0.35, suit[1]], [1, suit[2]]),
+    grad("mn", 0, 70, 0, 122, [0, "#55301f"], [0.55, "#8d583c"], [1, "#a56b4b"]), grad("mw", -30, 0, 30, 0, [0, "#ffffff"], [0.6, "#f1f4f9"], [1, "#cfd8e6"]), grad("mb", 0, 566, 0, 602, [0, "#6b4632"], [0.55, "#3d261b"], [1, "#22140e"]));
+  const shoe = "M14 574C14 566 22 562 38 562S60 566 61 574C76 580 92 586 92 595V600H14Z";
+  return [defs, legs ? [el("ellipse", { cx: 0, cy: 601, rx: 118, ry: 9, fill: dark ? "#000" : "#04223f", opacity: 0.2 }),
+      path(shoe, "url(#mb)"), `<g transform="scale(-1 1)">${path(shoe, "url(#mb)")}</g>`, line("M14 599H92M-14 599H-92", "#120a07", 3.5),
+      path("M-74 292H6L-6 380L-14 578C-28 584 -52 584 -64 578L-70 440Z", "url(#ml)"), path("M-6 292H74L70 440L64 578C52 584 28 584 14 578L6 380Z", "url(#mr)"),
+      crease("M-42 340C-44 420 -42 500 -40 574M40 340C44 420 42 500 40 574", 0.3, 2), crease("M-10 330C-24 346 -40 350 -56 348M10 330C24 346 40 350 56 348", 0.25), crease("M-60 560C-50 566 -34 566 -20 560M20 560C34 566 50 566 60 560", 0.3)] : "",
+    move(B, arm("far", still1(far), hands.far || (held.far ? HAND.fist() : HAND.rest()), held.far, false),
+      path("M-31 50C-31 76 -32 88 -42 100L0 140L42 100C32 88 31 76 31 50Z", "url(#mn)"),
+      path("M-40 92L0 130L40 92L52 250H-52Z", "url(#mw)"), line("M0 134V240", "#c4cede", 2), dot(0, 158, 2.8, "#b4c0d2"), dot(0, 184, 2.8, "#b4c0d2"), dot(0, 210, 2.8, "#b4c0d2"),
+      path("M-34 84C-38 90 -44 98 -44 104L-16 134L0 126C-14 116 -26 102 -30 86ZM34 84C38 90 44 98 44 104L16 134L0 126C14 116 26 102 30 86Z", "#ffffff", { stroke: "#cbd5e3", "stroke-width": 1.6, "stroke-linejoin": "round" }),
+      path("M-40 88C-62 100 -92 104 -104 122C-106 150 -88 206 -78 238C-80 272 -84 304 -87 334C-62 344 -34 344 -12 336L4 242L-44 104ZM40 88C62 100 92 104 104 122C106 150 88 206 78 238C80 272 84 304 87 334C62 344 36 344 18 334L-2 242L44 104Z", "url(#mj)"),
+      path("M4 242L-12 336L18 334L-2 242Z", suit[2], { opacity: 0.55 }), box(-13, 288, 26, 9, 2, "#2a1a12"), crease("M4 242C-2 272 -8 306 -12 336", 0.55),
+      path("M-42 92C-50 106 -60 124 -64 140L-46 148L-54 160L2 244L-6 196L-44 104Z", suit[0], { stroke: suit[2], "stroke-width": 1.8, "stroke-linejoin": "round" }), path("M42 92C50 106 60 124 64 140L46 148L54 160L-2 244L6 196L44 104Z", suit[1], { stroke: suit[2], "stroke-width": 1.8, "stroke-linejoin": "round" }),
+      dot(-1, 252, 4.2, "#1f3158"), dot(-2, 251, 1.4, "#8fa9dc"), path("M46 178L74 172L75 178L47 184Z", suit[2]), path("M50 177L56 160L62 172L68 158L72 173Z", "#fbfcfe"), crease("M-78 262L-50 268M78 262L50 268", 0.55, 3), crease("M-76 236C-62 230 -46 232 -30 242M76 236C62 230 46 232 30 242M-84 196C-74 206 -66 210 -56 212M84 196C74 206 66 210 56 212", 0.24),
+      head, middle, arm("near", still1(near), hands.near || (held.near ? HAND.fist() : HAND.rest()), held.near, true))];
 }
 /* ---------- tools for his hands, pointing along +y ---------- */
-export const DRIVER = { under: [box(-9, -36, 18, 42, 8, C.amber, { stroke: C.amber2, "stroke-width": 2 }), line("M-3.5 -29V-8M3.5 -29V-8", C.amber2, 2), box(-3.6, 18, 7.2, 50, 0, C.steel), path("M-6 62H6L4 77H-4Z", C.steel2)] };
+export const DRIVER = { under: [box(-8, -27, 16, 34, 7, C.amber, { stroke: C.amber2, "stroke-width": 2 }), line("M-3 -22V-8M3 -22V-8", C.amber2, 2), box(-3.6, 18, 7.2, 50, 0, C.steel), path("M-6 62H6L4 77H-4Z", C.steel2)] };
 export const SPANNER = { under: [box(-7, -40, 14, 92, 7, C.steel, { stroke: C.steel2, "stroke-width": 2 }), path("M-20 62C-20 50 -10 44 0 44S20 50 20 62C20 72 14 78 9 80V62H-9V80C-14 78 -20 72 -20 62Z", C.steel, { stroke: C.steel2, "stroke-width": 2, "stroke-linejoin": "round" })] };

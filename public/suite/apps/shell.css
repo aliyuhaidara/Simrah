@@ -160,3 +160,4 @@ body.ap .hx:not(:has(.warn)){display:none}
 .cr-drag{position:fixed!important;z-index:999;margin:0!important;pointer-events:none;box-shadow:0 22px 50px rgba(3,20,35,.34)!important;will-change:transform}.cr-from{opacity:.35}html.cr .jb{cursor:grab}
 @media print{.cr-pill,.cr-sk{display:none}}
 @media(max-width:560px){.head>div{column-gap:9px!important}.head .signin{padding:0 11px;font-size:15px}.head .menu{padding:0 12px}}
+@media(max-width:560px){.st-g{gap:10px}.st-g a{flex-direction:row;align-items:center;gap:14px;padding:12px 16px 12px 12px;border-radius:18px}.st-g a>svg,.st-g a>i{flex:none;width:92px!important;height:auto!important;margin:0}.st-g a>i{height:64px!important}}
