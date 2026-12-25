@@ -4,7 +4,7 @@
 import { api } from "../api.js";
 import { calm } from "../craft.js";
 import { go, state } from "../main.js";
-import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, scene, sheet, toast } from "../ui.js";
 
 const APPS = {
   insight: { name: "Insight Studio", start: "/insight", first: "insight-studio", icon: "chart" },
@@ -47,7 +47,7 @@ export async function suite({ main, onCleanup }) {
 
   const atStart = () => location.pathname.replace(/\/$/, "") === A.start && (at.app === "audit" || /^#?(import)?$/.test(location.hash));
   if (navigator.onLine === false && !(await caches.match(at.src.split(/[?#]/)[0]).catch(() => null))) {
-    stage.replaceChildren(h("div", { class: "empty" }, icon("wifioff"), h("h3", null, "You're offline"), h("p", { class: "muted" }, `Open ${A.name} once with a connection. After that it works without one.`)));
+    stage.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, `Open ${A.name} once with a connection. After that it works without one.`)));
     onCleanup(() => document.body.classList.remove("suite-on"));
     return;
   }

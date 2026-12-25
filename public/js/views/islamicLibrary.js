@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { online, saveBundle } from "../offline.js";
-import { h, icon, modal, plural, sheet, toast, skeleton } from "../ui.js";
+import { h, icon, scene, modal, plural, sheet, toast, skeleton } from "../ui.js";
 import { shareBookPassage } from "../deen/readingCard.js";
 import { openExport } from "../export.js";
 
@@ -65,7 +65,7 @@ export async function library({ main, setTitle, query }) {
       h("button", { type: "button", class: "chip" + (!f.subject ? " on" : ""), onclick: () => { f.subject = ""; load(); } }, "All shelves"),
       ...d.shelves.map((s) => h("button", { type: "button", class: "chip" + (f.subject === s.id ? " on" : ""), onclick: () => { f.subject = f.subject === s.id ? "" : s.id; load(); } }, icon(s.ic), `${s.title.split(":")[0]} `, h("small", null, String(s.count)))));
     history.replaceState(history.state, "", `/islamic${f.q || f.subject ? `?${new URLSearchParams(Object.entries({ q: f.q, subject: f.subject }).filter(([, v]) => v))}` : ""}`);
-    if (!d.total) return results.replaceChildren(h("div", { class: "empty" }, icon("library"), h("h3", null, "The shelves are being filled"), h("p", { class: "muted" }, "Classic Islamic books will appear here soon, in sha Allah.")));
+    if (!d.total) return results.replaceChildren(h("div", { class: "empty" }, scene("empty"), h("h3", null, "The shelves are being filled"), h("p", { class: "muted" }, "Classic Islamic books will appear here soon, in sha Allah.")));
     if (!d.found) return results.replaceChildren(h("p", { class: "muted center" }, "No book matches. Try another word, or all shelves."));
     // Browsing: a shelf for each subject. Searching or one shelf: every match, in the chosen order.
     if (!f.q && !f.subject && !f.lang) {
@@ -94,7 +94,7 @@ export async function libraryBookPage({ main, setTitle, params }) {
   setTitle("The Library", "/islamic");
   main.className = "main";
   const r = await api.get(`/api/library/${encodeURIComponent(params.id)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("library"), h("h3", null, "That book isn't in the Library"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/islamic", "data-link": "" }, "The Library")));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That book isn't in the Library"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/islamic", "data-link": "" }, "The Library")));
   const b = r.book;
   setTitle(b.title, "/islamic");
   const add = h("button", { class: "btn", type: "button" }, icon("plus"), "Add to my books");

@@ -3,7 +3,7 @@
 // sent to someone, compare scores) and live sessions with a code (Ayo turn by turn, the same questions for the rest). Everything is played on the phone and works offline; plays are sent when there's a connection.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { h, icon, sheet, toast } from "../ui.js";
+import { h, icon, scene, sheet, toast } from "../ui.js";
 import { GAMES, TABLE_IDS, gameById } from "../games/list.js";
 import { artFor } from "../games/art.js";
 import { startScreen } from "../games/table.js";
@@ -172,7 +172,7 @@ export async function gamesPlay({ main, setTitle, params, query, onCleanup }) {
   gamesCss();
   setTitle(g.name, "/games");
   main.className = "main bg-main bg-play gx-main";
-  if (!allowed(g.id)) return main.replaceChildren(h("div", { class: "empty" }, icon("lock"), h("h3", null, `${g.name} is switched off`), h("p", { class: "muted" }, "An administrator has switched this game off for now."), h("a", { class: "btn soft", href: "/games", "data-link": "" }, "Brain training")));
+  if (!allowed(g.id)) return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, `${g.name} is switched off`), h("p", { class: "muted" }, "An administrator has switched this game off for now."), h("a", { class: "btn soft", href: "/games", "data-link": "" }, "Brain training")));
   const p0 = loadProfile();
   const challenge = query.get("challenge") || "";
   const sending = query.has("send") && !!g.fairDiffers; // v1.62 a challenge round: the questions the other player will get

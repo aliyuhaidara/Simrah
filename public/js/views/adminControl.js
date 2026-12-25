@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { columns, stat } from "../charts.js";
 import { seeWho } from "../who.js";
-import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, scene, sheet, toast } from "../ui.js";
 
 const naira = (n) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
 const num = (n) => Number(n || 0).toLocaleString("en-NG");
@@ -33,7 +33,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
   main.className = "main wide ops";
   let d;
   try { d = await api.get("/api/admin/ops", { noOffline: true }); } catch (e) {
-    main.replaceChildren(h("div", { class: "empty" }, icon("flag"), h("h3", null, "The command centre couldn't load"), h("p", { class: "muted" }, e.status === 404 ? "The server doesn't have this version yet. Restart the app in Setup Node.js App, then reload this page." : e.message), h("button", { class: "btn soft", onclick: () => location.reload() }, "Try again")));
+    main.replaceChildren(h("div", { class: "empty" }, scene("problem"), h("h3", null, "The command centre couldn't load"), h("p", { class: "muted" }, e.status === 404 ? "The server doesn't have this version yet. Restart the app in Setup Node.js App, then reload this page." : e.message), h("button", { class: "btn soft", onclick: () => location.reload() }, "Try again")));
     return;
   }
   let live = true;

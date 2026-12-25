@@ -106,7 +106,7 @@ async function studyNext(box) {
 
 export async function homeHub({ main, setTitle }) {
   setTitle("");
-  css("portal-fonts", "/css/portal-fonts.css?v=300"); css("front-css", "/css/front.css?v=300");
+  css("portal-fonts", "/css/portal-fonts.css?v=300"); css("front-css", "/css/front.css?v=310");
   main.className = "main hh";
   const kind = homeKind(), H = HOMES[kind], who = state.config?.assistantName || "Simrah";
   const byId = new Map();

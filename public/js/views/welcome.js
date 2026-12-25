@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, refreshUser, state } from "../main.js";
-import { h, icon, companionFace, toast, skeleton } from "../ui.js";
+import { h, icon, scene, companionFace, toast, skeleton } from "../ui.js";
 import { studyFields } from "./institution.js";
 import { GENDERS, missingGender, missingProfile, okPhone } from "../profileRules.js";
 import {makeLogo} from '../business/palette.js';
@@ -466,6 +466,7 @@ export async function welcome({ main, setTitle, query }) {
     main.className = "auth wide-auth";
     main.replaceChildren(h("div", { class: "card onboard" },
       h("div", { class: "dots" }, list.map((_, i) => h("i", { class: i <= step ? "on" : "" }))),
+      step === 0 && !editing ? scene("welcome", { size: 220 }) : null,
       step === 0 ? h("div", { class: "companion-hello" }, companionFace(64), h("div", { class: "bubble" }, editing ? "Update anything that has changed." : complete ? (forcePathUpdate ? "My Path now follows what you're working toward. Review your goal and learning preferences so Simrah can match your lessons, resources and next steps." : startMissing.length === 1 && startMissing[0].key === "phone" ? "One quick thing before you carry on: your phone number. It's now part of every account, and only you and the administrators can see it." : startMissing.length === 1 && startMissing[0].key === "gender" ? "One quick question so I speak to you the right way: are you male or female? It takes a second." : `To teach you well, I need a few more details: ${listOf(startMissing.map((m) => m.label.toLowerCase()))}. It takes a minute.`) : "I explain, quiz you, and help you apply what you learn. Let's set things up. It takes a minute.")) : null,
       h("h2", null, val(s.title)),
       h("p", { class: "lead" }, val(s.lead)),

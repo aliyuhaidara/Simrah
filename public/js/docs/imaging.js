@@ -4,7 +4,7 @@
 // redactions. Nothing here needs the network.
 
 import { detectPage, refineQuad } from "./detect.js";
-import { drawPortrait, drawBadge, logoImage, LOGO_RATIO, SLOGAN } from "./brand.js";
+import { BADGE_RATIO, drawPortrait, drawBadge, logoImage, LOGO_RATIO, SLOGAN } from "./brand.js";
 import { CAPTION, slogan } from "../poweredBy.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
@@ -380,7 +380,7 @@ export function typeset(md, { title = "", brand = false, portrait = null, badge 
       px.fillStyle = "#0b2a45"; px.fillRect(0, 0, W, 120); px.fillStyle = "#c9a24a"; px.fillRect(0, 120, W, 6);
       drawPortrait(px, portrait, M + 36, 60, 38);
       px.textBaseline = "middle"; px.textAlign = "left"; px.fillStyle = "#ffffff"; px.font = `700 36px ${SERIF}`; px.fillText("Simrah", M + 92, 62);
-      if (badge) { drawBadge(px, badge, W - M - 84, 16, 84); const lw = 220, lg = logoImage(); if (lg) px.drawImage(lg, W - M - 100 - lw, Math.round(60 - lw * LOGO_RATIO / 2), lw, Math.round(lw * LOGO_RATIO)); } else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
+      if (badge) { drawBadge(px, badge, W - M - 88, Math.round(60 - 88 * BADGE_RATIO / 2), 88); const lw = 220, lg = logoImage(); if (lg) px.drawImage(lg, W - M - 100 - lw, Math.round(60 - lw * LOGO_RATIO / 2), lw, Math.round(lw * LOGO_RATIO)); } else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
       // footer band: teal hairline, "Simrah · Powered by Haidar IT Solutions" and its slogan, "Ask. Create. Done.", "Page n of N", a navy strip
       px.fillStyle = "#e6f3f6"; px.fillRect(0, H - 104, W, 76); px.fillStyle = "#0b7a8f"; px.fillRect(0, H - 106, W, 3); px.fillStyle = "#0b2a45"; px.fillRect(0, H - 28, W, 28);
       px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `700 22px ${SERIF}`; px.fillText("Simrah", M, H - 66); const fw = px.measureText("Simrah").width;

@@ -11,7 +11,8 @@
 import { initCraftPages } from "./craftPages.js";
 import { onPulse, pulse } from "./netPulse.js";
 
-export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-lite");
+import { calm } from "./scenes.js";
+export { calm };
 const EASE = "cubic-bezier(.2, .8, .2, 1)", SPRING = "cubic-bezier(.3, 1.3, .45, 1)";
 
 /* ---------- where the last press was ---------- */

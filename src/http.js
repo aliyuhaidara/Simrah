@@ -215,6 +215,7 @@ const MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
+  ".gif": "image/gif", // v3.1 the moving badge in emails
   ".mp4": "video/mp4",
   ".mp3": "audio/mpeg",
   ".vtt": "text/vtt; charset=utf-8",

@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { askCompanion } from "../companion.js";
 import { allowanceMeter } from "../quota.js";
-import { brandMark, confetti, h, icon, companionFace, productOf, toast } from "../ui.js";
+import { brandMark, confetti, h, icon, companionFace, productOf, toast, scene } from "../ui.js";
 import { envPlanCards } from "../envPlans.js";
 import { passesView, publicPasses } from "./passes.js";
 
@@ -193,7 +193,7 @@ export async function billingReturn({ main, setTitle, query }) {
   main.className = "main";
   main.replaceChildren(box);
   if (!reference) return box.replaceChildren(h("h3", null, "No payment to check"), h("a", { class: "btn", href: "/plans", "data-link": "" }, "See plans"));
-  const waiting = () => box.replaceChildren(h("div", { class: "boot-mark", style: { margin: "10px auto 16px" } }), h("h3", { class: "center" }, "Confirming your payment…"), h("p", { class: "muted center" }, "This takes a few seconds."));
+  const waiting = () => box.replaceChildren(scene("payment"), h("h3", { class: "center" }, "Confirming your payment…"), h("p", { class: "muted center" }, "This takes a few seconds."));
   waiting();
   for (let i = 0; i < 8; i++) {
     let r;
@@ -206,13 +206,13 @@ export async function billingReturn({ main, setTitle, query }) {
       await (await import("../main.js")).refreshUser().catch(() => {});
       confetti.always = true; confetti(); confetti.always = false;
       if (r.wallet != null) return box.replaceChildren(
-        h("div", { class: "pay-ok" }, companionFace(72), h("h2", null, "Simrah AI credit added")),
+        h("div", { class: "pay-ok" }, scene("done"), h("h2", null, "Simrah AI credit added")),
         h("p", { class: "lead center" }, `${naira(r.amount || 0)} was added. Your balance is ${naira((Number(r.wallet) || 0) / 100)}.`),
         h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "center" } }, h("a", { class: "btn", href: "/plans", "data-link": "" }, "View credit balance"), h("a", { class: "btn soft", href: "/", "data-link": "" }, "Go to the Dashboard")));
       const plans = await api.get("/api/plans").catch(() => null);
       const p = plans?.plans.find((x) => x.id === r.plan);
       return box.replaceChildren(
-        h("div", { class: "pay-ok" }, companionFace(72), h("h2", null, `Welcome to ${p?.name || "your new plan"} 🎉`)),
+        h("div", { class: "pay-ok" }, scene("done"), h("h2", null, `Welcome to ${p?.name || "your new plan"} 🎉`)),
         h("p", { class: "lead center" }, r.until ? `Thank you! Your plan is active until ${date(r.until)}, and renews by itself.` : "Thank you! Your plan is active."),
         p ? h("ul", { class: "pay-list" }, p.features.slice(0, 4).map((f) => h("li", null, icon("check"), f))) : null,
         h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "center" } }, h("a", { class: "btn", href: "/new", "data-link": "" }, icon("upload"), "Build a course"), h("a", { class: "btn soft", href: "/", "data-link": "" }, "Go to the Dashboard")));

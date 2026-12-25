@@ -72,6 +72,15 @@ function split(page, html) {
 }
 function share(f, body) { if (files.has(f) && files.get(f) !== body) throw new Error(`${f} is not the same in both pages`); files.set(f, body); }
 
+/** v3.1 the badge that mends its own lights, in place of the portal's still one. On white, because these pages have a dark side too. */
+function badge(s) {
+  return s.replace(/<img src="\.\.\/assets\/haidar-badge-256\.webp" width="64" height="67" alt="[^"]*"/g, '<img class="hb-live" src="/brand/live/haidar.svg?v=310" width="132" height="134" alt="Powered by Haidar IT Solutions"')
+    .replace("window.HAIDAR_BADGE='../assets/haidar-badge-256.webp'", "window.HAIDAR_BADGE='/brand/live/haidar.svg?v=310'")
+    .replace('alt="A product of Haidar IT Solutions" width="76" height="80"', 'class="hb-live" alt="Powered by Haidar IT Solutions" width="152" height="154"')
+    .replace('" width="68" alt="A product of Haidar IT Solutions"', '" width="96" alt="Powered by Haidar IT Solutions"')
+    .replace('class="ap-bg" src="../assets/haidar-badge-256.webp" width="76" height="80" alt="A product of Haidar IT Solutions"', 'class="ap-bg hb-live" src="/brand/live/haidar.svg?v=310" width="152" height="154" alt="Powered by Haidar IT Solutions"');
+}
+
 /* ---------- pages ---------- */
 const HEAD_OUT = [/<link rel="canonical"[^>]*>\s*/g, /<link rel="(?:icon|preconnect|manifest|apple-touch-icon)"[^>]*>\s*/g, /<link[^>]*fonts\.googleapis\.com[^>]*>\s*/g, /<meta (?:property|name)="(?:og|twitter):[^>]*>\s*/g];
 const pages = {};
@@ -93,9 +102,9 @@ for (const p of PAGES) {
   if (p === "insight-studio" || p === "audit-insight") files.set("craft-insight.css", readFileSync(join(site, "craft.css"), "utf8"));
   h = h.replace(/\.\.\/craft\.css/g, "craft-insight.css");
   for (const [, f] of h.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))(?:\?v=[\w.]+)?"/g)) if (!files.has(f)) files.set(f, read(f));
-  pages[p] = h;
+  pages[p] = badge(h);
 }
-for (const [f, s] of files) files.set(f, fit(f, s));
+for (const [f, s] of files) files.set(f, badge(fit(f, s)));
 const version = mark([...files].map(([f, s]) => f + s).join("") + Object.values(pages).join("") + ["simrah.js", "simrah.css"].map((f) => (existsSync(join(out, f)) ? readFileSync(join(out, f), "utf8") : "")).join(""));
 for (const [f, s] of files) writeFileSync(join(out, f), s);
 for (const p of PAGES) {
@@ -107,6 +116,7 @@ for (const p of PAGES) {
   writeFileSync(join(out, `${p}.html`), h);
 }
 for (const f of PICTURES) copyFileSync(join(site, "assets", f), join(pics, f));
+for (const f of ["haidar-badge-256.webp", "haidar-badge-256.png"]) copyFileSync(join(root, "public", "brand", f), join(pics, f)); // v3.1 the new badge, for a page or a report that asks for the picture
 // what a phone saves so that both applications open with no connection
 const all = readdirSync(out).sort();
 const list = { version, insight: [], audit: [] };

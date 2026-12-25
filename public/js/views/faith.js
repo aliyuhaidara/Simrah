@@ -2,7 +2,7 @@
 // stained glass that takes the colour of the church season, verse text, listening and sharing.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast, skeleton } from "../ui.js";
+import { h, icon, scene, sceneFor, toast, skeleton } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { refPath, parseRef, refText } from "../faith/books.js";
 
@@ -41,7 +41,7 @@ const TABS = [["/faith", "Today", "sun"], ["/faith/bible", "Bible", "book"], ["/
 export const tabs = (at) => h("nav", { class: "fa-tabs", "aria-label": "My Faith" }, TABS.map(([href, t, ic]) => h("a", { href, "data-link": "", class: href === at ? "on" : "", "aria-current": href === at ? "page" : null }, icon(ic), t)));
 /** Sets a page up; returns main emptied of its last class. */
 export function page(ctx, title, back = "/faith", cls = "") { css(); ctx.setTitle(title, back); ctx.main.className = `main fa-main ${cls}`; ctx.onCleanup?.(() => stopVoice()); return ctx.main; }
-export const loading = (t) => !t ? skeleton("page") : h("div", { class: "fa-load", role: "status" }, h("i"), h("p", null, t));
+export const loading = (t) => !t ? skeleton("page") : h("div", { class: "fa-load", role: "status" }, scene(sceneFor(t), { size: 200 }), h("p", null, t));
 export const trouble = (e, again) => h("div", { class: "fa-card fa-empty" }, icon("cloud"), h("p", null, e?.message || "This couldn't be opened."), again ? h("button", { class: "btn soft", type: "button", onclick: again }, "Try again") : null);
 export const btn = (label, ic, onclick, cls = "soft") => h("button", { class: `btn ${cls}`, type: "button", onclick }, ic ? icon(ic) : null, label);
 export const link = (href, label, ic, cls = "btn soft") => h("a", { class: cls, href, "data-link": "" }, ic ? icon(ic) : null, label);

@@ -4,7 +4,7 @@
 // data to speak of and nothing to stream.
 import { api } from "../api.js";
 import { go } from "../main.js";
-import { h, icon, stopSpeaking, toast } from "../ui.js";
+import { h, icon, scene, stopSpeaking, toast } from "../ui.js";
 import { mathParts, mathText } from "../mathText.js";
 import { canSpeak, prepare, say } from "../voice.js";
 import { challengeFriend } from "./share.js";
@@ -76,7 +76,7 @@ export async function watch({ main, setTitle, params, onCleanup }) {
   main.replaceChildren(h("div", { class: "empty" }, h("div", { class: "typing" }, h("span"), h("span"), h("span")), h("p", { class: "muted" }, "Simrah is getting your animated lesson ready…")));
   let data;
   try { data = await api.get(`/api/topics/${t.id}/storyboard`); } catch (e) {
-    return main.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "No animated lesson here"), h("p", { class: "muted" }, e.message), h("a", { class: "btn soft", href: `/topic/${t.id}`, "data-link": "" }, "Back to the lesson")));
+    return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "No animated lesson here"), h("p", { class: "muted" }, e.message), h("a", { class: "btn soft", href: `/topic/${t.id}`, "data-link": "" }, "Back to the lesson")));
   }
   const board = data.board;
   const scenes = board.scenes;

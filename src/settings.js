@@ -8,7 +8,7 @@ import { db, parse } from "./db.js";
 
 const DEFAULT_CONTACT = {
   company: "Haidar IT Solutions",
-  slogan: "Applications that do the work, not just record it", // v3.0 shown under the logo
+  slogan: "Solve it right. Live it well.", // v3.1 drawn inside the badge (public/js/poweredBy.js SLOGAN)
   phone: "+2347037573658",
   whatsapp: "",
   email: "info@haidar.com.ng",
@@ -32,6 +32,7 @@ export function getContact() {
   const env = { ...(config.support.email ? { email: config.support.email } : {}), ...(config.support.whatsapp ? { whatsapp: config.support.whatsapp } : {}) };
   const saved = get("contact", {});
   const c = { ...DEFAULT_CONTACT, ...env, ...Object.fromEntries(Object.entries(saved).filter(([, v]) => v !== undefined)) };
+  if (c.slogan === "Applications that do the work, not just record it") c.slogan = DEFAULT_CONTACT.slogan; // the 3.0 slogan, saved along with the company name
   if (!c.whatsapp && c.phone) c.whatsapp = c.phone; // most Nigerian business lines are on WhatsApp too
   return c;
 }
@@ -86,8 +87,8 @@ export const SHARE_CARDS = {
   // v3.0 the composition of the Haidar IT Solutions portal's card: what Simrah does, a real answer in the chat, and her
   // workspaces as coloured spines (tools/make-og-v300.mjs). New file names, so WhatsApp, Facebook and others fetch it
   // instead of showing their saved copy of the old card.
-  wide: { path: "/brand/og-simrah-1200x630-v300.jpg", width: 1200, height: 630 },
-  square: { path: "/brand/og-simrah-1200x1200-v300.jpg", width: 1200, height: 1200 },
+  wide: { path: "/brand/og-simrah-1200x630-v310.jpg", width: 1200, height: 630 },
+  square: { path: "/brand/og-simrah-1200x1200-v310.jpg", width: 1200, height: 1200 },
 };
 export const getShareCard = () => {
   const c = get("shareCard", "wide");

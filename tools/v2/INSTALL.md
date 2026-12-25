@@ -1,3 +1,12 @@
+# Learn with Simrah 3.1.0 — The badge that mends its own lights, and twenty moving scenes
+
+Send one file under Administration → Developer: the small one on 3.0.0, or the full one on any version from 2.90.14. After it, look at Administration → App settings → Company for the slogan.
+
+- **A new Haidar IT Solutions badge.** The man in the badge mends the three lights of the H one after another; the light runs back into the letter, then "Powered by", the name and the slogan light up under it. It plays over and over, in one version for light pages and one for dark, and it takes the place of the old badge everywhere: the front page, sign-in, Home, Profile, the side menu, the opening screen, Insight Studio, Audit House, emails, documents, slides, certificates and link preview cards.
+- **A new slogan: "Solve it right. Live it well."** It can be changed under Administration, App settings, Company. A slogan of your own is set under the badge in the same place.
+- **Twenty moving scenes with the same man.** Welcome, loading, processing, uploading, downloading, searching, no connection, saving, analysing, writing, thinking, checking, scanning, sending, payment, securing, updating, done, problem and empty. Simrah's waiting screen shows the one that suits the job, and so do slow pages, a long answer in the chat, Simrah Work, payments, updates, courses saved for offline, switched-off pages and lists with nothing in them.
+- **Light and considerate.** Each scene is a drawing of 11 to 18 KB, fetched only when it is shown and kept for offline use. With reduced motion on the phone, or Smooth mode switched on, the still version is shown.
+
 # Learn with Simrah 3.0.0 — Insight Studio, Audit House and a new front page
 
 Send this one file under Administration → Developer. It is cumulative: it installs on any version from 2.90.14 to 2.99.0. After it, look at Administration → Simrah → Apps and features to decide what everyone sees, and at Simrah Work: its data analysis is for the people Work is switched on for. WhatsApp and Facebook may show the old link card until they fetch the address again.

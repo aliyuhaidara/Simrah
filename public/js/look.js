@@ -136,7 +136,7 @@ export function applyLook(l = look) {
   if (document.body) paintPhoto(wall === "photo", l.scrim);
   else document.addEventListener("DOMContentLoaded", () => { applied = ""; applyLook(); }, { once: true });
   const slow = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-  flag("lite", l.lite === "on" || (l.lite === "auto" && slow) ? "on" : "", "");
+  flag("lite", l.lite === "on" || (l.lite === "auto" && slow) ? "on" : "", ""); flag("smooth", l.lite === "on" ? "on" : "", ""); // v3.1 chosen by the person, not by Auto
   flag("corners", l.corners, "soft"); flag("cards", l.cards, "solid"); flag("density", l.density, "cozy"); flag("text", l.text, "normal"); flag("font", l.font, "default");
   window.dispatchEvent(new Event("themechange")); // the phone's status bar follows
 }

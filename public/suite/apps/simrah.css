@@ -41,3 +41,6 @@ html.simrah body { font-family: "Red Hat Text", "Segoe UI", system-ui, sans-seri
   @keyframes simrah-in { from { opacity: 0; } to { opacity: 1; } }
 }
 @media print { .simrah .bot, .simrah .ap-bb { display: none !important; } }
+
+/* v3.1 the moving Haidar IT Solutions badge */
+.hb-live { box-sizing: border-box; padding: 8px; border-radius: 14px; background: #fff; }

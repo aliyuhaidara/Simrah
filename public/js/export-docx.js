@@ -2,7 +2,7 @@
 // opens and edits cleanly in Word, Google Docs, WPS and LibreOffice. Written by hand as a small zip; no library.
 // renderDocx() takes everything it needs as arguments, so it also runs under Node for the tests.
 
-import { BADGE, CAPTION, LOGO, SITE, slogan } from "./poweredBy.js";
+import { CAPTION, LOGO, MARK, SITE, slogan } from "./poweredBy.js";
 const PAPER = { a4: [11906, 16838], a5: [8391, 11906], letter: [12240, 15840] }; // twentieths of a point
 const EMU = 12700; // per point
 
@@ -255,7 +255,7 @@ async function pngOf(src, px) {
 }
 
 export async function build(meta) {
-  const [logo, face, badge, company] = await Promise.all([pngOf("/brand/mark.svg?v=4", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf(BADGE.png, 200), pngOf(LOGO.tab, 500)]);
+  const [logo, face, badge, company] = await Promise.all([pngOf("/brand/mark.svg?v=4", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf(MARK.png, 240), pngOf(LOGO.tab, 500)]);
   // v1.64 pictures in the document ({t:"photo", src}): fetched here, placed by the block's key.
   const images = { logo, face, badge, company };
   const blocks = await Promise.all((meta.blocks || []).map(async (b, i) => {

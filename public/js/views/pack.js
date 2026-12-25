@@ -143,12 +143,14 @@ export async function pack({ main, setTitle, params, onCleanup }) {
     if (!online()) return toast("You're offline — this is the saved copy.");
     offlineChip.disabled = true;
     offlineChip.replaceChildren(icon("download"), " Saving…");
+    const job = await import("../simrahBusy.js").then((m) => m.busy({ kind: "download", title: "Saving this course on your phone", engine: "builtin" })).catch(() => null);
     try {
       await saveBundle(p.id);
       toast("Saved. This course now works with no connection.");
     } catch (e) {
       toast(e.message);
     }
+    job?.done();
     offlineChip.disabled = false;
     drawOffline();
   });

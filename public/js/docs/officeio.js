@@ -243,7 +243,7 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
   // v2.73 the Simrah template: her portrait and the word "Simrah" on the title slide, a quiet "Simrah" foot on the rest
   const brand = !!(portrait && portrait.length);
   if (brand) media.push(["ppt/media/simrah.png", portrait]);
-  // v2.75 the "A product of Haidar IT Solutions" badge: large on the title slide, small in every foot
+  // v2.75 the Haidar IT Solutions badge: large on the title slide, small in every foot
   const seal = brand && badge && badge.length ? badge : null;
   if (seal) media.push(["ppt/media/haidar.png", seal]);
   const logo = seal && logoBytes()?.length ? logoBytes() : null; // v3.0 the logo, "Powered by" and the slogan beside it
@@ -272,12 +272,12 @@ export function deckToPptx(deck, theme, { portrait = null, badge = null } = {}) 
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.42, SW * 0.08, SH * 0.005, "C9A24A");
       shapes += box(2, "Title", m, SH * 0.45, SW - 2 * m, SH * 0.2, para(serifRun(s.title || " ", 4000, hex(T.title)), { algn: "ctr" }), "t");
       shapes += box(3, "Subtitle", m, SH * 0.67, SW - 2 * m, SH * 0.14, (lines.length ? lines : [new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })]).map((l) => para(run(l, 1800, T.muted, false), { algn: "ctr" })).join(""));
-      if (seal) { const w = SH * 0.17; shapes += sealPic(25, SW - w - SH * 0.04, SH - w * BADGE_RATIO - SH * 0.04, w) + credit(40, SH * 0.87, T.muted); }
+      if (seal) { const w = SH * 0.22; shapes += sealPic(25, SW - w - SH * 0.04, SH - w * BADGE_RATIO - SH * 0.04, w) + credit(40, SH * 0.87, T.muted); }
     } else if (brand && s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(serifRun(s.title || " ", 4000, "FFFFFF"), { algn: "ctr" }), "b");
       shapes += rect(24, SW / 2 - SW * 0.04, SH * 0.58, SW * 0.08, SH * 0.006, "C9A24A");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.62, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2000, "D7E6EA", false), { algn: "ctr" })).join(""));
-      if (seal) { const w = SH * 0.12; shapes += sealPic(25, SW - w - SH * 0.035, SH - w * BADGE_RATIO - SH * 0.035, w) + credit(40, SH * 0.87, "D7E6EA"); }
+      if (seal) { const w = SH * 0.17; shapes += sealPic(25, SW - w - SH * 0.035, SH - w * BADGE_RATIO - SH * 0.035, w) + credit(40, SH * 0.87, "D7E6EA"); }
     } else if (s.layout === "title" || s.layout === "section") {
       shapes += box(2, "Title", m, SH * 0.3, SW - 2 * m, SH * 0.25, para(run(s.title || " ", s.layout === "section" ? 4000 : 4800, T.title, true), { algn: "ctr" }), "b");
       if (lines.length) shapes += box(3, "Subtitle", m, SH * 0.58, SW - 2 * m, SH * 0.2, lines.map((l) => para(run(l, 2200, T.muted, false), { algn: "ctr" })).join(""));

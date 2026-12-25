@@ -4,16 +4,16 @@
 // v2.75 every template also carries the Haidar IT Solutions badge, and since v3.0 the logo, "Powered by Haidar IT Solutions"
 // and the slogan: on the cover, the title slide, and in the foot of every page and slide.
 // Colours are hex without the #.
-import { BADGE, CAPTION, LOGO, slogan } from "../poweredBy.js";
+import { CAPTION, LOGO, MARK, slogan } from "../poweredBy.js";
 export const BRAND = { name: "Simrah", dark: "0B2A45", main: "0B7A8F", soft: "E6F3F6", gold: "C9A24A", muted: "5B6B80", font: "Calibri", serif: "Georgia" };
 export const PORTRAIT_URL = "/brand/simrah-portrait-doc.png?v=2730";
 const x = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-export const BADGE_URL = BADGE.png;
+export const BADGE_URL = MARK.png; // v3.1 the repaired H and him; the name stands beside it
 export const BADGE_TEXT = CAPTION;
 export const SLOGAN = "Ask. Create. Done.";
-export const BADGE_RATIO = BADGE.ratio, LOGO_RATIO = LOGO.tabRatio;
+export const BADGE_RATIO = MARK.ratio, LOGO_RATIO = LOGO.tabRatio;
 
 let bytesP, imageP, badgeP, badgeImgP, logoPng = null, logoImg = null;
 /** v3.0 the logo on its white tab: ready as soon as the badge is, so a builder that was given the badge can use it. */
@@ -119,7 +119,7 @@ const fld = (code, o) => `<w:r><w:rPr>${o}</w:rPr><w:fldChar w:fldCharType="begi
 export function headerBandXml(title, { portraitRid = "", badgeRid = "", logoRid = "" } = {}) {
   const PIC = 457200; // half an inch
   const left = p0(`${portraitRid ? drawingXml(portraitRid, PIC, 911) : ""}${tr(portraitRid ? "  Simrah" : "Simrah", `${serifR}<w:b/><w:color w:val="FFFFFF"/><w:spacing w:val="20"/><w:sz w:val="32"/><w:position w:val="${portraitRid ? 12 : 0}"/>`)}`); // v2.81 no document title in the header
-  const right = p0(badgeRid ? (logoRid ? `${drawingXml(logoRid, 1188720, 913, "Haidar IT Solutions", { cy: Math.round(1188720 * LOGO_RATIO), shape: "rect" })}${tr("  ")}` : "") + drawingXml(badgeRid, 480060, 912, BADGE_TEXT, { cy: Math.round(480060 * BADGE_RATIO), shape: "rect" }) : tr("Haidar IT Solutions", `${serifR}<w:color w:val="${BRAND.gold}"/><w:sz w:val="18"/>`), "right");
+  const right = p0(badgeRid ? (logoRid ? `${drawingXml(logoRid, 1188720, 913, "Haidar IT Solutions", { cy: Math.round(1188720 * LOGO_RATIO), shape: "rect" })}${tr("  ")}` : "") + drawingXml(badgeRid, Math.round((1188720 * LOGO_RATIO) / BADGE_RATIO), 912, BADGE_TEXT, { cy: Math.round(1188720 * LOGO_RATIO), shape: "rect" }) : tr("Haidar IT Solutions", `${serifR}<w:color w:val="${BRAND.gold}"/><w:sz w:val="18"/>`), "right");
   const LW = 7706, RW = PAGE_W - LW;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NSW}>${band([LW, RW], [
     row([cell(LW, left, { fill: BRAND.dark, padL: 720 }), cell(RW, right, { fill: BRAND.dark, padR: 720, jc: "right" })], 900),

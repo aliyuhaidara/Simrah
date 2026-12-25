@@ -1,7 +1,7 @@
 // v2.30 Research plans: the free trial, the plan in force (with its icon), and the three plans with every
 // benefit. Paying is a prepaid month or year through Paystack; coming back here confirms the payment.
 import { api } from "../api.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, scene } from "../ui.js";
 import { forgetResearchAccess } from "./researchShell.js";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
@@ -14,7 +14,7 @@ export async function researchPlans({ main, setTitle }) {
   const q = new URLSearchParams(location.search), ref = q.get("reference") || q.get("trxref");
   if (ref && !/^lws_pass_/.test(ref)) {
     history.replaceState(history.state, "", location.pathname);
-    main.replaceChildren(h("div", { class: "rs-working" }, h("span", { class: "rs-dots3" }, h("i"), h("i"), h("i")), "Confirming your payment…"));
+    main.replaceChildren(h("div", { class: "fa-load rs-pay", role: "status" }, scene("payment"), "Confirming your payment…"));
     try {
       const r = await api.post("/api/research/plans/verify", { reference: ref });
       forgetResearchAccess();

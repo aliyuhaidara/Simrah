@@ -237,7 +237,7 @@ test("feature switches and sign-up modes", async () => {
   // The company name feeds the app and the certificates; the page shell names it too.
   await admin.call("PUT", "/api/admin/control", { company: "Haidar IT Solutions" });
   const html = await (await fetch(base + "/")).text();
-  assert.match(html, /A product of Haidar IT Solutions/);
+  assert.match(html, /Powered by Haidar IT Solutions/);
 });
 
 test("an announcement reaches every learner's Today, and an administrator can message everyone", async () => {

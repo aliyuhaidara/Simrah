@@ -261,6 +261,6 @@ ${d.courses.length ? `<div class="card"><h2>Courses</h2>${d.courses.map((c) => `
 ${d.planDays ? `<div class="card"><h2>Future-ready</h2><p style="margin:0">${d.planDays} days of a 30-day AI-ready plan completed, and ${d.futureDone} future-skills lessons.</p></div>` : ""}
 <div class="foot">Records come from ${esc(app)}, where ${esc(d.name.split(" ")[0])} studies. Certificates open their own verification page.<br>
 <a class="cta" href="/">Simrah</a>
-<a class="by" href="https://www.haidar.com.ng"><img src="/brand/haidar-badge-256.webp?v=300" alt="" width="92" height="96"><span>Powered by<img src="/brand/haidar-logo-tab.png?v=300" alt="Haidar IT Solutions" width="190" height="49">${esc(getContact().slogan)}</span></a></div>
+<a class="by" href="https://www.haidar.com.ng"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/brand/live/haidar-plain-still.svg?v=310"><img src="/brand/live/haidar-plain.svg?v=310" alt="Powered by Haidar IT Solutions" width="190" height="174"></picture><span>${esc(getContact().slogan)}</span></a></div>
 </div></body></html>`;
 }

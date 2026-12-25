@@ -43,7 +43,7 @@ function book(title) {
     px.fillStyle = C.navy; px.fillRect(0, 0, W, 10); px.fillStyle = C.gold; px.fillRect(0, 10, W, 3);
     drawPortrait(px, portrait, M + 26, 64, 26); px.font = `400 30px ${SERIF}`; px.fillStyle = C.teal; px.textAlign = "left"; px.fillText("Simrah", M + 64, 46);
     px.font = `19px ${SANS}`; px.fillStyle = C.muted; px.textAlign = "right"; const lg = badge && logoImage(), lw = lg ? 190 : 0, bw = badge ? 76 + (lw ? lw + 6 : 0) : 0; let t = title; while (t.length > 1 && px.measureText(t).width > W - 2 * M - 260 - bw) t = t.slice(0, -1); px.fillText(t === title ? t : `${t}…`, W - M - (bw ? bw + 16 : 0), 52);
-    if (badge) drawBadge(px, badge, W - M - 76, 15, 76); if (lg) px.drawImage(lg, W - M - bw, 30, lw, Math.round(lw * LOGO_RATIO)); // v2.75 the Haidar IT Solutions badge at the top right of every page
+    if (badge) drawBadge(px, badge, W - M - 76, 30, 76); if (lg) px.drawImage(lg, W - M - bw, 30, lw, Math.round(lw * LOGO_RATIO)); // v2.75 the Haidar IT Solutions badge at the top right of every page
     px.fillStyle = C.gold; px.fillRect(M, 100, W - 2 * M, 1.5);
     px.fillRect(M, H - 92, W - 2 * M, 1.5); px.textAlign = "left"; px.font = `400 21px ${SERIF}`; px.fillStyle = C.teal; px.fillText("Simrah", M, H - 76);
     px.font = `18px ${SANS}`; px.fillStyle = C.muted; px.fillText(`Generated ${when(new Date().toISOString())} · estimates from token counts; your provider's bill is the final word · ${CAPTION}`, M + 84, H - 74);

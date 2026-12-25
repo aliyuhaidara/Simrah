@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, scene, toast } from "../ui.js";
 import { mediaPlayer } from "../mediaPlayer.js";
 
 /*
@@ -47,7 +47,7 @@ export async function videoPage({ main, setTitle, params }) {
   setTitle("Video", "/");
   main.className = "main narrow";
   const r = await api.get(`/api/videos/${encodeURIComponent(params.id)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message)));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message)));
   const v = r.video;
   if (v.scope === "deen") { history.replaceState(history.state, "", `/deen/videos/${v.id}`); }
   setTitle(v.title, v.scope === "school" && v.subject ? `/school/${v.subject}` : v.scope === "faith" ? "/faith/learn" : /^prog-/.test(v.subject || "") ? `/pro/c/${v.subject.slice(5)}` : "/");

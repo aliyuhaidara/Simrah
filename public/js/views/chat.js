@@ -14,7 +14,7 @@ import { api } from "../api.js";
 import { lowData } from "../datameter.js";
 import { takeVisuals, placeVisuals, visualsAsText } from "../chat/visuals.js";
 import { go, state, learnerType } from "../main.js";
-import { h, icon, toast, sheet, confirmDialog, layerOpened, mdEl, speak, stopSpeaking, companionFace, productOf } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, layerOpened, mdEl, speak, stopSpeaking, companionFace, productOf, keptScene } from "../ui.js";
 import { route, wantsWeb } from "../chat/intents.js";
 import { emergencyAdvice, emergencyReasons } from "./healthSafety.js";
 import { draftDoc, moreMath, notesToSlides, rewrite, smallTalk, whereFiles } from "../chat/local.js";
@@ -455,6 +455,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
         m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112")) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
+        m.status === "thinking" && !m.content && !m.work ? keptScene("thinking", { cls: "ch-scene", size: 200 }) : null, // v3.1 opens by itself (chat styles) when the answer takes over 3 seconds
         m.work ? workStrip(m, { h, icon }) : null,
         m.card ? null : m.status === "pending" ? h("div", { class: "ch-pendbox" }, h("div", { class: "ch-pend" }, icon("wifioff"), h("span", null, "Saved. I'll answer this as soon as you're back online.")), h("p", { class: "ch-pendh" }, "Meanwhile, these work offline:"), h("div", { class: "ch-follow" }, ...OFFLINE_SKILLS.slice(0, 4).map((q) => h("button", { class: "ch-chip", type: "button", onclick: () => { input.value = q; fit(); input.focus(); } }, q))), isLast ? h("button", { class: "btn small ghost", type: "button", onclick: async () => { const k = convo.messages.indexOf(m); if (k > 0) convo.messages.splice(k - 1, 2); await saveSoon(); draw(); } }, icon("x"), " Don't send") : null) : m.content ? rich(m.content + (m.live ? " ▍" : "")) : null,
         status && (m.content || m.status !== "thinking") ? status : m.say && m.status === "thinking" ? status : null,

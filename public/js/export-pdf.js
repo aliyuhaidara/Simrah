@@ -3,7 +3,7 @@
 // here and written into the file, so copy and search work in any PDF reader.
 // renderPdf() takes everything it needs as arguments, so it also runs under Node for the tests.
 
-import { BADGE, CAPTION, LOGO, SITE, slogan } from "./poweredBy.js";
+import { CAPTION, LOGO, MARK, SITE, slogan } from "./poweredBy.js";
 const FONT_FILES = {
   regular: "/fonts/simrah-inter-regular.ttf",
   bold: "/fonts/simrah-inter-bold.ttf",
@@ -427,7 +427,7 @@ function layoutDoc(meta, assets, base) {
     }
     line(ML, fy, PW - MR, fy, C.rule, 0.6);
     let tx = ML;
-    if (meta.brand !== false && assets.images?.badge) { op(`q 38 0 0 ${num(38 * BADGE.ratio)} ${num(ML)} ${num(Y(fy + 4 + 38 * BADGE.ratio))} cm /Im_badge Do Q`); tx += 46; }
+    if (meta.brand !== false && assets.images?.badge) { op(`q 52 0 0 ${num(52 * MARK.ratio)} ${num(ML)} ${num(Y(fy + 6 + 52 * MARK.ratio))} cm /Im_badge Do Q`); tx += 60; }
     const co = meta.brand !== false && assets.images?.company; // v3.0 the logo (on its white tab when the paper is dark), then the words
     if (co) { const lw = 92, lh = lw * co.h / co.w; op(`q ${lw} 0 0 ${num(lh)} ${num(tx)} ${num(Y(fy + 24 + lh / 2))} cm /Im_company Do Q`); tx += lw + 10; }
     if (meta.brand !== false) {
@@ -614,7 +614,7 @@ export async function build(meta) {
     Promise.all(keys.map(loadFont)),
     picture("/brand/mark.svg?v=4", 160),
     picture("/brand/companion-256.jpg?v=6", 160, { round: true }),
-    picture(BADGE.png, 160), picture(LOGO.tab, 480),
+    picture(MARK.png, 240), picture(LOGO.tab, 480),
   ]);
   const fonts = Object.fromEntries(keys.map((k, i) => [k, fontList[i]]));
   const images = { logo, face, badge, company };

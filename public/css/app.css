@@ -2038,7 +2038,7 @@ body { background-attachment: scroll; }
 .splash-mark { width: 88px; height: 88px; border-radius: 24px; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); animation: splashIn .6s cubic-bezier(.2, .8, .2, 1) both; }
 .splash-name { display: grid; text-align: center; line-height: 1.05; } .splash-name small { font-size: 14px; color: #cfe9f2; font-weight: 600; } .splash-name b { font-size: 32px; font-weight: 900; letter-spacing: -.02em; }
 .boot.splash .boot-mark { width: 26px; height: 26px; border-width: 3px; border-color: rgba(255, 255, 255, .2); border-top-color: #7fe3de; margin-top: 8px; }
-.splash-badge { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; width: 104px; height: auto; margin-left: -52px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.35)); }
+.splash-badge { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; width: 172px; height: auto; margin-left: -86px; }
 .splash-by { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); left: 16px; right: 16px; }
 @keyframes splashIn { from { opacity: 0; transform: scale(.85); } }
 
@@ -3209,17 +3209,25 @@ a.ops-attn-row:hover { background: var(--surface-2); }
 .report-frame { display: block; width: 100%; height: 720px; border: 1px solid var(--line, #dbe3ea); border-radius: 16px; background: #eef2f6; }
 .colour-input { height: 44px; padding: 4px; cursor: pointer; }
 
-/* v1.12 The Haidar IT Solutions sticker ("A product of …") across the app */
-.product-of.badge { --po: 66px; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 12px; width: fit-content; max-width: 100%; margin: 22px auto 6px; padding: 0; border: 0; background: none; border-radius: 0; font-size: 12px; line-height: 1.35; letter-spacing: 0; text-transform: none; text-align: left; text-decoration: none; color: var(--muted); transition: transform .2s ease; }
-.po-badge { display: block; flex: none; width: var(--po); height: auto; filter: drop-shadow(0 4px 10px rgba(6, 30, 60, .2)); }
-.product-of .po-by { display: grid; gap: 3px; min-width: 0; font-weight: 500; }
-.po-by small { font-size: 11.5px; } .product-of .po-by em { max-width: 172px; font-style: normal; font-weight: 400; font-size: 11.5px; line-height: 1.35; text-wrap: balance; }
-.po-logo { display: block; width: 148px; height: auto; } /* the logo is navy: it always stands on white */
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .po-logo { box-sizing: border-box; padding: 6px 9px; border-radius: 8px; background: #fff; } }
-:root[data-theme="dark"] .po-logo, .hero-by .po-logo, .auth-hero-by .po-logo, .side-product .po-logo { box-sizing: border-box; padding: 6px 9px; border-radius: 8px; background: #fff; }
+/* v3.1 The Haidar IT Solutions badge: one moving picture, centred, in two colourings; the one for what is behind it shows */
+.product-of.badge { --po: 158px; display: grid; justify-items: center; gap: 6px; width: fit-content; max-width: 100%; margin: 24px auto 8px; padding: 0; border: 0; background: none; border-radius: 0; font-size: 12.5px; line-height: 1.35; letter-spacing: 0; text-transform: none; text-align: center; text-decoration: none; color: var(--muted); transition: transform .2s ease; }
+.product-of.po-big { --po: 196px; }
+.po-badge { display: block; width: var(--po); max-width: 100%; height: auto; }
+.po-badge.po-dark { display: none; }
+.product-of em { max-width: calc(var(--po) + 40px); font-style: normal; font-weight: 600; text-wrap: balance; }
+:root[data-theme="dark"] .po-badge, .hero-by .po-badge, .auth-hero-by .po-badge, .tabbar:not(.side-v3) .side-product .po-badge, .fp-foot-by .po-badge { display: none; }
+:root[data-theme="dark"] .po-badge.po-dark, .hero-by .po-badge.po-dark, .auth-hero-by .po-badge.po-dark, .tabbar:not(.side-v3) .side-product .po-badge.po-dark, .fp-foot-by .po-badge.po-dark { display: block; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .po-badge { display: none; } :root[data-theme="auto"] .po-badge.po-dark { display: block; } }
 .product-of.auth-hero-by, .product-of.hero-by { color: #d5e5ef; }
-.tabbar .product-of.side-product { --po: 52px; flex-direction: column; gap: 6px; text-align: center; } .side-product .po-by { justify-items: center; } .side-product .po-logo { width: 128px; } .side-product .po-by em { max-width: 150px; font-size: 11px; }
-.product-of.ch-by { --po: 52px; }
+.tabbar .product-of.side-product { --po: 132px; }
+
+/* v3.1 The moving scenes for waits and messages (scenes.js) */
+.scene { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.empty > .scene, .pay-ok > .scene { margin-bottom: 6px; }
+.skel > .scene { margin-top: 12vh; } .skel-words { margin: 6px 0 0; text-align: center; color: var(--muted); }
+.ch-scene { margin: 0; width: 176px; animation: sceneLate .5s 3s ease both; } .wk-scene { width: 184px; margin: 2px auto 4px; }
+@keyframes sceneLate { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 132px; } }
+
 .product-of.badge:hover { transform: translateY(-2px); }
 .product-of.badge.app-foot { margin: 8px auto 18px; }
 .product-of.badge.hero-by { margin: 0 0 16px; }
@@ -8168,23 +8176,11 @@ body.ch-drawer-open .admin-fab { opacity: 0; pointer-events: none; }
 .solve-local small svg { width: 14px; height: 14px; }
 
 /* v2.43 Simrah is working: one full-screen animation everywhere (simrahBusy.js) */
-.sb-veil { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; background: radial-gradient(120% 80% at 50% 20%, rgba(20, 90, 140, .55), rgba(6, 22, 40, .86)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: sb-in .25s ease both; }
+.sb-veil { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; background: radial-gradient(120% 80% at 50% 20%, rgba(13, 66, 108, .86), rgba(6, 22, 40, .94)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: sb-in .25s ease both; }
 .sb-veil.out { animation: sb-out .25s ease both; }
 @keyframes sb-in { from { opacity: 0; } } @keyframes sb-out { to { opacity: 0; } }
 .sb-card { width: min(400px, 100%); display: grid; justify-items: center; gap: 10px; text-align: center; color: #eaf4fb; }
-.sb-stage { position: relative; width: 168px; height: 168px; display: grid; place-items: center; margin-bottom: 6px; }
-.sb-orb { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #ffffff, #d7f3f1 55%, #7fe3de); box-shadow: 0 0 0 6px rgba(127, 227, 222, .18), 0 14px 40px rgba(0, 0, 0, .35); animation: sb-bob 2.4s ease-in-out infinite; }
-.sb-orb img { width: 58px; height: 58px; animation: sb-blink 4.8s infinite; }
-@keyframes sb-bob { 50% { transform: translateY(-8px) scale(1.03); } }
-@keyframes sb-blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.86); } }
-.sb-ring { position: absolute; inset: 14px; border-radius: 50%; border: 2px solid rgba(127, 227, 222, .45); animation: sb-pulse 2.4s ease-out infinite; }
-.sb-ring.r2 { animation-delay: 1.2s; }
-@keyframes sb-pulse { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.18); opacity: 0; } }
-.sb-orbit { position: absolute; inset: 0; animation: sb-spin 7s linear infinite; }
-.sb-orbit i { position: absolute; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #ffd9b3; color: #6b3a08; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); animation: sb-spin 7s linear infinite reverse; }
-.sb-orbit i svg { width: 18px; height: 18px; }
-.sb-orbit .o1 { top: -4px; left: calc(50% - 17px); } .sb-orbit .o2 { bottom: 14px; left: 0; background: #c9f2ee; color: #0d5c57; } .sb-orbit .o3 { bottom: 14px; right: 0; background: #e3dcff; color: #3b2a85; }
-@keyframes sb-spin { to { transform: rotate(360deg); } }
+.sb-stage { width: 280px; max-width: 100%; margin-bottom: 2px; }
 .sb-title { margin: 0; font-size: 1.2rem; color: #fff; }
 .sb-say { margin: 0; min-height: 1.5em; font-weight: 600; color: #7fe3de; animation: sb-fade 2.2s ease-in-out infinite; }
 @keyframes sb-fade { 0%, 100% { opacity: .55; } 30%, 70% { opacity: 1; } }
@@ -8224,7 +8220,7 @@ body.ch-drawer-open .admin-fab { opacity: 0; pointer-events: none; }
 .product-of.badge.home-by, .product-of.badge.ws-by { margin: 28px auto 12px; }
 .product-of.badge.ch-by { margin: 18px auto 0; opacity: .95; }
 .product-of.badge.auth-hero-by { position: relative; z-index: 2; margin: 18px auto 0; }
-@media (min-width: 900px) { .product-of.badge.auth-hero-by { position: absolute; left: 24px; bottom: 24px; margin: 0; } }
+@media (min-width: 900px) { .product-of.badge.auth-hero-by { display: none; } } /* the form beside it carries the badge */
 
 /* v2.43 diagram captions: title on its own line above the description */
 .lesson-visual figcaption { display: grid; gap: 2px; }
@@ -8366,7 +8362,7 @@ html.kb-open .modal { max-height: calc(var(--vvh, 100dvh) - 8px); padding-bottom
 html.kb-open .chat-fab, html.kb-open .admin-fab, html.kb-open .data-pill, html.kb-open .qp-catch, html.kb-open .qr-player { display: none !important; }
 
 /* v2.90.4 "A product of Haidar IT Solutions" on every loading, updating and processing screen */
-.app-updating::after,.boot:not(.splash)::after{content:"";position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:88px;height:88px;margin-left:-44px;background:url(/brand/haidar-badge-128.webp) center/contain no-repeat;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.app-updating::after,.boot:not(.splash)::after{content:"";position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:150px;height:152px;margin-left:-75px;background:url(/brand/live/haidar-dark.svg?v=310) center/contain no-repeat;}
 .boot:not(.splash){position:relative}
 .dc-busy-card::after,.lpx-busy::after,.dn-busy::after,.hd-working::after,.pk-busy::after,.proc-badge::after{content:"";display:block;width:64px;height:64px;margin:10px auto 0;background:url(/brand/haidar-badge-128.webp) center/contain no-repeat}
 

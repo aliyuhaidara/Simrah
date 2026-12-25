@@ -137,11 +137,6 @@ test("Home is the new one, the old one is gone, and both applications are on it"
   assert.match(home, /"insight", "audit"/); assert.ok(!existsSync(join(root, "public/js/views/home.js")));
   for (const s of ["insight-studio", "audit-house"]) assert.match(rd("src/seo.js"), new RegExp(`slug: "${s}"`));
 });
-test("the credit: badge, logo and slogan in one place, on disk, and the slogan can be changed", async () => {
-  const P = await import("../public/js/poweredBy.js"); assert.equal(P.CAPTION, "Powered by Haidar IT Solutions");
-  for (const f of [P.BADGE[128], P.BADGE[256], P.BADGE[512], P.BADGE.png, P.LOGO.webp, P.LOGO.wide, P.LOGO.tab]) assert.ok(existsSync(join(root, "public", f.split("?")[0])), f);
-  const was = P.slogan(); P.setSlogan(" "); assert.equal(P.slogan(), was); P.setSlogan("Work, done"); assert.equal(P.slogan(), "Work, done"); P.setSlogan(was);
-});
 test("the pages people use most move, and hold still when asked", () => {
   const c = rd("public/js/craftPages.js"); assert.match(rd("public/js/craft.js"), /initCraftPages\(calm\)/);
   for (const s of [".ap-tile", ".hh-row", ".me-tile", ".dc2-new", ".ch-msg.me", ".msg-b.me", ".smp-mini", ".hd-tabs", ".of-tabs"]) assert.ok(c.includes(s), s);

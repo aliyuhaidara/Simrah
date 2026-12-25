@@ -1,5 +1,7 @@
 // Small UI toolkit: DOM builder (no innerHTML for user data), icons, safe Markdown, toast, modal, confetti, speech.
-import { BADGE, CAPTION, LOGO, SITE, slogan } from "./poweredBy.js";
+import { CAPTION, SITE, SLOGAN, liveBadge, slogan } from "./poweredBy.js";
+import { keptScene, scene, sceneFor, still } from "./scenes.js";
+export { keptScene, scene, sceneFor };
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
 import { calm, growFrom, holdToConfirm } from "./craft.js";
@@ -520,14 +522,14 @@ export function sheet(title, build, { cls = "" } = {}) {
 }
 
 /**
- * The Haidar IT Solutions credit, shown wherever the app introduces itself: the badge (v1.12), and since v3.0 the logo
- * with "Powered by" above it and the slogan below.
+ * The Haidar IT Solutions credit, shown wherever the app introduces itself. v3.1 one badge: he mends the three lights of
+ * the H, it lights up, and "Powered by", the name and the slogan light up under it, over and over. It stands still when
+ * less motion was asked for. Both colourings are in the page; app.css shows the one that suits what is behind it.
  */
 export function productOf(_company, { cls = "", size = 256 } = {}) {
-  const big = size >= 256, w = big ? 256 : 128;
-  return h("a", { class: "product-of badge " + cls, href: `https://${SITE}`, target: "_blank", rel: "noopener", "aria-label": `${CAPTION}. ${slogan()}` },
-    h("img", { class: "po-badge", src: BADGE[w], srcset: `${BADGE[w]} 1x, ${BADGE[w * 2]} 2x`, alt: "", width: w, height: Math.round(w * BADGE.ratio), loading: "lazy", decoding: "async" }),
-    h("span", { class: "po-by" }, h("small", null, "Powered by"), h("img", { class: "po-logo", src: LOGO.webp, alt: "Haidar IT Solutions", width: 759, height: 160, loading: "lazy", decoding: "async" }), h("em", null, slogan())));
+  const pic = (dark) => h("img", { class: dark ? "po-badge po-dark" : "po-badge", src: liveBadge({ dark, still: still() }), alt: "", width: 1075, height: slogan() === SLOGAN ? 1090 : 984, loading: "lazy", decoding: "async" });
+  return h("a", { class: `product-of badge ${size >= 256 ? "po-big " : ""}${cls}`, href: `https://${SITE}`, target: "_blank", rel: "noopener", "aria-label": `${CAPTION}. ${slogan()}` },
+    pic(false), pic(true), slogan() === SLOGAN ? null : h("em", null, slogan()));
 }
 
 /**

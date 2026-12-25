@@ -2,7 +2,7 @@ import { setSlogan } from "./poweredBy.js";
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook, wearMode } from "./look.js";
-import { avatar, brand, brandMark, closeTopLayer, h, icon, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
+import { avatar, brand, brandMark, closeTopLayer, h, icon, scene, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
 import "./install.js";
@@ -601,13 +601,13 @@ async function render() {
     // The screen still could not be fetched (or this page is offline), so offer an app-cache repair instead of a plain reload.
     if (navigator.onLine !== false) view = async ({ main }) => {
       const trainingScreen = /^\/(?:admin\/training-programs|(?:p|program|o|organization)\/[^/]+)$/.test(url.pathname);
-      main.replaceChildren(h("div", { class: "empty" }, icon("refresh"),
+      main.replaceChildren(h("div", { class: "empty" }, scene("problem"),
         h("h3", null, trainingScreen ? "Training page couldn't load" : "This screen couldn't be opened"),
         h("p", { class: "muted" }, trainingScreen ? "Simrah couldn't load the training page code. Refresh the saved app files, then try again." : "Simrah couldn't load this screen. Try refreshing its saved app files."),
         loadError?.message ? h("small", { class: "tiny muted" }, String(loadError.message).slice(0, 180)) : null,
         h("button", { class: "btn soft", onclick: () => repairApp({ force: true }) }, "Refresh app and try again")));
     };
-    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, icon("wifioff"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen needs a connection the first time you open it."), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses")));
+    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen needs a connection the first time you open it."), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses")));
   }
   if (token !== navToken) return;
   const app = document.getElementById("app");
@@ -650,7 +650,11 @@ async function render() {
   import("./fabRest.js").then((m) => m.restFabs()).catch(() => {}); // v2.96 floating buttons move aside instead of covering a page
   titled = false;
   // v2.99 a page still waiting for its answer shows the shape of what is coming, not an empty screen (craft.js takes it away)
-  const hold = bareLayout ? 0 : setTimeout(() => { if (token === navToken && main.isConnected && !main.childElementCount) main.append(skeleton("page", { label: "Loading this page" })); }, 180);
+  const hold = bareLayout ? 0 : setTimeout(() => {
+    if (token !== navToken || !main.isConnected || main.childElementCount) return;
+    const bones = skeleton("page", { label: "Loading this page" }); main.append(bones);
+    setTimeout(() => { if (bones.isConnected && main.childElementCount === 1) bones.replaceChildren(scene("loading"), h("p", { class: "skel-words" }, "Still loading. The connection is slow.")); }, 2600); // v3.1
+  }, 180);
   try {
     await view(ctx);
     clearTimeout(hold); main.querySelector(":scope > .skel-page")?.remove();
@@ -677,7 +681,7 @@ async function render() {
     // v1.48 a fault in the code (no server status) right after an update: repair the saved app once and reload.
     const codeFault = error?.status === undefined && error instanceof Error && navigator.onLine !== false;
     if (codeFault && await repairApp()) return;
-    main.replaceChildren(h("div", { class: "empty" }, icon(error.status === 0 ? "wifioff" : "shield"), h("h3", null, error.status === 0 ? "You're offline" : "That didn't load"), h("p", { class: "muted" }, error.message),
+    main.replaceChildren(h("div", { class: "empty" }, scene(error.status === 0 ? "offline" : "problem"), h("h3", null, error.status === 0 ? "You're offline" : "That didn't load"), h("p", { class: "muted" }, error.message),
       h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("button", { class: "btn soft", onclick: () => (codeFault ? repairApp({ force: true }) : render()) }, "Try again"), error.status === 0 ? h("a", { class: "btn ghost", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "My saved courses") : null)));
   }
 }
@@ -983,7 +987,7 @@ export async function hardRefresh(version) {
   if (refreshing) return;
   refreshing = true;
   // v2.45.3 say what is happening instead of a sudden blank reload
-  try { document.body.append(h("div", { class: "app-updating", role: "status" }, h("div", null, h("i", { class: "boot-mark" }), h("b", null, "Updating Simrah"), h("small", null, version ? `Version ${version}` : "The latest version")))); } catch { /* reload anyway */ }
+  try { document.body.append(h("div", { class: "app-updating", role: "status" }, h("div", null, scene("updating", { size: 260 }), h("b", null, "Updating Simrah"), h("small", null, version ? `Version ${version}` : "The latest version")))); } catch { /* reload anyway */ }
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
