@@ -6,7 +6,7 @@
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-lite");
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-smooth");
 export const SCENES = ["welcome", "loading", "processing", "uploading", "downloading", "searching", "offline", "saving", "analysing", "writing", "thinking", "checking", "scanning", "sending", "payment", "securing", "updating", "done", "problem", "empty"];
-export const sceneUrl = (name) => `/brand/scenes/${still() ? "still/" : ""}${SCENES.includes(name) ? name : "loading"}.svg?v=320`;
+export const sceneUrl = (name) => `/brand/scenes/${still() ? "still/" : ""}${SCENES.includes(name) ? name : "loading"}.svg?v=330`;
 /** The scene that suits a line such as "Saving…" or "Confirming your payment…". */
 export const sceneFor = (words) => [[/pay|wallet/i, "payment"], [/sav/i, "saving"], [/upload/i, "uploading"], [/download/i, "downloading"], [/send/i, "sending"], [/search|find|look/i, "searching"], [/scan|read/i, "scanning"], [/writ|prepar|build|mak/i, "writing"], [/mark|check/i, "checking"], [/think/i, "thinking"]].find(([re]) => re.test(words))?.[1] || "loading";
 const kept = new Map();

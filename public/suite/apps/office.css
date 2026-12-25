@@ -46,7 +46,7 @@
 @media(prefers-reduced-motion:reduce){.of-cm li{transition:none}}
 .of-f input.f,.fl>input.f{display:block;width:100%;min-height:46px;margin-top:4px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:500 16px/1.2 "Red Hat Text","Segoe UI",sans-serif}
 
-.hero.band{background:linear-gradient(120deg,color-mix(in oklab,var(--ap) 92%,#000),color-mix(in oklab,var(--ap) 74%,var(--aa)))}.hero .kpis{grid-template-columns:1fr 1fr}.hero .btn.dark{background:#fff;color:#10202c}.hero .row2{margin-top:18px}
+.hero.band{background:linear-gradient(120deg,color-mix(in oklab,var(--ap) 92%,#000),color-mix(in oklab,var(--ap) 74%,var(--aa)))}.hero .kpis{grid-template-columns:1fr 1fr}html[data-app] .hero .btn.dark{background:#fff;color:#10202c}.hero .row2{margin-top:18px}
 @media(max-width:760px){.of-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.of-f>.fl:has(input[type=search]),.of-f>.fl:only-child{grid-column:1/-1}}
 /* official documents */
 .lt-ask{padding:22px 24px;border-radius:18px;background:light-dark(color-mix(in oklab,var(--ap) 8%,#fff),color-mix(in oklab,var(--ap) 38%,#0a1d2c))}.lt-ask>label{display:block;margin:0 0 8px;font:700 20px/1.3 "Red Hat Display","Segoe UI",sans-serif}.lt-ask textarea{display:block;width:100%;min-height:92px;padding:14px 16px;border:1.5px solid var(--line);border-radius:12px;background:light-dark(#fff,#0a1d2c);color:var(--ink);font:400 18px/1.5 "Red Hat Text","Segoe UI",sans-serif;resize:vertical}.lt-ask .row2{margin-top:12px;align-items:center}.lt-ask .note{margin:0;flex:1;min-width:220px}

@@ -123,7 +123,7 @@ try { const m = localStorage.getItem('haidar-mode'); if (m === 'dark' || m === '
   /* the logo and the badge go inside the report itself, so a saved report shows them with no internet */
   const pic = f => fetch(ROOT + 'assets/' + f).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }));
   const housePics = Promise.all([pic('haidar-logo.png').then(u => { HOUSE_BRAND.logo = u; }), pic('haidar-badge-256.png').then(u => { HOUSE_BRAND.badge = u; })].map(p => p.catch(() => {}))).then(() => { if (document.body) letterhead(); });
-  const badgeHtml = b => b.badge ? '<div class="bg"><img src="' + b.badge + '" width="96" alt="Powered by Haidar IT Solutions"></div>' : '';
+  const badgeHtml = b => b.badge ? '<div class="bg"><img src="' + b.badge + '" width="92" alt="Powered by Haidar IT Solutions"></div>' : '';
   const monogram = b => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="' + palette(b.color).deep + '"/><text x="20" y="26.500" font-family="Red Hat Display,Segoe UI,Arial,sans-serif" font-weight="800" font-size="17" text-anchor="middle" fill="#fff">' + X((b.name || '?').split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('')) + '</text></svg>');
   let me = null, brand = null;
   try { const c = JSON.parse(localStorage.getItem('haidar-brand') || 'null'); if (c && c.id) brand = c; } catch (e) {}

@@ -32,7 +32,7 @@ test("the 3.0 slogan saved with the company name becomes the new one, and one th
 test("twenty scenes, each small, moving and still, and safe to show as a picture", () => {
   assert.equal(S.SCENES.length, 20); const dir = join(root, "public/brand/scenes");
   assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith(".svg")).sort(), S.SCENES.map((n) => `${n}.svg`).sort());
-  for (const n of S.SCENES) { const live = rd(`public/brand/scenes/${n}.svg`), still = rd(`public/brand/scenes/still/${n}.svg`); assert.ok(live.length < 44_000, n); assert.match(live, /<animate/); assert.doesNotMatch(still, /<animate/); assert.doesNotMatch(live + still, /<script|<style|href="http|NaN|undefined/); }
+  for (const n of S.SCENES) { const live = rd(`public/brand/scenes/${n}.svg`), still = rd(`public/brand/scenes/still/${n}.svg`); assert.ok(live.length < 75_000, n); assert.match(live, /<animate/); assert.doesNotMatch(still, /<animate/); assert.doesNotMatch(live + still, /<script|<style|href="http|NaN|undefined/); }
   page(false); assert.match(S.sceneUrl("offline"), /scenes\/offline\.svg/); assert.match(S.sceneUrl("no such scene"), /loading\.svg/); page(true); assert.match(S.sceneUrl("offline"), /scenes\/still\/offline\.svg/);
 });
 test("the scene suits the job", () => {

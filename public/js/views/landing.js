@@ -56,7 +56,7 @@ const phoneNow = () => matchMedia("(max-width: 900px)").matches;
 export async function landing({ main, onCleanup }) {
   const app = state.config.appName, who = state.config.assistantName, support = state.config.support || {};
   document.title = `${app} | Study, work, business and home in one app`;
-  css("portal-fonts", "/css/portal-fonts.css?v=300"); css("front-css", "/css/front.css?v=320");
+  css("portal-fonts", "/css/portal-fonts.css?v=300"); css("front-css", "/css/front.css?v=330");
   main.className = "landing fp";
   const open = !!state.config.openSignup, join = open ? "Open a free account" : "Join with an invitation";
   const deenOn = state.config.features?.myDeen !== false, installed = isStandalone();

@@ -30,8 +30,8 @@ html[data-app] .zf .btn.dark{background:#f4c152;color:#1b2a10}
 .ap-h{flex-direction:column;align-items:stretch;gap:12px}.ap-r .ap-m{align-self:stretch;display:grid;place-items:center;padding:11px 10px}.ap-r .ap-m img{height:40px}.ap-r .ap-h b{font-size:22px}
 .ap-t .ap-h{gap:5px;align-items:flex-start}.ap-t .ap-m{padding:5px 8px;border-radius:6px}.ap-t .ap-m img{height:21px}.ap-t .ap-h b{font-size:16px}
 .ap-gl .ap-m{display:inline-block;padding:16px 20px;border-radius:12px}.ap-gl .ap-m img{height:132px}@media(max-width:600px){.ap-gl .ap-m img{height:104px}}
-.ap-gr{position:relative;padding-bottom:124px!important}.ap-bg{position:absolute;right:24px;bottom:18px;display:block}
-footer.band .wrap.ftb{display:flex!important;justify-content:space-between;align-items:flex-end}
+.ap-gr{position:relative;padding-bottom:170px!important}.ap-gl .hs{width:min(420px,100%);margin-top:26px}@media(max-width:899px){.ap-gl .hs{display:none}}.st-c .wrap>.hs{flex:none;width:260px;margin:-8px 0}@media(min-width:760px){.st-c .wrap:has(>.hs){display:grid;grid-template-columns:260px minmax(0,1fr);gap:4px 36px;align-items:center}.st-c .wrap>.hs{grid-row:1/span 2}.st-c .wrap>.hs+div{align-self:end}.st-c .wrap>p{align-self:start;margin:0}}@media(max-width:700px){.st-c .wrap>.hs{width:210px;margin:0 auto -6px}}.ap-bg{position:absolute;right:24px;bottom:18px;display:block}
+footer.band .wrap.ftb{display:flex!important;justify-content:space-between;align-items:center;gap:20px}
 /* the side menu: the engine and what it is doing */
 .ap-r{background:linear-gradient(178deg,color-mix(in oklab,var(--ap) 88%,#000),var(--ap) 34%,color-mix(in oklab,var(--ap) 74%,#020c14))!important}
 .ap-k{position:relative;display:block;height:124px;margin:0 0 10px;border-radius:14px;overflow:hidden;color:#fff;text-decoration:none;background:radial-gradient(circle at 74% 50%,color-mix(in oklab,var(--aa) 30%,transparent),transparent 62%),rgba(1,10,17,.44);flex:none}

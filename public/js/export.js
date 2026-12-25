@@ -369,7 +369,7 @@ export function openExport(getDoc, { only } = {}) {
         h("i", { class: "ex-mini-rule" }),
         ...[90, 100, 75, 95, 60].map((w) => h("i", { class: "ex-mini-line", style: { width: w + "%" } })),
         p.notes ? h("div", { class: "ex-mini-notes" }, h("small", null, "My notes"), h("i"), h("i")) : null,
-        h("div", { class: "ex-mini-foot" }, p.brand ? h("img", { src: "/brand/haidar-mark-400.webp?v=320", alt: "" }) : null, p.brand ? h("img", { class: "ex-mini-logo", src: "/brand/haidar-logo-wide.webp?v=320", alt: "" }) : null, h("i")));
+        h("div", { class: "ex-mini-foot" }, p.brand ? h("img", { src: "/brand/haidar-mark-400.webp?v=330", alt: "" }) : null, p.brand ? h("img", { class: "ex-mini-logo", src: "/brand/haidar-logo-wide.webp?v=330", alt: "" }) : null, h("i")));
     }
     preview();
     drawSwatches();

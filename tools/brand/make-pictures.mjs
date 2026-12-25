@@ -34,7 +34,7 @@ if (what === "app") {
   await still("haidar-mark", ["haidar-mark-400.png", "haidar-mark-400.webp"], 400, 260, "#fff", 12); // on white, because it also stands on navy
   await still("haidar-name", ["haidar-logo-wide.png", "haidar-logo-wide.webp"], 760, 183);
   await still("haidar-name", "haidar-logo-tab.png", 847, 220, "#fff", 26);
-  gif(await frames(live("haidar-plain"), 10, { w: 280, h: 256, bg: "#fff", fps: 12.5, from: 5.8 }), join(brand, "live", "haidar-email.gif"), 96);
+  gif(await frames(live("haidar-plain"), 10, { w: 280, h: 256, bg: "#fff", fps: 10, from: 5.8 }), join(brand, "live", "haidar-email.gif"), 80);
 } else {
   const scenes = JSON.parse(readFileSync(join(brand, "scenes", "scenes.json"), "utf8")), want = names ? names.split(",") : ["badge", ...Object.keys(scenes)];
   mkdirSync(join(out, "gif"), { recursive: true });

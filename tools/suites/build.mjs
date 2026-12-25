@@ -72,13 +72,11 @@ function split(page, html) {
 }
 function share(f, body) { if (files.has(f) && files.get(f) !== body) throw new Error(`${f} is not the same in both pages`); files.set(f, body); }
 
-/** v3.1 the badge that mends its own lights, in place of the portal's still one. On white, because these pages have a dark side too. */
+/** v3.3 the moving badge and scenes are Simrah's own copies (public/brand), light or dark as the page needs. simrah.js tells scenes.js the same. */
+const DRAWN = "?v=330";
 function badge(s) {
-  return s.replace(/<img src="\.\.\/assets\/haidar-badge-256\.webp" width="64" height="67" alt="[^"]*"/g, '<img class="hb-live" src="/brand/live/haidar.svg?v=320" width="132" height="134" alt="Powered by Haidar IT Solutions"')
-    .replace("window.HAIDAR_BADGE='../assets/haidar-badge-256.webp'", "window.HAIDAR_BADGE='/brand/live/haidar.svg?v=320'")
-    .replace('alt="A product of Haidar IT Solutions" width="76" height="80"', 'class="hb-live" alt="Powered by Haidar IT Solutions" width="152" height="154"')
-    .replace('" width="68" alt="A product of Haidar IT Solutions"', '" width="96" alt="Powered by Haidar IT Solutions"')
-    .replace('class="ap-bg" src="../assets/haidar-badge-256.webp" width="76" height="80" alt="A product of Haidar IT Solutions"', 'class="ap-bg hb-live" src="/brand/live/haidar.svg?v=320" width="152" height="154" alt="Powered by Haidar IT Solutions"');
+  return s.replace(/\.\.\/assets\/live\/haidar(-dark)?\.svg\?v=[\w.]+/g, (m, dark) => `/brand/live/haidar${dark || ""}.svg${DRAWN}`)
+    .replace(/\.\.\/assets\/live\/scenes\/([a-z]+)\.svg\?v=[\w.]+/g, (m, n) => `/brand/scenes/${n}.svg${DRAWN}`);
 }
 
 /* ---------- pages ---------- */

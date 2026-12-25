@@ -41,82 +41,87 @@ export const show = (a, b, d = 0.25, max = 1) => [[a, 0], [a + d, max], [b - d, 
 /** The same moments again every `every` seconds. */
 export const again = (frames, every, times) => Array.from({ length: times }, (_, i) => frames.map(([t, v, e], j) => [t + i * every, v, i && !j ? "lin" : e])).flat();
 
-/* ---------- the man ---------- */
-export const C = { skin: "#a56b4b", skin2: "#74452f", skinL: "#bd835f", hair: "#15161c", suit: "#5b7fc4", suit2: "#4668ab", suit3: "#37548f", white: "#f6f8fc", shade: "#d5dcea", navy: "#07365f", teal: "#0a8ca9", aqua: "#19b8c9", amber: "#ffb01f", amber2: "#c97f00", glow: "#fff3c4", steel: "#9fb0bd", steel2: "#7c8f9d" };
-const L1 = 120, L2 = 110, HANDS = 1.12, deg = 180 / Math.PI, S = { near: { x: -86, y: 140 }, far: { x: 86, y: 140 } };
+/* ---------- the man: Haidar's own caricature, cut into the parts that move (man/, see man/README.md) ----------
+   He is measured in the pixels of the picture he gave us (1199 x 1312): his middle is x 610, and the picture ends at his thighs. */
+export const C = { skin: "#e58d5f", skinL: "#f4ae85", skin2: "#b85b2f", ink: "#0b0a12", hair: "#15161c", suit: "#19337d", suitL: "#2a4699", suit2: "#122a6e", suit3: "#0b1a4c", white: "#fefefc", shade: "#dcdaea", navy: "#07365f", teal: "#0a8ca9", aqua: "#19b8c9", amber: "#ffb01f", amber2: "#c97f00", glow: "#fff3c4", steel: "#9fb0bd", steel2: "#7c8f9d", blue: "#5b7fc4", blue2: "#4668ab", blue3: "#37548f" };
+export const MID = 610, FEET = 1290, SHOULDER = [322, 520];
+const L1 = 350, L2 = 318, deg = 180 / Math.PI;
 export const toward = (dx, dy) => Math.atan2(-dx, dy) * deg; // the angle of a hand that points along (dx, dy)
-/** A pose: the hand at (x, y) from the man's middle and the ground at 600, pointing at `hand` degrees; elbow: low, high, in or out. */
+/** A pose: the wrist at (x, y), the hand turned to `hand` degrees (0 down, 90 to the viewer's left, 180 up); elbow: low, high or out. */
 export const pose = (x, y, hand = 0, elbow = "low") => ({ x, y, hand, elbow });
-function solve(side, p) {
-  if (process.env.REACH) { const d = Math.hypot(p.x - S[side].x, p.y - S[side].y); if (d > L1 + L2) console.log("out of reach by", n(d - L1 - L2), side, n(p.x), n(p.y)); }
-  const s = S[side], out = side === "near" ? -1 : 1, dx = p.x - s.x, dy = p.y - s.y, score = { low: (q) => q.ey, high: (q) => -q.ey, out: (q) => q.ex * out, in: (q) => -q.ex * out }[p.elbow];
-  const d = Math.min(L1 + L2 - 1, Math.max(14, Math.hypot(dx, dy))), th = Math.atan2(-dx, dy), a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))), m = d / Math.hypot(dx, dy);
-  const e = [th + a, th - a].map((q) => ({ q, ex: s.x - Math.sin(q) * L1, ey: s.y + Math.cos(q) * L1 })).sort((u, v) => score(v) - score(u))[0]; let k = 1;
-  // an elbow never folds across his chest: the upper arm hangs at his side and the forearm comes towards us, so it looks shorter
-  if (p.elbow === "low" && (e.ex - s.x) * out < 6) { const q = -out * 0.1; Object.assign(e, { q, ex: s.x - Math.sin(q) * L1, ey: s.y + Math.cos(q) * L1 }); k = Math.max(0.6, Math.min(1, Math.hypot(s.x + dx * m - e.ex, s.y + dy * m - e.ey) / L2)); }
-  const f = Math.atan2(-(s.x + dx * m - e.ex), s.y + dy * m - e.ey); return [e.q * deg, (f - e.q) * deg, p.hand - f * deg, k];
+/** The same, but (x, y) is what the hand is for: a fingertip or the middle of the grip, `len` from the wrist. */
+export const HS = 1.12; // his drawn hand, beside the hand in the picture
+export const reach = (x, y, hand, len, elbow) => (len *= HS, pose(x + Math.sin(hand / deg) * len, y - Math.cos(hand / deg) * len, hand, elbow));
+export const HANGS = pose(268, 1168, 4, "out");
+function solve(p) {
+  const [sx, sy] = SHOULDER, dx = p.x - sx, dy = p.y - sy, far = Math.hypot(dx, dy); if (process.env.REACH && far > L1 + L2) console.log("out of reach by", n(far - L1 - L2), n(p.x), n(p.y));
+  const d = Math.min(L1 + L2 - 1, Math.max(40, far)), th = Math.atan2(-dx, dy), a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))), m = d / far, score = { low: (q) => q.ey, high: (q) => -q.ey, out: (q) => -q.ex }[p.elbow];
+  const e = [th + a, th - a].map((q) => ({ q, ex: sx - Math.sin(q) * L1, ey: sy + Math.cos(q) * L1 })).sort((u, v) => score(v) - score(u))[0]; let k = 1;
+  // for near things his upper arm hangs at his side and the forearm comes towards us, so it looks shorter; his elbow never folds across his chest
+  const hang = { q: 0.1, ex: sx - Math.sin(0.1) * L1, ey: sy + Math.cos(0.1) * L1 }, short = Math.hypot(sx + dx * m - hang.ex, sy + dy * m - hang.ey) / L2;
+  if (p.elbow === "low" && (e.ex > sx - 30 || short < 1.05)) { Object.assign(e, hang); k = Math.max(0.55, Math.min(1.16, short)); }
+  const f = Math.atan2(-(sx + dx * m - e.ex), sy + dy * m - e.ey); return [e.q * deg, (f - e.q) * deg, p.hand - f * deg, k];
 }
-function track(side, frames) { // three joints, each turning the short way round, then how long the forearm looks
-  const list = frames.map(([t, p, e]) => [t, solve(side, p), e]);
-  return [0, 1, 2, 3].map((k) => { let last = null; return list.map(([t, a, e]) => { let v = a[k]; if (k === 3) return [t, v, e]; if (last === null) v = ((v + 540) % 360) - 180; else while (v - last > 180) v -= 360; while (last !== null && v - last < -180) v += 360; last = v; return [t, v, e]; }); });
+function joints(frames) { // three joints, each turning the short way round, then how long the forearm looks
+  const list = frames.map(([t, p, e]) => [t, solve(p), e]);
+  return [0, 1, 2, 3].map((k) => { let last = null; return list.map(([t, a, e]) => { let v = a[k]; if (k === 3) return [t, v, e]; if (last === null) v = ((v + 540) % 360) - 180; else { while (v - last > 180) v -= 360; while (v - last < -180) v += 360; } last = v; return [t, v, e]; }); });
 }
-const limb = (len, w0, w1) => path(`M${-w0} 0A${w0} ${w0} 0 0 1 ${w0} 0C${w0} ${n(len * 0.4)} ${w1} ${n(len * 0.7)} ${w1} ${len}A${w1} ${w1} 0 0 1 ${-w1} ${len}C${-w1} ${n(len * 0.7)} ${-w0} ${n(len * 0.4)} ${-w0} 0Z`, "url(#ms)");
-const crease = (d, o = 0.35, w = 2.2) => line(d, "#22386a", w, { opacity: o });
-const sleeve = `M-19 0A19 19 0 0 1 19 0C19 28 16 58 15 ${L2 - 21}H-15C-16 58 -19 28 -19 0Z`;
-const fore = (watch) => [path(sleeve, "url(#ms)"), crease("M-15 4C-9 9 2 10 9 6M-13 13C-7 17 0 17 5 15", 0.26, 2), path(`M-13.5 ${L2 - 22}H13.5L13 ${L2 - 12}H-13Z`, "#fbfcfe"), path(`M4 ${L2 - 22}H13.5L13 ${L2 - 12}H4Z`, "#ccd6e4"), watch ? [box(-12.5, L2 - 12, 25, 7, 2, "#16181f"), box(-7, L2 - 15, 14, 12, 4, "#262a35", { stroke: "#7f8798", "stroke-width": 1.4 })] : ""];
-const skin = { stroke: C.skin2, "stroke-width": 1.6, "stroke-linejoin": "round" }, fold = (d, w = 1.5) => line(d, C.skin2, w, { opacity: 0.65 });
-const digit = (d, w = 9) => line(d, C.skin2, w + 2.8) + line(d, C.skin, w);
-const PALM = "M-10 -14C-15 -8 -16 6 -13 16C-8 21 9 21 14 15C17 6 15 -8 10 -14Z";
-/** Hands point along +y, drawn as the one on the viewer's left. up: how far the thumb is raised (0 to 1), can move. */
+/* ---------- his hand, in the same ink and colours. Hands point along +y from the wrist; the thumb is on -x. Each is [behind the thing it holds, in front of it] ---------- */
+const W = 5.5, inked = (d, w) => line(d, C.ink, w + W * 2), flesh = (d, w, c = C.skin) => line(d, c, w), digit = (d, w) => [inked(d, w), flesh(d, w)], shape = (d) => path(d, C.skin, { stroke: C.ink, "stroke-width": W * 2, "stroke-linejoin": "round", "paint-order": "stroke" });
+const fold = (d, w = 4) => line(d, "#7c3417", w), lit = (d, w) => line(d, C.skinL, w, { opacity: 0.85 }), dim = (d, w) => line(d, C.skin2, w, { opacity: 0.8 });
+const PALM = "M-36 -16C-52 6 -54 44 -48 84C-44 104 42 106 50 88C58 56 52 8 38 -16Z";
+const bands = (ys, x0 = -14, x1 = 44, w = 23) => ys.map((y, i) => [digit(`M${x1} ${y}L${x0 + i * 3} ${y + 1}`, w), dim(`M${x1 + 4} ${y + 6}L${x0 + 8 + i * 3} ${y + 8}`, 6), lit(`M${x1 - 12} ${y - 5}L${x0 + 8 + i * 3} ${y - 5}`, 4)]);
 export const HAND = {
-  rest: () => [path("M-9 -14C-13 -6 -15 6 -14 18C-13 31 -10 43 -4 49C1 53 6 50 8 43C11 33 13 20 12 6L10 -14Z", C.skin, skin), path("M7 -4C14 2 18 12 17 23C17 29 11 30 10 24C9 17 8 12 4 8", C.skin, skin), fold("M-8 24C-7 33 -4 41 -1 46M-1 25C0 33 2 39 4 44")],
-  fist: (up) => [up ? grow(isFrames(up) ? up.map(([t, v, e]) => [t, [1, Math.max(0.01, v)], e]) : [1, up], digit("M-9 4C-11 14 -10 24 -8 36", 11)) : "", path("M-10 -14C-16 -9 -18 6 -15 16C-9 24 10 24 16 17C20 8 18 -8 11 -14Z", C.skin, skin), fold("M-3 -2C4 -5 11 -4 16 -1M-4 6C4 3 12 4 17 7M-3 14C4 11 10 12 15 14M-14 2C-10 5 -7 5 -3 2")],
-  point: () => [digit("M-7 8C-8 18 -8 28 -7 40", 8.5), path("M-10 -14C-15 -8 -16 6 -13 14C-8 20 10 21 15 14C18 6 16 -8 10 -14Z", C.skin, skin), fold("M0 4C6 1 11 2 15 5M0 11C5 9 10 9 14 12M-2 -4C-4 2 -4 6 -2 11")],
-  open: () => [digit("M-11 0C-17 6 -21 13 -24 21", 8.5), digit("M-9 12L-12 37", 7.5), digit("M-2 12L-2 42", 7.5), digit("M5 12L8 38", 7.5), digit("M11 10L17 30", 6.8), path(PALM, C.skin), line("M-10 -14C-15 -8 -16 2 -14 9M10 -14C15 -8 16 2 15 9", C.skin2, 1.5), fold("M-7 3C-1 -1 5 -1 10 2", 1.3)],
+  /** Hanging at his side, at ease. */
+  rest: () => [[shape("M-34 -16C-46 18 -50 52 -47 88C-46 124 -40 156 -26 176C-14 190 4 186 12 170C28 150 40 118 42 84L38 -16Z"), dim("M34 10C38 60 32 112 16 150", 12), fold("M-24 96C-24 126 -18 152 -8 170M0 98C2 126 6 146 10 158"), digit("M30 30C48 50 56 78 52 106", 25), lit("M36 44C46 60 50 78 48 96", 5)], ""],
+  /** Holding something that points the way his hand does. */
+  grip: () => [[shape(PALM), dim("M42 0C50 30 50 60 44 84", 10)], [bands([14, 38, 62, 85]), digit("M-36 10C-50 34 -48 62 -30 88", 26), lit("M-40 28C-46 44 -43 60 -33 76", 5), line("M-31 82C-28 88 -26 90 -23 92", "#ffd9bf", 7)]],
+  /** One finger out, the rest folded. */
+  point: () => [[digit("M-27 70C-28 110 -27 150 -25 186", 25), lit("M-32 96C-33 124 -32 150 -30 178", 5), shape(PALM), dim("M42 0C50 30 50 60 44 84", 10), fold("M-34 100C-28 103 -22 103 -16 100M-33 142C-28 145 -23 145 -17 142", 3.5)], [[[1, 98], [22, 96], [42, 88]].map(([x, y], i) => [digit(`M${x} ${y}L${x - 3} ${50 + i * 2}`, 20), dim(`M${x + 5} ${y}L${x + 3} ${56 + i * 2}`, 5)]), digit("M-38 6C-46 26 -34 48 -4 58", 25), lit("M-38 18C-36 32 -24 44 -8 50", 5)]],
+  /** Open: a greeting, or showing something. */
+  open: () => [[inked("M-26 80L-42 172", 25), inked("M-3 86L-6 192", 26), inked("M20 82L30 178", 25), inked("M39 70L62 146", 22), inked("M-34 24C-62 40 -80 62 -96 94", 27), shape(PALM),
+    flesh("M-26 80L-42 172", 25), flesh("M-3 86L-6 192", 26), flesh("M20 82L30 178", 25), flesh("M39 70L62 146", 22), flesh("M-30 24C-62 40 -80 62 -96 94", 27), path("M-34 -10C-48 10 -50 44 -44 78C-20 92 30 92 46 74C54 50 48 10 36 -10Z", C.skin),
+    dim("M42 4C50 28 50 50 46 72M50 92L64 142M30 108L37 172M5 110L3 186", 6), lit("M-32 96L-46 166M-10 104L-13 184M13 104L21 168M-52 40C-68 54 -82 72 -92 92", 5), fold("M-13 96L-16 112M10 96L12 112M31 88L36 102M-38 48C-16 40 8 44 26 56M-34 26C-10 30 0 54 -6 78M4 72C18 66 32 64 44 66", 3.5)], ""],
+  /** Fist with the thumb raised. up: how far (0 to 1), can move. */
+  thumb: (up = 1) => [[move([-30, 40], grow(isFrames(up) ? up.map(([t, v, e]) => [t, [Math.max(0.01, v), 1], e]) : [up, 1], digit("M4 -2C-24 0 -50 -6 -84 -16", 33), lit("M-26 -12C-46 -14 -62 -20 -80 -26", 6), line("M-86 -24C-92 -20 -92 -12 -88 -8", "#ffd9bf", 6))), shape(PALM), dim("M42 0C50 30 50 60 44 84", 10)], [[-32, -8, 16, 38].map((x, i) => [digit(`M${x} ${[92, 98, 94, 84][i]}L${x - 2} ${46 + i * 2}`, 22), dim(`M${x + 6} ${88 - (i === 3 ? 8 : 0)}L${x + 4} ${54 + i * 2}`, 5), lit(`M${x - 5} ${84 - (i === 3 ? 8 : 0)}L${x - 6} ${52 + i * 2}`, 4)]), fold("M-44 36C-40 28 -30 24 -18 24", 4)]],
 };
-const arm = (side, frames, hand, prop, watch) => { const [a, b, c, k] = track(side, frames), by = (y) => k.map(([t, v, e]) => [t, y(v), e]); return move([S[side].x, S[side].y], spin(a, limb(L1, 25, 19), move([0, L1], spin(b, grow(by((v) => [1, v]), fore(watch)), move(by((v) => [0, L2 * v]), spin(c, `<g transform="scale(${side === "far" && !prop ? -HANDS : HANDS} ${HANDS})">`, prop?.under || "", hand, prop?.over || "", "</g>")))))); };
-export const REST = { near: pose(-116, 364, 1, "out"), far: pose(116, 364, -1, "out") };
-export const blinks = (...times) => times.flatMap((t) => [[t, [1, 0.24], "lin"], [t + 0.07, [1, 1], "lin"], [t + 0.17, [1, 0.24], "lin"]]);
-/* ---------- his own face: a cartoon made from his portraits (head/, see head/README.md), with his smile and his closed eyes laid over it ---------- */
-const HEAD = JSON.parse(readFileSync(new URL("./head/place.json", import.meta.url), "utf8"));
-/** The scenes show him small, so they carry the smaller pictures: heads.from = "./head/small/". */
-export const heads = { from: "./head/" };
-const part = (name) => { const p = HEAD[name]; return el("image", { x: p.x, y: p.y, width: p.w, height: p.h, preserveAspectRatio: "none", href: `data:image/webp;base64,${readFileSync(new URL(`${heads.from}${name}.webp`, import.meta.url)).toString("base64")}` }); };
-/** A part that is only there for some moments: quick to change, so two never show through each other. */
-const when = (M, is) => { if (M.length < 2) return is(M[0][1]) ? 1 : 0; const out = []; M.forEach(([t, v], i) => { const k = is(v) ? 1 : 0, was = i ? out.at(-1)[1] : k; if (i && k !== was) out.push([Math.max(out.at(-1)[0], t - 0.16), was, "lin"]); out.push([t, k, "lin"]); }); return out; };
-const shut = (times) => times.flatMap((t) => [[t, 0, "lin"], [t + 0.05, 1, "lin"], [t + 0.12, 1, "lin"], [t + 0.17, 0, "lin"]]);
-function face({ M, LK, nod, blink, edge }) {
-  const smile = when(M, (v) => v === "smile"), tilt = LK.map(([t, v, x]) => [t, v * -2.5, x]);
-  return move([0, 92], spin(nod, spin(tilt, move(LK.map(([t, v, x]) => [t, [v * -4, 0], x]), move([0, -74], edge ? el("ellipse", { cx: 0, cy: -8, rx: 62, ry: 76, fill: "#9fb4cc", opacity: 0.16 }) : "", part("calm"), smile === 0 ? "" : g({ opacity: smile }, part("smile")), g({ opacity: shut(blink) }, part("blink")))))));
+/* ---------- the pictures of him ---------- */
+const PLACE = JSON.parse(readFileSync(new URL("./man/place.json", import.meta.url), "utf8"));
+/** Scenes show him small and carry the small pictures; the badge can take the large ones: pictures.from = "./man/large/". */
+export const pictures = { from: "./man/small/" };
+const part = (name) => { const p = PLACE[name]; return el("image", { x: p.x, y: p.y, width: p.w, height: p.h, preserveAspectRatio: "none", href: `data:image/webp;base64,${readFileSync(new URL(`${pictures.from}${name}.webp`, import.meta.url)).toString("base64")}` }); };
+/** A part that is there only for some moments: quick to change, so two never show through each other. */
+const when = (M, is) => { if (M.length < 2) return is(M[0][1]) ? 1 : 0; const out = []; M.forEach(([t, v], i) => { const k = is(v) ? 1 : 0, was = i ? out.at(-1)[1] : k; if (i && k !== was) out.push([Math.max(out.at(-1)[0], t - 0.2), was, "lin"]); out.push([t, k, "io"]); }); return out; };
+const EYES = [{ c: [523.5, 178], top: 169, d: "M502.5 180C507 175.500 514 172 524 171.800S541 175.500 547 179.800C541 184 531 186.500 521 186.500S507 184.500 502.500 180Z", lid: "M496 183C503 175 512 169 524 169S545 175 551 181.500C543 185.500 534 188 523 188S505 187 496 183Z", line: "M498 183.500C506 187 514 188.500 523 188.500S543 186 550 181.500" },
+  { c: [631, 174], top: 165, d: "M608.500 176C613 171.500 621 167.600 631 167.600S646 171 651.500 175.300C646 180.500 637 182.500 629 182.500S612 180.500 608.500 176Z", lid: "M602 178C611 170 620 165 631 165S652 170 659 176C651 181 642 184 631 184S611 182 602 178Z", line: "M604 178.500C612 182.500 621 184.500 631 184.500S650 181.500 657.500 176.500" }];
+const LOOK = 6, shut = (times) => times.flatMap((t) => [[t, [1, 0.02], "lin"], [t + 0.07, [1, 1], "out"], [t + 0.12, [1, 1], "lin"], [t + 0.24, [1, 0.02], "out"]]);
+function face({ M, LK, brow, nod, blink }) {
+  const smile = when(M, (v) => v === "smile"), worry = when(M, (v) => v === "worry"), by = (k) => LK.map(([t, v, e]) => [t, k(v), e]), up = brow.map(([t, v, e]) => [t, [0, -v * 1.5], e]);
+  return spin(nod.map(([t, v, e]) => [t, [v * 0.7, 598, 356], e]), part("head"), move(by((v) => [-v * LOOK, 0]), part("face"),
+    EYES.map((q, i) => [el("clipPath", { id: `e${i}` }, path(q.d, "#000")), g({ "clip-path": `url(#e${i})` }, move(by((v) => [q.c[0] - v * 9, q.c[1]]), dot(0, 0, 9.8, "#0a0506"), line("M-5 3.500Q0 8 5.500 3", "#4a2716", 3), dot(3, -4.2, 2.1, "#fff"), dot(-4.5, -1.8, 1.3, "#cfc9c9"))),
+      move([0, q.top], grow(shut(blink), move([0, -q.top], path(q.lid, "#d07c50"), line(q.line, C.ink, 3.6))))]),
+    [0, 1].map((i) => move(up, spin(when(M, (v) => v === "worry").length ? (Array.isArray(worry) ? worry.map(([t, v, e]) => [t, [v * (i ? 7 : -7), i ? 630 : 518, 142], e]) : [worry * (i ? 7 : -7), i ? 630 : 518, 142]) : 0, part(i ? "browR" : "browL")))),
+    smile === 0 ? "" : g({ opacity: smile }, part("smile")), worry === 0 ? "" : g({ opacity: worry }, part("worry"))));
 }
 const still1 = (v) => (isFrames(v) ? v : [[0, v]]);
-/**
- * near / far: the arm on the viewer's left / right, as a pose or [[second, pose, ease]]. look: 1 to the viewer's left, 0 at us, -1 right.
- * mouth: "smile", "calm", "worry" or frames of them. brow: how high. nod: the head's tilt. held: { near, far } things in the hands.
- * hands: { near, far }. legs: false when he sits behind a desk. middle: drawn over his body, under his near arm.
- */
-export function man({ near = REST.near, far = REST.far, look = 0, mouth = "smile", brow = 0, nod = 0, blink = [1.3], bob = null, held = {}, hands = {}, legs = true, middle = "", dark = false }) {
-  const T = ctx.T, by = still1, head = face({ M: by(mouth), LK: by(look), nod: by(nod).map(([t, v, e]) => [t, v * 0.8, e]), blink, edge: dark });
-  const B = bob || [[0, [0, 0]], [T / 4, [0, -2]], [T / 2, [0, 0]], [(T * 3) / 4, [0, -2]], [T, [0, 0]]];
-  const grad = (id, x1, y1, x2, y2, ...st) => el("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1, y1, x2, y2 }, st.map(([offset, k]) => el("stop", { offset, "stop-color": k })));
-  const suit = dark ? ["#7c9fe0", "#5b7fc4", "#3d5b9b"] : ["#6d90d4", "#4f73b9", "#33508c"];
-  const defs = el("defs", {}, grad("ms", -26, 0, 26, 0, [0, suit[0]], [0.45, suit[1]], [1, suit[2]]), grad("mj", -104, 0, 104, 0, [0, suit[0]], [0.5, suit[1]], [1, suit[2]]), grad("ml", -72, 0, 0, 0, [0, suit[0]], [0.4, suit[1]], [1, suit[2]]), grad("mr", 4, 0, 76, 0, [0, suit[0]], [0.35, suit[1]], [1, suit[2]]),
-    grad("mn", 0, 70, 0, 122, [0, "#55301f"], [0.55, "#8d583c"], [1, "#a56b4b"]), grad("mw", -30, 0, 30, 0, [0, "#ffffff"], [0.6, "#f1f4f9"], [1, "#cfd8e6"]), grad("mb", 0, 566, 0, 602, [0, "#6b4632"], [0.55, "#3d261b"], [1, "#22140e"]));
-  const shoe = "M14 574C14 566 22 562 38 562S60 566 61 574C76 580 92 586 92 595V600H14Z";
-  return [defs, legs ? [el("ellipse", { cx: 0, cy: 601, rx: 118, ry: 9, fill: dark ? "#000" : "#04223f", opacity: 0.2 }),
-      path(shoe, "url(#mb)"), `<g transform="scale(-1 1)">${path(shoe, "url(#mb)")}</g>`, line("M14 599H92M-14 599H-92", "#120a07", 3.5),
-      path("M-74 292H6L-6 380L-14 578C-28 584 -52 584 -64 578L-70 440Z", "url(#ml)"), path("M-6 292H74L70 440L64 578C52 584 28 584 14 578L6 380Z", "url(#mr)"),
-      crease("M-42 340C-44 420 -42 500 -40 574M40 340C44 420 42 500 40 574", 0.3, 2), crease("M-10 330C-24 346 -40 350 -56 348M10 330C24 346 40 350 56 348", 0.25), crease("M-60 560C-50 566 -34 566 -20 560M20 560C34 566 50 566 60 560", 0.3)] : "",
-    move(B, arm("far", still1(far), hands.far || (held.far ? HAND.fist() : HAND.rest()), held.far, false),
-      path("M-31 50C-31 76 -32 88 -42 100L0 140L42 100C32 88 31 76 31 50Z", "url(#mn)"),
-      path("M-40 92L0 130L40 92L52 250H-52Z", "url(#mw)"), line("M0 134V240", "#c4cede", 2), dot(0, 158, 2.8, "#b4c0d2"), dot(0, 184, 2.8, "#b4c0d2"), dot(0, 210, 2.8, "#b4c0d2"),
-      path("M-34 84C-38 90 -44 98 -44 104L-16 134L0 126C-14 116 -26 102 -30 86ZM34 84C38 90 44 98 44 104L16 134L0 126C14 116 26 102 30 86Z", "#ffffff", { stroke: "#cbd5e3", "stroke-width": 1.6, "stroke-linejoin": "round" }),
-      path("M-40 88C-62 100 -92 104 -104 122C-106 150 -88 206 -78 238C-80 272 -84 304 -87 334C-62 344 -34 344 -12 336L4 242L-44 104ZM40 88C62 100 92 104 104 122C106 150 88 206 78 238C80 272 84 304 87 334C62 344 36 344 18 334L-2 242L44 104Z", "url(#mj)"),
-      path("M4 242L-12 336L18 334L-2 242Z", suit[2], { opacity: 0.55 }), box(-13, 288, 26, 9, 2, "#2a1a12"), crease("M4 242C-2 272 -8 306 -12 336", 0.55),
-      path("M-42 92C-50 106 -60 124 -64 140L-46 148L-54 160L2 244L-6 196L-44 104Z", suit[0], { stroke: suit[2], "stroke-width": 1.8, "stroke-linejoin": "round" }), path("M42 92C50 106 60 124 64 140L46 148L54 160L-2 244L6 196L44 104Z", suit[1], { stroke: suit[2], "stroke-width": 1.8, "stroke-linejoin": "round" }),
-      dot(-1, 252, 4.2, "#1f3158"), dot(-2, 251, 1.4, "#8fa9dc"), path("M46 178L74 172L75 178L47 184Z", suit[2]), path("M50 177L56 160L62 172L68 158L72 173Z", "#fbfcfe"), crease("M-78 262L-50 268M78 262L50 268", 0.55, 3), crease("M-76 236C-62 230 -46 232 -30 242M76 236C62 230 46 232 30 242M-84 196C-74 206 -66 210 -56 212M84 196C74 206 66 210 56 212", 0.24),
-      head, middle, arm("near", still1(near), hands.near || (held.near ? HAND.fist() : HAND.rest()), held.near, true))];
+const sleeve = (name, x, y, turn) => `<g transform="rotate(${turn}) translate(${-x} ${-y})">${part(name)}</g>`;
+function arm(frames, [back, front], prop = {}) {
+  const [a, b, c, k] = joints(frames), by = (y) => k.map(([t, v, e]) => [t, y(v), e]), elbow = (r, fill) => move([0, L1], dot(0, 0, r, fill));
+  return move(SHOULDER, spin(a, elbow(82, C.ink), sleeve("upper", 293, 500, -5.78), elbow(75, C.suit), move([0, L1], spin(b, move(by((v) => [3, L2 * v]), spin(c, `<g transform="scale(${HS})">`, prop.back || "", back, prop.under || "", front, prop.over || "", "</g>")),
+    grow(by((v) => [1, v]), path("M-55 296L60 258L57 312Q8 350 -50 352Z", C.white, { stroke: C.ink, "stroke-width": 7, "stroke-linejoin": "round" }), path("M34 268L56 262L54 308Q42 320 26 328Z", C.shade), sleeve("fore", 258, 846, 22.74))))));
 }
-/* ---------- tools for his hands, pointing along +y ---------- */
-export const DRIVER = { under: [box(-8, -27, 16, 34, 7, C.amber, { stroke: C.amber2, "stroke-width": 2 }), line("M-3 -22V-8M3 -22V-8", C.amber2, 2), box(-3.6, 18, 7.2, 50, 0, C.steel), path("M-6 62H6L4 77H-4Z", C.steel2)] };
-export const SPANNER = { under: [box(-7, -40, 14, 92, 7, C.steel, { stroke: C.steel2, "stroke-width": 2 }), path("M-20 62C-20 50 -10 44 0 44S20 50 20 62C20 72 14 78 9 80V62H-9V80C-14 78 -20 72 -20 62Z", C.steel, { stroke: C.steel2, "stroke-width": 2, "stroke-linejoin": "round" })] };
+/**
+ * near: his right arm (on the viewer's left), as a pose or [[second, pose, ease]]; the other hand stays in his pocket. look: 1 to the viewer's left, 0 at us, -1 right.
+ * mouth: "smile", "calm", "worry" or frames of them. brow: how high. nod: the head's tilt. held: the thing in his hand { back, under, over }. hand: one of HAND.
+ */
+export function man({ near = HANGS, look = 0, mouth = "smile", brow = 0, nod = 0, blink = [1.3], bob = null, sway = null, held = null, hand = null }) {
+  const T = ctx.T, by = still1, breath = Math.max(1, Math.round(T / 3.2)), rise = Array.from({ length: breath * 2 + 1 }, (_, i) => [(i * T) / breath / 2, i % 2 ? [1, 1.0055] : [1, 1]]);
+  const S = sway || [[0, -0.35], [T / 2, 0.45], [T, -0.35]];
+  // he leans from the hips, and his hand still reaches exactly what it was meant to
+  const steady = by(near).map(([t, p, e]) => { const q = -at(S, t) / deg, x = p.x - MID, y = p.y - 1420; return [t, { ...p, x: MID + x * Math.cos(q) - y * Math.sin(q), y: 1420 + x * Math.sin(q) + y * Math.cos(q), hand: p.hand + q * deg }, e]; });
+  return [move(bob || [0, 0], spin(S.map(([t, v, e]) => [t, [v, MID, 1420], e]), move([0, FEET], grow(rise, move([0, -FEET], part("free"), face({ M: by(mouth), LK: by(look), brow: by(brow), nod: by(nod), blink }), arm(steady, hand || (held ? HAND.grip() : HAND.rest()), held || {}))))))];
+}
+/* ---------- tools for his hand, pointing along +y ---------- */
+const T2 = { stroke: C.ink, "stroke-width": 7, "stroke-linejoin": "round" };
+export const DRIVER = { under: [box(-9, 100, 18, 110, 0, C.steel, T2), path("M-15 204H15L10 240H-10Z", "#c9d5de", T2), box(-22, -34, 44, 140, 16, C.amber, T2), line("M-9 -18V92M9 -18V92", C.amber2, 5)] };
+export const SPANNER = { under: [path("M-15 -60Q0 -74 15 -60V150C34 156 48 174 46 198C45 214 36 228 22 236V196H-22V236C-36 228 -45 214 -46 198C-48 174 -34 156 -15 150Z", "#b9c7d2", T2), line("M-5 -46V140", "#e6edf2", 6)] };

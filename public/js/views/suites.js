@@ -4,6 +4,8 @@
 import { api } from "../api.js";
 import { calm } from "../craft.js";
 import { go, state } from "../main.js";
+import { liveBadge } from "../poweredBy.js";
+import { still } from "../scenes.js";
 import { confirmDialog, h, icon, scene, sheet, toast } from "../ui.js";
 
 const APPS = {
@@ -64,6 +66,8 @@ export async function suite({ main, onCleanup }) {
   const host = {
     app: at.app, uid: String(state.user?.id || "guest"),
     dark: () => document.documentElement.dataset.theme === "dark", calm,
+    /** The pages show Simrah's own moving badge and scenes (see scenes.js in public/suite/apps). */
+    still, badge: (dark, at) => liveBadge({ dark, still: at }),
     /** The router asks first: moving inside the same application keeps the frame. */
     take(url) { const p = placeOf(url.pathname + url.search + url.hash); if (!p || p.app !== at.app || !frame.isConnected) return false; show(url.pathname + url.search + url.hash); return true; },
     open(path) { if (path === here()) return; go(path); },

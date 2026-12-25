@@ -28,6 +28,13 @@
   const look = () => { const m = host.dark() ? 'dark' : 'light'; try { localStorage.setItem('haidar-mode', m); localStorage.setItem('haidar-motion', host.calm() ? 'off' : 'on'); } catch (e) {} if (root.dataset.mode !== m) root.dataset.mode = m; if (root.dataset.theme) root.dataset.theme = m; root.style.colorScheme = m; root.toggleAttribute('data-lite', host.calm()); };
   look(); W.simrahLook = look;
 
+  /* ---------- the moving badge and scenes: Simrah's own drawings, and Simrah says itself when the internet is gone ---------- */
+  const DRAWN = '?v=330';
+  W.HSCENE_URL = (n, still) => '/brand/scenes/' + (still ? 'still/' : '') + n + '.svg' + DRAWN;
+  W.HSCENE_BADGE = (dark, still) => host.badge ? host.badge(dark, still) : '/brand/live/haidar' + (still ? '-still' : '') + (dark ? '-dark' : '') + '.svg' + DRAWN;
+  W.HSCENE_CALM = () => host.still ? host.still() : host.calm();
+  W.HSCENE_QUIET = true;
+
   /* ---------- the server ---------- */
   const ask = W.fetch.bind(W), LAST = 'suite-status';
   const answer = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });

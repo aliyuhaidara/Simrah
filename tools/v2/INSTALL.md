@@ -1,3 +1,15 @@
+# Learn with Simrah 3.3.0 — The caricature, animated, in the badge and every scene
+
+Send one file under Administration → Developer. The small one is for 3.1.0, 3.2.0 or 3.2.1, the full one for any version from 2.90.14. There are no new settings.
+
+- **Haidar's own caricature is now the man in the badge and in all twenty scenes.** He was cut into parts and rigged, so he breathes, blinks, looks at what he is doing, smiles or frowns, and uses natural arms, in the same ink and colours as the original drawing.
+- **Every scene is redrawn in that style:** welcome, loading, processing, uploading, downloading, searching, no connection, saving, analysing, writing, thinking, checking, scanning, sending, payment, securing, updating, done, problem and empty.
+- **The badge** shows him mending the three lights of the H with a screwdriver, then giving a thumbs-up as "Powered by", the name and the slogan light up. It has one version for light pages and one for dark, a still one, and a moving picture for emails.
+- **Insight Studio and Audit House show him too:** on their front pages, while a longer job runs, when it is finished or did not work, and where a list is empty.
+- **Size.** With his picture inside, each scene is now 60 to 73 KB. It is still fetched only when it is shown, and kept on the phone after that.
+- **The link preview cards stay as they were,** without him.
+- **Fixed.** In Audit House the button on a coloured band could have dark words on a dark button.
+
 # Learn with Simrah 3.2.1 — A larger link preview card
 
 Send one file under Administration → Developer. The small one is for 3.1.0 or 3.2.0, the full one for any version from 2.90.14. WhatsApp may show the old card until it fetches the address again.

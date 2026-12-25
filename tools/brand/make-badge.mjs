@@ -1,12 +1,12 @@
 // The animated Haidar IT Solutions badge: the H from the logo with its three lines out, and Haidar repairing them until the
-// whole badge lights up, in a ten second loop. Everything is drawn here as shapes; nothing is a picture.
+// whole badge lights up, in a ten second loop. He is his own caricature (man/); everything else is drawn here as shapes.
 //   node tools/brand/make-badge.mjs OUT_DIR
 //   haidar-live.svg, haidar-live-dark.svg     the moving badge, for white pages and for dark ones
 //   haidar-still.svg, haidar-still-dark.svg   the same badge lit and at rest: documents, print, "reduce motion"
 // The words are outlines (badge-words.json), so the badge needs no font. SVG's own animation is used, not CSS or scripts,
 // so it also plays inside <img> and under a strict content policy. An app that can't play it shows the lit badge.
 import { readFileSync, writeFileSync } from "node:fs";
-import { begin, blinks, box, C, dot, DRIVER, el, g, grow, HAND, line, man, move, n, path, pose, REST, toward } from "./motion.mjs";
+import { begin, dot, DRIVER, el, g, grow, HAND, HANGS, line, man, MID, FEET, move, path, pose, reach, toward } from "./motion.mjs";
 const T = 10, W = JSON.parse(readFileSync(new URL("./badge-words.json", import.meta.url), "utf8")), OUT = process.argv[2] || ".";
 
 /* ---------- when things happen (seconds) ---------- */
@@ -35,16 +35,21 @@ const THEMES = {
 };
 
 /* ---------- the repair ---------- */
-const CX = 1140, K = 0.86, TOP = 600 - 600 * K, at = (x, y) => [(x - CX) / K, (y - TOP) / K], LAMP = [[903, 171], [950, 263], [883, 336]], FROM = [[0.76, 0.65], [0.62, 0.785], [0.985, 0.17]];
-const atLamp = (i, back = 0) => { const [vx, vy] = FROM[i], k = 75 + back; return pose(...at(LAMP[i][0] + vx * k, LAMP[i][1] + vy * k), toward(-vx, -vy), "low"); };
+const CX = 1136, K = 0.405, FLOOR = 604, TOP = FLOOR - FEET * K, at = (x, y) => [(x - CX) / K + MID, (y - TOP) / K], LAMP = [[905, 171], [950, 263], [882, 338]], FROM = [[0.36, 0.93], [0.6, 0.8], [0.985, 0.17]];
+const atLamp = (i, back = 0) => { const [vx, vy] = FROM[i]; return reach(...at(LAMP[i][0] + vx * back, LAMP[i][1] + vy * back), toward(-vx, -vy), 240); };
 // the wrist turns the screwdriver while it is on a lamp
-const wring = (i, p, a, b) => { const f = []; for (let t = a, k = 0; t < b - 0.05; t += 0.11, k++) f.push([t, { ...p, hand: p.hand + (k ? (k % 2 ? 8 : -8) : 0) }]); f.push([b, p]); return f; };
-const near = [[0.25, pose(-112, 366, 8, "out")], [0.85, atLamp(0, 8)], ...wring(0, atLamp(0), 0.98, FIX[0]), [1.95, atLamp(0, 12)], [2.25, atLamp(1, 8)], ...wring(1, atLamp(1), 2.36, FIX[1]), [3.12, atLamp(1, 10)], [3.42, atLamp(2, 8)], ...wring(2, atLamp(2), 3.52, FIX[2]), [4.2, atLamp(2, 12)], [4.75, pose(-112, 366, 10, "out")], [OFF + 0.35, pose(-112, 366, 10, "out")], [T, pose(-112, 366, 8, "out")]];
-const UP = pose(158, 176, 178, "low"), far = [[4.55, REST.far], [5.05, { ...UP, y: 160 }], [5.25, UP], [OFF + 0.2, UP], [9.8, REST.far]];
-const haidar = (dark) => man({ dark, near, far, held: { near: DRIVER }, hands: { far: HAND.fist([[4.75, 0], [5.1, 1.1, "out"], [5.25, 1], [OFF + 0.2, 1], [OFF + 0.45, 0]]) },
-  look: [[0, 1], [4.3, 1], [4.75, 0], [OFF + 0.1, 0], [OFF + 0.4, 1]], mouth: [[4.4, "calm"], [4.75, "smile"], [OFF + 0.1, "smile"], [OFF + 0.35, "calm"]], brow: [[0.2, 0], [0.5, 5], [0.9, -1], [4.4, -1], [4.8, 5], [5.4, 2], [OFF, 2], [OFF + 0.3, 7], [T, 0]], blink: [0.45, 3, 6.4, 8.2],
-  nod: [[0.3, 0], [0.8, -5], [2, -3], [3.2, -8], [4.2, -8], [4.7, 0], [5.05, 3], [6.6, 3], [7.4, -2], [8.6, 0], [OFF + 0.35, -4], [T, 0]],
-  bob: [[0, [0, 0]], [1.2, [0, -2]], [2.4, [0, 0]], [3.6, [0, -2]], [4.5, [0, 2]], [4.95, [0, -7], "out"], [5.3, [0, 0], "in"], [6.6, [0, -2.5]], [7.9, [0, 0]], [9, [0, -2]], [T, [0, 0]]] });
+const wring = (i, p, a, b) => { const f = []; for (let t = a, k = 0; t < b - 0.05; t += 0.11, k++) f.push([t, { ...p, hand: p.hand + (k ? (k % 2 ? 5 : -5) : 0) }]); f.push([b, p]); return f; };
+// then the screwdriver goes down, and the same hand comes up with its thumb raised
+const SWAP = 4.62, BACK = OFF + 0.42, UP = pose(...at(998, 372), 104), low = pose(262, 1176, 2, "out"), side = (h) => pose(214, 1040, h, "out"), near = [[0.2, low], [0.85, atLamp(0, 14)], ...wring(0, atLamp(0), 0.98, FIX[0]), [1.95, atLamp(0, 16)], [2.25, atLamp(1, 14)], ...wring(1, atLamp(1), 2.36, FIX[1]), [3.12, atLamp(1, 16)], [3.42, atLamp(2, 14)], ...wring(2, atLamp(2), 3.52, FIX[2]), [4.2, atLamp(2, 18)], [SWAP - 0.16, side(50)], [SWAP, low, "in"], [SWAP + 0.17, side(80), "out"], [5.05, { ...UP, y: UP.y - 34 }, "out"], [5.25, UP], [OFF + 0.05, UP], [OFF + 0.24, side(80)], [BACK, low, "in"], [T, low]];
+const first = [[0, 1], [SWAP - 0.02, 1], [SWAP + 0.02, 0, "lin"], [BACK - 0.02, 0], [BACK + 0.02, 1, "lin"], [T, 1]], then = first.map(([t, v, e]) => [t, 1 - v, e]), both = (i) => [g({ opacity: first }, HAND.grip()[i]), g({ opacity: then }, HAND.thumb([[SWAP, 0.4], [5.05, 1.12, "out"], [5.25, 1], [OFF, 1], [BACK, 0.4]])[i])];
+const haidar = () => man({ near, held: { under: g({ opacity: first }, DRIVER.under) }, hand: [both(0), both(1)],
+  look: [[0, 1], [4.3, 1], [4.75, 0], [OFF + 0.1, 0], [OFF + 0.4, 1]], mouth: [[0, "calm"], [4.4, "calm"], [4.75, "smile"], [OFF + 0.1, "smile"], [OFF + 0.35, "calm"]], brow: [[0.2, 0], [0.5, 6], [0.9, 0], [4.4, 0], [4.8, 7, "out"], [5.4, 3], [OFF, 3], [OFF + 0.3, 9], [T, 0]], blink: [0.45, 3, 6.4, 8.2],
+  nod: [[0.3, 0], [0.8, -2], [2, -2], [3.2, -6], [4.2, -6], [4.7, 0], [5.05, 5], [6.6, 4], [7.4, -1], [8.6, 1], [OFF + 0.35, -4], [T, 0]],
+  sway: [[0, 0], [0.98, -1.8], [FIX[0], -1.8], [2.36, -0.8], [FIX[1], -0.8], [3.52, -1.3], [4.2, -1.1], [4.95, 0.8, "out"], [6.6, 0], [8, 0.6], [T, 0]],
+  bob: [[0, [0, 0]], [4.5, [0, 0]], [4.7, [0, 10]], [4.98, [0, -8], "out"], [5.3, [0, 0], "in"], [T, [0, 0]]] });
+// he stands in a pale blue window, as in his picture, so he reads on white pages and on dark ones
+const W1 = "M990 604C938 604 922 480 958 404C980 356 972 300 994 236C1020 160 1070 112 1144 108C1226 104 1290 154 1302 246C1316 352 1310 480 1286 560C1278 588 1262 604 1236 604Z", W2 = "M990 604C930 604 932 486 966 412C992 360 962 304 988 230C1012 162 1078 120 1150 114C1222 108 1282 148 1298 236C1318 344 1304 472 1290 556C1284 590 1262 604 1236 604Z";
+const WINDOW = [[0, W1], [T / 2, W2], [T, W1]], HOLD = "M700 -40H1330V560C1318 592 1290 604 1250 604H700Z";
 function sparks(x, y, a, b) {
   let s = ""; for (let i = 0; i < 5; i++) { const q = i * 1.257 + a, f = [[0, 0]], p = [[0, [0, 0]]];
     for (let t = a + 0.1 + (i % 3) * 0.13; t < b - 0.2; t += 0.36) { f.push([t, 0, "lin"], [t + 0.03, 1, "lin"], [t + 0.22, 0, "lin"]); p.push([t, [0, 0], "lin"], [t + 0.22, [Math.cos(q) * 40, Math.sin(q) * 32 + 8], "out"], [t + 0.24, [0, 0], "lin"]); }
@@ -59,7 +64,7 @@ function badge(theme, part = "") {
   const glow = (id, col) => el("radialGradient", { id }, [[0, 1], [0.45, 0.38], [1, 0]].map(([offset, o]) => el("stop", { offset, "stop-color": col, "stop-opacity": o })));
   const sweep = (id, x0, w0, x1, w1, y, height, t, d) => { const f = (a, b) => [[t, a], [t + d, b], [OFF + 0.6, b], [OFF + 0.62, a, "lin"]]; return el("clipPath", { id }, el("rect", { x: f(x0, x1), y, width: f(w0, w1), height })); };
   const defs = el("defs", {}, grad("a", 421, 15, 276, 349, [0, c.a[0]], [0.45, c.a[1]], [1, c.a[2]]), grad("b", 300, 320, 419, 560, [0, c.b[0]], [0.5, c.b[1]], [1, c.b[2]]), grad("c", 640, 15, 760, 290, [0, c.bar[0]], [1, c.bar[1]]),
-    grad("d", 285, 330, 890, 230, [0, c.d[0]], [0.22, c.d[1]], [0.5, c.d[2]], [0.68, c.d[3]], [1, c.d[4]]), grad("e", 587, 410, 906, 255, [0, c.e[0]], [1, c.e[1]]), grad("f", 763, 390, 846, 330, [0, c.f[0]], [1, c.f[1]]), glow("h", c.halo), glow("w", "#ffd45e"),
+    grad("d", 285, 330, 890, 230, [0, c.d[0]], [0.22, c.d[1]], [0.5, c.d[2]], [0.68, c.d[3]], [1, c.d[4]]), grad("e", 587, 410, 906, 255, [0, c.e[0]], [1, c.e[1]]), grad("f", 763, 390, 846, 330, [0, c.f[0]], [1, c.f[1]]), glow("h", c.halo), glow("w", "#ffd45e"), grad("q", 960, 110, 1300, 600, [0, "#eaf2ff"], [1, "#a9c7f7"]), el("clipPath", { id: "z" }, path(HOLD, "#000")),
     sweep("r", 1000, 0, 270, 730, 0, 620, FLOW, 0.8), sweep("s", 537, 0, 0, 1075, 640, 260, NAME, 0.65), sweep("t", 537, 0, 0, 1075, 960, 160, SAY, 0.55));
   const on = (frames, ...kids) => g({ opacity: frames }, ...kids), clip = (id, ...kids) => g({ "clip-path": `url(#${id})` }, ...kids);
   const scene = [path(LT + LB + RT + RB + RIB + RB2 + L3, c.off), NODE.map((q) => ring(q, c.off)),
@@ -70,7 +75,7 @@ function badge(theme, part = "") {
     on(calm(FLOW, 0.02), clip("r", path(RIB, "url(#d)"), path(RB2, "url(#e)"), path(L3, "url(#f)"))), on(calm(FLOW + 0.25, 0.35), path(RT + RB, "url(#c)")), on(calm(FLOW + 0.6, 0.35), path(LT, "url(#a)"), path(LB, "url(#b)")),
     PATHS.map((d, i) => { const L = 230, runs = [[FIX[i] + 0.1, 0.55], [FLOW, 0.45], [6.2 + i * 0.12, 0.7], [7.8 + i * 0.12, 0.7]]; return line(d, "#fff6cf", 6, { opacity: 0.95, "stroke-dasharray": `26 ${L * 2}`, "stroke-dashoffset": [[0, L], ...runs.flatMap(([a, k]) => [[a, L, "lin"], [a + k, -L, "lin"], [a + k + 0.01, L, "lin"]])] }); }),
     NODE.map(([x, y, r], i) => on(lit(FIX[i]), dot(x, y, r * 0.58, "#fff3c4"))),
-    move([CX, TOP], g({ transform: `scale(${K})` }, haidar(!!theme))), LAMP.map(([x, y], i) => sparks(x, y, [0.98, 2.36, 3.52][i], FIX[i]))];
+    el("path", { d: WINDOW, fill: "url(#q)" }), g({ "clip-path": "url(#z)" }, move([CX - MID * K, TOP], g({ transform: `scale(${K})` }, haidar()))), LAMP.map(([x, y], i) => sparks(x, y, [0.98, 2.36, 3.52][i], FIX[i]))];
   const m = c.haloMax, big = (d) => ({ transform: `scale(${d})` }), px = (1075 - W.powered.w * 1.32) / 2, sx = (1075 - W.slogan.w * 1.16) / 2, odd = { "fill-rule": "evenodd" };
   return [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${PARTS[part]}" width="${PARTS[part].split(" ")[2]}" height="${PARTS[part].split(" ")[3]}" role="img" aria-label="Powered by Haidar IT Solutions${part ? "" : ". Solve it right. Live it well."}"><title>Powered by Haidar IT Solutions</title>`, defs,
     part === "name" ? "" : [el("ellipse", { cx: 537, cy: 330, rx: 560, ry: 330, fill: "url(#h)", opacity: [[FLOW, 0], [ALL, m * 0.6], [ALL + 0.18, Math.min(1, m * 2.4), "out"], [ALL + 0.9, m], [7, m * 1.35], [8.2, m], [OFF, m], [OFF + 0.12, 0, "lin"]] }),

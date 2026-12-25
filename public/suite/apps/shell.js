@@ -87,6 +87,9 @@
   addEventListener('haidar-rules', () => { let done = false; try { if (typeof K !== 'undefined' && K.draw) { K.draw(); done = true; } } catch (e) {} say(done ? 'The new rules are in use.' : 'Saved. The next check uses the new rules.'); });
   function say(t) { const n = D.createElement('p'); n.className = 'ap-say'; n.setAttribute('role', 'status'); n.textContent = t; D.body.append(n); setTimeout(() => n.remove(), 4200); }
 
+  // the man from the badge, at the work this application does
+  function PIC(n, w) { return typeof HSCENE === 'undefined' ? '' : HSCENE.html(n || { audit: 'checking', law: 'writing', zaure: 'thinking', schooloffice: 'updating', office: 'sending', garkuwa: 'securing', revenue: 'payment', insight: 'analysing', shop: 'payment' }[app.id] || 'welcome', w); }
+
   /* ---------- the Start page: say what you need, begin with a common job, or see everything ---------- */
   function begin() {
     const go = app.go.filter(g => ALL.some(x => x.u === g[1])).map(([t, u]) => ({ t, x: ALL.find(x => x.u === u) }));
@@ -94,7 +97,7 @@
       (go.length ? '<section class="band st-a"><div class="wrap"><h2>Where to begin</h2><ul class="st-g">' + go.map(({ t, x }) => '<li><a href="' + x.href + '">' + (C.art[x.u] || '<i>' + ic(x.s.i) + '</i>') + '<span><small>' + X(t) + '</small><b>' + X(x.n) + '</b></span></a></li>').join('') + '</ul></div></section>' : '') +
       (app.id === 'shop' ? '<section class="band st-b"><div class="wrap"><h2>Shop Desk is closed to new accounts</h2><p>Yours keeps working until your plan ends. Open Your data and save a copy of your records now, so they are ready for its replacement.</p></div></section>' :
       '<section class="band st-b"><div class="wrap"><h2>Everything in ' + X(app.n) + '</h2><div class="st-s">' + SEC.map(s => '<section><h3>' + ic(s.i) + X(s.n) + '</h3><ul>' + s.p.map(x => '<li><a href="' + x.href + '"><b>' + X(x.n) + '</b><span>' + X(x.w) + '</span></a></li>').join('') + '</ul></section>').join('') + '</div></div></section>' +
-      '<section class="band st-c"><div class="wrap"><div><h2>New to ' + X(app.n) + '?</h2><p>The guide explains every page in short steps, with the words used and what to do when something goes wrong. You can save it for your team.</p></div><p><a class="btn dark" href="guide.html?in=' + app.id + '">Open the user guide</a></p></div></section>');
+      '<section class="band st-c"><div class="wrap">' + PIC('welcome', 260) + '<div><h2>New to ' + X(app.n) + '?</h2><p>The guide explains every page in short steps, with the words used and what to do when something goes wrong. You can save it for your team.</p></div><p><a class="btn dark" href="guide.html?in=' + app.id + '">Open the user guide</a></p></div></section>');
   }
 
   /* ---------- the user guide of the whole application ---------- */
@@ -141,7 +144,7 @@
   const member = () => { if (inClass()) return true; const t = +ls.get(KEY); return t && Date.now() - t < MONTH; };
   function gate(off) {
     if (!W) { W = D.createElement('div'); W.className = 'ap-g'; W.setAttribute('role', 'dialog'); W.setAttribute('aria-modal', 'true'); W.setAttribute('aria-labelledby', 'ap-gt'); D.body.append(W); } const back = encodeURIComponent('apps/' + location.pathname.split('/').pop() + location.search + location.hash);
-    W.innerHTML = '<div class="ap-gb"><div class="ap-gl">' + LOGO('haidar-logo', 157, 132) + '<h1 id="ap-gt">' + X(app.n) + '</h1><p>' + X(app.line) + '.</p><p class="q">' + X(app.who) + '.</p></div><div class="ap-gr"><h2>What it does</h2><ul>' + app.can.map(c => '<li>' + X(c) + '</li>').join('') + '</ul><div class="ap-go">' + (off ? '<p>You are offline. Connect once and sign in, then this application opens without internet for 30 days.</p><button type="button" onclick="location.reload()">Try again</button>' : '<a class="a" href="../workspace.html?next=' + back + '">Sign in</a><a href="../workspace.html#register">Open an account</a><a href="../#request">Ask for a guided demonstration</a>') + '</div><a class="bk" href="../">Back to www.haidar.com.ng</a><img class="ap-bg hb-live" src="/brand/live/haidar.svg?v=320" width="152" height="154" alt="Powered by Haidar IT Solutions"></div></div>';
+    W.innerHTML = '<div class="ap-gb"><div class="ap-gl">' + LOGO('haidar-logo', 157, 132) + '<h1 id="ap-gt">' + X(app.n) + '</h1><p>' + X(app.line) + '.</p><p class="q">' + X(app.who) + '.</p>' + PIC(off ? 'offline' : '', 420) + '</div><div class="ap-gr"><h2>What it does</h2><ul>' + app.can.map(c => '<li>' + X(c) + '</li>').join('') + '</ul><div class="ap-go">' + (off ? '<p>You are offline. Connect once and sign in, then this application opens without internet for 30 days.</p><button type="button" onclick="location.reload()">Try again</button>' : '<a class="a" href="../workspace.html?next=' + back + '">Sign in</a><a href="../workspace.html#register">Open an account</a><a href="../#request">Ask for a guided demonstration</a>') + '</div><a class="bk" href="../">Back to www.haidar.com.ng</a><img class="ap-bg hb-live" src="/brand/live/haidar.svg?v=330" width="132" height="134" alt="Powered by Haidar IT Solutions"></div></div>';
     D.documentElement.dataset.gate = 'shut'; [...D.body.children].forEach(c => { if (c !== W && c.tagName !== 'SCRIPT') c.inert = true; });
   }
   const pass = () => { delete D.documentElement.dataset.gate; if (W) { W.remove(); W = null; } [...D.body.children].forEach(c => { c.inert = false; }); };
