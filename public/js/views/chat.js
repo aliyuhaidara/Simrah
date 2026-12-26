@@ -28,6 +28,7 @@ import { localFact, needsFacts } from "../chat/facts.js";
 import { aiOnTap, liteAi, phoneFirst, recall as recallAnswer, remember as rememberAnswer } from "../chat/saver.js"; // v2.65 fewer AI requests, less data
 import { DATA_MODES, dataMode, dataPrefs, setDataPrefs } from "../dataMode.js";
 import { convos } from "../chat/convos.js";
+import * as Mind from "../mind/notes.js"; // v3.4 what Simrah knows and can work out herself
 import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
 
@@ -152,7 +153,7 @@ async function askAi(c, pending) {
     if (r.research) { Object.assign(pending, { did: r.did || [], exports: r.exports || [], links: r.links || [] }); if (r.project?.id) { c.projectId = r.project.id; c.projectTitle = r.project.title; } }
     Object.assign(pending, { status: "done", ai: !r.free, content: r.reply, actions: r.actions || [], sources: r.sources || [], remembered: r.remembered || [], followups: r.followups || [], do: r.do || null, plugins: r.plugins || [], live: false, say: "", forceAi: false });
     // v2.41 answered free by the server (saved answer, encyclopedia, dollar rate, news, hadith): the AI is one tap away
-    if (r.free) Object.assign(pending, { free: r.free, askAi: true });
+    if (r.free) Object.assign(pending, { free: r.free, askAi: r.ai !== false, ...(r.free === "own" ? { mindId: r.mind || "", how: r.how || "" } : {}) });
     if (r.title && (!c.title || c.title === "New chat" || c.autoTitle)) { c.title = r.title; c.autoTitle = false; }
   } catch (e) {
     const offline = navigator.onLine === false || /network|failed to fetch|offline|load failed/i.test(e.message || "");
@@ -450,6 +451,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
       m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null);
+    // v3.4 was Simrah's own answer right? It decides what she keeps using (Administration → Simrah → Her mind)
+    if ((m.own && !/talk|gap/.test(m.own)) || m.free === "own") tools.append(...["up", "down"].map((k) => h("button", { type: "button", class: `ch-vote ${k}` + (m.vote === k ? " on" : ""), "aria-pressed": String(m.vote === k), "aria-label": k === "up" ? "Right answer" : "Wrong answer", title: k === "up" ? "Right answer" : "Wrong answer", onclick: () => { if (m.vote) return; m.vote = k; Mind.note(k, { id: m.mindId, q: k === "down" ? convo.messages[idx - 1]?.content : "" }); toast(k === "up" ? "Thank you. I'll keep using it." : server.ai === false ? "Thank you. It will be checked." : "Thank you. It will be checked. You can ask the AI instead."); saveSoon(); draw(); } }, icon("thumb"))));
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
     return h("div", { class: "ch-row" + (m.live ? " live" : "") }, h("span", { class: "ch-av" + (m.live || m.status === "thinking" ? " on" : "") }, companionFace(30)),
       h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
@@ -460,7 +463,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         m.card ? null : m.status === "pending" ? h("div", { class: "ch-pendbox" }, h("div", { class: "ch-pend" }, icon("wifioff"), h("span", null, "Saved. I'll answer this as soon as you're back online.")), h("p", { class: "ch-pendh" }, "Meanwhile, these work offline:"), h("div", { class: "ch-follow" }, ...OFFLINE_SKILLS.slice(0, 4).map((q) => h("button", { class: "ch-chip", type: "button", onclick: () => { input.value = q; fit(); input.focus(); } }, q))), isLast ? h("button", { class: "btn small ghost", type: "button", onclick: async () => { const k = convo.messages.indexOf(m); if (k > 0) convo.messages.splice(k - 1, 2); await saveSoon(); draw(); } }, icon("x"), " Don't send") : null) : m.content ? rich(m.content + (m.live ? " ▍" : "")) : null,
         status && (m.content || m.status !== "thinking") ? status : m.say && m.status === "thinking" ? status : null,
         m.plugins?.length ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Used plugin: ${m.plugins.map((x) => `${x.plugin} · ${x.name}`).join(", ")}`) : null,
-        m.enc ? h("small", { class: "ch-toolmark" }, icon("book"), " From the Encyclopedia of Islam · no AI used") : m.offline === "saved" ? h("small", { class: "ch-toolmark" }, icon("download"), " Saved answer on your phone · no data used") : m.offline === "ontap" ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Offline first · AI on tap") : m.next ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Simrah's own tools · no AI used") : m.engine ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Worked out by the built-in engine · no AI used") : m.facts ? h("small", { class: "ch-toolmark" }, icon("check"), " From Simrah's checked facts · no AI used") : m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
+        m.enc ? h("small", { class: "ch-toolmark" }, icon("book"), " From the Encyclopedia of Islam · no AI used") : m.own || m.free === "own" ? (m.own === "talk" || m.own === "gap" ? null : h("small", { class: "ch-toolmark" }, icon(m.own === "worked" ? "bolt" : "brain"), m.own === "worked" || /^reasoning/.test(m.how || "") ? " Worked out by Simrah herself · no AI used" : m.own === "taught" ? " Simrah was taught this · no AI used" : " From Simrah's own knowledge · no AI used")) : m.offline === "saved" ? h("small", { class: "ch-toolmark" }, icon("download"), " Saved answer on your phone · no data used") : m.offline === "ontap" ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Offline first · AI on tap") : m.next ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Simrah's own tools · no AI used") : m.engine ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Worked out by the built-in engine · no AI used") : m.facts ? h("small", { class: "ch-toolmark" }, icon("check"), " From Simrah's checked facts · no AI used") : m.pocket ? h("small", { class: "ch-toolmark" }, icon("phone"), " Answered on your phone · no AI used") : m.offline ? h("small", { class: "ch-toolmark" }, icon("wifioff"), " Answered offline · no AI used") : m.free ? h("small", { class: "ch-toolmark" }, icon("bolt"), ` Answered free · ${FREE_LABEL[m.free] || "no AI used"}`) : m.tool ? h("small", { class: "ch-toolmark" }, icon("bolt"), " Done on your phone · no AI used") : null,
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
@@ -485,7 +488,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const askAiInstead = async (m) => {
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
     const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
-    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, enc: false, card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
+    Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, enc: false, own: "", how: "", mindId: "", vote: "", card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
     await busyWith(async () => { await askAi(convo, m); draw(); if (m.status === "done" && m.ai && !u.files?.length) rememberAnswer(uid(), u.content, m.content, [convo.persona || "", readPrefs().lang || "", readPrefs().style || "", convo.env || ""].join("|")); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); });
   };
   // v2.73 "Use a tool": the bar above the message box while a tool is on, the picker, and the tool's welcome card
@@ -700,6 +703,18 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       catch (e) { const o = offlineAnswer(text, loadPack(uid())); if (o) Object.assign(bot, { status: "done", tool: true, offline: true, content: `${o.md}\n\n*Saved on your phone; you're offline.*` }); else fail(e); }
       return done();
     }
+    /** v3.4 her own answer. `loose`: the AI can't be used, so a close match is better than nothing. */
+    const mine = async ({ loose = false } = {}) => {
+      if (opts.ai || files.length || convo.persona || unrOn() || /^\s*(remind|set (a|an|my) (alarm|reminder)|translate)\b/i.test(text)) return false;
+      const lang = readPrefs().lang, before = [...convo.messages].reverse().find((m) => m.role === "user" && m !== userMsg)?.content || "";
+      try {
+        const a = await Mind.own(text, { pack: loadPack(uid()), prev: before, relaxed: loose, first, reasonOnly: !loose && (env.env === "research" || (!!lang && lang !== "en")) }); if (!a) return false;
+        delete userMsg.aiAttach; if (a.how === "near") Mind.note("gap", { q: text }); else Mind.note("own", { id: a.id });
+        Object.assign(bot, { status: "done", tool: true, own: /^reasoning/.test(a.how) ? "worked" : /^(greeting|app|joke|riddle|quote)$/.test(a.how) ? "talk" : a.how === "admin" ? "taught" : "knows", mindId: a.id || "", askAi: server.ai !== false && !/^(greeting|app|joke|riddle|quote)$/.test(a.how), content: a.md, actions: a.actions || [], followups: a.followups || [], live: false, say: "" });
+        if (a.auto && a.actions?.[0]) setTimeout(() => { if (!gone) go(a.actions[0].path); }, 450);
+        return true;
+      } catch (e) { console.warn("[mind]", e); return false; }
+    };
     // 0b. v2.41 more on the phone, free: greetings and small talk, money and date sums, rewrites, drafts, slides from notes
     if (!files.length && !opts.ai) {
       const done0 = (o) => { Object.assign(bot, { status: "done", tool: true, ...o }); api.post("/api/chat/tool", { id: o.id || "local" }, { noOffline: true }).catch(() => {}); return done(); };
@@ -707,6 +722,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       if (st) return done0({ content: st.md, followups: st.followups || [], id: "smalltalk" });
       const wf = whereFiles(text);
       if (wf) return done0({ content: wf.md, actions: [{ label: "Open Simrah Docs", path: "/docs" }], id: "where-files" });
+      // v3.4 Simrah's own mind: she works sums and problems out step by step, and answers what she knows or was taught
+      if (await mine()) return done();
       const mm = moreMath(text);
       if (mm) return done0({ content: mm, id: "sums" });
       // v2.42.6 equations, derivatives, units, matrices, statistics: Simrah's maths engine (math.js) on the phone
@@ -913,13 +930,21 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: offline ? "pocket" : "", pocket: true, askAi: !aiOff, content: out, followups: [], live: false, say: "" }); return true;
       } catch (e) { bot.say = ""; bot.content = ""; toast(`Pocket Simrah couldn\u2019t answer (${String(e?.message || e || "unknown").slice(0, 90)}). Open the Pocket Simrah sheet and press Try it now.`); return false; }
     };
+    if ((navigator.onLine === false || server.ai === false || aiOnTap()) && await mine({ loose: true })) return done(); // v3.4
     if (await fromPocket()) return done();
-    if (navigator.onLine === false) { if (fromPack()) return done(); Object.assign(bot, { status: "pending" }); await saveSoon(); draw(); scheduleRetry(); return; }
+    if (navigator.onLine === false) { if (fromPack()) return done(); Mind.note("gap", { q: text }); Object.assign(bot, { status: "pending" }); await saveSoon(); draw(); scheduleRetry(); return; }
     // v2.65 Offline first: the AI only when the person taps for it
     if (aiOnTap() && !opts.ai && !unrOn() && server.ai !== false) {
       if (fromPack()) return done();
       delete userMsg.aiAttach;
       Object.assign(bot, { status: "done", tool: true, offline: "ontap", askAi: true, content: "Offline first is on, so I didn't spend data on the AI for this one. Tap **Ask the AI instead** below for a full answer (a short one, to save data), or switch modes from the top of the chat.", followups: [], live: false, say: "" });
+      return done();
+    }
+    // v3.4 the AI is off: the server's free sources are asked; if they have nothing she says so, and the question is kept for the administrator
+    if (server.ai === false && !files.length) {
+      await askAi(convo, bot); if (bot.status !== "error") { draw(); return done(); } Mind.note("gap", { q: text });
+      const close = await Mind.close(text, loadPack(uid())).catch(() => []);
+      Object.assign(bot, { status: "done", tool: true, own: "gap", ai: false, content: `I don't know this one yet.${Mind.canKeep(text) ? " I've noted the question, without your name, so that I can be taught the answer." : ""}${close.length ? "\n\nThese are the nearest things I do know:" : " Try asking it another way, or ask me for a sum, a definition, a letter, slides or work on a file."}`, followups: close, redo: "", upgrade: false, live: false, say: "" });
       return done();
     }
     bot.route = "ai"; if (opts.ai) bot.forceAi = true; if (unrOn()) bot.unrestricted = true; // v2.59

@@ -17,6 +17,7 @@ import { lookupSolve } from "./answerbank.js";
 import { LANGUAGES, translateText } from "./translate.js";
 import { getRecipe, recipeExists, searchDishes } from "./chef.js";
 import { featureOn } from "./control.js";
+import { learnFromAi, ownAnswer } from "./mind.js"; // v3.4
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[’']/g, "'").replace(/[^\p{L}\p{N}%₦$.,' ]+/gu, " ").replace(/\s+/g, " ").trim();
 const naira = (v) => `₦${Math.round(v).toLocaleString("en-NG")}`;
@@ -149,10 +150,15 @@ async function recipe(text, user) {
 }
 
 /** The free answer for this message, or null when Simrah's AI is needed. */
-export async function freeAnswer(text, { freeSources = true, user = null, budget = () => {} } = {}) {
+export async function freeAnswer(text, { freeSources = true, user = null, budget = () => {}, prev = "", lang = "" } = {}) {
+  // v3.4 Simrah's own mind first: sums and reasoning, what she knows, and what she has been taught or has learned
+  const own = !lang || lang === "en" ? ownAnswer(text, { prev, first: String(user?.name || "").split(" ")[0] }) : null;
+  const asMine = (o) => o && ({ reply: o.md, followups: o.followups || [], actions: o.actions || [], title: String(o.title || "").slice(0, 60), free: "own", mind: o.id || "", how: o.how });
+  if (own && !/^(?:greeting|joke|riddle|quote)/.test(own.how) || own && !freeSources) return asMine(own);
   if (!freeSources) return null;
   const fx = fxAnswer(text);
   if (fx) return { reply: fx, followups: ["Convert $100 to naira", "Convert ₦50,000 to dollars"], title: "Dollar rate", free: "exchange-rate" };
+  if (own) return asMine(own);
   return knowledgeAnswer(text) || solvedAnswer(text) || (await translation(text, user, budget)) || (await recipe(text, user)) || (await news(text)) || (await hadith(text)) || (await encyclopedia(text));
 }
 
@@ -184,6 +190,7 @@ export function keepAnswer(key, q, env, out) {
   if (!out?.reply || out.reply.length < 20) return;
   table();
   const meta = { followups: out.followups || [], title: out.title || "", actions: out.actions || [], do: out.do || null };
+  if (!out.do && !out.actions?.length) learnFromAi(q, out.reply); // v3.4 kept for good, if the administrator allows it
   db.run("INSERT INTO chat_answers (key, q, env, reply, meta, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET reply=excluded.reply, meta=excluded.meta, created_at=excluded.created_at", key, String(q).slice(0, 300), env || "", out.reply, JSON.stringify(meta), now());
   db.run("DELETE FROM chat_answers WHERE created_at < ?", new Date(Date.now() - TTL_DAYS * 86400_000).toISOString());
 }

@@ -27,6 +27,7 @@ import { forget, forgetAll, learn, lockMemories, memoryBrief, memoryCount, memor
 import { archiveClear, archiveDelete, archiveGet, archiveList, archiveOn, archivePut, archiveStats, archiveSwitch, recall } from "../chatVault.js";
 import { knowledgeEntries } from "../engine/knowledge.js";
 import { getUsdNgn, liveUsdNgn } from "../settings.js";
+import { phonePack } from "../mind.js"; // v3.4
 import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
@@ -144,7 +145,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     let knowledge = []; try { knowledge = knowledgeEntries().map((e) => ({ t: clip(e.title, 80), q: clip(e.q, 400), a: clip(e.a, 3000) })); } catch { /* none */ }
     let saved = []; try { saved = pol.shareAnswers ? topSaved(40) : []; } catch { /* none */ }
     const live = liveUsdNgn();
-    return { at: new Date().toISOString(), fx: { rate: getUsdNgn(), at: live?.at || null }, knowledge, saved, memory: pol.memory && prefs.memory ? memoryItems(user.id) : [] };
+    return { at: new Date().toISOString(), fx: { rate: getUsdNgn(), at: live?.at || null }, knowledge, saved, memory: pol.memory && prefs.memory ? memoryItems(user.id) : [], mind: (() => { try { return phonePack(); } catch { return { on: true }; } })() };
   });
   router.get("/api/chat/memory", (ctx) => { const user = requireUser(ctx); return { items: memoryItems(user.id) }; });
   router.post("/api/chat/memory", async (ctx) => { const user = requireUser(ctx), b = await readJson(ctx.req); const t = clip(b.text, 300).trim(); if (t.length < 3) throw new HttpError(400, "Write what Simrah should remember."); learn(user.id, [t]); const items = memoryItems(user.id); return { id: items.find((x) => x.text.includes(t))?.id || "", items }; });
@@ -313,11 +314,11 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const text = clip(last.content, 600);
     if (pol.blocked.some((w) => w && text.toLowerCase().includes(w))) return null;
     let r = null;
-    try { r = await freeAnswer(text, { freeSources: pol.freeSources, user, budget: assertBudget }); } catch { r = null; }
+    try { r = await freeAnswer(text, { freeSources: pol.freeSources, user, budget: assertBudget, lang: b.lang || "", prev: clip([...msgs].slice(0, -1).reverse().find((m) => m.role !== "assistant")?.content || "", 400) }); } catch { r = null; }
     if (!r && pol.shareAnswers && shareable(b)) { try { r = savedAnswer(shareKey(b, `${b.style ?? prefsOf(user.id).style}${b.lang ? `|${b.lang}` : ""}`)); } catch { r = null; } }
     if (!r) return null;
     bump(user.id, "tools"); if (r.cached !== false) bump(user.id, "saved"); // a first translation or recipe is one small AI call, then free for everyone
-    return { reply: r.reply, actions: r.actions || [], remembered: [], title: r.title || "", sources: r.sources || [], followups: r.followups || [], do: r.do || null, free: r.free };
+    return { reply: r.reply, actions: r.actions || [], remembered: [], title: r.title || "", sources: r.sources || [], followups: r.followups || [], do: r.do || null, free: r.free, ...(r.free === "own" ? { mind: r.mind || "", how: r.how } : {}) };
   };
 
   /** v2.63 plugins in Chat: matching playbooks and plugin tools add their notes to the instructions for this one message. */

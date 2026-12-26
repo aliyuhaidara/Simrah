@@ -2433,6 +2433,7 @@ import { registerNotices } from "./notify/notices.js"; // v2.98 emails: preferen
 import { registerAdminMail } from "./notify/adminMail.js";
 import { registerLinkCard } from "./linkCard.js"; // v3.4
 import { registerStorage } from "./storage.js"; // v3.4
+import { registerMind } from "./mind.js"; // v3.4
 import { registerGreetings } from "./greetings.js";
 import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
 import { registerOAuth } from "./routes/oauth.js";
@@ -2475,7 +2476,7 @@ registerSuites(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { requireAdmin, adminLog }); registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerNotices(router, { requireUser, readJson }); registerAdminMail(router, { requireAdmin, adminLog }); registerGreetings(router, { requireAdmin, adminLog }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
+registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { requireAdmin, adminLog }); registerMind(router, { requireUser, requireAdmin, adminLog }); registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerNotices(router, { requireUser, readJson }); registerAdminMail(router, { requireAdmin, adminLog }); registerGreetings(router, { requireAdmin, adminLog }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone

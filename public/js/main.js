@@ -129,6 +129,7 @@ const routes = [
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
   ["/admin/alerts", () => import("./views/adminAlerts.js").then((m) => m.adminAlerts), { tab: "me", noCompanion: true }], // v3.4
   ["/admin/alerts/:id", () => import("./views/adminAlerts.js").then((m) => m.adminAlert), { tab: "me", noCompanion: true }],
+  ["/admin/mind", () => import("./views/adminMind.js").then((m) => m.adminMind), { tab: "me", noCompanion: true }], // v3.4 what Simrah knows and learns
   ["/admin/storage", () => import("./views/adminStorage.js").then((m) => m.adminStorage), { tab: "me", noCompanion: true }], // v3.4
   ["/admin/link-card", () => import("./views/adminLinkCard.js").then((m) => m.adminLinkCard), { tab: "me", noCompanion: true }], // v3.4
   ["/admin/emails", () => import("./views/adminEmails.js").then((m) => m.adminEmails), { tab: "me", noCompanion: true }], // v2.98

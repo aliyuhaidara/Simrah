@@ -27,6 +27,7 @@ import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequ
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
 import { passSettings, startPassTimer } from "./passes.js";
 import { startStorageCare } from "./storage.js"; // v3.4
+import { startMind } from "./mind.js"; // v3.4
 import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
@@ -450,6 +451,7 @@ export function start() {
   watchCrashes(); announceStart().catch(() => {}); // v2.98
   startAlertTimer(attentionList); startPassTimer(); // v2.97 AI pass reminders
   startStorageCare(); // v3.4 the weekly tidy-up
+  startMind(); // v3.4 Simrah learns from new lessons and, if allowed, from questions she couldn't answer
   startDevTimer(); // v1.34 scheduled reports and webhook retries
   return server;
 }
