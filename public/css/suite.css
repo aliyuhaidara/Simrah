@@ -1,4 +1,4 @@
-/* v3.0 Insight Studio and Audit House inside Simrah: Simrah's bar on top, the application's page below it (views/suites.js). */
+/* v3.0 Insight Studio, Audit House and (v3.4) Office Desk inside Simrah: Simrah's bar on top, the application's page below it (views/suites.js). */
 .main.suite { position: fixed; inset: 0; z-index: 30; max-width: none; margin: 0; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
 .suite-bar { display: flex; align-items: center; gap: 4px; padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--border); position: relative; }
 .suite-bar.under::after { content: ""; position: absolute; inset: 0; background: rgba(3, 17, 28, .6); }
@@ -7,6 +7,11 @@
 .suite-name span { min-width: 0; display: grid; }
 .suite-name b { font: 800 17px/1.15 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.01em; }
 .suite-name small { color: var(--muted); font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suite-line { display: flex; }
+.suite-line .icon-btn { position: relative; }
+.suite-line b { position: absolute; top: 3px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #c62839; color: #fff; font: 700 12px/19px "Red Hat Text", system-ui, sans-serif; text-align: center; }
+/* a phone has room for the name and three buttons: Back leads to all applications too */
+@media (max-width: 480px) { .suite-line:not(:empty) ~ .suite-all { display: none; } .suite-bar .icon-btn { flex: none; } }
 .suite-stage { position: relative; min-height: 0; overflow: hidden; }
 .suite-stage > .empty { padding-top: 20vh; }
 .suite-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); opacity: 0; transition: opacity .28s ease; }

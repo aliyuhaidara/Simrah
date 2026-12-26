@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Meeting | __APP__</title>
+<meta name="description" content="Join a video or audio meeting. It opens in your browser, with nothing to install.">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0c1822">
+<meta property="og:type" content="website"><meta property="og:site_name" content="__APP__"><meta property="og:title" content="You are invited to a meeting"><meta property="og:description" content="Open the link to join by video or audio. There is nothing to install."><meta property="og:image" content="__ORIGIN__/brand/og-meeting-1200x630-v340.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/css/portal-fonts.css?v=3.0.0">
+<link rel="stylesheet" href="/suite/apps/room.css?v=3e77611a">
+</head>
+<body style="margin:0;background:#0c1822">
+<div id="room"></div>
+<noscript><p style="color:#fff;padding:20px;font:17px sans-serif">The meeting needs JavaScript. Turn it on in your browser settings.</p></noscript>
+<script src="/suite/apps/room.js?v=3e77611a"></script>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), root = document.getElementById('room'); let m = (q.get('m') || '').toLowerCase().trim();
+  if (m) return HROOM.open({ base: '/api/suite/meet?do=', m, p: q.get('p') || '', root, back: '/office/meet#today', backName: 'Meetings', minutes: '/office/meet?minutes=' + encodeURIComponent(m) + '#today' });
+  root.className = 'rm door'; root.innerHTML = '<form class="rm-form" style="margin:auto;width:min(420px,100%);padding:24px"><h1>Join a meeting</h1><p>Type the code from your invitation. It looks like abc-defg-hij.</p><label>Meeting code<input name="m" autocomplete="off" autocapitalize="off" maxlength="14"></label><button class="rm-b on big">Continue</button></form>';
+  root.querySelector('form').onsubmit = e => { e.preventDefault(); let v = e.target.m.value.toLowerCase().replace(/[^a-z]/g, ''); if (v.length === 10) location.search = '?m=' + v.slice(0, 3) + '-' + v.slice(3, 7) + '-' + v.slice(7); else e.target.m.focus(); };
+})();
+</script>
+</body>
+</html>

@@ -151,6 +151,9 @@ const routes = [
   ["/insight", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/audit", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/audit/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/office", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }], // v3.4
+  ["/office/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/meeting", async () => () => location.replace(`/suite/meeting.html${location.search}`), { public: true, bare: true, any: true, noCompanion: true }], // v3.4 the server answers /meeting itself; this is for a phone that still holds the page of an older version
   ["/docs", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }], // v2.34 Simrah Docs
   ["/docs/:id", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }],
   ["/recall", () => import("./views/recall.js").then((m) => m.recall), { tab: "library" }],

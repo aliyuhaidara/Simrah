@@ -45,7 +45,8 @@ const CATALOG = [
     ["cv", "CV Studio", "CVs, cover letters, interviews", "file", "/cv", "cvStudio", "#0f4c5c"],
   ]],
   // v3.0 the applications by Haidar IT Solutions
-  ["Analysis & audit", "By Haidar IT Solutions. They work with no internet", [
+  ["Office, analysis & audit", "By Haidar IT Solutions. They work with no internet", [
+    ["office", "Office Desk", "Letters, approvals, tasks, messages and meetings", "briefcase", "/office", "office", "#4a2468"], // v3.4
     ["insight", "Insight Studio", "Charts, forecasts, dashboards and reports from your data", "chart", "/insight", "insight", "#0b5d7a"],
     ["audit", "Audit House", "Audits, books, reconciliation and tax", "clipboard", "/audit", "audit", "#0b4a6f"],
   ]],
@@ -118,6 +119,7 @@ const CATALOG = [
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
   insight: "data analysis analyse excel csv spreadsheet chart graph dashboard statistics regression forecast anova correlation kobo kobotoolbox dhis2 google sheets report powerpoint presentation power bi tableau spss",
+  office: "office letter memo letterhead approval approve sign signature stamp document workflow task assign staff leave payroll payslip meeting video call zoom teams conference schedule calendar message chat minutes noticeboard",
   audit: "auditor auditing accounting accountant bookkeeping ledger trial balance reconciliation bank statement cash flow tax firs vat engagement working papers evidence benford sampling fraud financial statements oversight",
   classes: "attendance 75 percent lecture lectures present absent missed exam eligible",
   logbook: "siwes it industrial training nysc teaching practice housemanship internship diary supervisor daily record work appraisal cpd",

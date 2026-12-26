@@ -118,6 +118,8 @@ export function startReminderTimer() {
     runBroadcasts().catch((e) => console.error("[broadcasts]", e));
     // v2.98 the Friday and Sunday greetings, then whatever waits in the outbox. Messages still unread are gathered every five minutes.
     import("./greetings.js").then((m) => m.runGreetings()).catch((e) => console.error("[greetings]", e)).then(() => import("./notify/outbox.js")).then((m) => m.runOutbox()).catch((e) => console.error("[outbox]", e));
+    // v3.4 Office Desk: meetings about to start, unread messages and the morning list.
+    import("./office.js").then((m) => m.officeTick()).catch((e) => console.error("[office]", e));
     // v2.64 Simrah Next routines, on this same tick (one indexed query when nothing is due; no timer of their own).
     import("./simrahNext.js").then((m) => m.runRoutines()).catch((e) => console.error("[routines]", e));
     // v1.24.1: the gold and silver prices for Zakat, refreshed every six hours (and at most every half hour after a failure).

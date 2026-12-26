@@ -52,6 +52,7 @@ export const SIMRAH_APPS = [
   // v3.0 by Haidar IT Solutions
   { id: "insight", group: "study", label: "Insight Studio", sub: "Data analysis, charts, forecasts, dashboards and reports", href: "/insight", icon: "chart", flag: "insight", paths: ["/insight"], env: { business: true, research: true } },
   { id: "audit", group: "grow", label: "Audit House", sub: "Engagements, evidence, bookkeeping, reconciliation and tax", href: "/audit", icon: "clipboard", flag: "audit", paths: ["/audit"], env: { business: true, research: true } },
+  { id: "office", group: "grow", label: "Office Desk", sub: "Letters, approvals, tasks, staff, messages and meetings", href: "/office", icon: "briefcase", flag: "office", paths: ["/office"], env: { business: true, research: true } },
   { id: "recall", group: "study", label: "Simrah Gizmo", sub: "AI flashcards, quizzes and live games from anything", href: "/recall", icon: "bolt", flag: "recall", paths: ["/recall"], env: { business: true, research: true } },
   { id: "focus", group: "study", label: "Focus", sub: "A calm timer for deep work", href: "/focus", icon: "target", flag: "focus", paths: ["/focus", "/methods"], env: { business: true, research: true } },
   // Grow

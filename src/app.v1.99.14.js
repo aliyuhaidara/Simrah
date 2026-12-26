@@ -321,6 +321,12 @@ export async function handle(req, res) {
       // app updates the moment it next talks to the server (the long-poll below makes that seconds, not minutes).
       return send(res, 200, out ?? { ok: true }, { ...securityHeaders(req), "X-App-Version": VERSION, "X-Refresh-At": refreshAt() || "" });
     }
+    // v3.4 the meeting room of Office Desk: a page of its own, which a guest opens with a link and no account
+    if ((req.method === "GET" || req.method === "HEAD") && /^\/(meeting\/?|suite\/meeting\.html)$/.test(path)) {
+      const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const page = readFileSync(resolve(publicDir, "suite/meeting.html"), "utf8").replaceAll("__APP__", () => escapeHtml(config.appName)).replaceAll("__ORIGIN__", () => escapeHtml(siteOrigin(requestOrigin(req))));
+      return send(res, 200, page, { ...securityHeaders(req), ...SUITE_PAGE.headers, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+    }
     if ((req.method === "GET" || req.method === "HEAD") && path !== "/" && path !== "/index.html" && serveStatic(req, res, publicDir, path, path.startsWith("/suite/") ? SUITE_PAGE : undefined)) return;
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Method not allowed.");
     if (/\.[a-z0-9]{2,5}$/i.test(path)) return send(res, 404, "Not found", securityHeaders(req));

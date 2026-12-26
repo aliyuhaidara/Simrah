@@ -29,6 +29,7 @@ export function pushKind(d = {}) {
   const tag = String(d.tag || "").toLowerCase(), url = String(d.url || "").toLowerCase(), text = `${d.title || ""} ${d.body || ""}`.toLowerCase();
   if (d.kind && PUSH_KINDS[d.kind]) return d.kind;
   if (tag.startsWith("call-") || /[?&]call=/.test(url)) return "call";
+  if (tag.startsWith("office") || /^\/(office|meeting)/.test(url)) return "business"; // v3.4 Office Desk
   if (/prayer|adhan|deen-p-|salah|iqamah/.test(tag) || /\b(fajr|dhuhr|zuhr|asr|maghrib|isha)\b/.test(text)) return "prayer";
   if (/kahf|quran|verse/.test(tag) || url.startsWith("/deen/quran")) return "quran";
   if (/azkar|adhkar|dhikr/.test(tag) || url.startsWith("/deen/azkar")) return "azkar";

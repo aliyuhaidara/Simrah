@@ -72,9 +72,11 @@ const HSCENE = (() => {
       const e = q.snapshotItem(i).parentElement; if (!e || live.has(e) || e.closest('.hs-card,script,style,textarea,option,[data-noscene]')) continue;
       const w = line(e); if (w && seen(e)) live.set(e, { since: performance.now(), words: w });
     }
-    let on = null, over = null;
-    for (const [e, s] of live) { const w = line(e); if (w && seen(e)) { s.words = w; on = s; } else { live.delete(e); over = { s, now: e.isConnected ? (e.textContent || '').trim() : '' }; } }
+    /* while a window asks something, a line behind it waits: the picture must not sit on top of the question */
+    const ask = D.querySelector('dialog[open]'); let on = null, over = null, held = false;
+    for (const [e, s] of live) { const w = line(e); if (w && seen(e)) { s.words = w; if (!ask || ask.contains(e)) on = s; else held = true; } else { live.delete(e); over = { s, now: e.isConnected ? (e.textContent || '').trim() : '' }; } }
     if (on) { const wait = 900 - (performance.now() - on.since); if (wait <= 0 || shown) { const n = fit(on.words); show(n, on.words); } again(Math.max(120, wait > 0 ? wait + 10 : 700)); }
+    else if (held) { if (shown) hide(0); again(700); }
     else if (over && !jobs) finish(!BAD.test(over.now.slice(0, 200)));
   }
   const again = ms => { if (!tick) tick = setTimeout(look, ms); };

@@ -11,14 +11,17 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { config } from "./config.js";
+import { featureOn } from "./control.js";
 import { db, now, parse } from "./db.js";
 import { extractToolCalls } from "./engine/agentCalls.js";
 import { HttpError } from "./http.js";
+import { mailEnabled } from "./notify/mailer.js";
 import { seal, unseal } from "./secretBox.js";
 
 const TOOLS = ["control-center", "ledgercore", "practice", "taxaudit", "datalab", "connect"];
-const low = (s) => String(s ?? "").trim().toLowerCase();
-const line = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim().slice(0, n);
+const OFFICE_TOOLS = ["office", "people"]; // v3.4 the pages of Office Desk
+export const low = (s) => String(s ?? "").trim().toLowerCase();
+export const line = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim().slice(0, n);
 const stop = (status, message) => { throw new HttpError(status, message); };
 const secs = () => Math.floor(Date.now() / 1000);
 
@@ -67,8 +70,8 @@ export function teamOf(user) {
     return db.get("SELECT * FROM suite_teams WHERE id=?", id);
   });
 }
-const meOf = (user) => ({ name: line(user.name, 120), email: low(user.email) });
-const peopleOf = (team) => db.all("SELECT u.id, u.name, u.email, p.role FROM suite_people p JOIN users u ON u.id=p.user_id WHERE p.team=? ORDER BY u.name", team);
+export const meOf = (user) => ({ name: line(user.name, 120), email: low(user.email) });
+export const peopleOf = (team) => db.all("SELECT u.id, u.name, u.email, p.role FROM suite_people p JOIN users u ON u.id=p.user_id WHERE p.team=? ORDER BY u.name", team);
 
 export function status(user, ai) {
   const t = teamOf(user), d = parse(t.details, {}) || {}, boss = t.owner === user.id;
@@ -76,7 +79,7 @@ export function status(user, ai) {
     ready: true, signedIn: true, form: "simrah", ai,
     user: { id: user.id, name: user.name, email: user.email, role: boss ? "admin" : "member" },
     // the id is the person's, not the practice's, so work kept on their phone stays with them when they join a practice
-    org: { id: "s" + String(user.id).replace(/[^\w-]/g, ""), slug: "", name: t.name || user.name, type: "", reg: t.name ? "" : "Individual account", color: d.color || "#062a4a", address: d.address || "", phone: d.phone || "", email: d.email || "", website: d.website || "", footer: "", tools: TOOLS, logo: t.name ? t.logo_v : "" },
+    org: { id: "s" + String(user.id).replace(/[^\w-]/g, ""), slug: "", name: t.name || user.name, type: "", reg: t.name ? "" : "Individual account", color: d.color || "#062a4a", address: d.address || "", phone: d.phone || "", email: d.email || "", website: d.website || "", footer: "", tools: featureOn("office", user) ? [...TOOLS, ...OFFICE_TOOLS] : TOOLS, logo: t.name ? t.logo_v : "" },
   };
 }
 export const logoOf = (user) => ({ logo: teamOf(user).logo || "" });
@@ -123,19 +126,19 @@ export function leavePractice(user, who = "") {
 /* ---------- shared work ---------- */
 const HOUSE_MAX = { paper: 6_000_000, templates: 1_500_000, roles: 200_000, ai: 200 };
 const KINDS = new Set(["task", "meet", "mail", "visit", "event", "flow", "rule", "notice", "book", "contact", "note", "check", "matter", "list"]);
-const house = (team, part) => { const r = db.get("SELECT body FROM suite_house WHERE team=? AND part=?", team, part); return r ? parse(r.body, null) : null; };
+export const house = (team, part) => { const r = db.get("SELECT body FROM suite_house WHERE team=? AND part=?", team, part); return r ? parse(r.body, null) : null; };
 /** AI may be switched off for a whole practice by the person who set it up. */
 export const aiAllowed = (user) => !house(teamOf(user).id, "ai")?.off;
 const putHouse = (team, part, body, by) => db.run("INSERT INTO suite_house VALUES (?,?,?,?,?) ON CONFLICT(team, part) DO UPDATE SET body=excluded.body, by_=excluded.by_, at=excluded.at", team, part, JSON.stringify(body), line(by, 120), now());
-const goodId = (v) => (/^[a-z0-9]{6,30}$/.test(String(v || "")) ? String(v) : stop(404, "No such record."));
+export const goodId = (v) => (/^[a-z0-9]{6,30}$/.test(String(v || "")) ? String(v) : stop(404, "No such record."));
 const itemOut = (r) => ({ rev: r.rev, kind: r.kind, ...parse(r.body, {}) });
-const nextSeq = (team) => { db.run("UPDATE suite_teams SET seq=seq+1 WHERE id=?", team); return db.get("SELECT seq FROM suite_teams WHERE id=?", team).seq; };
+export const nextSeq = (team) => { db.run("UPDATE suite_teams SET seq=seq+1 WHERE id=?", team); return db.get("SELECT seq FROM suite_teams WHERE id=?", team).seq; };
 
 export function deskGet(user, q) {
   const t = teamOf(user), me = meOf(user), boss = t.owner === user.id, what = q.get("do") || "";
   if (what === "state") {
     db.run("UPDATE suite_people SET seen_at=? WHERE user_id=?", now(), user.id);
-    return { on: !!t.on_, mail: false, mailReady: false, boss, me, folk: peopleOf(t.id).map((p) => ({ email: low(p.email), name: p.name, role: p.role })), used: 0, most: 0 };
+    return { on: !!t.on_, mail: t.mail !== 0, mailReady: mailEnabled(), boss, me, folk: peopleOf(t.id).map((p) => ({ email: low(p.email), name: p.name, role: p.role })), used: 0, most: 0 };
   }
   if (what === "house") { const only = q.get("part") || "", H = {}; for (const r of db.all("SELECT part, body FROM suite_house WHERE team=?", t.id)) if (!only || only === r.part) H[r.part] = parse(r.body, null); return { house: H, boss }; }
   if (!t.on_) stop(409, "Sharing is not switched on for this practice.");
@@ -144,7 +147,6 @@ export function deskGet(user, q) {
     const items = db.all("SELECT * FROM suite_items WHERE team=? AND seq>? ORDER BY seq LIMIT 1000", t.id, after).map((r) => { last = r.seq; return r.gone ? { id: r.id, kind: r.kind, gone: 1 } : itemOut(r); });
     return { items, after: last };
   }
-  if (what === "list") return { docs: [], after: Number(q.get("after")) || 0 }; // shared documents belong to Simrah Docs
   stop(404, "That request was not understood.");
 }
 export function deskPost(user, q, x, size = 0) {
@@ -165,7 +167,8 @@ export function deskPost(user, q, x, size = 0) {
     if (part === "roles") x = { people: (Array.isArray(x.people) ? x.people : []).slice(0, 500).filter((p) => low(p?.email)).map((p) => ({ email: low(p.email), name: line(p.name, 120), role: line(p.role, 80), may: p.may ? 1 : 0, max: Number(p.max) < 0 ? -1 : Math.min(1e13, Math.round((Number(p.max) || 0) * 100) / 100) })) };
     putHouse(t.id, part, x, me.name); return { ok: true, part: x };
   }
-  if (what === "switch") { if (!boss) stop(403, "Only the person who set up this practice can do this."); if (x.mail !== undefined) return { ok: true }; db.run("UPDATE suite_teams SET on_=? WHERE id=?", x.on ? 1 : 0, t.id); return { on: !!x.on }; }
+  // v3.4 "mail" is whether the office also gets emails about new work (src/office.js)
+  if (what === "switch") { if (!boss) stop(403, "Only the person who set up this practice can do this."); if (x.mail !== undefined) { db.run("UPDATE suite_teams SET mail=? WHERE id=?", x.mail ? 1 : 0, t.id); return { ok: true }; } db.run("UPDATE suite_teams SET on_=? WHERE id=?", x.on ? 1 : 0, t.id); return { on: !!x.on }; }
   if (what === "folk") return { ok: true }; // people join with the practice's code, so there is no list to keep by hand
   if (!t.on_) stop(409, "Sharing is not switched on.");
   if (what === "item" || what === "item_off") return { item: saveItem(t.id, user, me, boss, x.item, what === "item_off") };
