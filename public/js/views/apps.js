@@ -40,6 +40,7 @@ const CATALOG = [
     ["sheet", "Sheets", "Spreadsheets and budgets", "calc", "/docs/sheet", "docSheets", "#16a34a"],
     ["slides", "Slides", "Presentations, 30 designs", "layers", "/docs/slides", "docSlides", "#ea580c"],
     ["pdf", "PDF reader", "Read, edit text, sign, watermark", "file", "/docs/pdf", "docPdf", "#dc2626"],
+    ["compress", "Compress files", "Smaller PDFs, photos, Word files", "shrink", "/docs/compress", "docCompress", "#0f766e"],
     ["image", "Image tools", "Compress, passport photo, crop", "image", "/docs/image", "docImage", "#7c3aed"],
     ["cv", "CV Studio", "CVs, cover letters, interviews", "file", "/cv", "cvStudio", "#0f4c5c"],
   ]],

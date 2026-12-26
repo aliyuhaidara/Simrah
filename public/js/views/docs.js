@@ -39,7 +39,7 @@ const TOOLS = [
     { id: "merge", t: "Merge", d: "Join files of any type into one PDF", ic: "layers", accept: ANY_ACCEPT, multi: true, do: "pdf" },
     { id: "split", t: "Split", d: "By ranges, every page or every few", ic: "copy", accept: ".pdf,application/pdf", do: "split" },
     { id: "arrange", t: "Arrange pages", d: "Move, rotate, delete, extract", ic: "sliders", accept: ".pdf,application/pdf", do: "arrange" },
-    { id: "compress", t: "Compress", d: "Smaller files for WhatsApp and portals", ic: "shrink", accept: ".pdf,application/pdf,image/*", multi: true, do: "compress" },
+    { id: "compress", t: "Compress files", d: "PDF, photos, Word, PowerPoint, Excel, or under a size", ic: "shrink", href: "/docs/compress" }, // v3.4 any file, not only scans
   ]],
   ["Sign and edit", "Fill, sign and protect what's private", [
     { id: "pdfr", t: "PDF reader & editor", d: "Read, search, highlight, draw, sign, fill", ic: "file", fn: () => go("/docs/pdf") },
@@ -117,6 +117,7 @@ export async function docs({ main, setTitle, params }) {
   setTitle("Simrah Docs");
   main.className = "main dc-main";
   if (params?.id === "image") { setTitle("Image tools"); const { imageStudio } = await import("../docs/imagetools.js"); return imageStudio(main, { busy, pick, deliver, toDoc: canvasesToDoc }); }
+  if (params?.id === "compress") { const { compressApp } = await import("../docs/compress.js"); return compressApp(main, { setTitle, pick, deliver }); }
   if (params?.id === "pdf") { const { pdfApp } = await import("../docs/pdfreader.js"); return pdfApp(main, { setTitle, pick }); }
   if (["write", "sheet", "slides", "file"].includes(params?.id)) { const { officeApp } = await import("../docs/office.js"); return officeApp(main, { kind: params.id, setTitle, busy, pick, deliver }); }
   if (params?.id) return docPage(main, params.id, new URLSearchParams(location.search).get("do"));
