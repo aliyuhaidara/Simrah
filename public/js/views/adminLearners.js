@@ -56,9 +56,9 @@ export async function adminLearners({ main, setTitle, query }) {
     return { text: live ? `${name} · until ${fmt(u.plan_until)}` : name, tone: live ? "good" : "", icon: live ? "crown" : "user" };
   };
 
-  const search = h("input", { class: "input", type: "search", placeholder: "Search by name or email", "aria-label": "Search users by name or email", autocomplete: "off" });
+  const search = h("input", { class: "input", type: "search", placeholder: "Search by name, email or user ID", "aria-label": "Search users by name, email or user ID", autocomplete: "off" });
   const statusFilter = h("select", { class: "input", "aria-label": "Filter account status" }, h("option", { value: "all" }, "Any status"), h("option", { value: "active" }, "Active"), h("option", { value: "paused" }, "Paused"), h("option", { value: "paid" }, "On a paid plan"), h("option", { value: "trial" }, "On a free trial"), h("option", { value: "lapsed" }, "Trial ended, no plan"));
-  const bySpend = h("input", { type: "checkbox", "aria-label": "Sort by highest unpaid AI cost" });
+  const order = h("select", { class: "input", "aria-label": "Order" }, h("option", { value: "kind" }, "By kind and name"), h("option", { value: "first" }, "First registered first"), h("option", { value: "last" }, "Newest first"), h("option", { value: "spend" }, "Highest unpaid AI cost first"));
   const count = h("small", { class: "muted" });
   const chips = h("div", { class: "adm-cats", role: "tablist", "aria-label": "Profile category" });
   const listBox = h("div", { class: "adm-users-groups" });
@@ -71,7 +71,7 @@ export async function adminLearners({ main, setTitle, query }) {
     const q = search.value.trim().toLowerCase();
     const list = users.filter((u) => {
       if (cat !== "all" && catOf(u) !== cat) return false;
-      if (q && !`${u.name || ""} ${u.email || ""}`.toLowerCase().includes(q)) return false;
+      if (q && !`${u.name || ""} ${u.email || ""} ${u.userId || ""}`.toLowerCase().includes(q)) return false;
       if (statusFilter.value === "active" && u.suspended) return false;
       if (statusFilter.value === "paused" && !u.suspended) return false;
       const p = planOf(u);
@@ -80,7 +80,8 @@ export async function adminLearners({ main, setTitle, query }) {
       if (statusFilter.value === "lapsed" && p?.tone !== "warn") return false;
       return true;
     });
-    if (bySpend.checked) list.sort((a, b) => (b.aiNgn || 0) - (a.aiNgn || 0) || (b.aiCalls || 0) - (a.aiCalls || 0));
+    if (order.value === "first" || order.value === "last") list.sort((a, b) => (order.value === "first" ? 1 : -1) * String(a.userId || a.created_at).localeCompare(String(b.userId || b.created_at)));
+    else if (order.value === "spend") list.sort((a, b) => (b.aiNgn || 0) - (a.aiNgn || 0) || (b.aiCalls || 0) - (a.aiCalls || 0));
     else list.sort((a, b) => ORDER.indexOf(catOf(a)) - ORDER.indexOf(catOf(b)) || String(a.name || "").localeCompare(String(b.name || "")));
     return list;
   };
@@ -91,7 +92,7 @@ export async function adminLearners({ main, setTitle, query }) {
       h("span", { class: "adm-av", "aria-hidden": "true" }, (u.name || "?").trim().charAt(0).toUpperCase()),
       h("span", { class: "adm-user-main" },
         h("b", null, u.name, u.role === "admin" ? h("span", { class: "pill" }, "Admin") : null, u.suspended ? h("span", { class: "pill warn" }, "Paused") : null),
-        h("small", null, ["self-employed", "researcher"].includes(catOf(u)) ? `User ID: ${u.email}` : u.email),
+        h("small", null, u.userId ? h("b", { class: "uid" }, u.userId) : null, u.userId ? " " : "", u.email),
         h("small", null, [CATS[catOf(u)][0], kind === "learn" ? `${u.packs || 0} course${u.packs === 1 ? "" : "s"}` : null, u.last_active ? `seen ${u.last_active}` : "not seen yet"].filter(Boolean).join(" · ")),
         p ? h("span", { class: "adm-plan " + p.tone }, icon(p.icon), p.text) : null,
         u.aiCalls ? h("small", { class: "adm-ai" }, icon("coins"), ` Unpaid AI: ${money(u.aiNgn)} · ${u.aiCalls} call${u.aiCalls === 1 ? "" : "s"}`) : null,
@@ -106,7 +107,7 @@ export async function adminLearners({ main, setTitle, query }) {
     count.textContent = `${list.length}${list.length === users.length ? " total" : ` of ${users.length}`}`;
     const shown = list.slice(0, 300);
     if (!shown.length) { listBox.replaceChildren(h("p", { class: "card flat small muted center" }, "No accounts match these filters.")); return; }
-    if (bySpend.checked || cat !== "all") listBox.replaceChildren(h("ul", { class: "adm-users", role: "list" }, ...shown.map(row)));
+    if (order.value !== "kind" || cat !== "all") listBox.replaceChildren(h("ul", { class: "adm-users", role: "list" }, ...shown.map(row)));
     else listBox.replaceChildren(...ORDER.map((k) => [k, shown.filter((u) => catOf(u) === k)]).filter(([, l]) => l.length).map(([k, l]) =>
       h("section", { class: "adm-group" }, h("h4", { class: "adm-group-h" }, icon(CATS[k][1]), CATS[k][0], h("small", null, String(l.length))), h("ul", { class: "adm-users", role: "list" }, ...l.map(row)))));
     if (list.length > 300) listBox.append(h("p", { class: "tiny muted center" }, "Showing the first 300. Search or filter to find someone."));
@@ -192,13 +193,13 @@ export async function adminLearners({ main, setTitle, query }) {
     return box;
   }
 
-  for (const input of [search, statusFilter, bySpend]) input.addEventListener(input === search ? "input" : "change", draw);
+  for (const input of [search, statusFilter, order]) input.addEventListener(input === search ? "input" : "change", draw);
   exportButton.addEventListener("click", () => {
     const rows = filteredUsers();
     if (!rows.length) return toast("There are no matching accounts to export.");
     const csvCell = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const columns = ["Name", "Email", "Category", "Plan", "Status", "Courses", "Unpaid AI estimate (NGN)", "AI calls", "Last active"];
-    const lines = [columns, ...rows.map((u) => [u.name, u.email, CATS[catOf(u)][0], planOf(u)?.text || "", u.suspended ? "Paused" : "Active", u.packs || 0, Number(u.aiNgn || 0).toFixed(2), u.aiCalls || 0, u.last_active || ""])];
+    const columns = ["User ID", "Name", "Email", "Registered", "Category", "Plan", "Status", "Courses", "Unpaid AI estimate (NGN)", "AI calls", "Last active"];
+    const lines = [columns, ...rows.map((u) => [u.userId || "", u.name, u.email, String(u.created_at || "").slice(0, 16).replace("T", " "), CATS[catOf(u)][0], planOf(u)?.text || "", u.suspended ? "Paused" : "Active", u.packs || 0, Number(u.aiNgn || 0).toFixed(2), u.aiCalls || 0, u.last_active || ""])];
     const blob = new Blob(["﻿" + lines.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob), link = h("a", { href: url, download: `simrah-users-${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -236,7 +237,7 @@ export async function adminLearners({ main, setTitle, query }) {
     h("section", { class: "card adm-learners", "aria-labelledby": "adm-learners-h" },
       h("div", { class: "row between" }, h("h3", { id: "adm-learners-h" }, "Manage accounts ", count), h("a", { class: "btn ghost small", href: "/admin/who", "data-link": "" }, icon("chart"), "Usage overview")),
       h("p", { class: "tiny muted", style: { margin: "4px 0 10px" } }, "Tap an account for access, sign-in, allowances and details. Give tokens adds an AI pass; Monthly plan gives the older plan that fits their category; they are emailed what it includes."),
-      h("div", { class: "adm-learner-filters" }, search, h("div", { class: "adm-learner-filter-row" }, statusFilter), h("label", { class: "check-row tiny adm-sort" }, bySpend, h("span", null, "Highest unpaid AI cost first"))),
+      h("div", { class: "adm-learner-filters" }, search, h("div", { class: "adm-learner-filter-row" }, statusFilter, order)),
       listBox),
     h("div", { class: "row wrap admin-learner-shortcuts" },
       h("a", { class: "btn soft small", href: "/admin/allowances", "data-link": "" }, icon("target"), "Allowances"),

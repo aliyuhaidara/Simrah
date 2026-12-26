@@ -21,9 +21,8 @@
 .af-tx{display:grid;gap:2px;min-width:0}
 .af-tx small{color:var(--muted);line-height:1.4;max-width:75ch}
 .af-off{color:var(--danger,#b42318);font-style:normal;font-size:.86rem;font-weight:600}
-.af-sw{appearance:none;position:relative;flex:none;width:48px;height:28px;margin:8px 0;border-radius:99px;background:color-mix(in srgb,var(--text) 28%,var(--surface));cursor:pointer;transition:background .2s}
-.af-sw::before{content:"";position:absolute;inset:3px auto auto 3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
-.af-sw:checked{background:var(--primary)}
+.af-sw{appearance:none;position:relative;flex:none;width:48px;height:28px;margin:8px 0;border-radius:99px;cursor:pointer}
+.af-sw::before{content:"";position:absolute;inset:3px auto auto 3px;width:22px;height:22px;border-radius:50%}
 .af-sw:checked::before{transform:translateX(20px)}
 .af-sw:focus-visible,.af-chips button:focus-visible,.af-more summary:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 45%,transparent);outline-offset:2px}
 .af-sw:disabled{opacity:.5}

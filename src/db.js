@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
+import { plainLength, unpackRow } from "./packing.js";
 import { config } from "./config.js";
 import { normalizePhone } from "./phoneKey.js";
 
@@ -574,6 +575,35 @@ function migrate(c) {
     WHERE json_valid(profile) AND json_extract(profile, '$.track') = 'Postgraduate study (MBA, Masters, PhD)' AND COALESCE(json_extract(profile, '$.certification'), '') = ''`);
 }
 
+/* v3.4 user IDs in the order people registered: SIM-00001 is the first account, and so on. The accounts that were here before
+   are numbered by the date and time they registered. A trigger numbers every new one, whichever way it is made, and a number
+   is never given twice, even after an account is deleted. The key inside the database (users.id) stays as it was, because
+   everything a person owns hangs on it. */
+function memberNumbers(c) {
+  if (!c.prepare("PRAGMA table_info(users)").all().some((r) => r.name === "member_no")) c.exec("ALTER TABLE users ADD COLUMN member_no INTEGER");
+  c.exec("CREATE TABLE IF NOT EXISTS member_count (one INTEGER PRIMARY KEY CHECK (one=1), n INTEGER NOT NULL)");
+  c.exec("INSERT OR IGNORE INTO member_count (one, n) VALUES (1, (SELECT COALESCE(MAX(member_no),0) FROM users))");
+  const waiting = c.prepare("SELECT id FROM users WHERE member_no IS NULL ORDER BY COALESCE(julianday(created_at), 0), created_at, rowid").all();
+  if (waiting.length) {
+    c.exec("BEGIN IMMEDIATE");
+    try {
+      let { n } = c.prepare("SELECT MAX(n, (SELECT COALESCE(MAX(member_no),0) FROM users)) AS n FROM member_count").get();
+      const put = c.prepare("UPDATE users SET member_no=? WHERE id=?");
+      for (const u of waiting) put.run(++n, u.id);
+      c.prepare("UPDATE member_count SET n=?").run(n);
+      c.exec("COMMIT");
+    } catch (e) { c.exec("ROLLBACK"); throw e; }
+  }
+  c.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_member_no ON users(member_no);
+    CREATE TRIGGER IF NOT EXISTS users_member_no AFTER INSERT ON users WHEN NEW.member_no IS NULL BEGIN
+      UPDATE member_count SET n=n+1; UPDATE users SET member_no=(SELECT n FROM member_count) WHERE id=NEW.id; END;`);
+}
+/** The ID people see: SIM-00042. */
+export const memberId = (n) => (Number(n) > 0 ? "SIM-" + String(n).padStart(5, "0") : "");
+
+/** What somebody typed in a search box, as a user number ("SIM-00042", "sim 42", "42"), or -1 when it isn't one. */
+export const memberNoOf = (q) => { const m = /^\s*(?:sim[\s-]*)?0*(\d{1,9})\s*$/i.exec(String(q || "")); return m ? Number(m[1]) : -1; };
+
 let sqlite;
 let inTx = false;
 
@@ -584,6 +614,8 @@ export function openDatabase(path = resolve(config.dataDir, "studyloop.sqlite"))
   sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
   sqlite.exec(SCHEMA);
   migrate(sqlite);
+  memberNumbers(sqlite);
+  sqlite.function("plain_len", { deterministic: true }, plainLength); // v3.4 length() of a text that may be packed
   return sqlite;
 }
 
@@ -596,8 +628,10 @@ const conn = () => sqlite ?? openDatabase();
 
 export const db = {
   run: (sql, ...params) => conn().prepare(sql).run(...params),
-  get: (sql, ...params) => conn().prepare(sql).get(...params) ?? null,
-  all: (sql, ...params) => conn().prepare(sql).all(...params),
+  get: (sql, ...params) => unpackRow(conn().prepare(sql).get(...params)) ?? null,
+  all: (sql, ...params) => { const rows = conn().prepare(sql).all(...params); for (const r of rows) unpackRow(r); return rows; },
+  /** The rows as they are stored, packed texts left packed (storage.js). */
+  raw: (sql, ...params) => conn().prepare(sql).all(...params),
   exec: (sql) => conn().exec(sql),
   tx(fn) {
     const c = conn();

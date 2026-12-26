@@ -18,8 +18,8 @@ const when = (s) => {
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 function download(list) {
-  const rows = [["Name", "Email", "Phone", "Kind of learner", list.atLabel, "What", "Joined the app", "Last seen"],
-    ...list.learners.map((l) => [l.name, l.email, l.phone, l.type, l.at ? l.at.slice(0, 16).replace("T", " ") : "", l.detail, (l.joined || "").slice(0, 10), l.lastSeen ? l.lastSeen.slice(0, 16).replace("T", " ") : ""])];
+  const rows = [["User ID", "Name", "Email", "Phone", "Kind of learner", list.atLabel, "What", "Joined the app", "Last seen"],
+    ...list.learners.map((l) => [l.userId || "", l.name, l.email, l.phone, l.type, l.at ? l.at.slice(0, 16).replace("T", " ") : "", l.detail, (l.joined || "").slice(0, 10), l.lastSeen ? l.lastSeen.slice(0, 16).replace("T", " ") : ""])];
   const blob = new Blob(["﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = h("a", { href: URL.createObjectURL(blob), download: `${list.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv` });
   document.body.append(a); a.click(); a.remove();
@@ -36,14 +36,14 @@ export async function openWho(key, title = "Learners") {
     const count = h("small", { class: "muted" });
     const draw = () => {
       const q = search.value.trim().toLowerCase();
-      const shown = list.learners.filter((l) => !q || `${l.name} ${l.email} ${l.phone}`.toLowerCase().includes(q));
+      const shown = list.learners.filter((l) => !q || `${l.name} ${l.email} ${l.phone} ${l.userId || ""}`.toLowerCase().includes(q));
       count.textContent = q ? `${shown.length} of ${list.count}` : `${list.count} learner${list.count === 1 ? "" : "s"}`;
       box.replaceChildren(...shown.slice(0, 300).map((l) => h("li", null,
         h("button", { class: "adm-user" + (l.paused ? " paused" : ""), type: "button", onclick: () => { done(true); go(`/admin?learner=${encodeURIComponent(l.id)}`); } },
           h("span", { class: "adm-av", "aria-hidden": "true" }, (l.name || "?").trim().charAt(0).toUpperCase()),
           h("span", { class: "adm-user-main" },
             h("b", null, l.name, l.admin ? h("span", { class: "pill" }, "Admin") : null, l.paused ? h("span", { class: "pill warn" }, "Paused") : null),
-            h("small", null, [l.email, l.phone].filter(Boolean).join(" · ")),
+            h("small", null, [l.userId, l.email, l.phone].filter(Boolean).join(" · ")),
             l.detail ? h("small", { class: "who-detail" }, l.detail) : null,
             h("small", { class: "muted" }, [l.type, l.at ? `${list.atLabel}: ${list.atLabel === "Seen" || list.atLabel === "Last" ? when(l.at) : day(l.at)}` : null, `joined ${day(l.joined)}`, `seen ${when(l.lastSeen)}`].filter(Boolean).join(" · "))),
           icon("next")))),

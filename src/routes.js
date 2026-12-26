@@ -5,7 +5,7 @@ import { readFile, rm } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { resolve } from "node:path";
 import { aiEnabled, config, webSearchEnabled } from "./config.js";
-import { db, json, now, parse } from "./db.js";
+import { db, json, memberId, now, parse } from "./db.js";
 import { HttpError, Router, clientIp, readJson, saveBody, securityHeaders } from "./http.js";
 import { sendPlanMail } from "./planmail.js";
 import * as auth from "./auth.js";
@@ -2140,7 +2140,7 @@ router.get("/api/admin/overview", (ctx) => {
   const aiLearnerSpend = spendByUser(); // Estimated unpaid AI spend and call count for each learner.
   return {
     recoveryWaiting: recoveryWaiting(), // Reset & Rise access requests and call-backs waiting
-    users: db.all("SELECT u.id, u.name, u.email, u.role, u.plan, u.plan_until, u.profile, u.created_at, COALESCE(u.suspended,0) AS suspended, (SELECT COUNT(*) FROM packs p WHERE p.user_id=u.id) AS packs, (SELECT MAX(day) FROM xp_events x WHERE x.user_id=u.id) AS last_active FROM users u ORDER BY u.created_at").map(({ profile, ...u }) => ({ ...u, learnerType: parse(profile, {})?.role || null, aiNgn: Math.round((aiLearnerSpend.get(u.id)?.ngn || 0) * 100) / 100, aiCalls: aiLearnerSpend.get(u.id)?.calls || 0 })),
+    users: db.all("SELECT u.id, u.name, u.email, u.role, u.plan, u.plan_until, u.profile, u.created_at, u.member_no, COALESCE(u.suspended,0) AS suspended, (SELECT COUNT(*) FROM packs p WHERE p.user_id=u.id) AS packs, (SELECT MAX(day) FROM xp_events x WHERE x.user_id=u.id) AS last_active FROM users u ORDER BY u.created_at").map(({ profile, member_no, ...u }) => ({ ...u, userId: memberId(member_no), learnerType: parse(profile, {})?.role || null, aiNgn: Math.round((aiLearnerSpend.get(u.id)?.ngn || 0) * 100) / 100, aiCalls: aiLearnerSpend.get(u.id)?.calls || 0 })),
     billing: billingOn(),
     plans: PLAN_IDS.map((id) => ({ id, name: getPlans()[id].name })),
     invites: db.all("SELECT note, max_uses, uses, expires_at, created_at FROM invites ORDER BY created_at DESC LIMIT 30"),
@@ -2172,7 +2172,7 @@ router.get("/api/admin/uploads", (ctx) => {
   const userId = ctx.url.searchParams.get("user");
   const q = str(ctx.url.searchParams.get("q") || "", 100).toLowerCase();
   const rows = db.all(
-    `SELECT s.id, s.filename, s.kind, s.size, s.stored_size, s.status, s.error, s.original_removed, s.created_at, length(s.text) AS chars,
+    `SELECT s.id, s.filename, s.kind, s.size, s.stored_size, s.status, s.error, s.original_removed, s.created_at, plain_len(s.text) AS chars,
             p.id AS packId, p.title AS course, u.id AS userId, u.name, u.email,
             (SELECT COUNT(*) FROM topics t WHERE t.source_id=s.id AND t.skipped=0) AS lessons
        FROM sources s JOIN packs p ON p.id=s.pack_id JOIN users u ON u.id=p.user_id
@@ -2431,6 +2431,8 @@ import { registerSimRooms } from "./simRooms.js"; // v2.90.4 Simchat apps
 import { registerWinback, runWinback } from "./winback.js"; // v2.90.4 come-back emails
 import { registerNotices } from "./notify/notices.js"; // v2.98 emails: preferences, outbox, writing to one person, greetings
 import { registerAdminMail } from "./notify/adminMail.js";
+import { registerLinkCard } from "./linkCard.js"; // v3.4
+import { registerStorage } from "./storage.js"; // v3.4
 import { registerGreetings } from "./greetings.js";
 import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
 import { registerOAuth } from "./routes/oauth.js";
@@ -2473,7 +2475,7 @@ registerSuites(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
-registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerNotices(router, { requireUser, readJson }); registerAdminMail(router, { requireAdmin, adminLog }); registerGreetings(router, { requireAdmin, adminLog }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
+registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { requireAdmin, adminLog }); registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerNotices(router, { requireUser, readJson }); registerAdminMail(router, { requireAdmin, adminLog }); registerGreetings(router, { requireAdmin, adminLog }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone

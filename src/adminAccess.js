@@ -34,16 +34,16 @@ export const AREAS = [
   { id: "business", label: "Business", about: "Business accounts, subscriptions and the Business AI provider",
     api: ["business"], pages: ["/admin/business", "/admin/plans/business"] },
   { id: "app", label: "App settings & money", about: "Plans and prices, AI spending and provider payments, features, sign-up, Study plan page, customise, phone apps, sign-in options",
-    api: ["settings", "plans", "customize", "home", "apps", "seo", "signin", "features", "ai-cache", "ai-savings", "budget", "ai-usage", "ai", "paystack", "wallet", "passes"],
-    pages: ["/admin/settings", "/admin/plans", "/admin/home", "/admin/customize", "/admin/apps", "/admin/signin", "/admin/features", "/admin/wallet", "/admin/passes"] },
+    api: ["settings", "plans", "customize", "home", "apps", "seo", "link-card", "signin", "features", "ai-cache", "ai-savings", "budget", "ai-usage", "ai", "paystack", "wallet", "passes"],
+    pages: ["/admin/settings", "/admin/plans", "/admin/home", "/admin/customize", "/admin/link-card", "/admin/apps", "/admin/signin", "/admin/features", "/admin/wallet", "/admin/passes"] },
   { id: "developer", label: "Developer & keys", super: true, about: "Code and files, server settings, keys and services, updates, database, integrations and API keys",
-    api: ["dev", "code", "env", "services", "data", "safe", "webhooks", "api-keys", "oauth", "integrations", "connect", "access"],
-    pages: ["/admin/dev", "/admin/code", "/admin/env", "/admin/services", "/admin/integrations", "/admin/access"] },
+    api: ["dev", "code", "env", "services", "data", "storage", "safe", "webhooks", "api-keys", "oauth", "integrations", "connect", "access"],
+    pages: ["/admin/dev", "/admin/storage", "/admin/code", "/admin/env", "/admin/services", "/admin/integrations", "/admin/access"] },
 ];
 const BY_API = new Map(AREAS.flatMap((a) => a.api.map((p) => [p, a.id])));
 const AREA = new Map(AREAS.map((a) => [a.id, a]));
 /** What every administrator may open whatever their areas: the Administration home and their own access. */
-const ALWAYS = new Set(["me-access"]);
+const ALWAYS = new Set(["me-access", "alerts"]); // v3.4 every administrator is sent the alerts, so each can open them
 
 /** The area an admin API path belongs to ("/api/admin/users/…" → "people"). Unknown sections need a full admin. */
 export function areaOfApi(path) {
@@ -56,7 +56,7 @@ export function areaOfApi(path) {
 /** The area a screen belongs to ("/admin/library/law" → "content"). */
 export function areaOfPage(path) {
   const p = String(path).split("?")[0].replace(/\/+$/, "");
-  if (p === "/admin") return "always";
+  if (p === "/admin" || p.startsWith("/admin/alerts")) return "always";
   let best = null;
   for (const a of AREAS) for (const x of a.pages) if ((p === x || p.startsWith(x + "/")) && (!best || x.length > best.len)) best = { id: a.id, len: x.length };
   return best?.id || "unlisted";

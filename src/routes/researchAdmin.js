@@ -1,5 +1,5 @@
 // v2.18 Administration → Research: status, test, access limits and management of every research project.
-import { db, now, parse } from "../db.js";
+import { db, memberNoOf, now, parse } from "../db.js";
 import { config } from "../config.js";
 import { HttpError, readJson } from "../http.js";
 import { getSetting, putSetting } from "../settings.js";
@@ -100,7 +100,7 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     requireAdmin(ctx); const q = String(new URL(ctx.req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 80);
     if (q.length < 2) return { users: [] };
     const like = `%${q.replace(/[%_]/g, "")}%`;
-    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY name LIMIT 12", like, like) };
+    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? OR member_no=? ORDER BY name LIMIT 12", like, like, memberNoOf(q)) };
   });
   router.post("/api/admin/research/writer/grant", async (ctx) => {
     const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 4_000);

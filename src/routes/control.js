@@ -7,7 +7,7 @@ import { forgetFaith } from "../faith.js";
 import { forgetPro } from "../pro/store.js";
 import { forgetSuites } from "../suites.js";
 import { config } from "../config.js";
-import { db, now, parse } from "../db.js";
+import { db, memberNoOf, now, parse } from "../db.js";
 import { createReadStream, statSync } from "node:fs";
 import { HttpError, readJson, requestOrigin, saveBody, securityHeaders } from "../http.js";
 import * as auth from "../auth.js";
@@ -289,7 +289,7 @@ export function registerControl(router, { requireAdmin, adminLog, deletePack }) 
 
   const target = (id) => {
     // v2.31 Business and Research accounts are addressed by their email address too.
-    const u = db.get("SELECT id, name, email, role, suspended, profile FROM users WHERE id=? OR email=?", id, String(id || "").toLowerCase());
+    const u = db.get("SELECT id, name, email, role, suspended, profile FROM users WHERE id=? OR email=? OR member_no=?", id, String(id || "").toLowerCase(), /^sim-?\d+$/i.test(id) ? memberNoOf(id) : -1);
     if (!u) throw new HttpError(404, "No such account.");
     return u;
   };

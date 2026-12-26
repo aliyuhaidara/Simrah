@@ -1,10 +1,11 @@
 // v2.98 An administrator writes to one person about anything, from Administration → People → Emails or the person's account.
 // It goes by email in the designed letter, and into the app. What was sent is kept, with whether it arrived at the mail server.
 import { config } from "../config.js";
-import { db, parse } from "../db.js";
+import { db, memberNoOf, parse } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { notifyUser } from "../inbox.js";
 import { ALERT_KINDS, alertSettings, saveAlertSettings } from "./alerts.js";
+import { registerAlertLog } from "./alertLog.js";
 import { openIncidents, recentIncidents } from "./incidents.js";
 import { letter, mailOrigin, plain } from "./letter.js";
 import { ADDRESS, mailEnabled } from "./mailer.js";
@@ -47,14 +48,14 @@ export async function supportReply(t, reply, admin) {
 }
 
 export function registerAdminMail(router, { requireAdmin, adminLog }) {
-  mailTables(); registerPreview(router, { requireAdmin });
+  mailTables(); registerPreview(router, { requireAdmin }); registerAlertLog(router, { requireAdmin, adminLog });
   const view = () => ({ on: mailEnabled(), from: config.mail.from || "", settings: mailSettings(), ...outboxView() });
   router.get("/api/admin/emails", (ctx) => { requireAdmin(ctx); return view(); });
   router.put("/api/admin/emails", async (ctx) => { const a = requireAdmin(ctx); saveMailSettings(await readJson(ctx.req)); adminLog?.(a, "email-settings", null, "saved"); return view(); });
   router.post("/api/admin/emails/retry", async (ctx) => { const a = requireAdmin(ctx); if (!mailEnabled()) throw new HttpError(400, "Email isn't set up on this server yet."); const n = retryAll(); adminLog?.(a, "email-retry", null, String(n)); const r = await runOutbox({ limit: 12, budgetMs: 15_000 }); return { tried: n, ...r, ...view() }; });
   router.get("/api/admin/emails/alerts", (ctx) => { requireAdmin(ctx); return { kinds: ALERT_KINDS, on: alertSettings(), email: mailEnabled(), to: mailSettings().alertsTo, admins: db.all("SELECT name, email FROM users WHERE role='admin' AND COALESCE(suspended,0)=0"), open: openIncidents(), recent: recentIncidents() }; });
   router.put("/api/admin/emails/alerts", async (ctx) => { const a = requireAdmin(ctx), b = await readJson(ctx.req); if (b.on) saveAlertSettings(b.on); if (b.to !== undefined) saveMailSettings({ alertsTo: b.to }); adminLog?.(a, "alerts", null, "saved"); return { on: alertSettings(), to: mailSettings().alertsTo }; });
-  router.get("/api/admin/emails/people", (ctx) => { requireAdmin(ctx); const q = clip(ctx.url.searchParams.get("q"), 80).replace(/[%_]/g, ""); if (q.length < 2) return { people: [] }; return { people: db.all("SELECT id, name, email, notify, role, last_seen, profile, COALESCE(suspended,0) suspended FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY last_seen DESC LIMIT 12", `%${q}%`, `%${q}%`).map(pubPerson) }; });
+  router.get("/api/admin/emails/people", (ctx) => { requireAdmin(ctx); const q = clip(ctx.url.searchParams.get("q"), 80).replace(/[%_]/g, ""); if (q.length < 2) return { people: [] }; return { people: db.all("SELECT id, name, email, notify, role, last_seen, profile, COALESCE(suspended,0) suspended FROM users WHERE name LIKE ? OR email LIKE ? OR member_no=? ORDER BY last_seen DESC LIMIT 12", `%${q}%`, `%${q}%`, memberNoOf(q)).map(pubPerson) }; });
   router.get("/api/admin/emails/to/:id", (ctx) => { requireAdmin(ctx); const u = person(ctx.params.id); if (!u) throw new HttpError(404, "That account isn't there any more."); return { person: pubPerson(u), starts: STARTS, history: history(u.id), on: mailEnabled(), replyTo: mailSettings().replyTo }; });
   router.post("/api/admin/emails/preview", async (ctx) => { const a = requireAdmin(ctx); const b = await readJson(ctx.req), u = person(b.to); if (!u) throw new HttpError(404, "Choose who it's for."); const m = compose({ ...b, preview: true, subject: b.subject || "Subject", body: clip(b.body, 6000).length < 5 ? "Your message appears here." : b.body }, u); return { subject: m.subject, view: keepPreview(m.html, a) }; });
   router.post("/api/admin/emails/send", async (ctx) => {

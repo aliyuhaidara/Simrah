@@ -82,7 +82,7 @@ export async function adminLive({ main, setTitle, query }) {
   /* ---------- Controls ---------- */
   function controlView() {
     const c = data.controls || {};
-    const sw = (label, sub, on, onToggle, danger = false) => { const input = h("input", { type: "checkbox", role: "switch", checked: !!on, "aria-label": label }); input.onchange = async () => { input.disabled = true; if (danger && input.checked && !(await confirmDialog(label, sub, "Turn on", true))) { input.checked = false; input.disabled = false; return; } await onToggle(input.checked); input.disabled = false; }; return h("label", { class: "lv-switch" }, h("span", null, h("b", null, label), h("small", null, sub)), input); };
+    const sw = (label, sub, on, onToggle, danger = false) => { const input = h("input", { type: "checkbox", role: "switch", class: "sw-plain", checked: !!on, "aria-label": label }); input.onchange = async () => { input.disabled = true; if (danger && input.checked && !(await confirmDialog(label, sub, "Turn on", true))) { input.checked = false; input.disabled = false; return; } await onToggle(input.checked); input.disabled = false; }; return h("label", { class: "lv-switch" }, h("span", null, h("b", null, label), h("small", null, sub)), input); };
     const msg = h("input", { class: "input", placeholder: "Message learners see (optional)", value: c.maintenance?.message || "" });
     return h("div", { class: "lv-controls" },
       h("section", { class: "lv-card" }, h("h3", null, icon("shield"), " Switches"),
@@ -115,7 +115,7 @@ export async function adminLive({ main, setTitle, query }) {
     return h("div", { class: "lv-apps" }, aiCard, mediaCard(),
       h("p", { class: "lv-small muted" }, "Switch any part of the app on or off for everyone, and tap the plans that include it. With no plan chosen it is in every plan. ", data.billing ? "" : h("b", null, "Billing is off, so plan rules wait until learners pay. "), "A learner's own access on their page always wins."),
       ...data.features.map((f) => {
-        const input = h("input", { type: "checkbox", role: "switch", checked: f.on, "aria-label": `${f.label} on` });
+        const input = h("input", { type: "checkbox", role: "switch", class: "sw-plain", checked: f.on, "aria-label": `${f.label} on` });
         input.onchange = async () => { input.disabled = true; await act(() => api.post("/api/admin/live/feature", { key: f.id, on: input.checked }), `${f.label} ${input.checked ? "on" : "off"} for everyone.`); input.disabled = false; };
         const chosen = new Set(f.plans || []);
         const chips = h("div", { class: "lv-chips" }, ...plans.map((p) => h("button", { type: "button", class: "lv-chip" + (chosen.has(p.id) || !f.plans ? " on" : "") + (!f.plans ? " all" : ""), "aria-pressed": String(chosen.has(p.id) || !f.plans), onclick: async () => {

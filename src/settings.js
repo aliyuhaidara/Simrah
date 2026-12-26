@@ -80,25 +80,40 @@ export function contactMarkdown() {
 }
 
 /**
- * The picture link previews show (WhatsApp, Facebook, LinkedIn, X…): "wide" (1200×630) or "square" (1200×1200).
- * Apps decide for themselves how big to draw it, so both are shipped and an administrator can switch.
+ * The picture and words a link to Simrah shows in WhatsApp, Facebook, LinkedIn, X… (Administration → App → Link card).
+ * v3.4 an administrator picks one of these, or puts in their own picture, and may change the words. Each card also has an address of
+ * its own (/?card=study), so a card can be sent to the people it suits whatever is chosen for everyone.
+ * Drawn by tools/make-og-v340.mjs. New drawings need new file names, or the apps keep showing the copy they saved.
  */
+const ABOUT = "One app for study, work and home: ask Simrah, build a course from its code, WAEC, NECO and JAMB, research and thesis writing, business books, Word, Excel, slides and PDF, meetings and documents with Office Desk, data analysis with Insight Studio, audits with Audit House, CV Studio, law, health, live TV and radio, My Deen and My Faith. Many tools work with no internet. Start free.";
+const wideCard = (file, o) => ({ path: `/brand/${file}`, width: 1200, height: 630, ...o });
 export const SHARE_CARDS = {
-  // v3.0 the composition of the Haidar IT Solutions portal's card: what Simrah does, a real answer in the chat, and her
-  // workspaces as coloured spines (tools/make-og-v300.mjs). New file names, so WhatsApp, Facebook and others fetch it
-  // instead of showing their saved copy of the old card.
-  wide: { path: "/brand/og-simrah-1200x630-v321.jpg", width: 1200, height: 630 },
-  square: { path: "/brand/og-simrah-1200x1200-v321.jpg", width: 1200, height: 1200 },
+  wide: wideCard("cards/apps-v340.jpg", { name: "Everything Simrah does", title: "tell Simrah what you need, and get it done", text: ABOUT, alt: "Simrah's chat on a phone, beside small cards: School and exams, Research, Business, Insight Studio, Office Desk, Audit House, My Deen, My Faith. Powered by Haidar IT Solutions." }),
+  square: { path: "/brand/cards/apps-square-v340.jpg", width: 1200, height: 1200, name: "The same, square", title: "tell Simrah what you need, and get it done", text: ABOUT, alt: "Simrah's chat on a phone, beside small cards for her apps. Powered by Haidar IT Solutions." },
+  study: wideCard("cards/study-v340.jpg", { name: "For students", title: "your subjects, your exams, your pace", text: "WAEC, NECO, JAMB, IJMB and university courses, taught topic by topic with practice in the exam's own style. Snap a question and see the working. Lessons you open are kept for when there is no internet. Start free.", alt: "The School hub on a phone, beside small cards: WAEC and NECO, JAMB, IJMB, University, Snap and solve, Past questions, Thesis writing, Works offline." }),
+  work: wideCard("cards/work-v340.jpg", { name: "For offices and business", title: "run the office from your phone", text: "Send documents for review, signature and stamp, give tasks, hold video meetings, write letters, prepare payslips and invoices, analyse data and carry out an audit, all in one app. Start free.", alt: "Office work on a phone, beside small cards: Office Desk, Meetings, Word, Excel and PDF, Insight Studio, Audit House, Invoices, Payslips, Sign and stamp." }),
+  faith: wideCard("cards/faith-v340.jpg", { name: "My Deen and My Faith", title: "Qur'an, hadith and the Bible, every day", text: "Read and listen to the Qur'an, prayer times and azkar, hadith books and the Rawdatul Ilm Academy for Muslims; Bible reading, plans and a prayer journal for Christians. Works offline once saved.", alt: "The Qur'an page on a phone, beside small cards: Read the Qur'an, Prayer times, Daily azkar, Hadith books, The Academy, Read the Bible, Prayer journal, Reading plans." }),
+  simrah: wideCard("og-simrah-1200x630-v321.jpg", { name: "Simrah and her screens", title: "tell Simrah what you need, and get it done", text: ABOUT, alt: "Simrah, large, beside three phones: the chat, the School hub and the Qur'an." }),
 };
+const cardSaved = () => { const s = get("linkCard", null); return s && typeof s === "object" ? s : {}; };
 export const getShareCard = () => {
   const c = get("shareCard", "wide");
-  return SHARE_CARDS[c] ? c : c === "bestSquare" ? "square" : "wide"; // v3.0 the "best apps" cards were retired
+  return SHARE_CARDS[c] || (c === "own" && cardSaved().own) ? c : c === "bestSquare" ? "square" : "wide"; // v3.0 the "best apps" cards were retired
 };
 export function saveShareCard(card) {
-  if (!SHARE_CARDS[card]) throw new Error("Choose one of the link preview cards.");
+  if (!SHARE_CARDS[card] && !(card === "own" && cardSaved().own)) throw new Error("Choose one of the link preview cards.");
   put("shareCard", card);
   return card;
 }
+/** One card with its picture and words. The administrator's own words go with the card chosen for everyone. */
+export function linkCard(id = "") {
+  const chosen = getShareCard(), key = SHARE_CARDS[id] || (id === "own" && cardSaved().own) ? id : chosen, s = cardSaved();
+  const c = key === "own" ? { path: `/link-card/${s.own.v}.${s.own.type}`, width: s.own.w, height: s.own.h, name: "Your own picture", title: SHARE_CARDS.wide.title, text: ABOUT, alt: "" } : SHARE_CARDS[key];
+  const mine = key === chosen;
+  return { id: key, ...c, title: (mine && s.title) || c.title, text: (mine && s.text) || c.text, ownTitle: mine && !!s.title };
+}
+export const linkCardSaved = cardSaved;
+export function saveLinkCard(change) { put("linkCard", { ...cardSaved(), ...change }); }
 
 /**
  * How the course catalogue takes in courses:

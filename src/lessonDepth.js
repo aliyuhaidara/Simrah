@@ -135,7 +135,7 @@ export function resectionAll() {
   if (getSetting("lessonSectionsV1", false)) return 0;
   let n = 0;
   try {
-    const rows = db.all("SELECT t.id, t.explanation, t.bites FROM topics t JOIN packs p ON p.id=t.pack_id WHERE t.skipped=0 AND t.explanation IS NOT NULL AND length(t.explanation)>6000 AND (p.syllabus IS NOT NULL OR p.user_id='system')");
+    const rows = db.all("SELECT t.id, t.explanation, t.bites FROM topics t JOIN packs p ON p.id=t.pack_id WHERE t.skipped=0 AND t.explanation IS NOT NULL AND plain_len(t.explanation)>6000 AND (p.syllabus IS NOT NULL OR p.user_id='system')");
     for (const r of rows) {
       let steps;
       try { steps = JSON.parse(r.bites || "[]"); } catch { continue; }

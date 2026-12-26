@@ -19,8 +19,12 @@ const KIND = {
   circle: { group: "news", icon: "chat", label: "Study circle" }, usrah: { group: "deen", icon: "deen", label: "Usrah" },
   support: { group: "news", icon: "chat", label: "Support" }, admin: { group: "news", icon: "news", label: "Administration" }, recovery: { group: "news", icon: "news", label: "Account" },
 };
-const kindOf = (n) => KIND[n.kind] || (String(n.url || "").startsWith("/deen") ? KIND.deen : { group: "news", icon: "news", label: "Simrah" });
-const FILTERS = [["all", "All"], ["study", "Study"], ["deen", "My Deen"], ["money", "Payments"], ["news", "Messages"]];
+// v3.4 what administrators are told: each opens in full in the app (/admin/alerts)
+const ADMIN = { signup: "New user", login: "Sign-in", profile: "Profile", payment: "Payment", subscription: "Subscription", build: "Course build", ai: "AI engine", error: "System error", security: "Security", community: "Community", attention: "Incident", resolved: "Resolved", update: "Update", daily: "Daily summary", feedback: "Feedback" };
+const isAlert = (n) => /^admin-/.test(n.kind || "") && state.user?.role === "admin";
+const urlOf = (n) => (isAlert(n) && !String(n.url).startsWith("/admin/alerts/") ? `/admin/alerts/${n.id}` : n.url || "/");
+const kindOf = (n) => (isAlert(n) ? { group: "admin", icon: "news", label: ADMIN[n.kind.slice(6)] || "Administration" } : null) || KIND[n.kind] || (String(n.url || "").startsWith("/deen") ? KIND.deen : { group: "news", icon: "news", label: "Simrah" });
+const FILTERS = [["all", "All"], ["study", "Study"], ["deen", "My Deen"], ["money", "Payments"], ["news", "Messages"], ["admin", "Administration"]];
 const ago = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   if (m < 1) return "just now";
@@ -45,7 +49,7 @@ export async function inbox({ main, setTitle }) {
   const file = (url) => String(url || "").startsWith("/api/files/"); // v1.16 a flyer opens in a new tab
   const item = (n) => {
     const k = kindOf(n);
-    return h("a", { class: "nt-item" + (n.read ? "" : " unread"), href: n.url || "/", ...(file(n.url) ? { target: "_blank", rel: "noopener" } : { "data-link": "" }) },
+    return h("a", { class: "nt-item" + (n.read ? "" : " unread"), href: urlOf(n), ...(file(n.url) ? { target: "_blank", rel: "noopener" } : { "data-link": "" }) },
       h("span", { class: "nt-ico" }, n.kind === "nudge" ? companionFace(44) : h("img", { src: `/notify/simrah-${k.icon}.png`, alt: "", width: 44, height: 44, loading: "lazy" })),
       h("span", { class: "nt-body" },
         h("span", { class: "nt-meta" }, h("small", { class: "nt-kind" }, k.label), h("small", null, "·"), h("small", null, ago(n.createdAt))),

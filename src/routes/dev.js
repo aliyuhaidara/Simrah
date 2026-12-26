@@ -1,3 +1,4 @@
+import { unpackRow } from "../packing.js";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -71,7 +72,7 @@ export function runSql(sql) {
     const started = performance.now();
     const stmt = ro.prepare(q);
     const rows = [];
-    for (const row of stmt.iterate()) { rows.push(row); if (rows.length > MAX_ROWS) break; }
+    for (const row of stmt.iterate()) { rows.push(unpackRow(row)); if (rows.length > MAX_ROWS) break; }
     const more = rows.length > MAX_ROWS;
     const out = rows.slice(0, MAX_ROWS).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, SENSITIVE_COLUMNS.test(k) && v ? "•••" : typeof v === "string" && v.length > 2000 ? v.slice(0, 2000) + "…" : typeof v === "bigint" ? Number(v) : v])));
     return { columns: out.length ? Object.keys(out[0]) : [], rows: out, more, ms: Math.round(performance.now() - started) };

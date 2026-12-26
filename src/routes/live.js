@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "../config.js";
-import { db, now, parse } from "../db.js";
+import { db, memberId, memberNoOf, now, parse } from "../db.js";
 import { HttpError, readJson, requestOrigin } from "../http.js";
 import { FEATURES, PLAN_KEYS, billingOn, featurePlans, getFeatures, saveFeaturePlans, saveFeatures } from "../control.js";
 import { getPlans, planOf, savePlans } from "../plans.js";
@@ -99,8 +99,8 @@ export function registerLive(router, { requireAdmin, adminLog }) {
     const q = String(ctx.url.searchParams.get("q") || "").trim().slice(0, 80);
     if (q.length < 2) return { users: [] };
     const like = `%${q.replace(/[%_]/g, "")}%`;
-    return { users: all("SELECT id, name, email, role, plan, plan_until, last_seen, COALESCE(suspended,0) suspended, access, profile FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY last_seen DESC LIMIT 20", like, like)
-      .map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, plan: u.plan || "free", planName: planOf(u).name, planUntil: u.plan_until, seen: u.last_seen, suspended: !!u.suspended, unlimited: !!parse(u.access, {})?.unlimited, bonus: parse(u.access, {})?.bonus || null, usedToday: all("SELECT COUNT(*) n FROM quota_events WHERE user_id=? AND kind='ask' AND created_at>=?", u.id, new Date(Date.now() - 86_400_000).toISOString())[0]?.n || 0, dayLimit: planOf(u).allow?.assistantDay ?? 0, type: parse(u.profile, {})?.role || "" })) };
+    return { users: all("SELECT id, name, email, role, plan, plan_until, last_seen, COALESCE(suspended,0) suspended, access, profile, member_no FROM users WHERE name LIKE ? OR email LIKE ? OR member_no=? ORDER BY last_seen DESC LIMIT 20", like, like, memberNoOf(q))
+      .map((u) => ({ id: u.id, userId: memberId(u.member_no), name: u.name, email: u.email, role: u.role, plan: u.plan || "free", planName: planOf(u).name, planUntil: u.plan_until, seen: u.last_seen, suspended: !!u.suspended, unlimited: !!parse(u.access, {})?.unlimited, bonus: parse(u.access, {})?.bonus || null, usedToday: all("SELECT COUNT(*) n FROM quota_events WHERE user_id=? AND kind='ask' AND created_at>=?", u.id, new Date(Date.now() - 86_400_000).toISOString())[0]?.n || 0, dayLimit: planOf(u).allow?.assistantDay ?? 0, type: parse(u.profile, {})?.role || "" })) };
   });
 
   /* ---------- search engines ---------- */

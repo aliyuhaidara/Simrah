@@ -17,13 +17,15 @@ import { startWorker } from "./pipeline.js";
 import { applyEngine } from "./character.js";
 import { applyServices } from "./services.js";
 import { handleEvent, signatureValid } from "./paystack.js";
-import { SHARE_CARDS, getShareCard } from "./settings.js";
+import { linkCard } from "./settings.js";
+import { ownCardFile } from "./linkCard.js";
 import { organizationApiAllowed } from "./organizationAccess.js";
 import { billingOn, companyName, planLockHit } from "./control.js";
 import { getPlan } from "./plans.js";
 import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequest, refreshAt, touchSeen } from "./ops.js";
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
 import { passSettings, startPassTimer } from "./passes.js";
+import { startStorageCare } from "./storage.js"; // v3.4
 import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
@@ -84,25 +86,24 @@ function assetHash() {
 let template;
 const shells = new Map();
 /**
- * The app shell (index.html) with the link-preview card stamped in. `?card=wide` or `?card=square` on any address
- * forces one of the two cards — a different address per card, so each can be tried in WhatsApp without the other's
+ * The app shell (index.html) with the link-preview card stamped in. `?card=study` (any id in SHARE_CARDS) on any address
+ * forces that card: a different address per card, so each can be sent in WhatsApp without another's
  * saved preview getting in the way. Without it, the card the administrator chose is used.
  */
 function appShell(url, req) {
   // index.html is small; cache it with the version stamped into asset URLs for cache-busting.
   template ??= readFileSync(resolve(publicDir, "index.html"), "utf8").replaceAll("{{VERSION}}", VERSION).replaceAll("{{APP_NAME}}", config.appName).replaceAll("{{ORIGIN}}", config.origin || "");
-  const asked = url.searchParams.get("card");
-  const forced = Object.hasOwn(SHARE_CARDS, asked || "") ? asked : null;
-  const chosen = forced || getShareCard();
+  const asked = url.searchParams.get("card") || "", card = linkCard(asked);
+  const forced = asked && card.id === asked ? asked : null;
   // Preview images must be full addresses. APP_ORIGIN is the reliable source; without it, use the address asked for.
   const origin = config.origin || requestOrigin(req);
   const company = companyName();
-  const key = `${forced ? "?" : ""}${chosen} ${origin} ${company}`;
+  const key = `${forced ? "?" : ""}${card.path} ${card.title} ${card.text} ${origin} ${company}`;
   if (shells.size > 40) shells.clear();
   if (!shells.has(key)) {
-    const card = SHARE_CARDS[chosen];
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    shells.set(key, template.replaceAll("{{COMPANY}}", esc(company.toUpperCase())).replaceAll("{{COMPANY_NAME}}", esc(company)).replaceAll("{{OG_IMAGE}}", origin + card.path).replaceAll("{{OG_W}}", String(card.width)).replaceAll("{{OG_H}}", String(card.height)).replaceAll("{{OG_URL}}", `${origin}/${forced ? "?card=" + forced : ""}`));
+    const title = card.ownTitle ? card.title : `${config.appName}: ${card.title}`;
+    shells.set(key, template.replaceAll("{{OG_TITLE}}", () => esc(title)).replaceAll("{{OG_TEXT}}", () => esc(card.text)).replaceAll("{{OG_ALT}}", () => esc(card.alt || title)).replaceAll("{{OG_TYPE}}", /\.png$/.test(card.path) ? "image/png" : "image/jpeg").replaceAll("{{COMPANY}}", esc(company.toUpperCase())).replaceAll("{{COMPANY_NAME}}", esc(company)).replaceAll("{{OG_IMAGE}}", origin + card.path).replaceAll("{{OG_W}}", String(card.width)).replaceAll("{{OG_H}}", String(card.height)).replaceAll("{{OG_URL}}", `${origin}/${forced ? "?card=" + forced : ""}`));
   }
   return shells.get(key);
 }
@@ -278,6 +279,9 @@ export async function handle(req, res) {
       try { nextShortcuts(manifest); } catch { /* v2.64 Simrah Next shortcuts are optional */ }
       return send(res, 200, JSON.stringify(manifest), { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache", ...securityHeaders(req) });
     }
+    // v3.4 the administrator's own link card (its name changes with every new picture, so it can be kept for good)
+    const own = /^\/link-card\/([a-f0-9]{16}\.(?:jpg|png))$/.exec(path);
+    if (own && (req.method === "GET" || req.method === "HEAD")) { const f = ownCardFile(own[1]); return f ? send(res, 200, f, { "Content-Type": own[1].endsWith("png") ? "image/png" : "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable", ...securityHeaders(req) }) : send(res, 404, "Not found", securityHeaders(req)); }
     // v2.48 search engines: robots.txt, sitemap.xml and the public feature and course pages, readable without the app.
     if ((req.method === "GET" || req.method === "HEAD") && /^\/(robots\.txt|sitemap\.xml|features|courses)(\/|$)|^\/[a-f0-9]{32}\.txt$/.test(path)) {
       const r = seoRoute(path, url, siteOrigin(requestOrigin(req)));
@@ -433,6 +437,7 @@ export function start() {
   startReminderTimer();
   watchCrashes(); announceStart().catch(() => {}); // v2.98
   startAlertTimer(attentionList); startPassTimer(); // v2.97 AI pass reminders
+  startStorageCare(); // v3.4 the weekly tidy-up
   startDevTimer(); // v1.34 scheduled reports and webhook retries
   return server;
 }

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { db, now, parse } from "./db.js";
+import { db, memberId, now, parse } from "./db.js";
 import { getSetting, putSetting } from "./settings.js";
 import { learnerType } from "./engine/profile.js";
 
@@ -85,6 +85,6 @@ export function apiStats() {
 }
 export function apiLearners({ since = "", limit = 500 } = {}) {
   const lim = Math.max(1, Math.min(5000, Number(limit) || 500));
-  const rows = db.all(`SELECT id, name, email, plan, created_at, last_seen, profile, wa_phone FROM users WHERE role='learner' ${since ? "AND created_at>=?" : ""} ORDER BY created_at DESC LIMIT ?`, ...(since ? [since] : []), lim);
-  return rows.map((u) => { const p = parse(u.profile, {}) || {}; return { id: u.id, name: u.name, email: u.email, phone: p.phone || u.wa_phone || "", type: TYPE[learnerType(p)] || "", state: p.state || "", plan: u.plan, joined: u.created_at, lastSeen: u.last_seen || "" }; });
+  const rows = db.all(`SELECT id, name, email, plan, created_at, last_seen, profile, wa_phone, member_no FROM users WHERE role='learner' ${since ? "AND created_at>=?" : ""} ORDER BY created_at DESC LIMIT ?`, ...(since ? [since] : []), lim);
+  return rows.map((u) => { const p = parse(u.profile, {}) || {}; return { id: u.id, userId: memberId(u.member_no), name: u.name, email: u.email, phone: p.phone || u.wa_phone || "", type: TYPE[learnerType(p)] || "", state: p.state || "", plan: u.plan, joined: u.created_at, lastSeen: u.last_seen || "" }; });
 }

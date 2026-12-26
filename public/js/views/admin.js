@@ -1,7 +1,6 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { confirmDialog, h, icon, modal, sheet, toast } from "../ui.js";
-import { editLearner } from "./adminQuota.js";
+import { avatar, confirmDialog, h, icon, modal, sheet, toast } from "../ui.js";
 import { learnerPanel } from "./adminLearner.js";
 import { TASK, taskName, areaOf } from "../aiTasks.js";
 import { adminLevel, canSeeAdmin } from "../adminAccess.js";
@@ -314,7 +313,7 @@ export async function admin({ main, setTitle, query }) {
 export async function manageAccount(u, d, { quota = null, defaults = null } = {}) {
   let changed = false;
   await sheet(u.name, (done) => {
-    const out = h("div", { class: "acct" });
+    const out = h("div", { class: "acct us" });
     // v2.31 two more roles (Business, Researcher), and every plan in one list: learning, Research and Business.
     const curRole = u.role === "admin" ? "admin" : u.learnerType === "self-employed" ? "business" : u.learnerType === "researcher" ? "researcher" : "learner";
     const role = h("select", { class: "input" }, [["learner", "Learner"], ["business", "Business"], ["researcher", "Researcher"], ["admin", "Administrator (full control)"]].map(([v, l]) => h("option", { value: v, selected: curRole === v }, l)));
@@ -330,7 +329,7 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
     months.addEventListener("change", () => { untilDate.hidden = months.value !== "date"; if (!untilDate.hidden) untilDate.focus(); });
     const act = async (fn, msg) => { try { await fn(); changed = true; toast(msg); return true; } catch (e) { toast(e.message); return false; } };
     const saveRole = h("button", { class: "btn soft small", type: "button" }, "Save role");
-    saveRole.addEventListener("click", () => act(() => api.patch(`/api/admin/users/${u.id}`, { role: role.value }), `${u.name} is now ${({ admin: "an administrator", business: "a Business account", researcher: "a Researcher", learner: "a learner" })[role.value]}`));
+    saveRole.addEventListener("click", () => act(() => api.patch(`/api/admin/users/${u.id}`, { role: role.value }), `${u.name} is now ${({ admin: "an administrator", business: "a Business account", researcher: "a Researcher", learner: "a learner" })[role.value]}`).then((ok) => ok && drawState()));
     const planNote = h("small", { class: "muted" }, u.plan_until ? `Current plan expires ${u.plan_until.slice(0, 10)}` : "");
     const savePlan = h("button", { class: "btn soft small", type: "button" }, "Set plan");
     savePlan.addEventListener("click", async () => {
@@ -340,18 +339,16 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
         if (kind === "research") { const r = await api.post(`/api/admin/users/${u.id}/research-plan`, months.value === "date" ? { plan: pid, until: untilDate.value } : { plan: pid, months: Number(months.value) }); changed = true; planNote.textContent = `Research plan until ${r.sub.ends_at.slice(0, 10)}`; return toast(`${u.name}: ${plan.selectedOptions[0].textContent} until ${r.sub.ends_at.slice(0, 10)}. We've emailed them.`); }
         if (kind === "business") { const days = months.value === "date" ? Math.max(1, Math.ceil((Date.parse(untilDate.value) - Date.now()) / 864e5)) : Math.round(Number(months.value) * 30.44); const r = await api.post(`/api/admin/users/${u.id}/business-plan`, { plan: pid, days: Math.min(366, days) }); changed = true; planNote.textContent = `Business ${r.tier} until ${new Date(r.expiresAt).toISOString().slice(0, 10)}`; return toast(`${u.name}: ${plan.selectedOptions[0].textContent} until ${new Date(r.expiresAt).toLocaleDateString()}. We've emailed them.`); }
         const r = await api.post(`/api/admin/users/${u.id}/plan`, months.value === "date" ? { plan: pid, until: untilDate.value } : { plan: pid, months: Number(months.value) });
-        u.plan = pid; u.plan_until = r.until; changed = true;
+        u.plan = pid; u.plan_until = r.until; changed = true; drawState();
         planNote.textContent = r.until ? `Current plan expires ${r.until.slice(0, 10)}` : "";
         // v1.17: an upgrade is emailed to the learner.
         toast(`${u.name}: ${plan.selectedOptions[0].textContent}${r.until ? ` until ${new Date(r.until).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : ""}${r.emailed ? ". We've emailed them." : ""}`);
       } catch (e) { toast(e.message); }
     });
-    const allowance = quota ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await editLearner(quota, defaults)) { changed = true; toast("Allowance saved"); } } }, icon("target"), "Change allowance") : null;
-    const pause = h("button", { class: "btn ghost small", type: "button" }, icon(u.suspended ? "check" : "lock"), u.suspended ? "Let them sign in again" : "Pause this account");
-    pause.addEventListener("click", async () => {
+    const pauseThem = async () => {
       if (!u.suspended && !(await confirmDialog("Pause this account?", `${u.name} is signed out and can't sign in until you allow it again. Nothing is deleted.`, "Pause"))) return;
       if (await act(() => api.patch(`/api/admin/users/${u.id}`, { suspended: !u.suspended }), u.suspended ? "Account active again" : "Account paused")) done(true);
-    });
+    };
     const temp = h("button", { class: "btn ghost small", type: "button" }, icon("key"), "Give a temporary password");
     temp.addEventListener("click", async () => {
       if (!(await confirmDialog("Make a temporary password?", `${u.name}'s current password stops working and they are signed out everywhere. Give them the new one privately; they can change it from Me.`, "Make one"))) return;
@@ -378,25 +375,42 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
       if (confirmBox.value.trim().toLowerCase() !== u.email.toLowerCase()) return toast("Type their email address exactly to confirm.");
       if (await act(() => api.del(`/api/admin/users/${u.id}`, { confirm: confirmBox.value.trim() }), "Account deleted")) done(true);
     });
+    // v3.4 who they are, four things done most, then everything else sorted behind tabs (adminLearner.js).
+    const state0 = h("div", { class: "us-state" });
+    const drawState = () => state0.replaceChildren(...[
+      [u.suspended ? "Paused" : "Active", u.suspended ? "stop" : "ok"], [role.selectedOptions[0].textContent.replace(/ \(.*/, "")], u.plan && u.plan !== "free" ? [`${d.plans.find((p) => p.id === u.plan)?.name || u.plan} plan`] : null,
+    ].filter(Boolean).map(([t, c]) => h("span", { class: c || "" }, t)));
+    drawState();
+    const id = h("button", { class: "pf-id", type: "button", "aria-label": `User ID ${u.userId}. Copy it` }, h("span", null, u.userId || u.email), icon("copy"));
+    id.addEventListener("click", async () => { try { await navigator.clipboard.writeText(u.userId || u.email); toast("User ID copied"); } catch { toast(u.userId || u.email); } });
+    const joined = u.created_at ? new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const quick = (ic, label, onclick) => h("button", { type: "button", onclick }, icon(ic), h("span", null, label));
+    const signInAs = async () => {
+      if (!(await confirmDialog(`Sign in as ${u.name}?`, "For up to two hours you see exactly what they see. Their password, email and payments stay locked. A banner takes you back.", "Sign in as them"))) return;
+      try { await api.post("/api/admin/dev/act", { user: u.id }); location.href = "/"; } catch (e) { toast(e.message); }
+    };
+    const part = (title, about, ...kids) => h("section", { class: "us-box" }, h("h4", null, title), about ? h("p", null, about) : null, ...kids);
     out.append(
-      // v2.31 Business and Research accounts are identified by their email address.
-      h("p", { class: "small", style: { marginTop: 0 } }, h("b", null, "User ID: "), ["business", "researcher"].includes(curRole) ? u.email : u.id),
-      h("p", { class: "small muted", style: { marginTop: 0 } }, emailNote, " · joined ", (u.created_at || "").slice(0, 10), u.last_active ? ` · last active ${u.last_active}` : ""),
-      h("div", { class: "field" }, h("span", null, "Email address"), h("div", { class: "row", style: { gap: "8px" } }, email, saveEmail),
-        h("small", { class: "muted" }, "Typed it wrongly when signing up? Correct it here. Their password and everything else stay the same.")),
-      h("div", { class: "field" }, h("span", null, "Role"), h("div", { class: "row", style: { gap: "8px" } }, role, saveRole)),
-      h("div", { class: "field" }, h("span", null, d.billing ? "Plan" : "Plan (used when charging is on)"), h("div", { class: "row wrap", style: { gap: "8px" } }, plan, months, untilDate, savePlan), planNote),
-      h("div", { class: "row wrap", style: { gap: "8px", margin: "10px 0" } }, h("button", { class: "btn soft small", type: "button", onclick: () => { done(false); go(`/admin/occasions?to=${encodeURIComponent(u.id)}`); } }, icon("chat"), "Send a message"), h("button", { class: "btn soft small", type: "button", onclick: () => { done(false); go(`/admin/emails?to=${encodeURIComponent(u.id)}`); } }, icon("mail"), "Write an email"), allowance, pause, temp),
-      // v1.29: numbers, unlimited use, giving or removing each feature, reset link, password, sign-out, note.
-      learnerPanel(u, { onChange: () => (changed = true), signInAs: u.role === "admin" || u.suspended ? null : h("button", { class: "btn ghost small", type: "button", onclick: async () => {
-        if (!(await confirmDialog(`Sign in as ${u.name}?`, "For up to two hours you see exactly what they see. Their password, email and payments stay locked. A banner takes you back.", "Sign in as them"))) return;
-        try { await api.post("/api/admin/dev/act", { user: u.id }); location.href = "/"; } catch (e) { toast(e.message); }
-      } }, icon("eye"), "Sign in as them") }),
-      h("details", { class: "danger-zone" }, h("summary", null, "Delete this account"),
-        h("p", { class: "small muted" }, "Removes their courses, uploads, progress and history. Payment records stay, without their name. This can't be undone."),
-        h("label", { class: "field" }, h("span", null, "Type their email to confirm"), confirmBox), del));
+      h("div", { class: "us-head" }, avatar(u, 56), h("div", null, id, h("p", null, emailNote), h("p", null, [joined ? `Joined ${joined}` : "", u.last_active ? `last active ${new Date(u.last_active + (u.last_active.length === 10 ? "T12:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""].filter(Boolean).join(", ")))),
+      state0,
+      h("div", { class: "us-do" },
+        quick("chat", "Message", () => { done(false); go(`/admin/occasions?to=${encodeURIComponent(u.id)}`); }),
+        quick("mail", "Email", () => { done(false); go(`/admin/emails?to=${encodeURIComponent(u.id)}`); }),
+        u.role === "admin" || u.suspended ? null : quick("eye", "Sign in as", signInAs),
+        quick(u.suspended ? "check" : "lock", u.suspended ? "Allow again" : "Pause", pauseThem)),
+      learnerPanel(u, { onChange: () => (changed = true), slots: {
+        account: [
+          part("Email address", "Typed wrongly at sign-up? Correct it here. Their password and everything else stay the same.", h("div", { class: "us-line" }, email, saveEmail)),
+          part("Role", "What kind of account this is. An administrator controls everything.", h("div", { class: "us-line" }, role, saveRole)),
+          h("details", { class: "danger-zone" }, h("summary", null, "Delete this account"),
+            h("p", { class: "small muted" }, "Removes their courses, uploads, progress and history. Payment records stay, without their name. This can't be undone."),
+            h("label", { class: "field" }, h("span", null, "Type their email to confirm"), confirmBox), del),
+        ],
+        plan: [part("Plan", d.billing ? "" : "Used when charging is on.", h("div", { class: "us-line three" }, plan, months, untilDate, savePlan), planNote)],
+        signin: [temp],
+      } }));
     return out;
-  });
+  }, { cls: "us-sheet" });
   return changed;
 }
 

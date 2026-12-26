@@ -11,14 +11,14 @@
 // Administration → Control → Search engines.
 import { config } from "./config.js";
 import { db, parse } from "./db.js";
-import { getSetting, putSetting } from "./settings.js";
+import { getSetting, linkCard, putSetting } from "./settings.js";
 import { companyName } from "./control.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const slugify = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "course";
 const brand = () => config.appName || "Simrah";
 const LOGO = "/brand/portrait-circle-512.png";
-const CARD = "/brand/og-simrah-1200x630-v321.jpg";
+const cardPath = () => linkCard().path; // the link card the administrator chose
 
 /** Search settings an administrator can change (verification codes, social profiles). */
 export function seoSettings() {
@@ -176,12 +176,12 @@ function ld(obj) { return `<script type="application/ld+json">${JSON.stringify(o
 function orgLd(origin) {
   const s = seoSettings();
   return { "@type": "Organization", "@id": `${origin}/#org`, name: brand(), alternateName: ["Learn with Simrah", `${brand()} AI`], url: `${origin}/`,
-    logo: { "@type": "ImageObject", url: `${origin}${LOGO}`, width: 512, height: 512 }, image: `${origin}${CARD}`,
+    logo: { "@type": "ImageObject", url: `${origin}${LOGO}`, width: 512, height: 512 }, image: `${origin}${cardPath()}`,
     parentOrganization: { "@type": "Organization", name: companyName() }, ...(s.sameAs.length ? { sameAs: s.sameAs } : {}) };
 }
 function appLd(origin) {
   return { "@type": "SoftwareApplication", "@id": `${origin}/#app`, name: brand(), applicationCategory: "EducationalApplication", applicationSubCategory: "AI assistant",
-    operatingSystem: "Android, iOS, Windows, macOS, Web", url: `${origin}/`, image: `${origin}${CARD}`, inLanguage: ["en", "ha"],
+    operatingSystem: "Android, iOS, Windows, macOS, Web", url: `${origin}/`, image: `${origin}${cardPath()}`, inLanguage: ["en", "ha"],
     offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" }, publisher: { "@id": `${origin}/#org` },
     description: "One app with an AI tutor and assistant, WAEC, NECO and JAMB prep, university courses from a course code, past questions and mock exams, PDF and document tools, CV Studio, research and business tools, the Qur'an and My Deen.",
     featureList: FEATURES.map((f) => f.name).join(", ") };
@@ -199,7 +199,7 @@ function verifyTags() {
   return `${s.google ? `<meta name="google-site-verification" content="${esc(s.google)}">\n` : ""}${s.bing ? `<meta name="msvalidate.01" content="${esc(s.bing)}">\n` : ""}`;
 }
 
-function page({ origin, path, title, description, keywords = [], body, graph = [], image = CARD, noindex = false }) {
+function page({ origin, path, title, description, keywords = [], body, graph = [], image = cardPath(), noindex = false }) {
   const url = `${origin}${path}`;
   return `<!doctype html>
 <html lang="en">
@@ -281,7 +281,7 @@ ${f.faqs.length ? `<section class="sx-block"><h2>Questions people ask</h2>${f.fa
 <section class="sx-block"><h2>Part of ${esc(brand())}</h2><p>${esc(f.name)} is one of ${FEATURES.length}+ tools in ${esc(brand())}, a single app with an AI tutor and assistant. Install it on Android, iPhone or a computer from your browser, start free, and keep studying offline.</p></section>
 <section class="sx-block"><h2>Also in ${esc(brand())}</h2><div class="sx-grid small">${related.map((x) => `<a class="sx-card" href="/features/${x.slug}"><h3>${esc(x.name)}</h3><p>${esc(x.description.slice(0, 140))}…</p></a>`).join("")}</div></section>`;
   const graph = [crumbs(origin, [[brand(), "/"], ["Features", "/features"], [f.name, `/features/${f.slug}`]]),
-    { "@type": "WebPage", "@id": `${origin}/features/${f.slug}`, name: f.title, description: f.description, isPartOf: { "@id": `${origin}/#site` }, about: { "@id": `${origin}/#app` }, primaryImageOfPage: `${origin}${CARD}` },
+    { "@type": "WebPage", "@id": `${origin}/features/${f.slug}`, name: f.title, description: f.description, isPartOf: { "@id": `${origin}/#site` }, about: { "@id": `${origin}/#app` }, primaryImageOfPage: `${origin}${cardPath()}` },
     { ...appLd(origin), "@id": undefined, name: `${brand()}: ${f.name}`, description: f.description, featureList: f.points.join(", ") }];
   if (f.faqs.length) graph.push({ "@type": "FAQPage", mainEntity: f.faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
   return page({ origin, path: `/features/${f.slug}`, title: `${f.title} | ${brand()}`, description: f.description, keywords: [brand(), ...f.keywords], body, graph });

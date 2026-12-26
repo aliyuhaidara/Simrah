@@ -8,7 +8,7 @@
 //  - PEOPLE: a tier (and optional extra instructions) given to one person, for ever or until a date.
 // The numbers are read where the AI call is made (src/routes/chat.js, src/routes/research.js), so a change applies to the
 // next message.
-import { db, now } from "./db.js";
+import { db, memberNoOf, now } from "./db.js";
 import { getSetting, putSetting } from "./settings.js";
 import { HttpError, readJson } from "./http.js";
 
@@ -120,7 +120,7 @@ export function registerAgentAdmin(router, { requireAdmin, adminLog }) {
     requireAdmin(ctx); const q = String(new URL(ctx.req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 80);
     if (q.length < 2) return { users: [] };
     const like = `%${q.replace(/[%_]/g, "")}%`;
-    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY name LIMIT 12", like, like) };
+    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? OR member_no=? ORDER BY name LIMIT 12", like, like, memberNoOf(q)) };
   });
   router.post("/api/admin/agent/assign", async (ctx) => {
     const admin = requireAdmin(ctx), b = await readJson(ctx.req, 10_000);

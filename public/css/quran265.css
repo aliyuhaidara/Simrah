@@ -144,12 +144,12 @@ body.qp-lock .data-pill, body.qp-lock .chat-fab, body.qp-lock .admin-fab { displ
 .qp-opt b { display: block; font-size: 15px; } .qp-opt small { display: block; color: var(--muted); font-size: 12.5px; }
 .qp-sw { width: 42px; height: 26px; border-radius: 999px; background: var(--border); position: relative; flex: none; transition: background .2s; }
 .qp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-.qp-opt.on .qp-sw { background: var(--primary); } .qp-opt.on .qp-sw::after { transform: translateX(16px); }
+.qp-opt.on .qp-sw::after { transform: translateX(16px); }
 .qr-switches { display: grid; gap: 2px; }
 .qr-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 2px; border-bottom: 1px solid var(--border); font-weight: 600; cursor: pointer; } .qr-switch:last-child { border-bottom: 0; }
 .qr-switch input { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; flex: none; border-radius: 999px; background: var(--border); position: relative; transition: background .2s; cursor: pointer; margin: 0; }
 .qr-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-.qr-switch input:checked { background: var(--primary); } .qr-switch input:checked::after { transform: translateX(18px); }
+.qr-switch input:checked::after { transform: translateX(18px); }
 
 /* on the page: the ayah being recited, lit softly, and a way back to it after you scroll away */
 .qr265 .qr-ayah.qr-playing .qr-ar .w, .qr265 .qr-m-ayah.qr-playing .w { transition: color .25s ease; }

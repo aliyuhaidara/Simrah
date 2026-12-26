@@ -22,13 +22,14 @@ export async function openIncident(key, { kind = "attention", title, detail = ""
     if (cur.told_at && Date.now() - Date.parse(cur.told_at) < 12 * HOUR) return false;
   } else db.run("INSERT INTO incidents (key,title,detail,href,opened_at,seen_at) VALUES (?,?,?,?,?,?)", key, title, detail, href, t, t);
   db.run("UPDATE incidents SET told_at=? WHERE key=? AND closed_at IS NULL", t, key);
-  return alertAdmins(kind, { title: cur ? `Still going on: ${title}` : title, lines: [detail].filter(Boolean), facts: cur ? [["Started", `${lasted(cur.opened_at)} ago`]] : null, href, tone: "alert" });
+  const { id: incident } = db.get("SELECT id FROM incidents WHERE key=? AND closed_at IS NULL", key);
+  return alertAdmins(kind, { incident, title: cur ? `Still going on: ${title}` : title, lines: [detail].filter(Boolean), facts: cur ? [["Started", `${lasted(cur.opened_at)} ago`]] : null, href, tone: "alert" });
 }
 export async function closeIncident(key) {
   table();
   const cur = db.get("SELECT * FROM incidents WHERE key=? AND closed_at IS NULL", key); if (!cur) return false;
   db.run("UPDATE incidents SET closed_at=? WHERE id=?", now(), cur.id);
-  return alertAdmins("resolved", { title: `Over: ${cur.title}`, lines: ["This is no longer happening. You don't need to do anything."], facts: [["Lasted", lasted(cur.opened_at)]], href: cur.href || "/admin/control", tone: "success" });
+  return alertAdmins("resolved", { incident: cur.id, title: `Over: ${cur.title}`, lines: ["This is no longer happening. You don't need to do anything."], facts: [["Lasted", lasted(cur.opened_at)]], href: cur.href || "/admin/control", tone: "success" });
 }
 export const openIncidents = () => { table(); return db.all("SELECT * FROM incidents WHERE closed_at IS NULL ORDER BY opened_at").map((r) => ({ key: r.key, title: r.title, detail: r.detail || "", href: r.href, since: r.opened_at })); };
 export const recentIncidents = () => { table(); return db.all("SELECT * FROM incidents WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 20").map((r) => ({ title: r.title, at: r.closed_at, lasted: lasted(r.opened_at, r.closed_at) })); };

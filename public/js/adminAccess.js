@@ -4,7 +4,7 @@ import { state } from "./main.js";
 /** The area of an admin screen, from the list the server sends with the signed-in user. */
 function areaOf(path, pages) {
   const p = String(path).split("?")[0].replace(/\/+$/, "");
-  if (p === "/admin") return "always";
+  if (p === "/admin" || p.startsWith("/admin/alerts")) return "always";
   let best = null;
   for (const [id, list] of Object.entries(pages || {})) for (const x of list) if ((p === x || p.startsWith(x + "/")) && (!best || x.length > best.len)) best = { id, len: x.length };
   return best?.id || "unlisted";

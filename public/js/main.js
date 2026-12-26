@@ -126,6 +126,10 @@ const routes = [
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
+  ["/admin/alerts", () => import("./views/adminAlerts.js").then((m) => m.adminAlerts), { tab: "me", noCompanion: true }], // v3.4
+  ["/admin/alerts/:id", () => import("./views/adminAlerts.js").then((m) => m.adminAlert), { tab: "me", noCompanion: true }],
+  ["/admin/storage", () => import("./views/adminStorage.js").then((m) => m.adminStorage), { tab: "me", noCompanion: true }], // v3.4
+  ["/admin/link-card", () => import("./views/adminLinkCard.js").then((m) => m.adminLinkCard), { tab: "me", noCompanion: true }], // v3.4
   ["/admin/emails", () => import("./views/adminEmails.js").then((m) => m.adminEmails), { tab: "me", noCompanion: true }], // v2.98
   ["/emails", () => import("./views/myEmails.js").then((m) => m.myEmails), { tab: "me" }], // v2.98
   ["/admin/passes", () => import("./views/adminPasses.js").then((m) => m.adminPasses), { tab: "me", noCompanion: true }], // v2.97

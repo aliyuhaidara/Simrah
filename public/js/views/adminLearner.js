@@ -5,6 +5,7 @@ import { appCatalogue } from "./apps.js";
 import { api } from "../api.js";
 import { state } from "../main.js";
 import { confirmDialog, h, icon, modal, toast, skeleton } from "../ui.js";
+import { calm } from "../scenes.js";
 import { taskName } from "../aiTasks.js";
 import { recoveryBlock } from "./adminRecovery.js";
 import { editLearner } from "./adminQuota.js";
@@ -53,24 +54,29 @@ export function businessAdminTools(u) {
 }
 
 
-export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
-  // v2.71 one person, one place (ADMIN_AUDIT.md): their allowance, study pathway and uploads are tabs here, not separate screens.
-  const box = h("div", { class: "lrn" }, skeleton());
-  const outer = h("div", { class: "lrn-wrap" });
-  const TABS = [["overview", "Overview"], ["allowance", "Allowance"], ["pathway", "Pathway"], ["uploads", "Uploads"]];
-  let tab = "overview";
-  const strip = h("div", { class: "seg lrn-tabs", role: "tablist", "aria-label": `${u.name}: sections` });
-  const show = (id) => {
-    tab = id;
-    strip.replaceChildren(...TABS.map(([v, l]) => h("button", { type: "button", role: "tab", class: v === tab ? "on" : "", "aria-selected": String(v === tab), onclick: () => show(v) }, l)));
-    if (id === "overview") { outer.replaceChildren(strip, box); return; }
-    const pane = h("div", { class: "lrn lrn-pane", "data-tab": id }, skeleton());
-    outer.replaceChildren(strip, pane);
-    personTab(id, u, pane, onChange).catch((e) => pane.replaceChildren(h("p", { class: "notice error small" }, e.message)));
+/**
+ * v3.4 one person in six short lists behind tabs, where there used to be one long page: About (numbers, spending, note),
+ * Details (role, email, delete), Plan (plan, allowance, no limits), Access (what they can use), Activity (courses, modules,
+ * pathway, uploads) and Sign-in (password, devices). `slots` are the parts admin.js makes: { account, plan, signin }.
+ */
+export function learnerPanel(u, { onChange = () => {}, slots = {} } = {}) {
+  const outer = h("div", { class: "lrn-wrap us" });
+  const TABS = [["overview", "About", "chart"], ["account", "Details", "user"], ["plan", "Plan", "star"], ["access", "Access", "sliders"], ["activity", "Activity", "book"], ["signin", "Sign-in", "key"]];
+  let tab = "overview", parts = { account: slots.account || [], plan: slots.plan || [], signin: slots.signin || [] };
+  const strip = h("div", { class: "us-tabs lrn-tabs", role: "tablist", "aria-label": `${u.name}: sections` }, TABS.map(([v, l, ic]) => h("button", { type: "button", role: "tab", "data-tab": v, onclick: () => show(v, true) }, icon(ic), h("span", null, l))));
+  const pane = h("div", { class: "lrn us-pane", role: "tabpanel" }); outer.append(strip, pane);
+  const show = (id, moved) => {
+    const from = moved ? Math.sign(TABS.findIndex(([v]) => v === id) - TABS.findIndex(([v]) => v === tab)) : 0; tab = id;
+    for (const b of strip.children) { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }
+    pane.dataset.tab = id; pane.replaceChildren(...(parts[id] || [skeleton()]));
+    if (from && !calm()) pane.animate([{ opacity: 0, transform: `translateX(${from * 24}px)` }, { opacity: 1, transform: "none" }], { duration: 230, easing: "cubic-bezier(.2, .8, .2, 1)" });
   };
+  const box = (title, ...kids) => h("section", { class: "us-box" }, h("h4", null, title), ...kids);
+  /** Allowance, pathway and uploads are asked for the first time their list opens. */
+  const later = (id) => { const p = h("div", { class: "lrn", "data-tab": id }, skeleton()); let asked = false; new IntersectionObserver((e, o) => { if (asked || !e.some((x) => x.isIntersecting)) return; asked = true; o.disconnect(); personTab(id, u, p, onChange).catch((x) => p.replaceChildren(h("p", { class: "notice error small" }, x.message))); }).observe(p); return p; };
   const draw = async () => {
     let d;
-    try { d = await api.get(`/api/admin/users/${u.id}/detail`); } catch (e) { box.replaceChildren(h("p", { class: "notice error small" }, e.message)); return; }
+    try { d = await api.get(`/api/admin/users/${u.id}/detail`); } catch (e) { const bad = () => [h("p", { class: "notice error small" }, e.message)]; for (const [k] of TABS) parts[k] = parts[k]?.length ? parts[k] : bad(); show(tab); return; }
     const isAdmin = u.role === "admin";
     const s = d.stats;
     const stat = (n, label) => h("div", { class: "lrn-stat" }, h("b", null, Number(n).toLocaleString()), h("small", null, label));
@@ -104,17 +110,17 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
     };
     /** v3.0 the apps by their own names first, then the features inside them, with a search box. */
     const featureList = () => {
-      const apps = new Map(appCatalogue().filter((a) => a.flag).map((a) => [a.flag, a])), box = h("div");
+      const apps = new Map(appCatalogue().filter((a) => a.flag).map((a) => [a.flag, a])), found = h("div");
       const mine = [...apps].map(([k, a]) => { const f = d.features.find((x) => x.id === k); return f && { ...f, label: a.label, words: `${a.label} ${a.sub} ${f.label}` }; }).filter(Boolean);
       const other = d.features.filter((f) => !apps.has(f.id)).map((f) => ({ ...f, words: `${f.label} ${f.note}` }));
       const q = h("input", { class: "input", type: "search", placeholder: "Find an app or feature", "aria-label": "Find an app or feature" });
       const paint = () => {
         const t = q.value.trim().toLowerCase(), part = (title, list) => { const rows = list.filter((f) => !t || f.words.toLowerCase().includes(t)); return rows.length ? [h("h5", { class: "lrn-sub" }, title), ...rows.map(featureRow)] : []; };
         const out = [...part("Set just for them", t ? [] : [...mine, ...other].filter((f) => f.set !== null)), ...part("Apps", mine), ...part("Features inside the apps", other)];
-        box.replaceChildren(...(out.length ? out : [h("p", { class: "small muted" }, "Nothing matches that.")]));
+        found.replaceChildren(...(out.length ? out : [h("p", { class: "small muted" }, "Nothing matches that.")]));
       };
       q.addEventListener("input", paint); paint();
-      return h("div", null, q, box);
+      return h("div", null, q, found);
     };
     const changed = d.features.filter((f) => f.set !== null).length;
 
@@ -148,54 +154,49 @@ export function learnerPanel(u, { onChange = () => {}, signInAs = null } = {}) {
     const saveNote = h("button", { class: "btn ghost small", type: "button" }, "Save note");
     saveNote.addEventListener("click", async () => { try { await api.put(`/api/admin/users/${u.id}/access`, { note: note.value }); toast("Note saved"); } catch (e) { toast(e.message); } });
 
-    box.replaceChildren(
-      h("div", { class: "lrn-stats" }, stat(s.courses, "courses"), stat(s.lessons, "lessons learned"), stat(s.answers30, "answers, 30 days"), stat(s.ai30, "AI uses, 30 days"), stat(s.certificates, "certificates"), stat(s.xp, "XP")),
-      h("p", { class: "tiny muted", style: { margin: "6px 0 0" } }, d.lastSeen ? `Last seen ${new Date(d.lastSeen).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Not seen yet", ` · signed in on ${d.sessions} device${d.sessions === 1 ? "" : "s"}`, d.locked ? " · sign-in locked after wrong passwords" : ""),
-
-      // v1.31: what they have cost in AI.
-      aiSpend(d.spend),
-
-      // v1.30: the names of their courses.
-      h("details", { class: "lrn-feats lrn-courses", open: d.courses.length > 0 && d.courses.length <= 5 },
-        h("summary", null, h("b", null, "Their courses"), h("small", { class: "muted" }, ` · ${d.courses.length}`)),
-        d.courses.length ? h("ul", { class: "lrn-course-list" }, d.courses.map((c) => h("li", null,
-          h("b", null, c.title), h("small", null, [
-            c.status === "ready" ? `${c.learned} of ${c.topics} lesson${c.topics === 1 ? "" : "s"} learned` : c.status === "failed" ? "Build failed" : "Still building",
-            `added ${new Date(c.created).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
-            c.exam ? `exam ${new Date(c.exam).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : null].filter(Boolean).join(" · "))))) : h("p", { class: "small muted" }, "No courses yet.")),
-
-      // v1.33: every part of the app they have signed up to or used.
-      d.modules ? h("details", { class: "lrn-feats lrn-courses", open: d.modules.length > 0 && d.modules.length <= 6 },
-        h("summary", null, h("b", null, "What they use"), h("small", { class: "muted" }, ` · ${d.modules.length}`)),
-        d.modules.length ? h("ul", { class: "lrn-course-list" }, d.modules.map((m) => h("li", null,
-          h("b", null, m.title), h("small", null, [m.detail, m.at ? new Date(m.at.length === 10 ? m.at + "T12:00:00" : m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null].filter(Boolean).join(" · "))))) : h("p", { class: "small muted" }, "Nothing beyond signing up yet.")) : null,
-
-      businessAdminTools(u),
-      h("h4", { class: "lrn-h" }, icon("crown"), " Access"),
-      isAdmin ? h("p", { class: "small muted" }, "Administrators always have everything, with no limits.") : null,
-      // Their Reset & Rise access request, to answer here
-      isAdmin ? null : recoveryBlock(u, d.recovery, () => { onChange(); draw(); }),
-      h("label", { class: "switch-row" }, h("span", null, h("b", null, "Unlimited"), h("small", null, "No allowances or daily limits, whatever their plan. AI use still counts towards the unpaid AI spending cap.")), h("span", { class: "switch" }, unlimited, h("i"))),
-      h("label", { class: "switch-row" }, h("span", null, h("b", null, `${state.config?.assistantName || "Simrah"} as a companion only`), h("small", null, "Her chat becomes a friend to talk to, for company and support, not for studies or lessons. Their courses stay as they are.")), h("span", { class: "switch" }, companion, h("i"))),
-      h("details", { class: "lrn-feats", open: changed > 0 },
-        h("summary", null, h("b", null, "What they can use"), h("small", { class: "muted" }, changed ? ` · ${changed} set just for them` : " · as everyone")),
-        h("p", { class: "tiny muted" }, "Give: they have it even if it's off for everyone. Remove: hidden from them alone. As everyone: follows App settings and Who sees what."),
-        featureList()),
-      // v1.64 each brain-training game for this learner alone
-      d.games?.length ? h("details", { class: "lrn-feats", open: d.games.some((g) => g.set !== null) },
-        h("summary", null, h("b", null, "Brain training games"), h("small", { class: "muted" }, d.games.some((g) => g.set !== null) ? ` · ${d.games.filter((g) => g.set !== null).length} set just for them` : " · as everyone")),
-        h("p", { class: "tiny muted" }, "Switch single games on or off for this learner. Admin → Brain training games switches them for everyone."),
-        ...d.games.map((g) => featureRow({ ...g, id: `game:${g.id}` }))) : null,
-
-      h("h4", { class: "lrn-h" }, icon("key"), " Password and sign-in"),
-      h("div", { class: "row wrap", style: { gap: "8px" } }, resetLink, signout, unlock, signInAs),
-      h("div", { class: "row", style: { gap: "8px", marginTop: "8px" } }, newPw, setPw),
-
-      h("h4", { class: "lrn-h" }, icon("pencil"), " Note for administrators"),
-      note, h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "6px" } }, saveNote));
+    const when = (iso) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const listOf = (title, rows, none, open) => h("details", { class: "lrn-feats lrn-courses", open }, h("summary", null, h("b", null, title), h("small", { class: "muted" }, ` ${rows.length}`)), rows.length ? h("ul", { class: "lrn-course-list" }, rows.map(([t, s]) => h("li", null, h("b", null, t), h("small", null, s)))) : h("p", { class: "small muted" }, none));
+    const signIn = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    parts = {
+      overview: [
+        h("div", { class: "lrn-stats" }, stat(s.courses, "courses"), stat(s.lessons, "lessons learned"), stat(s.answers30, "answers, 30 days"), stat(s.ai30, "AI uses, 30 days"), stat(s.certificates, "certificates"), stat(s.xp, "XP")),
+        h("p", { class: "small muted", style: { margin: 0 } }, d.lastSeen ? `Last seen ${signIn(d.lastSeen)}` : "Not seen yet", `, signed in on ${d.sessions} device${d.sessions === 1 ? "" : "s"}`, d.locked ? ". Sign-in is locked after wrong passwords" : ""),
+        aiSpend(d.spend),
+        box("Note for administrators", note, h("div", { class: "row", style: { justifyContent: "flex-end" } }, saveNote)),
+      ].filter(Boolean),
+      account: slots.account || [],
+      plan: [...(slots.plan || []),
+        box("Allowance", later("allowance")),
+        isAdmin ? h("p", { class: "small muted" }, "Administrators always have everything, with no limits.") : h("label", { class: "switch-row" }, h("span", null, h("b", null, "Unlimited"), h("small", null, "No allowances or daily limits, whatever their plan. AI use still counts towards the unpaid AI spending cap.")), h("span", { class: "switch" }, unlimited, h("i")))],
+      access: [
+        // Their Reset & Rise access request, to answer here
+        isAdmin ? h("p", { class: "small muted" }, "Administrators can use every app and feature.") : recoveryBlock(u, d.recovery, () => { onChange(); draw(); }),
+        h("details", { class: "lrn-feats", open: true },
+          h("summary", null, h("b", null, "Apps and features"), h("small", { class: "muted" }, changed ? `, ${changed} set just for them` : ", as everyone")),
+          h("p", { class: "tiny muted" }, "Give: they have it even if it's off for everyone. Remove: hidden from them alone. As everyone: follows Apps and features."),
+          featureList()),
+        // v1.64 each brain-training game for this learner alone
+        d.games?.length ? h("details", { class: "lrn-feats" },
+          h("summary", null, h("b", null, "Brain training games"), h("small", { class: "muted" }, d.games.some((g) => g.set !== null) ? `, ${d.games.filter((g) => g.set !== null).length} set just for them` : ", as everyone")),
+          h("p", { class: "tiny muted" }, "Switch single games on or off for this learner. Administration, Brain training games switches them for everyone."),
+          ...d.games.map((g) => featureRow({ ...g, id: `game:${g.id}` }))) : null,
+        h("label", { class: "switch-row" }, h("span", null, h("b", null, `${state.config?.assistantName || "Simrah"} as a companion only`), h("small", null, "Her chat becomes a friend to talk to, not a teacher. Their courses stay as they are.")), h("span", { class: "switch" }, companion, h("i"))),
+        businessAdminTools(u),
+      ].filter(Boolean),
+      activity: [
+        listOf("Their courses", d.courses.map((c) => [c.title, [c.status === "ready" ? `${c.learned} of ${c.topics} lesson${c.topics === 1 ? "" : "s"} learned` : c.status === "failed" ? "Build failed" : "Still building", `added ${when(c.created)}`, c.exam ? `exam ${when(c.exam)}` : null].filter(Boolean).join(", ")]), "No courses yet.", d.courses.length > 0 && d.courses.length <= 5),
+        d.modules ? listOf("What they use", d.modules.map((m) => [m.title, [m.detail, m.at ? when(m.at) : null].filter(Boolean).join(", ")]), "Nothing beyond signing up yet.", d.modules.length > 0 && d.modules.length <= 6) : null,
+        box("Files they uploaded", later("uploads")), box("Pathway", later("pathway")),
+      ].filter(Boolean),
+      signin: [
+        box("Password", h("p", null, "A reset link is the safest way: they choose the new password themselves."), h("div", { class: "row wrap", style: { gap: "8px" } }, resetLink, ...(slots.signin || [])), h("div", { class: "us-line" }, newPw, setPw)),
+        box("Devices", h("p", null, d.sessions ? `Signed in on ${d.sessions} device${d.sessions === 1 ? "" : "s"}.` : "Not signed in anywhere now."), h("div", { class: "row wrap", style: { gap: "8px" } }, signout, unlock)),
+      ],
+    };
+    show(tab);
   };
-  draw();
-  show("overview");
+  show("overview"); draw();
+  outer.showTab = (id) => show(id, true);
   return outer;
 }
 

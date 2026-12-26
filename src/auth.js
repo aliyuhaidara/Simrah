@@ -5,7 +5,7 @@ import { featureOn, signupMode } from "./control.js";
 import { assertPhoneFree, claimPhone } from "./phones.js";
 import { cleanPhone, missingGender, missingPathProfile, missingPhone, missingProfile } from "./engine/profile.js";
 import { organizationAdminForUser, organizationForUser } from "./organizationAccess.js";
-import { db, now } from "./db.js";
+import { db, memberId, now } from "./db.js";
 import { myAccess } from "./adminAccess.js";
 import { HttpError, cookie, isHttps, parseCookies } from "./http.js";
 import { alertAdmins, notifyAdmin, whoFacts } from "./notify/alerts.js";
@@ -90,7 +90,7 @@ export function currentUser(req) {
   const token = parseCookies(req)[SESSION_COOKIE];
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   return db.get(
-    `SELECT u.id, u.email, u.name, u.role, u.daily_goal, u.exam_date, u.profile, u.avatar_at, u.created_at, u.parent, u.wa_phone, u.wa, u.timezone, u.circles, u.knowme, u.deen, u.access, s.admin_id AS acting_admin
+    `SELECT u.id, u.email, u.name, u.role, u.daily_goal, u.exam_date, u.profile, u.avatar_at, u.created_at, u.parent, u.wa_phone, u.wa, u.timezone, u.circles, u.knowme, u.deen, u.access, u.member_no, s.admin_id AS acting_admin
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=? AND s.expires_at>? AND COALESCE(u.suspended,0)=0`,
     sha256(token), now(),
   );
@@ -131,7 +131,7 @@ function publicUserBase(u) {
       ? [...(featureOn("requiredProfile") ? missingProfile(profile) : [...missingPhone(profile)])]
       : [...(featureOn("requiredProfile") ? missingProfile(profile) : [...missingGender(profile), ...missingPhone(profile)]), ...missingPathProfile(profile)]
     : missingGender(profile);
-  return { id: u.id, email: u.email, name: u.name, role: u.role, dailyGoal: u.daily_goal, examDate: u.exam_date, avatarUrl: u.avatar_at ? `/api/me/avatar?v=${encodeURIComponent(u.avatar_at)}` : null, parentSet: !!u.parent, deenSetup: /"setupAt"/.test(u.deen || ""), profile, profileMissing, organizationProgram, organizationAdmin, knowMe: knownCount(u), actingAdmin: u.acting_admin ? db.get("SELECT name FROM users WHERE id=?", u.acting_admin)?.name || "An administrator" : undefined };
+  return { id: u.id, userId: memberId(u.member_no), email: u.email, name: u.name, role: u.role, dailyGoal: u.daily_goal, examDate: u.exam_date, avatarUrl: u.avatar_at ? `/api/me/avatar?v=${encodeURIComponent(u.avatar_at)}` : null, parentSet: !!u.parent, deenSetup: /"setupAt"/.test(u.deen || ""), profile, profileMissing, organizationProgram, organizationAdmin, knowMe: knownCount(u), actingAdmin: u.acting_admin ? db.get("SELECT name FROM users WHERE id=?", u.acting_admin)?.name || "An administrator" : undefined };
 }
 
 export async function login(req, res, { email, password }, ip) {
