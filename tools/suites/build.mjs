@@ -102,6 +102,7 @@ const pages = {};
 for (const p of PAGES) {
   let h = read(`${p}.html`);
   for (const re of HEAD_OUT) h = h.replace(re, "");
+  h = h.replace(/<script src="getapp\.js[^>]*><\/script>|<link[^>]*getapp\.css[^>]*>/g, ""); // Simrah is the application that is saved, so its parts have no button of their own
   if (p === "file-connect") h = swap(p, h, "$('sv').hidden=self!==top;", ""); // always in a frame here, and saving works in it
   if (p === "connect") {
     h = swap(p, h, '<a href="../developers.html">Read the full API guide</a>, with examples in Python, Node.js and PHP.', "Give this page to whoever looks after your partner’s system.");
@@ -122,6 +123,8 @@ for (const p of PAGES) {
 // v3.4 the meeting room is a page of its own: a guest opens it with a link and no account
 for (const f of LATE) files.set(f, read(f));
 files.set("room.js", read("room.js")); files.set("room.css", read("room.css"));
+files.set("shell.js", files.get("shell.js").replace(/\n *if \('serviceWorker' in navigator[^\n]*navigator\.serviceWorker\.register\([^\n]*/, "")); // Simrah starts her own page keeper, with the version in its address
+if (/serviceWorker/.test(files.get("shell.js"))) throw new Error("shell.js still starts a page keeper");
 for (const [f, s] of files) files.set(f, badge(fit(f, s)));
 const version = mark([...files].map(([f, s]) => f + s).join("") + Object.values(pages).join("") + ["simrah.js", "simrah.css"].map((f) => (existsSync(join(out, f)) ? readFileSync(join(out, f), "utf8") : "")).join(""));
 for (const [f, s] of files) writeFileSync(join(out, f), s);
