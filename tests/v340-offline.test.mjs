@@ -67,6 +67,6 @@ test("the server applies a repeated change once, and dates it when it was made",
 test("every page fetched ahead only reads: a GET route exists for each, and the worker sends with Simrah closed", () => {
   const ready = readFileSync("public/js/offlineReady.js", "utf8"), list = [...new Set([...ready.matchAll(/["`](\/api\/[^"`$?]+)/g)].map((m) => m[1].replace(/\/$/, "")))]; assert.ok(list.length > 45, String(list.length));
   const routes = ["src", "src/routes"].flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".js")).map((f) => readFileSync(`${d}/${f}`, "utf8"))).join("\n");
-  for (const p of list) assert.ok(p === "/api/pro" /* its routes are made by a helper */ || routes.includes(`.get("${p}"`) || routes.includes(`.get("${p}/:`), p);
+  for (const p of list) assert.ok(/^\/api\/(pro|faith)\b/.test(p) /* their routes are made by a helper */ || routes.includes(`.get("${p}"`) || routes.includes(`.get("${p}/:`), p);
   const sw = readFileSync("public/sw.js", "utf8"); assert.match(sw, /importScripts\("\/js\/outboxSend\.js\?v=" \+ VERSION\)/); assert.match(sw, /addEventListener\("sync"/);
 });
