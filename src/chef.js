@@ -230,11 +230,11 @@ export function setFavourite(userId, dishId, on) {
   return favourites(userId);
 }
 export function cooked(userId) { ensureChef(); return db.all("SELECT id, dish_id, stars, note, at FROM chef_cooked WHERE user_id=? ORDER BY at DESC LIMIT 100", userId); }
-export function noteCooked(userId, { dishId, stars, note }) {
+export function noteCooked(userId, { dishId, stars, note, at = null }) {
   ensureChef();
   if (!findDish(dishId)) throw new HttpError(404, "Not found.");
   const s = num(stars, 1, 5);
-  db.run("INSERT INTO chef_cooked (id, user_id, dish_id, stars, note, at) VALUES (?,?,?,?,?,?)", "ck_" + randomUUID(), userId, dishId, s ? Math.round(s) : null, str(note, 400) || null, now());
+  db.run("INSERT INTO chef_cooked (id, user_id, dish_id, stars, note, at) VALUES (?,?,?,?,?,?)", "ck_" + randomUUID(), userId, dishId, s ? Math.round(s) : null, str(note, 400) || null, at || now());
   return cooked(userId);
 }
 export function removeCooked(userId, id) { ensureChef(); db.run("DELETE FROM chef_cooked WHERE id=? AND user_id=?", String(id), userId); return cooked(userId); }

@@ -2,9 +2,10 @@ import { setSlogan } from "./poweredBy.js";
 import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
 import { onLookSaved, startLook, wearMode } from "./look.js";
-import { avatar, brand, brandMark, closeTopLayer, h, icon, scene, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
+import { avatar, brand, brandMark, closeTopLayer, confirmDialog, h, icon, scene, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
+import { sendAll, turned, waiting as unsent } from "./outbox.js"; // v3.4 changes made with no internet
 import "./install.js";
 import "./oneAudio.js";
 import { installMailOffer } from "./mailOffer.js";
@@ -614,7 +615,7 @@ async function render() {
         loadError?.message ? h("small", { class: "tiny muted" }, String(loadError.message).slice(0, 180)) : null,
         h("button", { class: "btn soft", onclick: () => repairApp({ force: true }) }, "Refresh app and try again")));
     };
-    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen needs a connection the first time you open it."), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses")));
+    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen isn't on your phone yet. Connect once and choose Get everything ready, and it opens with no internet."), h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("a", { class: "btn", href: "/data", "data-link": "" }, "See what works offline"), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses"))));
   }
   if (token !== navToken) return;
   const app = document.getElementById("app");
@@ -689,7 +690,7 @@ async function render() {
     const codeFault = error?.status === undefined && error instanceof Error && navigator.onLine !== false;
     if (codeFault && await repairApp()) return;
     main.replaceChildren(h("div", { class: "empty" }, scene(error.status === 0 ? "offline" : "problem"), h("h3", null, error.status === 0 ? "You're offline" : "That didn't load"), h("p", { class: "muted" }, error.message),
-      h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("button", { class: "btn soft", onclick: () => (codeFault ? repairApp({ force: true }) : render()) }, "Try again"), error.status === 0 ? h("a", { class: "btn ghost", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "My saved courses") : null)));
+      h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("button", { class: "btn soft", onclick: () => (codeFault ? repairApp({ force: true }) : render()) }, "Try again"), error.status === 0 ? h("a", { class: "btn ghost", href: "/data", "data-link": "" }, "See what works offline") : null)));
   }
 }
 
@@ -757,6 +758,12 @@ function topbar() {
 }
 
 async function signOut() {
+  // v3.4 changes made offline are sent before this phone forgets the account; if they can't be, the person decides.
+  if (pending() + unsent()) {
+    if (online()) await syncNow().catch(() => {});
+    const n = pending() + unsent();
+    if (n && !(await confirmDialog("Sign out before these are sent?", `${n} change${n === 1 ? "" : "s"} you made offline ${n === 1 ? "has" : "have"} not been sent. Signing out removes ${n === 1 ? "it" : "them"} from this phone.`, "Sign out anyway", true))) return;
+  }
   await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
   // Nothing of this person's stays on the device.
   await clearOffline();
@@ -770,7 +777,7 @@ export { signOut };
 /** Notifications (the bell), profile picture (opens Me) and sign out, shown on every signed-in screen. */
 function topActions() {
   const out = h("button", { class: "icon-btn signout", type: "button", "aria-label": "Sign out", title: "Sign out" }, icon("logout"));
-  out.addEventListener("click", () => { out.disabled = true; signOut(); });
+  out.addEventListener("click", async () => { out.disabled = true; await signOut(); out.disabled = false; });
   const me = h("a", { href: "/me", class: "top-avatar", "data-link": "", "aria-label": "Your profile", title: state.user?.name || "Me" }, avatar(state.user, 36));
   const bell = h("a", { href: "/inbox", class: "icon-btn bell", "data-link": "", "aria-label": "Notifications", title: "Notifications" }, icon("bell"), h("b", { class: "bell-n", hidden: !state.unread }, state.unread > 9 ? "9+" : String(state.unread || "")));
   const plans = h("a", { href: "/plans", class: "plan-pill", "data-link": "", title: "Plans and pricing", "aria-label": "Plans" }, icon("crown"), h("span", null, "Plans"));
@@ -838,10 +845,11 @@ function netBar() {
   if (net) return net;
   net = h("div", { class: "netbar", role: "status", hidden: true });
   const draw = () => {
-    const n = pending();
-    if (!online()) net.replaceChildren(icon("wifioff"), h("span", null, h("b", null, "You're offline. "), "Saved courses, Docs and chat tools still work", n ? ` · ${n} to sync` : "", "."));
-    else if (n) net.replaceChildren(icon("refresh"), h("span", null, `Syncing ${n} thing${n === 1 ? "" : "s"} you did offline…`));
-    net.hidden = online() && !n;
+    const bad = turned(), n = pending() + unsent() - bad;
+    if (!online()) net.replaceChildren(icon("wifioff"), h("span", null, h("b", null, "You're offline. "), n ? `${n} change${n === 1 ? "" : "s"} waiting to be sent.` : "What is saved on this phone still works."), h("a", { href: "/data", "data-link": "" }, "See what works"));
+    else if (n) net.replaceChildren(icon("refresh"), h("span", null, `Sending ${n} change${n === 1 ? "" : "s"} you made offline…`));
+    else if (bad) net.replaceChildren(icon("alert"), h("span", null, `${bad} change${bad === 1 ? "" : "s"} you made offline ${bad === 1 ? "was" : "were"} not accepted.`), h("a", { href: "/data", "data-link": "" }, "Look at it"));
+    net.hidden = online() && !n && !bad;
     net.classList.toggle("off", !online());
   };
   draw();
@@ -1133,10 +1141,12 @@ export async function syncNow({ force = false } = {}) {
   if (!state.user || !online()) return;
   await flush();
   await flushDeen();
+  await sendAll(); // v3.4 everything else changed with no internet (outbox.js)
   if (!force && Date.now() - lastSync < 60_000) return;
   lastSync = Date.now();
   try {
     await syncCourses(await api.get("/api/packs", { noOffline: true }), { force });
+    if (state.user) import("./offlineReady.js").then((m) => m.autoReady(state.user, state.config?.features)).catch(() => {}); // v3.4 pages made ready ahead of time
   } catch { /* offline again, or signed out */ }
 }
 
@@ -1164,7 +1174,7 @@ window.addEventListener("signedout", async () => {
   const wasSignedIn = !!state.user;
   state.user = null;
   applyRole();
-  try { await clearOffline(); } catch { /* never leave the app stuck on an expired session */ }
+  try { await clearOffline({ keepWaiting: true }); } catch { /* never leave the app stuck on an expired session */ }
   navigator.serviceWorker?.controller?.postMessage("clear-data");
   if (wasSignedIn) {
     toast("Please sign in again.");
@@ -1192,9 +1202,9 @@ const isField = (el) => el && (el.matches?.("input:not([type=checkbox]):not([typ
 document.addEventListener("focusin", (e) => { if (isField(e.target) && matchMedia("(pointer: coarse)").matches) { typing = true; tuck(true); } });
 document.addEventListener("focusout", () => setTimeout(() => { if (!isField(document.activeElement)) { typing = false; tuck(false); } }, 160));
 window.addEventListener("online", () => { toast("Back online"); syncNow(); });
-window.addEventListener("offline", () => toast("You're offline — saved courses, Docs and chat tools still work"));
+window.addEventListener("offline", () => toast("You're offline. What is saved on this phone still works."));
 window.addEventListener("maintenance", (e) => maintenanceScreen({ message: e.detail }));
-window.addEventListener("synced", (e) => toast(`Synced ${e.detail} thing${e.detail === 1 ? "" : "s"} you did offline`));
+window.addEventListener("synced", (e) => toast(`${e.detail} change${e.detail === 1 ? "" : "s"} you made offline ${e.detail === 1 ? "is" : "are"} saved`));
 
 // Theme: follow the system unless the learner picked one.
 wearMode();

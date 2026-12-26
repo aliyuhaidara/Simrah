@@ -15,8 +15,8 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE_GET = "This page isn't saved on your phone yet. Your courses, lessons, flashcards and quizzes work offline — the rest needs a connection.";
-const OFFLINE_DO = "You're offline. This needs a connection — try again when you're back online.";
+const OFFLINE_GET = "This page isn't on your phone yet. Connect once and choose Get everything ready in My data and offline, and it opens with no internet.";
+const OFFLINE_DO = "You're offline, and this needs a connection. Try again when you're back online.";
 
 /** v2.97 anything that needs a pass opens the same sheet (main.js listens); the store apps can't sell, so they only say it. */
 function offerPass(data) { if (data?.pass && !shell) window.dispatchEvent(new CustomEvent("simrah:pass", { detail: data.error })); }

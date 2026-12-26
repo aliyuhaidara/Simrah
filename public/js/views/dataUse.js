@@ -8,6 +8,8 @@ import { dataSummary, fmtData, onWifi } from "../datameter.js";
 import { DATA_MODES, dataPrefs, lowData, setDataPrefs } from "../dataMode.js"; // v2.90 new file: never stale
 import { online, pending, savedCourses } from "../offline.js";
 import { SURAHS } from "../deen/quran.js";
+import { readyCard, waitingCard } from "./dataReady.js"; // v3.4
+import { waiting as changesWaiting } from "../outbox.js";
 import { clearDeenAudio, deenOfflineStatus, pendingDeen, removeSurahAudio, saveAzkarAudio, saveQuranText, saveSurahAudio, surahAudioSize } from "../deenOffline.js";
 
 const KINDS = {
@@ -108,7 +110,8 @@ export async function dataUse({ main, setTitle, onCleanup }) {
       toast("Your courses are saved on this phone");
       draw();
     });
-    const waiting = pending() + pendingDeen();
+    const waiting = pending() + pendingDeen() + changesWaiting();
+    const queue = await waitingCard(draw), ready = readyCard({ user: state.user, features: state.config.features, courses: courses.size });
     const phone = h("div", { class: "card du-phone" },
       h("h3", null, "Saved on this phone"),
       est?.usage != null ? h("p", { class: "du-store" }, h("b", null, fmtData(est.usage)), ` used for offline copies${est.quota ? ` · about ${fmtData(Math.max(0, est.quota - est.usage))} free for the app` : ""}`) : null,
@@ -159,7 +162,7 @@ export async function dataUse({ main, setTitle, onCleanup }) {
       draw();
     });
 
-    main.replaceChildren(hero, chart, uses, settings, phone, deenCard,
+    main.replaceChildren(...[queue, ready, hero, chart, uses, settings, phone, deenCard].filter(Boolean),
       h("p", { class: "tiny muted du-foot" }, "Counted on this phone, so it can differ a little from your network's figure. Nothing here is sent to anyone."),
       h("div", { class: "row center" }, clearLog));
   };

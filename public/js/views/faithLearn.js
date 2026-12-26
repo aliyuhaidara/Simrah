@@ -38,7 +38,7 @@ export async function faithLesson(ctx) {
   };
   const finish = async () => {
     const score = Math.round((right / qs.length) * 100), next = c.lessons[n + 1]; quiz.replaceChildren(loading("Saving…")); let r = null;
-    try { r = await api.post(`/api/faith/lessons/${l.id}`, { score, day: today() }, { noOffline: true }); setLocal({ done: { ...(lastData()?.done || {}), [l.id]: r.score } }); } catch { logDay({ learn: true }); toast("Your result couldn't be saved just now."); }
+    try { r = await api.post(`/api/faith/lessons/${l.id}`, { score, day: today() }); setLocal({ done: { ...(lastData()?.done || {}), [l.id]: r.score } }); } catch { logDay({ learn: true }); toast("Your result couldn't be saved just now."); }
     const ok = score >= PASS; quiz.replaceChildren(h("div", { class: "fa-done" }, icon(ok ? "check" : "refresh"), h("h2", null, ok ? `${right} of ${qs.length}. Well done!` : `${right} of ${qs.length}. Read it once more?`), h("div", { class: "fa-btns" }, ok ? null : btn("Try again", "refresh", () => { at = right = 0; ask(); }, ""), r?.courseDone ? btn("My certificate", "award", () => certificate(c), "") : null, next ? link(`/faith/lesson/${next.id}`, `Next: ${next.title}`, "next", ok ? "btn" : "btn soft") : link("/faith/learn", "All courses", "cap"))));
   };
   ask();

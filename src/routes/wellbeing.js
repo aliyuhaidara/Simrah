@@ -57,7 +57,7 @@ export function registerWellbeing(router, { requireUser, ownTopic, assertBudget 
     need(user, "checkIn", "The daily check-in");
     const b = await readJson(ctx.req);
     try {
-      return { mood: saveMood(user.id, String(b.mood || ""), b.lighter === undefined ? null : !!b.lighter) };
+      return { mood: saveMood(user.id, String(b.mood || ""), b.lighter === undefined ? null : !!b.lighter, ctx.doneAt) };
     } catch (e) { throw new HttpError(400, e.message); }
   });
 
@@ -66,7 +66,7 @@ export function registerWellbeing(router, { requireUser, ownTopic, assertBudget 
     need(user, "focus", "Focus sessions");
     const b = await readJson(ctx.req);
     try {
-      const s = logFocus(user.id, { minutes: b.minutes, packId: b.packId || null, startedAt: b.startedAt || null });
+      const s = logFocus(user.id, { minutes: b.minutes, packId: b.packId || null, startedAt: b.startedAt || null, at: ctx.doneAt });
       return { session: s, focus: focusSummary(user.id) };
     } catch (e) { throw new HttpError(400, e.message); }
   });
@@ -81,6 +81,6 @@ export function registerWellbeing(router, { requireUser, ownTopic, assertBudget 
     const user = requireUser(ctx);
     need(user, "examKit", "The Exam Day Kit");
     const b = await readJson(ctx.req);
-    try { return { reflection: saveReflection(user, String(b.how || ""), b.note) }; } catch (e) { throw new HttpError(400, e.message); }
+    try { return { reflection: saveReflection(user, String(b.how || ""), b.note, ctx.doneAt) }; } catch (e) { throw new HttpError(400, e.message); }
   });
 }

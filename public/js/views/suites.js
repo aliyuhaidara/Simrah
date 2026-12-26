@@ -1,6 +1,7 @@
 // v3.0 Insight Studio (/insight) and Audit House (/audit, /audit/<page>), and v3.4 Office Desk (/office, /office/<page>), the
 // applications by Haidar IT Solutions, inside Simrah. Each of their pages is shown whole under Simrah's own bar; public/suite/apps/simrah.js on that page talks to
 // window.simrahSuite here. They read and calculate on the phone, so after the first visit they open with no connection.
+import { keepSuite } from "../suiteKeep.js";
 import { api } from "../api.js";
 import { calm } from "../craft.js";
 import { go, state } from "../main.js";
@@ -106,28 +107,7 @@ export async function suite({ main, onCleanup }) {
   const eyes = new MutationObserver(() => { try { frame.contentWindow.simrahLook?.(); } catch { /* between pages */ } });
   eyes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-lite", "data-mode"] });
   onCleanup(() => { eyes.disconnect(); document.body.classList.remove("suite-on"); if (live === host) { live = null; window.simrahSuite = null; } });
-  setTimeout(() => keepOffline(at.app).catch(() => {}), 2500);
-}
-
-/* ---------- opening with no connection ---------- */
-const BOX = "lwm-suite-v1"; // also read by public/sw.js
-/** Saves one application's pages on the phone, only when they changed (about 1 MB, sent compressed). */
-async function keepOffline(app) {
-  if (!("caches" in window) || navigator.onLine === false) return;
-  const list = await (await fetch("/suite/files.json", { cache: "no-cache" })).json(), box = await caches.open(BOX), sign = `/suite/kept-${app}`;
-  if ((await (await box.match(sign))?.text()) === list.version) return;
-  const want = [...list[app]];
-  const have = new Set((await box.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }));
-  let ok = true;
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (let f; (f = want.shift());) {
-      if (/\?v=/.test(f) && have.has(f)) continue;
-      try { const r = await fetch(f, { cache: "no-cache" }); if (!r.ok) throw 0; await box.put(f, new Response(await r.blob(), { headers: { "content-type": r.headers.get("content-type") || "" } })); } catch { ok = false; }
-    }
-  }));
-  if (!ok) return; // tried again the next time it opens
-  await box.put(sign, new Response(list.version));
-  for (const r of await box.keys()) { const v = new URL(r.url).searchParams.get("v"); if (v && v !== list.version) await box.delete(r); }
+  setTimeout(() => keepSuite(at.app).catch(() => {}), 2500);
 }
 
 /* ---------- a file the application made ---------- */

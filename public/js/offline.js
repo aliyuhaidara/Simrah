@@ -9,6 +9,7 @@
 
 import { lowData, onWifi } from "./datameter.js";
 import { clearDeenOffline, offlineDeenAnswer } from "./deenOffline.js";
+import { clearOutbox, keepForLater, sendAll, waiting } from "./outbox.js"; // v3.4 everything else that can be changed offline
 
 const DATA = "lwm-data-v1";
 const OUTBOX = "lwm-outbox";
@@ -203,10 +204,11 @@ async function removeBundle(packId, cache) {
 }
 
 /** Signing out (or a different person signing in) removes everything saved on this device. */
-export async function clearOffline() {
-  try { localStorage.removeItem(OUTBOX); localStorage.removeItem(OWNER); localStorage.removeItem(DUE); for (const k of Object.keys(localStorage)) if (k.startsWith("simrah.safe.") || k.startsWith("simrah.power.") || (k.startsWith("simrah.field.") && !/\.(out|bad)$/.test(k))) localStorage.removeItem(k); } catch { /* ignore */ }
+export async function clearOffline({ keepWaiting = false } = {}) {
+  // v3.4 when a sign-in simply runs out, what was done offline waits for the same person to sign in again (claimDevice removes it for anyone else).
+  try { if (!keepWaiting) { localStorage.removeItem(OUTBOX); localStorage.removeItem(OWNER); } localStorage.removeItem("simrah-ready"); localStorage.removeItem(DUE); for (const k of Object.keys(localStorage)) if (k.startsWith("simrah.safe.") || k.startsWith("simrah.power.") || (k.startsWith("simrah.field.") && !/\.(out|bad)$/.test(k))) localStorage.removeItem(k); } catch { /* ignore */ }
   const removeCache = async (name) => { try { if (hasCaches()) await caches.delete(name); } catch { /* storage may be unavailable */ } };
-  await Promise.all([import("./everyday/book.js").then((m) => m.clearBooks()).catch(() => {}), removeCache(DATA), clearDeenOffline().catch(() => {})]);
+  await Promise.all([import("./everyday/book.js").then((m) => m.clearBooks()).catch(() => {}), removeCache(DATA), clearDeenOffline().catch(() => {}), keepWaiting ? null : clearOutbox().catch(() => {})]);
 }
 
 /** Call with the signed-in user's id: if someone else's data is saved here, it is removed first. */
@@ -282,6 +284,8 @@ function readOutbox() {
   try { return JSON.parse(localStorage.getItem(OUTBOX) || "[]"); } catch { return []; }
 }
 export const pending = () => readOutbox().length;
+/** v3.4 everything waiting to be sent: courses, and all other changes. */
+export const pendingAll = () => pending() + waiting();
 
 export function queue(event) {
   try {
@@ -361,7 +365,7 @@ export async function offlineAnswer(method, path, body) {
     return { saved: true, offline: true };
   }
   if (method === "POST" && /^\/api\/topics\/[^/]+\/shared$/.test(path)) return { xp: 0 };
-  return undefined;
+  return keepForLater(method, path, body);
 }
 
 /* ---------- quizzes and mock exams with no connection ---------- */

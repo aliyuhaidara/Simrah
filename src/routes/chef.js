@@ -67,7 +67,7 @@ export function registerChef(router, { requireUser, requireAdmin, adminLog, asse
   router.post("/api/chef/favourite", async (ctx) => { const user = chefUser(ctx); const b = await readJson(ctx.req); return { favourites: setFavourite(user.id, String(b.dish || ""), !!b.on) }; });
 
   router.get("/api/chef/cooked", (ctx) => ({ cooked: cooked(chefUser(ctx).id) }));
-  router.post("/api/chef/cooked", async (ctx) => { const user = chefUser(ctx); const b = await readJson(ctx.req); return { cooked: noteCooked(user.id, { dishId: String(b.dish || ""), stars: b.stars, note: b.note }) }; });
+  router.post("/api/chef/cooked", async (ctx) => { const user = chefUser(ctx); const b = await readJson(ctx.req); return { cooked: noteCooked(user.id, { dishId: String(b.dish || ""), stars: b.stars, note: b.note, at: ctx.doneAt }) }; });
   router.delete("/api/chef/cooked/:id", (ctx) => ({ cooked: removeCooked(chefUser(ctx).id, ctx.params.id) }));
 
   router.get("/api/chef/shopping", (ctx) => ({ list: shopping(chefUser(ctx).id) }));

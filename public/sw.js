@@ -21,6 +21,7 @@ const FONTS = "lwm-fonts-v1"; // v2.22 the Qur'an typefaces (served by /api/deen
 const VENDOR = "lwm-vendor-v1"; // v2.42.2 the PDF libraries Docs needs offline (2.3 MB), kept across releases
 const SUITE = "lwm-suite-v1"; // v3.0 Insight Studio and Audit House, saved whole the first time each is opened (views/suites.js)
 const SLOW = 4000; // on a slow line, show the saved copy after this long rather than a blank screen
+try { importScripts("/js/outboxSend.js?v=" + VERSION); } catch { /* v3.4 the page still sends what was done offline */ }
 const HEADERS = 350; // about what the request and response headers cost, on top of the body
 
 /* ---------- the data meter ---------- */
@@ -246,6 +247,15 @@ self.addEventListener("fetch", (e) => {
   if (/^\/(features|courses|passport)(\/|$)|^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname)) return;
   if (req.mode === "navigate") return e.respondWith(networkFirst(req, SHELL, "/", { clientId, kind: "app" }));
   if (/\.(m?js|css|svg|png|jpg|jpeg|webp|webmanifest|woff2|ttf)$/.test(url.pathname)) e.respondWith(appFile(req, url.pathname + url.search, clientId));
+});
+
+// v3.4 the internet is back: what was changed offline is sent now, even with Simrah closed (public/js/outboxSend.js).
+self.addEventListener("sync", (e) => {
+  if (e.tag !== "simrah-outbox" || !self.SimrahOutbox) return;
+  e.waitUntil(self.SimrahOutbox.send().then(async (r) => {
+    for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "outbox", sent: r.sent, left: r.left });
+    if (r.stop === "offline" || r.stop === "server") throw new Error("not yet"); // the browser tries again later
+  }));
 });
 
 // The page asks for this when someone signs out, so nothing of theirs stays on a shared phone.

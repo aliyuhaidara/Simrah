@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "./config.js";
+import { answered, doneAt, offlineId, remember } from "./offlineOnce.js";
 import { db, openDatabase } from "./db.js";
 import { loadSubjects } from "./deenSubjects.js";
 import { confirmReminderEmail, readNotify, startReminderTimer } from "./reminders.js";
@@ -299,6 +300,7 @@ export async function handle(req, res) {
       // v1.34 how fast each route answers (Developer → Speed).
       res.once("finish", () => recordRoute(found.route.label || (found.route.label = `${found.route.method} ${found.route.regex.source.replace(/^\^|\/\?\$$/g, "").replace(/\(\[\^\/\]\+\)/g, ":x").replace(/\\\//g, "/")}`), res.statusCode, performance.now() - t0));
       const ctx = { req, res, url, params: found.params, user: currentUser(req) };
+      ctx.doneAt = doneAt(req); // v3.4 when a change made offline was really made
       reqUser = ctx.user;
       if (ctx.user && !organizationApiAllowed(ctx.user, path, req.method))
         throw new HttpError(403, "This account is set up for its organization programme. Add Simrah AI credit or ask an administrator for an allowance to unlock other features.");
@@ -310,6 +312,9 @@ export async function handle(req, res) {
         throw new HttpError(403, "You're signed in as this learner to look around. Their password, email, payments and connections stay theirs.");
       // Maintenance mode: everyone but administrators gets a "back soon" answer (sign-in and the app's settings still work, so admins can get in).
       if (ctx.user?.role !== "admin" && !/^\/api\/(config|auth\/|files\/|v1(\/|$))/.test(path)) { const m = maintenance(); if (m.on) throw new HttpError(503, m.message || "We're making a quick improvement. Please check back shortly.", { maintenance: true }); }
+      // v3.4 a change made offline that has already been applied gets the same answer again (src/offlineOnce.js).
+      const once = ctx.user && offlineId(req), before = once && answered(ctx.user.id, once);
+      if (before) return send(res, 200, before.answer, { ...securityHeaders(req), "X-App-Version": VERSION });
       // v2.49 a slow answer is handed off after 25 s instead of being cut by the web host (the old "500" in Research).
       let out;
       if (canHandOff(req, path, ctx.user)) {
@@ -317,6 +322,7 @@ export async function handle(req, res) {
         if (r.ticket) return send(res, 202, r.ticket, { ...securityHeaders(req), "Cache-Control": "no-store" });
         out = r.value;
       } else out = await found.route.handler(ctx);
+      if (once) remember(ctx.user.id, once, out);
       // v2.45.3 every answer says which version is live and when an administrator last forced an update, so an open
       // app updates the moment it next talks to the server (the long-poll below makes that seconds, not minutes).
       return send(res, 200, out ?? { ok: true }, { ...securityHeaders(req), "X-App-Version": VERSION, "X-Refresh-At": refreshAt() || "" });
