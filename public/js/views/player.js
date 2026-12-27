@@ -5,6 +5,7 @@
 //   public/js/player/tv.js       free live TV, sports, radio  player/viewer.js  pictures
 //   public/js/player/edit.js     the editor: cut, join, shape, colour, sound, speed, music, words (cuts.js, strip.js, save.js, copy.js)
 // Live TV and radio come from public directories of open streams; everything else happens on the person's own phone.
+import { lowData } from "../datameter.js";
 import { takeFiles } from "../fileInbox.js";
 import { go, state } from "../main.js";
 import { h, icon, toast } from "../ui.js";
@@ -37,7 +38,7 @@ export async function player({ main, setTitle, query, onCleanup }) {
   const own = (it) => { const f = it.file || LIB.files.find((x) => x.key === it.key)?.file; return f; };
   const edit = async (it) => {
     const f = own(it); if (!f) return toast("Open the file again to edit it."); S.el?.pause(); toast("Opening the editor"); await style("simcut-style", "simcut"); await style("player-edit-style", "player-edit");
-    try { const { openEditor } = await import("../player/edit.js"); await openEditor({ file: f, name: it.title || it.name, subs: S.item?.key === it.key && S.cues.length ? S.cues : null, at: S.item?.key === it.key ? S.el.currentTime : 0, onkeep: (x) => { addFiles([x]); } }); } catch (e) { toast(e.message || "This file could not be opened in the editor.", "error"); }
+    try { const { openEditor } = await import("../player/edit.js"); await openEditor({ file: f, name: it.title || it.name, subs: S.item?.key === it.key && S.cues.length ? S.cues : null, at: S.item?.key === it.key ? S.el.currentTime : 0, onkeep: (x) => { addFiles([x]); } }); if (!lowData()) setTimeout(() => import("../cut/keep.js").then((m) => m.keepSimcut()).catch(() => {}), 4000); /* it opens with no internet the next time */ } catch (e) { toast(e.message || "This file could not be opened in the editor.", "error"); }
   };
   const record = async () => { try { await style("player-edit-style", "player-edit"); await style("simcut-style", "simcut"); S.el?.pause(); const { recordVoice } = await import("../player/edit.js"), f = await recordVoice(); if (f) { addFiles([f], { play: false }); edit(LIB.files[0]); } } catch (e) { toast(e.message, "error"); } };
   const stage = buildStage({ onedit: edit, onsave: async (b, n) => (await import("../cut/file.js")).saveBlob(b, n) });

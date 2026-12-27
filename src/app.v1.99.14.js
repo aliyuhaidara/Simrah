@@ -48,7 +48,7 @@ const publicDir = resolve(config.root, "public");
 const VERSION = JSON.parse(readFileSync(resolve(config.root, "package.json"), "utf8")).version;
 
 /** Files the app needs to open with no connection (the service worker saves them when it installs). */
-const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\/|^\/js\/cut\//; // v3.5 Simcut is fetched when it is first opened, then kept (public/js/cut/keep.js)
+const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\/|^\/js\/cut\/(?!(icons|dsp|media|model|caps)\.js$)|^\/js\/player\/(edit|cuts|strip|save|copy)\.js$/; // v3.5 Simcut, and v3.6 the Player's editor, are fetched when first opened, then kept (public/js/cut/keep.js); the Player itself is saved with the app
 let assets;
 /** v3.0 the pages of Insight Studio and Audit House carry their own scripts and are shown in a frame, by Simrah only. They
  *  may talk to this server and nowhere else, so nothing a file or an AI answer carries can send figures away. */

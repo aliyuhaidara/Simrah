@@ -7,6 +7,8 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "simrah-v251-"));
 const { openDatabase } = await import("../src/db.js");
 openDatabase();
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+// v3.6 the Player is in several files
+const playerSource = () => ["views/player", "player/core", "player/stage", "player/library", "player/tv"].map((f) => read(`public/js/${f}.js`)).join("\n");
 
 test("the TV list keeps only browser-playable https streams of open, safe channels", async () => {
   const { buildChannels, searchTv, saveMediaSettings } = await import("../src/media/channels.js");
@@ -62,7 +64,7 @@ test("player, reader and default-app wiring", async () => {
   assert.match(csp, /connect-src 'self' https:/);
   assert.match(csp, /img-src 'self' data: blob: https:;/);
   assert.match(read("src/control.js"), /player: \{ label: "Simrah Player"/);
-  const p = read("public/js/views/player.js");
+  const p = playerSource();
   assert.match(p, /enableWorker: false/, "hls.js runs without a blob worker (CSP)");
   assert.match(p, /Data saver/);
   const { srtToVtt } = await import("../public/js/views/player.js").catch(() => ({}));
@@ -87,7 +89,7 @@ test("v2.51.1 chat queues messages while Simrah answers; the player turns with t
   assert.match(c, /if \(desk\.working\) \{ desk\.queue\.push\(/);
   assert.match(c, /const next = desk\.queue\.shift\(\)/);
   assert.match(c, /"Add to the queue"/);
-  const p = read("public/js/views/player.js");
+  const p = playerSource();
   assert.match(p, /orientation\?\.lock\?\.\(o\)/);
   assert.match(p, /\(orientation: landscape\) and \(max-height: 520px\)/);
   assert.match(p, /immersive\(true\)/);
@@ -155,8 +157,8 @@ test("v2.52 Hausa TV, sports and the new home: directory, filters, tabs, home se
   assert.deepEqual(searchTv(list, { hausa: true }).items.map((c) => c.name), ["Arewa24"]);
   assert.deepEqual(searchTv(list, { cat: "sports", sport: "football" }).items.map((c) => c.name), ["SuperSport Football"]);
   assert.equal(searchTv(list, { cat: "sports" }).sportCounts.cricket, 1); assert.ok(HAUSA_RE.test("Saira Movies") && HAUSA_RE.test("Algaita"));
-  const player = rd("public/js/views/player.js"), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/homeHub.js");
-  assert.match(player, /\["sports", "Sports", "trophy"\]/); assert.match(player, /tvTab\(b, "sports"\)/); assert.match(player, /Hausa & Arewa TV/);
+  const player = playerSource(), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/homeHub.js");
+  assert.match(player, /\["sports", "Sports", "trophy"\]/); assert.match(player, /tvTab\(body, tab === "sports" \? "sports" : "tv"\)/); assert.match(player, /Hausa & Arewa TV/);
   assert.match(apps, /\["hausatv", "Hausa & Arewa TV"/); assert.match(apps, /\["sports", "Live sports"/); assert.match(apps, /export const FIND_BY/);
   assert.match(home, /Watch and listen/); assert.match(rd("src/routes/media.js"), /\/api\/media\/guide/);
   assert.match(rd("src/media/channels.js"), /links: Array\.isArray\(s\.links\)/);
@@ -174,7 +176,7 @@ test("v2.52.2 Arewa24 says where it is shown; the Hausa stations sit in a drawer
   const a = guide().hausa.find((c) => c.id === "arewa24");
   assert.ok(a.links[0].url === "https://arewa24.com/en/watch-arewa24/" && a.links.every((l) => /^https:\/\//.test(l.url)));
   for (const w of ["DStv 261", "GOtv 101", "StarTimes 138", "Canal+ 285"]) assert.ok(a.where.includes(w), w);
-  const player = readFileSync(new URL("../public/js/views/player.js", import.meta.url), "utf8");
+  const player = playerSource();
   assert.match(player, /h\("details", \{ class: "smp-drawer" \}/); assert.match(player, /if \(want\) drawer\.open = true/);
 });
 

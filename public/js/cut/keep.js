@@ -1,7 +1,7 @@
-// v3.5 Keeps Simcut on the phone, so the whole editor opens and works with no internet: its scripts (kept with the app's
+// v3.5 Keeps Simcut (and, since v3.6, the editor of Simrah Player, which is built on it) on the phone, so the whole editor opens and works with no internet: its scripts (kept with the app's
 // own files), the video library (kept with the other libraries), and the covers of the ready-made videos.
 const LIBS = ["/vendor/mediabunny/mediabunny.min.mjs", "/vendor/mediabunny/aac.min.mjs", "/vendor/mediabunny/mp3.min.mjs"], VENDOR = "lwm-vendor-v1";
-const ours = (f) => f.startsWith("/js/cut/") || f === "/js/views/simcut.js" || f === "/css/simcut.css";
+const ours = (f) => f.startsWith("/js/cut/") || f.startsWith("/js/player/") || f === "/css/player-edit.css" || f === "/js/views/simcut.js" || f === "/css/simcut.css";
 const shell = async (v) => caches.open(`lwm-shell-${v}`);
 async function list() { const m = await (await fetch("/asset-manifest.json", { cache: "no-store" })).json(); return { v: m.version, files: Object.keys(m.hashes || {}).filter(ours), hashes: m.hashes || {} }; }
 /** The covers shown on the home page. */

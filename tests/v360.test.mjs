@@ -51,3 +51,24 @@ test("a slip in an email address is noticed, a good one is left alone", async ()
   for (const [a, b] of [["ada@gmial.com", "ada@gmail.com"], ["ada@gmail.co", "ada@gmail.com"], ["ada@yaho.com", "ada@yahoo.com"], ["ada@hotmial.com", "ada@hotmail.com"], ["ada@outlok.com", "ada@outlook.com"]]) assert.equal(emailSlip(a), b, a);
   for (const ok of ["ada@gmail.com", "ada@haidar.com.ng", "ada@mail.com", "ada@fud.edu.ng", "ada", "ada@", ""]) assert.equal(emailSlip(ok), "", ok);
 });
+
+/* ---------- Simrah Player and its editor ---------- */
+test("the editor's cuts: taken out, brought back, quiet parts, joined files and own shapes", async () => {
+  const E = await import("../public/js/player/cuts.js"), d = E.begin({ id: "m1", kind: "video", dur: 60, w: 1920, h: 1080, name: "Talk", fps: 25 }), of = { m1: { w: 1920, h: 1080, fps: 25, audio: true }, m2: { w: 1080, h: 1920, audio: true } };
+  assert.ok(E.untouched(d)); E.cut(d, 10, 20); assert.deepEqual(d.keep, [[0, 10], [20, 60]]); assert.equal(E.total(d), 50); assert.ok(E.untouched(d), "only cut: it can be copied exactly");
+  assert.equal(E.toDone(d, 25), 15); assert.equal(E.toLine(d, 15), 25); assert.deepEqual(E.gone(d), [[10, 20]]); E.back(d, 10, 20); assert.deepEqual(d.keep, [[0, 60]]);
+  E.loud(d, 5, 8, 0); assert.equal(E.pieces(d).length, 3); assert.ok(!E.untouched(d)); E.loud(d, 5, 8, 1); assert.equal(d.gain.length, 0);
+  E.join(d, { id: "m2", dur: 10, w: 1080, h: 1920, name: "B" }); assert.equal(E.whole(d), 70); d.speed = 2; const p = E.build(d, of); assert.equal(p.main[0].dur, 30, "twice as fast is half as long"); assert.equal(p.ratio, "1920:1080"); d.turn = 90; assert.equal(E.shapeOf(d), "1080:1920");
+});
+test("the equaliser lifts only its own band, and the singer in the middle can be taken down", async () => {
+  const { shape, centre } = await import("../public/js/cut/dsp.js"), n = 48000, tone = (f) => Float32Array.from({ length: n }, (_, i) => 0.2 * Math.sin((2 * Math.PI * f * i) / 48000));
+  const power = (x, f) => { let a = 0, b = 0; for (let i = 9600; i < n - 9600; i++) { a += x[i] * Math.cos((2 * Math.PI * f * i) / 48000); b += x[i] * Math.sin((2 * Math.PI * f * i) / 48000); } return (2 * Math.hypot(a, b)) / (n - 19200); };
+  const mid = tone(1000), low = tone(60); assert.ok(power(shape(mid, [0, 0, 12, 0, 0]), 1000) > 0.5); assert.ok(Math.abs(power(shape(low, [0, 0, 12, 0, 0]), 60) - 0.2) < 0.03);
+  const voice = tone(440), guitar = tone(1200), piano = tone(1900), [L, R] = centre(voice.map((v, i) => v + guitar[i]), voice.map((v, i) => v + piano[i]), 1); assert.ok(power(L, 440) < 0.05 && power(R, 440) < 0.05, "the singer"); assert.ok(power(L, 1200) > 0.15 && power(R, 1900) > 0.15, "the instruments");
+});
+test("the Player: gestures, tools, two sound paths, and kept with the app for use with no internet", () => {
+  const stage = rd("public/js/player/stage.js"), core = rd("public/js/player/core.js"), css = rd("public/css/player.css"); for (const k of ["speed", "sound", "subs", "part", "marks", "picture", "sleep", "quality", "info"]) assert.match(stage, new RegExp(`\\n    ${k}: \\[`), k);
+  assert.match(core, /use\(item\.local \? "own" : "air"\)/, "a live station never goes through the equaliser"); assert.match(css, /prefers-reduced-motion/); assert.doesNotMatch(css, /\.pl-title/, "that name belongs to Research");
+  const made = new Set([...`${stage}${rd("public/js/player/library.js")}`.matchAll(/class: [`"]([^`"$]*)/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => /^pl-[a-z0-9]+$/.test(c))); for (const c of made) if (!["pl-play"].includes(c)) assert.ok(css.includes(`.${c}`), `a style for ${c}`);
+  assert.match(rd("src/app.v1.99.14.js"), /player\\\/\(edit\|cuts\|strip\|save\|copy\)/); for (const f of ["edit", "cuts", "strip", "save", "copy"]) assert.ok(existsSync(new URL(`../public/js/player/${f}.js`, import.meta.url)));
+});

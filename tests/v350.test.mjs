@@ -60,7 +60,7 @@ test("Simcut is listed wherever a person looks for an app, behind its own switch
   const page = await fetch(base + "/features/simcut"); assert.equal(page.status, 200); assert.match(await page.text(), /no watermark/);
 });
 test("the editor is not part of the first download, is kept once used, and comes along with an update", async () => {
-  const m = await (await fetch(base + "/asset-manifest.json")).json(), mine = Object.keys(m.hashes).filter((f) => f.startsWith("/js/cut/")); assert.ok(mine.length >= 25); assert.ok(!m.files.some((f) => f.startsWith("/js/cut/"))); for (const f of mine) assert.equal((await fetch(base + f)).status, 200, f);
+  const m = await (await fetch(base + "/asset-manifest.json")).json(), mine = Object.keys(m.hashes).filter((f) => f.startsWith("/js/cut/")); assert.ok(mine.length >= 25); assert.deepEqual(m.files.filter((f) => f.startsWith("/js/cut/")).map((f) => f.slice(8)).sort(), ["caps.js", "dsp.js", "icons.js", "media.js", "model.js"], "only what Simrah Player needs (v3.6)"); for (const f of mine) assert.equal((await fetch(base + f)).status, 200, f);
   assert.match(read("public/sw.js"), /what this phone already had is\s*\n\s*\/\/ brought along/); assert.match(read("public/sw.js"), /mediapipe\|mediabunny/);
   const csp = (await fetch(base + "/")).headers.get("content-security-policy"); assert.match(csp, /worker-src[^;]*blob:/); assert.match(csp, /media-src[^;]*blob:/); assert.match((await fetch(base + "/vendor/mediabunny/mediabunny.min.mjs")).headers.get("content-type"), /javascript/);
 });
