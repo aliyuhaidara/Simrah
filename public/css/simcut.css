@@ -144,3 +144,5 @@ html.kb-open .sc { inset: auto 0 auto 0; top: var(--vvt, 0px); height: var(--vvh
 
 /* the app's own small notices wait while a video is being cut */
 html.sc-root-off .data-pill { display: none; }
+.sc-root-off .modal h3 { font-family: inherit; font-weight: 700; }
+.sc .sc-btn.wide + .sc-btn { margin-top: 10px; }

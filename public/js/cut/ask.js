@@ -1,13 +1,14 @@
-// v3.5 Simcut: the three things that Simrah's AI may help with, when the administrator has it on: writing down speech as
-// captions, putting captions in another language, and working out an order that Simcut's own list does not know.
+// v3.5 Simcut: the four things that Simrah's AI may help with, when the administrator has it on: writing down speech as
+// captions, putting captions in another language, reading words aloud, and working out an order that Simcut's own list
+// does not know.
 // Everything else in Simcut works without this file. Only sound and words are sent, never the picture.
 import { api } from "../api.js";
 import { ACTS } from "./acts.js";
 import { lay, lines, capsOf } from "./caps.js";
 import { SR, wav } from "./dsp.js";
-import { bunny } from "./media.js";
+import { bunny, takeIn } from "./media.js";
 import { ear, hearLine } from "./mix.js";
-import { duration, find } from "./model.js";
+import { duration, find, uid } from "./model.js";
 
 const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("The sound could not be read.")); r.readAsDataURL(blob); }), r3 = (n) => Math.round(n * 1000) / 1000, stopped = () => Object.assign(new Error("Stopped"), { stopped: true });
 /** Stretches of speech put together into parts of up to 20 seconds, cut only where the speaker breathes. */
@@ -20,5 +21,11 @@ export async function hearCaptions(s, lang, tell, sig) {
   if (!out.length) throw fault || new Error("Nothing could be made out. Try again with a clearer voice, or type the words."); if (fault) s.say(`Part of the speech was not written down: ${fault.message}`, "bad"); return out;
 }
 export async function translateCaps(p, to, tell, sig) { const L = capsOf(p), out = new Map(); for (let i = 0; i < L.length; i += 40) { if (sig.aborted) throw stopped(); const G = L.slice(i, i + 40), r = await api.post("/api/simcut/translate", { to, lines: G.map((c) => c.text) }); G.forEach((c, k) => { const t = String(r.lines?.[k] || "").trim(); if (t) out.set(c.id, t.slice(0, 300)); }); tell((i + G.length) / L.length); } return out; }
+/** Words read by Simrah's voice, a few sentences at a time: [{ m (the sound), text }]. */
+export async function readAloud(text, lang, tell, sig) {
+  const G = []; for (const w of String(text).replace(/\s+/g, " ").match(/[^.!?؟。…]+[.!?؟。…]*\s*/g) || []) { if (G.length && (G.at(-1) + w).length <= 380) G[G.length - 1] += w; else G.push(w); } const out = [];
+  for (const [i, g] of G.map((x) => x.trim()).filter(Boolean).entries()) { if (sig.aborted) throw stopped(); const r = await fetch("/api/voice/say", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: g.slice(0, 880), lang }), signal: sig }).catch(() => { throw sig.aborted ? stopped() : new Error("There is no internet. Record your own voice instead."); }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "The voice did not answer. Try again in a moment."); const b = await r.blob(); out.push({ m: await takeIn(new File([b], `Simrah ${i + 1}.${/wav/.test(b.type) ? "wav" : /ogg/.test(b.type) ? "ogg" : "mp3"}`, { type: b.type || "audio/mpeg" }), uid("m")), text: g }); tell((i + 1) / G.length); }
+  return out;
+}
 const OWN = new Set(["undo", "redo", "play", "stop", "goto", "export"]);
 export async function planWords(s, text, lang) { const c = s.sel && find(s.p, s.sel)?.c, r = await api.post("/api/simcut/plan", { text, lang, about: { seconds: r3(duration(s.p)), at: r3(s.t), clips: s.p.main.length, chosen: c?.kind || "", captions: capsOf(s.p).length, shape: s.p.ratio } }); return { list: (r.list || []).filter((o) => o && (Object.hasOwn(ACTS, o.do) || OWN.has(o.do))).slice(0, 12), lost: r.lost || [] }; }

@@ -23,11 +23,11 @@ before(async () => { openDatabase(); srv = createServer(handle); await new Promi
 after(() => { srv.close(); srv.closeAllConnections?.(); ai.close(); ai.closeAllConnections?.(); closeDatabase(); rmSync(dataDir, { recursive: true, force: true }); });
 
 test("Simcut is on for everyone and its AI is off: nothing is asked of the AI until an administrator allows it", async () => {
-  const c = (await ada.call("/api/config")).d; assert.notEqual(c.features.simcut, false); assert.equal(c.features.simcutAi, false); assert.deepEqual(c.simcut, { hear: false, plan: false, words: false });
+  const c = (await ada.call("/api/config")).d; assert.notEqual(c.features.simcut, false); assert.equal(c.features.simcutAi, false); assert.deepEqual(c.simcut, { hear: false, plan: false, words: false, read: false });
   for (const [p, b] of [["plan", { text: "make it nice" }], ["translate", { to: "ha", lines: ["Hello"] }], ["hear", { audio: "AAAA", mime: "audio/wav", lang: "en" }]]) { const r = await ada.call("/api/simcut/" + p, b); assert.equal(r.s, 403, p); assert.match(r.d.error || r.d.message || JSON.stringify(r.d), /works without it/); }
   assert.equal(ASKED.length, 0); assert.equal((await fetch(`${base}/api/simcut/plan`, { method: "POST", headers: { origin: O, "content-type": "application/json" }, body: "{}" })).status, 401);
   // given to one person from their own page
-  db.run("UPDATE users SET access=? WHERE id=?", JSON.stringify({ features: { simcutAi: true } }), bola.id); assert.deepEqual((await bola.call("/api/config")).d.simcut, { hear: true, plan: true, words: true }); assert.equal((await ada.call("/api/config")).d.simcut.plan, false); db.run("UPDATE users SET access=NULL WHERE id=?", bola.id);
+  db.run("UPDATE users SET access=? WHERE id=?", JSON.stringify({ features: { simcutAi: true } }), bola.id); assert.deepEqual((await bola.call("/api/config")).d.simcut, { hear: true, plan: true, words: true, read: false }); assert.equal((await ada.call("/api/config")).d.simcut.plan, false); db.run("UPDATE users SET access=NULL WHERE id=?", bola.id);
 });
 test("an order the AI works out holds only edits Simcut has, with values inside their bounds", async () => {
   saveFeatures({ simcutAi: true });
@@ -50,7 +50,7 @@ test("speech is written down in the language that was chosen, Arabic, French, Sw
 test("a person has a daily share, and the switch closes the app and its AI together", async () => {
   const at = new Date().toISOString(), cols = db.all("PRAGMA table_info(ai_usage)").filter((c) => c.notnull && c.dflt_value === null && !c.pk).map((c) => c.name); for (let i = 0; i < SIMCUT_DAILY; i++) { const v = Object.fromEntries(cols.map((c) => [c, 0])); Object.assign(v, { user_id: bola.id, purpose: "simcut", created_at: at }); if ("model" in v) v.model = "x"; if ("provider" in v) v.provider = "x"; db.run(`INSERT INTO ai_usage (${Object.keys(v).join()}) VALUES (${Object.keys(v).map(() => "?").join()})`, ...Object.values(v)); }
   assert.equal((await bola.call("/api/simcut/plan", { text: "make it nice" })).s, 429);
-  saveFeatures({ simcut: false }); assert.equal(featureOn("simcut", ada.row()), false); assert.equal((await ada.call("/api/simcut/plan", { text: "make it nice" })).s, 403); assert.deepEqual((await ada.call("/api/config")).d.simcut, { hear: false, plan: false, words: false }); saveFeatures({ simcut: true, simcutAi: false });
+  saveFeatures({ simcut: false }); assert.equal(featureOn("simcut", ada.row()), false); assert.equal((await ada.call("/api/simcut/plan", { text: "make it nice" })).s, 403); assert.deepEqual((await ada.call("/api/config")).d.simcut, { hear: false, plan: false, words: false, read: false }); saveFeatures({ simcut: true, simcutAi: false });
 });
 test("Simcut is listed wherever a person looks for an app, behind its own switch", async () => {
   const { switchFor } = await import("../public/js/appSwitches.js"), { SIMRAH_APPS } = await import("../public/js/simrahFeatures.js"), { route } = await import("../public/js/chat/intents.js");

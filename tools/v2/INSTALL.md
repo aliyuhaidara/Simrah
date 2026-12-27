@@ -1,3 +1,22 @@
+# Learn with Simrah 3.5.0 — Simcut, a video editor with no watermark that works without AI and without internet
+
+Send one file under Administration → Developer. The smallest one is for 3.4.0, the middle one for 3.1.0 up to 3.3.0, the full one for any version from 2.90.14. There are no new settings. Simcut is on for everybody from the start; its optional AI is off until you switch on "AI in Simcut" under Apps and features.
+
+- **Simcut is a new application inside Simrah,** at Apps → Create → Simcut. It was planned from a review of CapCut and of what its users complain about: tools that turn out to be paid when the video is ready, a watermark, exports that fail and lose the work, and videos that go to a company's servers.
+- **Nothing is locked and nothing is added.** No watermark, no paid tools, no account elsewhere. Videos stay on the phone: they are opened, edited and exported there, also with no internet.
+- **The engine works without AI.** Cut, join, trim, speed and slow motion, backwards, freeze, pictures on top, crop, turn, mirror, shapes for WhatsApp status, TikTok, YouTube and more, 24 looks and colour by hand, 24 transitions, effects, words, stickers, green screen, cutting a person out, hiding a face or number plate, following a face or an object, steadying a shaky video, finding the shots in a long video, and mending light and colour.
+- **Sound.** 21 pieces of music and nature sounds made by the app itself, so nobody can claim them, hand-drum pieces among them, and sound effects. Noise taken away, clearer voice, voice changes, music that goes down when somebody speaks, pauses cut out, and cuts on the beat.
+- **Captions in any language without AI.** Write or paste what is said, and Simcut listens for the speech and lays the words along it. SRT and VTT files can be opened and saved.
+- **Tell Simcut what to do,** by writing or speaking: "cut the pauses, add calm music and make it for TikTok". It understands orders in English, Hausa, Yoruba, Igbo, Pidgin, French and Arabic without AI, and says which part it did not understand.
+- **Make it for me** chooses the best moments, puts them on the beat, mends the light and adds music. **18 ready-made videos** for shops, food, houses, weddings, naming days, Eid, Jumu'ah, lessons, results, news, thanks and more: add your pictures and write your words.
+- **Camera with words to read** beside the lens, and voice-over while the video plays.
+- **An export that stops goes on** from where it was. Choose WhatsApp (under 16 MB), status in parts of 30, 60 or 90 seconds, high quality up to 4K, or little data. The time left is shown.
+- **A project can move to another phone** as one file.
+- **Optional AI, off until you allow it.** Apps and features → "AI in Simcut" adds captions written from the speech, captions in another language, words read by Simrah's voice, and help with unusual orders. Only sound or words are sent, never the picture. Everybody has a daily share.
+- **Switches.** Simcut has its own switch on Apps and features, and can be given to one person from their page.
+- **Lighter updates for what you use.** Simcut is fetched when it is first opened (about 0.8 MB), then kept for use with no internet, and an update brings along what the phone already had. It can also be fetched ahead under Profile → Device → My data and offline.
+- **More languages heard.** Speech in Arabic, French, Swahili and Urdu that is sent to the server is now written down in its own language. Before, the server took it for Hausa.
+
 # Learn with Simrah 3.4.0 — Office Desk inside Simrah, her own mind without the AI, and work that goes on offline
 
 Send one file under Administration → Developer. The small one is for 3.1.0 up to 3.3.0, the full one for any version from 2.90.14. There are no new settings. The first start after the update gives everybody their new ID and can take a few seconds longer. If haidar.com.ng brings its lessons in from Simrah, install its 20.5 server files first, because long texts are now packed.

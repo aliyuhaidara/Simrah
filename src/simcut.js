@@ -1,6 +1,7 @@
 // v3.5 Simcut (/simcut), the video editor, works whole without the server: this file is only its optional AI, with a switch
-// of its own (simcutAi, off until an administrator switches it on). Three things: speech written down as captions, captions
-// put in another language, and an order worked out that Simcut's own list of words does not know. No picture is ever sent.
+// of its own (simcutAi, off until an administrator switches it on). Four things: speech written down as captions, captions
+// put in another language, words read aloud by Simrah's voice (/api/voice/say), and an order worked out that Simcut's own
+// list of words does not know. No picture is ever sent.
 import { LOOKS, TRANS } from "../public/js/cut/gl.js";
 import { VOICES } from "../public/js/cut/dsp.js";
 import { MUSIC } from "../public/js/cut/music.js";
@@ -12,10 +13,11 @@ import { completeJson } from "./engine/ai.js";
 import { hear, hearOn } from "./hear.js";
 import { unlimited } from "./access.js";
 import { HttpError } from "./http.js";
+import { serverVoiceOn } from "./voice.js";
 
 export const SIMCUT_DAILY = 40; // orders and caption translations a person can ask of the AI in a day
-/** What the person may use here: { hear, plan, words }. */
-export function simcutState(user) { const on = !!user && featureOn("simcut", user) && featureOn("simcutAi", user); return { hear: on && hearOn(), plan: on && aiEnabled(), words: on && aiEnabled() }; }
+/** What the person may use here: { hear, plan, words, read }. Reading aloud is the voice service of the whole app. */
+export function simcutState(user) { const on = !!user && featureOn("simcut", user) && featureOn("simcutAi", user); return { hear: on && hearOn(), plan: on && aiEnabled(), words: on && aiEnabled(), read: on && serverVoiceOn() }; }
 const spent = (id) => db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE user_id=? AND purpose='simcut' AND created_at>=?", id, now().slice(0, 10))?.n || 0;
 function allow(user, what) { if (!featureOn("simcut", user)) throw new HttpError(403, "Simcut is switched off at the moment."); if (!simcutState(user)[what]) throw new HttpError(403, "The AI in Simcut is switched off. Everything else in Simcut works without it."); if (what !== "hear" && !unlimited(user) && spent(user.id) >= SIMCUT_DAILY) throw new HttpError(429, "That is today's share of AI help in Simcut. The tools and the ready words still work."); }
 export async function simcutHear(user, b) { allow(user, "hear"); return hear(user, { audio: b.audio, mime: b.mime, lang: b.lang }); }
