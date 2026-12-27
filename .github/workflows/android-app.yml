@@ -2,7 +2,7 @@ name: Simrah Android app
 on:
   workflow_dispatch:
   push:
-    paths: ["mobile/android/**"]
+    paths: ["mobile/android/**", ".github/workflows/android-app.yml"]
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
+        with: { packages: "platform-tools" } # the default also asks for "tools", which Google has removed
       - name: Signing key (from repository secrets; without them the APK is signed with a throwaway debug key)
         env: { KEY_B64: "${{ secrets.ANDROID_STANDALONE_KEY_B64 }}" }
         run: |
