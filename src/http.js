@@ -217,6 +217,7 @@ const MIME = {
   ".webp": "image/webp",
   ".gif": "image/gif", // v3.1 the moving badge in emails
   ".mp4": "video/mp4",
+  ".apk": "application/vnd.android.package-archive", // v3.6.1 the Android app (/android)
   ".mp3": "audio/mpeg",
   ".vtt": "text/vtt; charset=utf-8",
   ".jpeg": "image/jpeg",

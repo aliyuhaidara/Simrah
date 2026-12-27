@@ -6,3 +6,5 @@ node_modules/
 .env
 .env.*
 *.tar.gz
+# v3.6.1 the built Android app travels in the update package, not in git
+/tools/android/*.apk
