@@ -1,3 +1,7 @@
+## Unreleased — Simrah for Android (standalone app)
+
+- **A standalone Android app** (mobile/android) shows Simrah in its own web view, so Chrome is not needed. In it, prayer alarms are set on the phone itself for the next 14 days (public/js/androidAlarms.js), set again when My Deen opens and after a restart. The server only records that the phone has reminders on (`android:` rows in push_subs; nothing is pushed to them).
+
 ## 3.3.0 — The caricature, animated, in the badge and every scene
 
 - **Haidar's own caricature is now the man in the badge and in all twenty scenes.** He was cut into parts and rigged, so he breathes, blinks, looks at what he is doing, smiles or frowns, and uses natural arms, in the same ink and colours as the original drawing.

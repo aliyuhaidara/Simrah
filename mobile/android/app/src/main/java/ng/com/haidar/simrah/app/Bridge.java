@@ -6,6 +6,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.content.SharedPreferences;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 
@@ -34,11 +35,13 @@ public class Bridge {
         long at = (long) atMillis;
         if (at <= System.currentTimeMillis() || am == null) return;
         am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, pi), pi);   // exact, and needs no special permission
+        Alarms.remember(a, id, at, title, body, path);                   // so they come back after a restart
     }
 
     @JavascriptInterface public void cancel(int id) {
         AlarmManager am = (AlarmManager) a.getSystemService(Context.ALARM_SERVICE);
         if (am != null) am.cancel(alarmIntent(a, id, "", "", ""));
+        Alarms.forget(a, id);
     }
 
     /** Receives a file from the page in pieces (blob: downloads) and saves it when the last piece arrives. */

@@ -70,6 +70,8 @@ export async function sendPush(sub, data, { ttl = 3600, urgency = "normal" } = {
   data = polishPush(data);
   // v1.41 the iPhone app registers an Apple push token (kept as "apns:<token>"), since Apple's web view has no web push.
   if (String(sub.endpoint).startsWith("apns:")) return sendApns(sub.endpoint.slice(5), data, { ttl, urgency });
+  // v3.6 the standalone Android app sets its own alarms on the phone; there is nothing to send.
+  if (String(sub.endpoint).startsWith("android:")) return "sent";
   const res = await fetch(sub.endpoint, {
     method: "POST",
     headers: {
