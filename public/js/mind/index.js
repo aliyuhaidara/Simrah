@@ -10,6 +10,7 @@ import { phrase } from "./know.js";
 import { tidy } from "./say.js";
 import { greet, lineOf, plain, tongueOf } from "./tongue.js";
 import { SIMRAH_APPS } from "../simrahFeatures.js";
+import { careText, inDanger } from "../care.js";
 
 export { loadWords };
 /** What the server keeps for her (taught, learned, formulas) made ready for searching. */
@@ -50,6 +51,7 @@ function single(text, o) {
 }
 /** Simrah's own answer to a question in any language she reads, or null. `lang` tells which language it came in. */
 export function mindAnswer(text, o = {}) {
+  const danger = inDanger(text); if (danger) { const l = tongueOf(text) || "en"; return { md: careText(danger, l), how: "care", title: "Help now", lang: l === "en" ? "" : l, followups: [], actions: [] }; }
   for (const [a, b] of o.mind?.words || []) text = String(text).replace(a, b); // words an administrator taught her
   if (o.reasonOnly) { const r = reason(text, { now: o.now, skills: o.mind?.skills }); return r ? { ...r, how: `reasoning: ${r.how}`, title: r.title || "Worked out" } : null; }
   const hi = greet(text, o.first); if (hi) return hi; const lang = tongueOf(text), en = lang ? plain(text, lang) : null;

@@ -260,5 +260,5 @@ test("v2.58 favourites widget on the screen edge, and Simrah's portrait as the a
   assert.match(fav, /class: "fav-widget"/); assert.match(fav, /class: `fav-tray \$\{v\.side\}`/); assert.match(fav, /export function editFavs/); assert.match(fav, /simrah\.apps\.pins\./);
   assert.match(fab, /portrait\(\{ size: 58/); assert.doesNotMatch(fab, /"Chat"\)/);
   assert.match(css, /@keyframes cf-breathe/); assert.match(css, /\.fav-tray/); assert.match(css, /prefers-reduced-motion/);
-  assert.match(main, /favDock\.js/); assert.match(rd("public/js/views/me.js"), /Favourites widget/); assert.match(rd("public/js/views/apps.js"), /Favourites widget/);
+  assert.match(main, /favDock\.js/); assert.match(rd("public/js/views/me.js"), /Favourites button/); assert.match(rd("public/js/views/apps.js"), /editFavs/);
 });

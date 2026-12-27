@@ -336,28 +336,28 @@ test("share card: wide by default, a test address per shape, and the administrat
     assert.equal(buf.length, readFileSync(new URL(`../public/brand/${file}`, import.meta.url)).length);
   }
   const d = await tags("/");
-  assert.match(d.image, /\/brand\/og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match(d.image, /\/brand\/cards\/apps-v\d+\.jpg$/);
   assert.deepEqual([d.w, d.h], ["1200", "630"]);
   assert.ok(d.title && d.desc && d.url.endsWith("/"));
   assert.ok(d.html.indexOf("og:image") < 3000, "the tags sit at the very top of the page");
   // Every other page of the app carries the same card.
-  assert.match((await tags("/join")).image, /og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match((await tags("/join")).image, /\/brand\/cards\/apps-v\d+\.jpg$/);
 
   const sq = await tags("/?card=square");
-  assert.match(sq.image, /\/brand\/og-(card|simrah|simrah-chat)-1200x1200(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match(sq.image, /\/brand\/cards\/apps-square-v\d+\.jpg$/);
   assert.deepEqual([sq.w, sq.h], ["1200", "1200"]);
   assert.ok(sq.url.endsWith("/?card=square"));
-  assert.match((await tags("/?card=wide")).image, /og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
-  assert.match((await tags("/?card=nonsense")).image, /og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match((await tags("/?card=wide")).image, /\/brand\/cards\/apps-v\d+\.jpg$/);
+  assert.match((await tags("/?card=nonsense")).image, /\/brand\/cards\/apps-v\d+\.jpg$/);
 
   const a = await learner("Musa");
   assert.equal((await a.call("PUT", "/api/admin/settings", { shareCard: "square" })).status, 403);
   const admin = await learner("Admin Five", { admin: true });
   assert.equal((await admin.call("PUT", "/api/admin/settings", { shareCard: "tall" })).status, 400);
   assert.equal((await admin.call("PUT", "/api/admin/settings", { shareCard: "square" })).data.shareCard, "square");
-  assert.match((await tags("/")).image, /og-(card|simrah|simrah-chat)-1200x1200(-v\d+)?\.jpg(\?v=\d+)?$/);
-  assert.match((await tags("/?card=wide")).image, /og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match((await tags("/")).image, /\/brand\/cards\/apps-square-v\d+\.jpg$/);
+  assert.match((await tags("/?card=wide")).image, /\/brand\/cards\/apps-v\d+\.jpg$/);
   assert.equal((await admin.call("GET", "/api/admin/settings")).data.shareCard, "square");
   await admin.call("PUT", "/api/admin/settings", { shareCard: "wide" });
-  assert.match((await tags("/")).image, /og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg(\?v=\d+)?$/);
+  assert.match((await tags("/")).image, /\/brand\/cards\/apps-v\d+\.jpg$/);
 });

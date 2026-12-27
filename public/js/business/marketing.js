@@ -6,6 +6,7 @@
 import { h, icon } from '../ui.js';
 import { imageFile, download, share, pdfFromCanvases } from './export.js';
 import { drawDesign, DESIGN_STYLES } from './brandstudio.js';
+import { COPY_LANGS, copyLang } from '../talkLangs.js';
 
 const GOALS = ["Product launch", "Offer or sale", "Festival or holiday greeting", "Business announcement", "New stock arrived", "Event", "Build trust", "Recruitment"];
 const CHANNELS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["whatsapp", "WhatsApp status"], ["tiktok", "TikTok"], ["x", "X"], ["linkedin", "LinkedIn"]];
@@ -27,7 +28,7 @@ export async function marketingStudio({ content, brand, api, notify, title, card
   const inp = (k, ph, n = 160) => { const x = h("input", { class: "bw-in", value: c.brief[k] || "", placeholder: ph, maxlength: n }); x.addEventListener("input", () => { c.brief[k] = x.value; persist(); }); return x; };
   const goal = h("select", { class: "bw-in" }, ...GOALS.map((g) => h("option", { value: g, selected: c.brief.goal === g }, g)));
   goal.addEventListener("change", () => { c.brief.goal = goal.value; persist(); });
-  const lang = h("select", { class: "bw-in" }, ...[["English", "English"], ["Hausa", "Hausa"], ["Both", "English and Hausa"]].map(([v, l]) => h("option", { value: v, selected: c.brief.language === v }, l)));
+  const lang = h("select", { class: "bw-in" }, ...COPY_LANGS.map(([v, l]) => h("option", { value: v, selected: c.brief.language === v }, l)));
   lang.addEventListener("change", () => { c.brief.language = lang.value; persist(); });
   const chans = h("div", { class: "mk-chans" }, ...CHANNELS.map(([k, l]) => { const b = h("button", { type: "button", class: "chip", "aria-pressed": String(c.brief.channels.includes(k)) }, l); b.addEventListener("click", () => { const on = !c.brief.channels.includes(k); c.brief.channels = on ? [...c.brief.channels, k] : c.brief.channels.filter((x) => x !== k); b.setAttribute("aria-pressed", String(on)); persist(); }); return b; }));
   const f = (label, node, hint) => h("label", { class: "bw-field" }, h("span", null, label), node, hint ? h("small", { class: "bw-muted" }, hint) : null);
@@ -42,7 +43,7 @@ export async function marketingStudio({ content, brand, api, notify, title, card
   async function writeCampaign() {
     if (!c.brief.what.trim()) throw Error("Say what you are promoting first.");
     status.textContent = "Simrah is writing your campaign…";
-    const prompt = `Return ONLY one JSON object, no markdown. Write a marketing campaign for a Nigerian business. Business: ${JSON.stringify({ name: brand.name, industry: brand.industry, customers: brand.customer })}. Brief (facts; use them exactly, never invent prices, dates, claims or contacts): ${JSON.stringify(c.brief)}. Language: ${c.brief.language === "Both" ? "write each text in English, then the same in Hausa" : c.brief.language}. JSON: {"headline":"max 6 words, punchy","subhead":"max 16 words","bullets":["up to 3 short benefits from the brief"],"cta":"max 5 words","footer":"the contact line from the brief","captions":{${c.brief.channels.map((k) => `"${k}":"caption for ${k}${k === "x" ? ", max 260 characters" : ""}"`).join(",")}},"hashtags":["5 relevant hashtags"],"broadcast":"a WhatsApp broadcast message, max 70 words","sms":"an SMS, max 160 characters","plan":["7 posting ideas, Day 1 to Day 7, each max 14 words"],"art":"one sentence describing a background photo with no text","style":"clean|bold|elegant|night|fresh|classic","primary":"#hex brand-fitting colour"}`;
+    const prompt = `Return ONLY one JSON object, no markdown. Write a marketing campaign for a Nigerian business. Business: ${JSON.stringify({ name: brand.name, industry: brand.industry, customers: brand.customer })}. Brief (facts; use them exactly, never invent prices, dates, claims or contacts): ${JSON.stringify(c.brief)}. Language: ${copyLang(c.brief.language)}. JSON: {"headline":"max 6 words, punchy","subhead":"max 16 words","bullets":["up to 3 short benefits from the brief"],"cta":"max 5 words","footer":"the contact line from the brief","captions":{${c.brief.channels.map((k) => `"${k}":"caption for ${k}${k === "x" ? ", max 260 characters" : ""}"`).join(",")}},"hashtags":["5 relevant hashtags"],"broadcast":"a WhatsApp broadcast message, max 70 words","sms":"an SMS, max 160 characters","plan":["7 posting ideas, Day 1 to Day 7, each max 14 words"],"art":"one sentence describing a background photo with no text","style":"clean|bold|elegant|night|fresh|classic","primary":"#hex brand-fitting colour"}`;
     let r = null;
     try { r = parseJson(await ai("campaign", prompt)); } catch (e) { status.textContent = e.message + " Your designs use your own words for now."; }
     const p = plain();

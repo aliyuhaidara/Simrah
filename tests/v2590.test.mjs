@@ -278,7 +278,7 @@ test("Work and Unrestricted chat are off by default, switch on for everyone or o
 test("Work in the chat: tool tasks need no AI, the rest share one request, and the counts reach the administrator", async () => {
   const admin = await person({ admin: true });
   const before = mock.calls.length;
-  const r = await work(admin, "1. convert 5 km to miles\n2. calculate 15% of 2400\n3. write a short thank-you note\n4. explain inflation briefly");
+  const r = await work(admin, "1. convert 5 km to miles\n2. calculate 15% of 2400\n3. write a short thank-you note\n4. explain the ethics of autonomous weapons briefly");
   assert.equal(r.status, 200, JSON.stringify(r));
   assert.equal(mock.calls.length - before, 1, "one AI request for the two AI tasks");
   assert.deepEqual(r.events.filter((e) => e.t === "plan")[0].tasks.map((t) => t.via), ["tool", "tool", "ai", "ai"]);
@@ -287,7 +287,7 @@ test("Work in the chat: tool tasks need no AI, the rest share one request, and t
   assert.ok(r.events.some((e) => e.t === "d"), "the answer streams");
   // a single job that needs a sum: the AI calls the exact tool
   const s = await work(admin, "Give me the total with VAT of 120000 and 80000");
-  assert.match(s.end.reply, /215,000/); assert.equal(s.end.work.stats.agentTools, 1);
+  assert.match(s.end.reply, /215,000/); assert.equal(s.end.work.stats.aiCalls, 0, "Simrah works a bill out herself");
   // only tool tasks: not one AI request
   const calls = mock.calls.length;
   const t = await work(admin, "calculate 9*9; days between 2026-01-01 and 2026-01-31");

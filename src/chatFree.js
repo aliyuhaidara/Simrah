@@ -153,6 +153,7 @@ async function recipe(text, user) {
 export async function freeAnswer(text, { freeSources = true, user = null, budget = () => {}, prev = "", lang = "" } = {}) {
   // v3.4 Simrah's own mind first: sums and reasoning, what she knows, and what she has been taught or has learned
   const own = !lang || lang === "en" ? ownAnswer(text, { prev, first: String(user?.name || "").split(" ")[0] }) : null;
+  if (own && dishAsk(text)) { const r = await recipe(text, user); if (r) return r; } // Chef Simrah's full recipe, with amounts and a cook-along
   const asMine = (o) => o && ({ reply: o.md, followups: o.followups || [], actions: o.actions || [], title: String(o.title || "").slice(0, 60), free: "own", mind: o.id || "", how: o.how });
   if (own && !/^(?:greeting|joke|riddle|quote)/.test(own.how) || own && !freeSources) return asMine(own);
   if (!freeSources) return null;

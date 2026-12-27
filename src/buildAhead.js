@@ -18,13 +18,14 @@ import { ALL_KNOWLEDGE, SUBJECTS as DEEN_SUBJECTS } from "../public/js/deen/know
 import { knowledgeLesson } from "./deenCampus.js";
 import { DEEN_LANGS, buildDeep, deepExists, deepLessons, deepState, langExists, translateAhead } from "./deenDeep.js";
 import { LESSON_LANGS } from "./languages.js";
-import { chefState, getRecipe, recipeExists } from "./chef.js";
+import { CHEF_LANGS, chefState, getRecipe, recipeExists } from "./chef.js";
 import { triviaState, writeTrivia } from "./games.js";
 import { DISHES } from "../public/js/chef/dishes.js";
 import { assessJob, futureLesson, industryKey, jobKey, persona } from "./future.js";
 import { FULL, mendBoard, writeStoryboard } from "./engine/storyboard.js";
 import { curriculumTopic, lessonKey } from "./school.js";
 import { kernelStats } from "./engine/kernel.js";
+import { langName } from "./answerLangs.js";
 
 const SYSTEM = { id: "system", role: "admin", name: "Simrah (built ahead)" };
 const MAX_ITEMS = 400;
@@ -146,7 +147,7 @@ export function buildDeepAhead(facultyIds = [], { lang = "" } = {}) {
   if (!aiEnabled()) throw new HttpError(400, "Switch the AI on first: lessons are written by the AI.");
   const want = (Array.isArray(facultyIds) ? facultyIds : []).map(String);
   if (!want.length) throw new HttpError(400, "Choose at least one subject.");
-  if (lang && !DEEN_LANGS.includes(lang)) throw new HttpError(400, "Choose Hausa, Yoruba, Fulfulde or Igala.");
+  if (lang && !DEEN_LANGS.includes(lang)) throw new HttpError(400, "Choose one of the languages shown.");
   // v1.54 or their translation into Hausa, Yoruba or Fulfulde (a lesson not written yet is written first).
   const items = want.flatMap((f) => deepLessons(f)).slice(0, MAX_ITEMS).map((l) => (lang
     ? { title: `${l.title} (${LESSON_LANGS[lang].name})`, exists: () => langExists(l.id, lang), write: () => translateAhead(SYSTEM, l.id, lang) }
@@ -159,13 +160,13 @@ export function buildChef(cuisineIds = [], { lang = "" } = {}) {
   if (!aiEnabled()) throw new HttpError(400, "Switch the AI on first: recipes are written by the AI.");
   const want = new Set((Array.isArray(cuisineIds) ? cuisineIds : []).map(String));
   if (!want.size) throw new HttpError(400, "Choose at least one cuisine.");
-  const l = lang === "ha" ? "ha" : "en";
+  const l = CHEF_LANGS.includes(lang) ? lang : "en";
   const items = DISHES.filter((d) => want.has(d.cuisine)).slice(0, MAX_ITEMS).map((d) => ({
-    title: l === "ha" ? `${d.name} (Hausa)` : d.name,
+    title: l === "en" ? d.name : `${d.name} (${langName(l)})`,
     exists: () => recipeExists(d.id, l),
     write: () => getRecipe(SYSTEM, d.id, l),
   }));
-  return runQueue("chef", l === "ha" ? "Chef Simrah recipes in Hausa" : "Chef Simrah recipes", items);
+  return runQueue("chef", l === "en" ? "Chef Simrah recipes" : `Chef Simrah recipes in ${langName(l)}`, items);
 }
 
 /* ---------- v1.61 Brain Games trivia ---------- */

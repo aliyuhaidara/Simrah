@@ -55,9 +55,8 @@ export function registerRecovery(router, { requireUser, requireAdmin, adminLog, 
   router.post("/api/recovery/chat", async (ctx) => {
     const user = recUser(ctx);
     const b = await readJson(ctx.req);
-    if (!aiEnabled()) throw new HttpError(409, "Simrah's chat needs the AI, which isn't switched on yet. The tools, the guides and the helplines all work without it.");
-    assertBudget();
-    return chat(user, { q: b.q, lang: b.lang, day: b.day });
+    let ai = aiEnabled(); if (ai) { try { assertBudget(); } catch { ai = false; } } // v3.4 her own guides answer then
+    return chat(user, { q: b.q, lang: b.lang, day: b.day, ai });
   });
   router.delete("/api/recovery/chat", (ctx) => clearChat(recUser(ctx)));
   router.post("/api/recovery/call", async (ctx) => { const user = recUser(ctx); return askForCall(user, await readJson(ctx.req)); });

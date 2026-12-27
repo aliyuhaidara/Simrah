@@ -89,7 +89,7 @@ test("provider keys are checked, locked, and never sent back", async () => {
 });
 
 test("the built pages hold together: every file they ask for is there, and the phone keeps them all", () => {
-  const dir = join(root, "public/suite/apps"), list = JSON.parse(readFileSync(join(root, "public/suite/files.json"), "utf8")), kept = new Set([...list.insight, ...list.audit]);
+  const dir = join(root, "public/suite/apps"), list = JSON.parse(readFileSync(join(root, "public/suite/files.json"), "utf8")), kept = new Set([...list.insight, ...list.audit, ...list.office]);
   for (const f of kept) assert.ok(existsSync(join(root, "public", f.split("?")[0])), f);
   for (const p of readdirSync(dir).filter((x) => x.endsWith(".html"))) {
     const h = readFileSync(join(dir, p), "utf8"); assert.ok(kept.has(`/suite/apps/${p}`), p);

@@ -1,5 +1,6 @@
 // v3.4 More kinds of everyday sums and small language questions. Same rule: use every number, or say nothing. Pure.
 import { partOf } from "./dict.js";
+import { kobo } from "./sums.js";
 import { eq, frac, exact, near, round, say } from "./num.js";
 
 const out = (used, head, steps = [], extra = {}) => ({ used, md: `**${head}**${steps.length ? `\n\n${steps.map((s) => `- ${s}`).join("\n")}` : ""}`, ...extra });
@@ -14,6 +15,29 @@ function periodic(q) {
   const to = T[2] || { monthly: "month", yearly: "year", annually: "year", weekly: "week" }[T[3]], n = T[1] ? Number(T[1]) : 1, left = nums.filter((x) => x !== n || !T[1]).filter((x, i, a) => !(x === 1 && a.length > 1)); if (left.length !== 1 || to === unit && n === 1) return null; const v = left[0];
   const k = to === "month" && IN_MONTH[unit] ? IN_MONTH[unit] * n : near(n * YEAR[unit] / YEAR[to]); if (!k || k < 1) return null;
   return out(-1, $(near(v * k)), [`${n === 1 ? `One ${to}` : `${say(n)} ${to}s`} = ${say(round(k, 2))} ${unit}s${to === "month" && unit === "week" ? " (52 weeks ÷ 12 months)" : to === "month" && unit === "day" ? " (taking 30 days)" : ""}`, `${$(v)} × ${say(round(k, 2))} = **${$(near(v * k))}**`]);
+}
+/** A bill: "3 bags at 45,000 each and 2 at 7,000, less 10% discount, plus 7.5% VAT and 5,000 delivery"; "the total with VAT of 120000 and 80000" */
+function bill(q) {
+  const { t, nums } = q; if (nums.length < 1 || !/\b(?:total|bill|invoice|altogether|in all|how much|sum|cost|pay|add|each|what is|calculate|at \d)\b/.test(t) || /\b(?:average|mean|median|mode|profit|loss|interest|salary|paye|income|inclusive|before vat|excluding|exclusive|original|per (?:month|year|annum)|every|left|change|balance|split|share)\b/.test(t)) return null;
+  const adj = [], cur = q.cur || "₦", $ = (v) => `${cur}${kobo(v)}`, PCT = "(\\d+(?:\\.\\d+)?)\\s*(?:%|percent|per cent)";
+  let r = ` ${t.replace(/[₦$£€]\s?/g, "")} `;
+  const take = (re, f) => { r = r.replace(re, (...m) => { f(...m); return " ; "; }); };
+  take(new RegExp(`(?:less|minus|with|after|and|at)?\\s*(?:an? |the )?(?:discount (?:of |at |is )?${PCT}|${PCT}\\s*(?:discount|off))`, "g"), (_, a, b) => adj.push(["Discount", -Number(a || b)]));
+  take(new RegExp(`(?:plus|with|and|add)?\\s*(?:a |the )?(?:service(?: charge)? (?:of |at |is )?${PCT}|${PCT}\\s*service(?: charge)?)`, "g"), (_, a, b) => adj.push(["Service charge", Number(a || b)]));
+  let vat = null; take(new RegExp(`(?:plus|with|and|add|adding|including|include|\\+)?\\s*(?:the )?(?:vat (?:of |at |is )?\\(?${PCT}\\)?|${PCT}\\s*vat|vat)\\b`, "g"), (_, a, b) => { vat = Number(a || b || 7.5); });
+  let extra = 0; take(/(?:plus|with|and|add)?\s*(?:a )?(?:delivery|transport|shipping|logistics)(?: (?:fee|cost|charge)s?)?\s*(?:of |is |at |= ?)?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:for )?(?:delivery|transport|shipping|logistics)/g, (_, a, b) => { extra += Number(a || b); });
+  if (/%|percent/.test(r) || vat === null && !adj.length && !extra) return null;
+  const items = [];
+  take(/(\d+(?:\.\d+)?)\s*((?:[a-z]+ ?){0,4}?)\s*(?:at|@|for|x|×|costing|\*)\s*(\d+(?:\.\d+)?)\s*(?:naira|dollars?|pounds?)?\s*(?:each|per [a-z]+|apiece|a [a-z]+)?/g, (all, n, w, p) => items.push([Number(n) * Number(p), `${say(Number(n))}${w.trim() ? ` ${w.trim()}` : ""} × ${$(Number(p))}`]));
+  for (const m of r.matchAll(/\d+(?:\.\d+)?/g)) items.push([Number(m[0]), ""]); if (!items.length) return null;
+  // a quantity beside a price that wasn't written as "at": nothing sure can be said
+  if (items.some(([v, w]) => !w && v < 20) && items.length > 1) return null;
+  const sub = near(items.reduce((a, [v]) => a + v, 0)), steps = items.some(([, w]) => w) ? items.map(([v, w]) => (w ? `${w} = ${$(v)}` : $(v))) : items.length > 1 ? [`${items.map(([v]) => $(v)).join(" + ")} = ${$(sub)}`] : [];
+  if (items.length > 1 && items.some(([, w]) => w)) steps.push(`Subtotal: ${$(sub)}`); let now = sub;
+  for (const [w, p] of adj) { const d = near(now * p / 100); steps.push(`${w} ${say(Math.abs(p))}%: ${d < 0 ? "−" : "+"} ${$(Math.abs(d))}, making ${$(now + d)}`); now = near(now + d); }
+  if (vat !== null) { const d = near(now * vat / 100); steps.push(`VAT ${say(vat)}%: + ${$(d)}, making ${$(now + d)}`); now = near(now + d); }
+  if (extra) { now = near(now + extra); steps.push(`Delivery: + ${$(extra)}, making ${$(now)}`); }
+  return out(-1, `Total: ${$(now)}`, steps, { followups: ["Make an invoice"] });
 }
 /** What part of the income is saved or spent: "i earn 95000 and spend 72500, what percent do i save" */
 function share(q) {
@@ -112,4 +136,4 @@ export function smallWords(t) {
   if ((m = /^(?:is it |should (?:i|it) (?:say|be) |which is correct,? )["']?an? ([a-z]+)["']? or ["']?an? \1["']?$/.exec(t))) { const w = m[1], an = (/^[aeiou]/.test(w) && !/^(?:uni(?!n)|use|usu|eu|one|once|ut[ie])/.test(w)) || /^(?:hour|honest|honou?r|heir)/.test(w); return one(`**${an ? "An" : "A"} ${w}**, because it starts with ${an ? "a vowel" : "a consonant"} sound.`, "A or an"); }
   return null;
 }
-export const EXTRA = [["periodic", periodic], ["share", share], ["ratio", ratioShare], ["height", height], ["together", together], ["need", need], ["counting", counting], ["books", books], ["zakat", zakat], ["of of", ofOf], ["afford", afford], ["angles", angles], ["clock", clock], ["both", both]];
+export const EXTRA = [["bill", bill], ["periodic", periodic], ["share", share], ["ratio", ratioShare], ["height", height], ["together", together], ["need", need], ["counting", counting], ["books", books], ["zakat", zakat], ["of of", ofOf], ["afford", afford], ["angles", angles], ["clock", clock], ["both", both]];

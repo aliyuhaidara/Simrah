@@ -1,7 +1,7 @@
 // v1.59 Chef Simrah: Nigerian food from every region and dishes from around the world, each with a detailed
 // step-by-step recipe written once by the AI and kept for everyone (src/chef.js). The recipe page scales servings,
 // gives local names and substitutes, has a timer on every timed step and a hands-free cook-along that reads each step
-// aloud in English or Hausa. Also: what can I cook with what I have, a week's meal plan, a shopping list, favourites,
+// aloud in the language chosen (talkLangs.js). Also: what can I cook with what I have, a week's meal plan, a shopping list, favourites,
 // a cooking journal and Ask Chef Simrah.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
@@ -10,20 +10,19 @@ import { heading, openExport } from "../export.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { dictation } from "./career.js";
 import { CATEGORIES, CUISINES, DISHES, categoryName, cuisineById, dishById } from "../chef/dishes.js";
+import { WORDS } from "../chef/words.js";
+import { langPick } from "../langPick.js";
+import { CHEF_LANGS, TALK_BY } from "../talkLangs.js";
 
 const CHEF = "Chef Simrah";
 const LANG_KEY = "chef-lang";
-const getLang = () => { try { return localStorage.getItem(LANG_KEY) === "ha" ? "ha" : "en"; } catch { return "en"; } };
+const getLang = () => { try { const v = localStorage.getItem(LANG_KEY); return CHEF_LANGS.includes(v) ? v : "en"; } catch { return "en"; } };
 const setLang = (v) => { try { localStorage.setItem(LANG_KEY, v); } catch { /* private window */ } };
 const naira = (n) => (n == null ? "" : `₦${Math.round(n).toLocaleString("en-NG")}`);
 const mins = (m) => (!m ? "" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 const GROUPS = [["", "All"], ["ng", "🇳🇬 Nigerian"], ["africa", "🌍 Africa"], ["world", "🌐 The world"]];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MEAL_NAMES = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
-const T = {
-  en: { ingredients: "Ingredients", method: "Method", serves: "Serves", start: "Start cooking", lookFor: "It's ready when", tip: "Chef's tip", serve: "To serve", store: "Leftovers", variations: "Try it another way", mistakes: "Avoid these mistakes", equipment: "You'll need", nutrition: "Per serving (estimate)", pairs: "Goes well with" },
-  ha: { ingredients: "Kayan haɗi", method: "Yadda ake yi", serves: "Mutane", start: "Fara girki", lookFor: "Ya yi idan", tip: "Shawarar Chef", serve: "Yadda ake ci", store: "Ragowar abinci", variations: "Wasu hanyoyi", mistakes: "Kurakuran da za a guje wa", equipment: "Abin da za ki buƙata", nutrition: "Ga mutum ɗaya (kimanin)", pairs: "Ana ci da" },
-};
 
 let kitchenCache = null;
 const kitchen = async (fresh = false) => (kitchenCache && !fresh ? kitchenCache : (kitchenCache = await api.get("/api/chef")));
@@ -197,7 +196,7 @@ export async function chefRecipe({ main, setTitle, params }) {
   main.replaceChildren(subnav(""), box);
   let data;
   try { data = await loadRecipe(id, lang, box); } catch (e) {
-    if (lang === "ha") { lang = "en"; try { data = await loadRecipe(id, lang, box); toast("The Hausa version couldn't be written just now; here it is in English."); } catch (e2) { e = e2; } }
+    if (lang !== "en") { const was = TALK_BY[lang].name; lang = "en"; try { data = await loadRecipe(id, lang, box); toast(`The ${was} version couldn't be written just now; here it is in English.`); } catch (e2) { e = e2; } }
     if (!data) return box.replaceChildren(h("div", { class: "card empty stack" }, h("p", { class: "muted", style: { margin: 0 } }, e.message), h("a", { class: "btn soft", href: "/chef", "data-link": "" }, icon("back"), "Back to the kitchen")));
   }
   kitchenCache = null;
@@ -212,7 +211,7 @@ export async function chefRecipe({ main, setTitle, params }) {
 }
 
 function drawRecipe({ box, data, lang, k, setLang: switchLang }) {
-  const r = data.recipe, dish = data.dish, words = T[lang] || T.en;
+  const r = data.recipe, dish = data.dish, words = WORDS[lang] || WORDS.en;
   const c = cuisineById(dish.cuisine);
   let serves = r.serves;
   const factor = () => serves / r.serves;
@@ -256,8 +255,7 @@ function drawRecipe({ box, data, lang, k, setLang: switchLang }) {
     open(`https://wa.me/?text=${encodeURIComponent(text.slice(0, 3500))}`, "_blank", "noopener");
   };
   const cookedBtn = h("button", { class: "btn soft small", type: "button", onclick: () => cookedSheet(dish, r) }, icon("star"), "I cooked this");
-  const langSw = h("div", { class: "chef-lang", role: "group", "aria-label": "Language" }, [["en", "English"], ["ha", "Hausa"]].map(([l, label]) =>
-    h("button", { type: "button", class: lang === l ? "on" : "", "aria-pressed": String(lang === l), onclick: () => switchLang(l) }, label)));
+  const langSw = langPick({ value: lang, only: CHEF_LANGS, long: true, cls: "chef-lang-pick", label: "Language of the recipe", onChange: (l) => switchLang(l) });
 
   const steps = h("ol", { class: "chef-steps" }, r.steps.map((s, i) => h("li", null,
     h("div", { class: "chef-step-head" }, h("span", { class: "chef-step-n" }, String(i + 1)), h("b", { class: "grow" }, s.title),
@@ -271,7 +269,7 @@ function drawRecipe({ box, data, lang, k, setLang: switchLang }) {
   const admin = state.user?.role === "admin";
   const rewrite = admin ? h("button", { class: "btn ghost small", type: "button" }, icon("refresh"), "Write this recipe again") : null;
   rewrite?.addEventListener("click", async () => {
-    if (!(await confirmDialog("Write it again?", `${CHEF} will write ${r.title} again (English and Hausa) the next time it is opened. This costs one AI answer.`, "Write again"))) return;
+    if (!(await confirmDialog("Write it again?", `${CHEF} will write ${r.title} again, in every language, the next time it is opened. This costs one AI answer.`, "Write again"))) return;
     try { await api.del(`/api/admin/chef/recipe/${encodeURIComponent(dish.id)}`); location.reload(); } catch (e) { toast(e.message); }
   });
   drawIngredients();
@@ -345,7 +343,7 @@ export async function chefCook({ main, setTitle, params, query, onCleanup }) {
   try { data = await api.get(`/api/chef/recipe/${encodeURIComponent(params.id)}?lang=${lang}`); } catch (e) {
     try { data = await api.get(`/api/chef/recipe/${encodeURIComponent(params.id)}?lang=en`); } catch { return main.replaceChildren(h("p", { class: "card empty" }, e.message)); }
   }
-  const r = data.recipe, words = T[lang] || T.en;
+  const r = data.recipe, words = WORDS[lang] || WORDS.en;
   const serves = Number(query.get("serves")) || r.serves, factor = serves / r.serves;
   let i = -1, reading = true, lock = null;
   const wake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { lock = null; } };
@@ -360,7 +358,7 @@ export async function chefCook({ main, setTitle, params, query, onCleanup }) {
   readBtn.addEventListener("click", () => { reading = !reading; drawRead(); if (!reading) stopVoice(); else speakNow(); });
   drawRead();
   const textOf = () => (i < 0 ? `${r.title}. ${words.ingredients}: ${r.ingredients.flatMap((g) => g.items.map((x) => itemText(x, factor))).join(", ")}.`
-    : `${lang === "ha" ? "Mataki" : "Step"} ${i + 1}. ${r.steps[i].text} ${r.steps[i].look_for ? `${words.lookFor}: ${r.steps[i].look_for}` : ""}`);
+    : `${words.step} ${i + 1}. ${r.steps[i].text} ${r.steps[i].look_for ? `${words.lookFor}: ${r.steps[i].look_for}` : ""}`);
   const speakNow = () => { if (reading) say(textOf(), { lang }); };
   const prev = h("button", { class: "btn ghost big", type: "button", onclick: () => move(-1) }, icon("back"), "Back");
   const next = h("button", { class: "btn big grow", type: "button", onclick: () => move(1) });
@@ -373,7 +371,7 @@ export async function chefCook({ main, setTitle, params, query, onCleanup }) {
         h("ul", { class: "chef-cook-ings" }, r.ingredients.flatMap((g) => g.items.map((x) => h("li", null, itemText(x, factor), x.local_name ? h("small", null, ` (${x.local_name})`) : null)))));
     } else {
       const s = r.steps[i];
-      stage.replaceChildren(h("small", { class: "chef-cook-step" }, `${lang === "ha" ? "Mataki" : "Step"} ${i + 1} / ${r.steps.length}`), h("h2", null, s.title), h("p", { class: "chef-cook-text" }, s.text),
+      stage.replaceChildren(h("small", { class: "chef-cook-step" }, `${words.step} ${i + 1} / ${r.steps.length}`), h("h2", null, s.title), h("p", { class: "chef-cook-text" }, s.text),
         s.look_for ? h("p", { class: "chef-look" }, h("b", null, `${words.lookFor}: `), s.look_for) : null,
         s.tip ? h("p", { class: "chef-tip" }, h("b", null, `${words.tip}: `), s.tip) : null,
         s.minutes ? h("button", { class: "btn soft big block", type: "button", onclick: () => startTimer(s.minutes, `${r.title}: ${s.title}`) }, icon("clock"), `Start a ${mins(s.minutes)} timer`) : null);
@@ -381,7 +379,7 @@ export async function chefCook({ main, setTitle, params, query, onCleanup }) {
     speakNow();
   };
   const move = (d) => {
-    if (i >= r.steps.length - 1 && d > 0) { stopVoice(); say(lang === "ha" ? "Kin gama! Ki ji daɗin abincinki." : "All done! Enjoy your meal."); cookedSheet(data.dish, r).then(() => go(`/chef/recipe/${params.id}`)); return; }
+    if (i >= r.steps.length - 1 && d > 0) { stopVoice(); say(words.done, { lang }); cookedSheet(data.dish, r).then(() => go(`/chef/recipe/${params.id}`)); return; }
     i = Math.max(-1, Math.min(r.steps.length - 1, i + d)); draw();
   };
   const onKey = (e) => { if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft") move(-1); };
@@ -526,7 +524,7 @@ export async function chefAsk({ main, setTitle }) {
   await kitchen();
   const box = askBox(null);
   const ta = box.querySelector("textarea");
-  main.replaceChildren(hero(`Ask ${CHEF}`, "Anything about cooking: fixing a soup, cooking for a crowd, cooking on a budget, baking without an oven. In English or Hausa."), subnav("/chef/ask"),
+  main.replaceChildren(hero(`Ask ${CHEF}`, "Anything about cooking: fixing a soup, cooking for a crowd, cooking on a budget, baking without an oven. Ask in any language you write."), subnav("/chef/ask"),
     h("div", { class: "chef-chips wrap" }, STARTERS.map((q) => h("button", { type: "button", class: "chef-chip", onclick: () => { ta.value = q; box.requestSubmit(); } }, q))), box);
 }
 

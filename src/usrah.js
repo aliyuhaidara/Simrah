@@ -12,6 +12,7 @@ import { deepExists, deepLesson, startDeepExam, submitDeepExam } from "./deenDee
 import { complete } from "./engine/ai.js";
 import { aiEnabled } from "./config.js";
 import { unlimited } from "./access.js";
+import { answerIn, cleanLang } from "./answerLangs.js";
 
 /*
  * v1.24 Nikah and Usrah: a couple, or a whole family, learning the deen together in My Deen.
@@ -568,7 +569,7 @@ export function setVoice(user, groupId, on) {
   db.run("UPDATE usrah_groups SET data=? WHERE id=?", json(data), groupId);
 }
 const TALK_SYSTEM = (kind, lang, lesson) => `You are Simrah, a wise, warm and learned Muslim counsellor in Nigeria. ${kind === "couple" ? "A husband and wife" : "A family"} are studying the lesson "${lesson}" together in the ${kind === "couple" ? "Nikah" : "Usrah"} Academy, and one of them has just spoken aloud. Their words were turned into text by a phone, so forgive small mistakes in it.
-- Answer in ${lang === "ha" ? "Hausa (natural Kano-standard Hausa; keep Arabic terms such as salah and du'a)" : "plain English"}, in 2 to 5 short sentences, as if speaking to them in the room.
+- ${answerIn(lang, { extra: "Keep Arabic terms such as salah and du'a." }) || "Answer in plain English."} Say it in 2 to 5 short sentences, as if speaking to them in the room.
 - If they say something kind to each other, encourage it and say why it is beautiful in Islam. If it is a complaint or a hurt, acknowledge the feeling, never take one side, and give gentle, practical advice from the Qur'an and Sunnah that helps both, ending with something they can do now.
 - If it is a question, answer it briefly and correctly; for a personal ruling (divorce, inheritance shares) give the general rule and suggest asking a qualified scholar.
 - If anyone mentions violence, abuse or danger, say clearly that Islam forbids harm, that their safety comes first, and that they should get help now from trusted elders and the authorities (112 in Nigeria).
@@ -582,7 +583,7 @@ export async function talk(user, sessionId, { text, lang = "en", to = "", ask = 
   if (!(parse(g.data, {})?.voice || {})[user.id]) throw err(403, "Agree to talking with Simrah first (once), then use the microphone.");
   const t = str(text, 800);
   if (t.length < 2) throw err(400, "Nothing was heard. Try again, a little closer to the phone.");
-  const L = lang === "ha" ? "ha" : "en";
+  const L = cleanLang(lang);
   const toId = to && memberOf(s.group_id, String(to)) ? String(to) : null;
   const id = randomUUID();
   db.run("INSERT INTO usrah_talk (id, group_id, session_id, user_id, to_id, lang, text, created_at) VALUES (?,?,?,?,?,?,?,?)", id, s.group_id, sessionId, user.id, toId, L, t, now());

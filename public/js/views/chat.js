@@ -31,6 +31,8 @@ import { convos } from "../chat/convos.js";
 import * as Mind from "../mind/notes.js"; // v3.4 what Simrah knows and can work out herself
 import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
+import { careText, inDanger, stayText } from "../care.js"; // v3.4
+import { tongueOf } from "../mind/tongue.js";
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
 let thinkAt = 0;
@@ -456,7 +458,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
     return h("div", { class: "ch-row" + (m.live ? " live" : "") }, h("span", { class: "ch-av" + (m.live || m.status === "thinking" ? " on" : "") }, companionFace(30)),
       h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
-        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112")) : null,
+        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112"), m.care === "self" ? h("a", { class: "btn small", href: "tel:08000787746" }, "Call SURPIN, free") : null) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
         m.status === "thinking" && !m.content && !m.work ? keptScene("thinking", { cls: "ch-scene", size: 200 }) : null, // v3.1 opens by itself (chat styles) when the answer takes over 3 seconds
         m.work ? workStrip(m, { h, icon }) : null,
@@ -660,11 +662,18 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     pin();
     if (files.length) remember(files, "you");
     // v2.41.2 urgent health or safety words: what to do right now comes first, from the phone (even offline)
-    const urgent = text ? emergencyReasons(text) : [];
-    const bot = { role: "assistant", content: "", status: "thinking", ts: Date.now(), ...(urgent.length ? { urgent: `**This sounds urgent (${urgent.join(", ")}).**\n\n${emergencyAdvice(urgent).map((x) => `- ${x}`).join("\n")}` } : {}) };
+    const danger = text ? inDanger(text) : "", speech = danger ? tongueOf(text) || readPrefs().lang || "en" : "";
+    const urgent = text && !danger ? emergencyReasons(text) : [];
+    const bot = { role: "assistant", content: "", status: "thinking", ts: Date.now(), ...(danger ? { care: danger, urgent: careText(danger, speech) } : urgent.length ? { urgent: `**This sounds urgent (${urgent.join(", ")}).**\n\n${emergencyAdvice(urgent).map((x) => `- ${x}`).join("\n")}` } : {}) };
     convo.messages.push(bot); atBottom = true; draw();
     const done = async () => { if (bot.files?.length) remember(bot.files, "simrah"); await saveSoon(); draw(); haptic(5); };
     const fail = (e) => Object.assign(bot, { status: "error", content: e.message || "That didn't work.", redo: text, files: [] });
+
+    // v3.4 someone may be in danger now: the help lines are already on the screen; the AI, when it can be used, answers at once and nothing else does
+    if (danger) {
+      if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
+      Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
 
     // v3.0 a table was attached (or typed), or the message is about the one just worked on: the built-in engines of Insight
     // Studio and Audit House answer it here with no AI and with no connection: in Work mode, and in ordinary chat when allowed.
@@ -705,7 +714,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     }
     /** v3.4 her own answer. `loose`: the AI can't be used, so a close match is better than nothing. */
     const mine = async ({ loose = false } = {}) => {
-      if (opts.ai || files.length || convo.persona || unrOn() || /^\s*(remind|set (a|an|my) (alarm|reminder)|translate)\b/i.test(text)) return false;
+      if (opts.ai || files.length || convo.persona || unrOn() || /^\s*(remind|set (a|an|my) (alarm|reminder)|translate)\b/i.test(text) || !loose && /\b(recipe|how (do (i|you)|to|can i) (cook|bake|fry|prepare))\b/i.test(text)) return false; // a recipe: the kitchen has the full one
       const lang = readPrefs().lang, before = [...convo.messages].reverse().find((m) => m.role === "user" && m !== userMsg)?.content || "";
       try {
         const a = await Mind.own(text, { pack: loadPack(uid()), prev: before, relaxed: loose, first, reasonOnly: !loose && (env.env === "research" || (!!lang && lang !== "en")) }); if (!a) return false;

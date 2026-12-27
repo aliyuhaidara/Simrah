@@ -26,7 +26,7 @@ export function registerWellbeing(router, { requireUser, ownTopic, assertBudget 
     const t = ownTopic(user, ctx.params.id);
     const b = await readJson(ctx.req);
     const lang = String(b.lang || "");
-    if (!LESSON_LANGS[lang]) throw new HttpError(400, "Choose Hausa, Yoruba, Igbo, Fulfulde, Igala or Pidgin.");
+    if (!LESSON_LANGS[lang]) throw new HttpError(400, "Choose one of the languages shown.");
     // Someone already had this lesson in this language: it's free.
     const kept = cachedLanguage(t, lang);
     if (kept) return { markdown: kept, cached: true, lang };

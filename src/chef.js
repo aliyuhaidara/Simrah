@@ -1,6 +1,6 @@
 // v1.59 Chef Simrah: recipes for Nigerian dishes from every region and food from around the world (the library is in
 // public/js/chef/dishes.js). Each recipe is written in full by the AI the first time anyone opens it, kept for everyone
-// (and its Hausa version the same way), so a dish costs one AI answer for the whole app. Also: dishes a learner asks for
+// (and its version in each other language the same way), so a dish costs one AI answer for the whole app. Also: dishes a learner asks for
 // that aren't in the library, "what can I cook with what I have", a week's meal plan (no AI), a shopping list,
 // favourites, a cooking journal and Ask Chef Simrah. For everyone (v2.33; it was women only). An administrator can switch it off (src/control.js).
 import { randomUUID } from "node:crypto";
@@ -8,8 +8,10 @@ import { db, json, now, parse } from "./db.js";
 import { HttpError } from "./http.js";
 import { complete, completeJson } from "./engine/ai.js";
 import { CATEGORIES, CUISINES, DISHES, askedId, dishById } from "../public/js/chef/dishes.js";
+import { answerIn, langName } from "./answerLangs.js";
+import { CHEF_LANGS } from "../public/js/talkLangs.js";
 
-export const CHEF_LANGS = ["en", "ha"];
+export { CHEF_LANGS };
 const str = (v, max) => (typeof v === "string" ? v.trim().replace(/[ \t]+/g, " ").slice(0, max) : typeof v === "number" ? String(v) : "");
 const arr = (v, n = 8, max = 400) => (Array.isArray(v) ? v : []).map((x) => str(x, max)).filter(Boolean).slice(0, n);
 const num = (v, lo, hi) => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null; };
@@ -105,11 +107,12 @@ async function writeEnglish(user, dish) {
   if (data?.not_food) throw new HttpError(422, "That doesn't look like a dish or drink. Try another name.", { notFood: true });
   return clean(data || {}, dish);
 }
-async function writeHausa(user, en, dish) {
+async function writeIn(l, user, en, dish) {
+  const name = langName(l);
   const data = await completeJson({
-    system: `${SYSTEM}\nYou now write in clear, everyday Hausa (Kano standard spelling with ɓ, ɗ, ƙ and ƴ), the way a Hausa cook explains cooking to a friend. Keep dish names and English words that Hausa cooks use (such as Maggi, blender, oven).`,
+    system: `${SYSTEM}\nYou now write in ${name}, the way a ${name} speaker who cooks well explains it to a friend. ${answerIn(l)} Keep dish names, and English words that ${name}-speaking cooks use themselves (such as Maggi, blender, oven).`,
     purpose: "chef", userId: user.id, maxTokens: 4500,
-    messages: [{ role: "user", parts: [{ text: `Translate this recipe into Hausa. Keep the same JSON keys and structure, keep every number, and translate every text value. Return ONLY the JSON.\n\n${JSON.stringify(en)}` }] }],
+    messages: [{ role: "user", parts: [{ text: `Translate this recipe into ${name}. Keep the same JSON keys and structure, keep every number, and translate every text value. Return ONLY the JSON.\n\n${JSON.stringify(en)}` }] }],
   });
   const r = clean(data || {}, dish);
   // Numbers come from the English recipe so scaling and timers can never drift between the two.
@@ -118,7 +121,7 @@ async function writeHausa(user, en, dish) {
   return r;
 }
 
-/** The recipe in English or Hausa: { recipe, fresh } (fresh: the AI wrote it just now, which counts as a question). */
+/** The recipe in English or another of her languages: { recipe, fresh } (fresh: the AI wrote it just now, which counts as a question). */
 export async function getRecipe(user, id, lang = "en", { ai = true } = {}) {
   ensureChef();
   const dish = findDish(id);
@@ -133,7 +136,7 @@ export async function getRecipe(user, id, lang = "en", { ai = true } = {}) {
       let en = saved(dish.id, "en");
       if (!en) { en = await writeEnglish(user, dish); store(dish.id, "en", en, user); }
       if (l === "en") return en;
-      const t = await writeHausa(user, en, dish);
+      const t = await writeIn(l, user, en, dish);
       store(dish.id, l, t, user);
       return t;
     })().finally(() => writing.delete(key)));
@@ -212,7 +215,7 @@ export async function askChef(user, { q, dishId = "", history = [] }) {
   const ctx = r ? `We are cooking ${r.title}. Ingredients: ${r.ingredients.flatMap((g) => g.items.map((x) => `${x.qty ?? ""} ${x.unit} ${x.item}`.trim())).join("; ")}. Steps: ${r.steps.map((s, i) => `${i + 1}. ${s.title}`).join(" ")}` : dish ? `We are talking about ${dish.name}.` : "";
   const past = (Array.isArray(history) ? history : []).slice(-4).map((h) => `Q: ${str(h?.q, 300)}\nA: ${str(h?.a, 500)}`).join("\n");
   const text = await complete({
-    system: `${SYSTEM}\nAnswer like a friendly chef beside her in the kitchen: practical, short (under 180 words unless a recipe is asked for), with exact amounts and times. Use simple English, or Hausa if she writes in Hausa. If something is unsafe (spoiled food, undercooked chicken), say so plainly.`,
+    system: `${SYSTEM}\nAnswer like a friendly chef beside her in the kitchen: practical, short (under 180 words unless a recipe is asked for), with exact amounts and times. Use simple English, or the language she writes in. If something is unsafe (spoiled food, undercooked chicken), say so plainly.`,
     messages: [{ role: "user", parts: [{ text: [ctx, past ? `Earlier:\n${past}` : "", `Question: ${question}`].filter(Boolean).join("\n\n") }] }],
     maxTokens: 700, purpose: "chef", userId: user.id, fast: true,
   });
@@ -310,16 +313,16 @@ export function planShopping(userId) {
 
 export function kitchen(userId) {
   ensureChef();
-  const en = writtenSet("en"), ha = writtenSet("ha");
+  const en = writtenSet("en");
   return {
-    written: [...en], hausa: [...ha], asked: askedDishes(), favourites: favourites(userId),
+    written: [...en], asked: askedDishes(), favourites: favourites(userId),
     cookedCount: db.get("SELECT COUNT(*) AS n FROM chef_cooked WHERE user_id=?", userId).n,
     shopLeft: db.get("SELECT COUNT(*) AS n FROM chef_shop WHERE user_id=? AND done=0", userId).n,
   };
 }
-/** For Build ahead: per cuisine, how many recipes are written (English and Hausa). */
+/** For Build ahead: per cuisine, how many recipes are written, in English and in each language. */
 export function chefState() {
   ensureChef();
-  const en = writtenSet("en"), ha = writtenSet("ha");
-  return CUISINES.map((c) => { const list = DISHES.filter((d) => d.cuisine === c.id); return { id: c.id, name: `${c.flag} ${c.name}`, total: list.length, written: list.filter((d) => en.has(d.id)).length, ha: list.filter((d) => ha.has(d.id)).length }; });
+  const sets = Object.fromEntries(CHEF_LANGS.map((l) => [l, writtenSet(l)]));
+  return CUISINES.map((c) => { const list = DISHES.filter((d) => d.cuisine === c.id); return { id: c.id, name: `${c.flag} ${c.name}`, total: list.length, written: list.filter((d) => sets.en.has(d.id)).length, langs: Object.fromEntries(CHEF_LANGS.map((l) => [l, list.filter((d) => sets[l].has(d.id)).length])) }; });
 }

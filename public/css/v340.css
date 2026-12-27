@@ -134,3 +134,16 @@
 .mi-body { padding: 2px 0 16px; display: grid; gap: 10px; } .mi-body > p { margin: 0; } .mi-body code { overflow-wrap: anywhere; } .mi-gap { display: grid; gap: 10px; padding: 14px 0; } .mi-gap > div:first-child { display: grid; gap: 3px; } .mi-none { padding: 22px 0; } .mi-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 8px; }
 .mi-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .mi-kinds button { min-height: 46px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; } .mi-kinds button[aria-checked="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); } .mi-teach .field { display: grid; gap: 6px; }
 .ch-vote.down svg { transform: rotate(180deg); } .ch-tools .ch-vote.on { color: var(--primary); } .ch-tools .ch-vote.on svg { fill: color-mix(in srgb, currentColor 25%, transparent); }
+
+/* ---- a language chooser: the phone's own list behind a small button (public/js/langPick.js) ---- */
+.lgp { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 700; cursor: pointer; flex: none; }
+.lgp::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; }
+.lgp select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; }
+.lgp select option { color: #111; background: #fff; }
+.lgp:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lgp.on { border-color: var(--primary); }
+.mm-form .mm-lang.lgp { width: auto; min-width: 46px; padding: 0 10px; font-size: 12.5px; letter-spacing: .03em; }
+.mm-form .mm-lang.lgp::after { display: none; }
+.nl-talk-lang.lgp { height: 38px; }
+.mm-form .input { min-width: 0; }
+.mm-form .btn { flex: none; }

@@ -90,7 +90,7 @@ async function viaElevenLabs(s, buf, mime, lang) {
 /** Writes down one spoken turn. `audio` is base64. Returns { text, provider }. */
 export async function hear(user, { audio, mime, lang }) {
   const s = hearService();
-  if (!s) throw fail(409, "Hausa listening isn't set up yet. The administrator adds a speech key in Keys & services → Simrah's voice. Until then, type in Hausa.");
+  if (!s) throw fail(409, "Listening in Hausa and the other Nigerian languages isn't set up yet. The administrator adds a speech key in Keys & services → Simrah's voice. Until then, type in your language.");
   const type = String(mime || "").split(";")[0].trim().toLowerCase();
   if (!/^audio\/(webm|ogg|mp4|mpeg|aac|wav|x-m4a|m4a)$/.test(type)) throw fail(415, "That recording type can't be heard. Try Chrome, or type instead.");
   const buf = Buffer.from(String(audio || ""), "base64");
@@ -100,7 +100,7 @@ export async function hear(user, { audio, mime, lang }) {
   const day = now().slice(0, 10);
   if (!unlimited(user)) {
     const n = db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE user_id=? AND purpose='hear' AND created_at>=?", user.id, day)?.n || 0;
-    if (n >= HEAR_DAILY) throw fail(429, "That's a lot of talking today! Hausa listening rests until tomorrow; you can still type.");
+    if (n >= HEAR_DAILY) throw fail(429, "That's a lot of talking today! listening rests until tomorrow; you can still type.");
   }
   const l = NG_LANG_BY[lang] ? lang : "ha"; // v2.64.7 voice chat hears every language in nigerianLanguages.js
   let text;

@@ -20,6 +20,7 @@ import {
   addShopping, askChef, autoPlan, clearPlan, clearShopping, cooked, forgetRecipe, getRecipe, kitchen, noteCooked, pantry, planShopping,
   recipeExists, removeCooked, requestDish, searchDishes, setFavourite, setPlanSlot, shopping, updateShopping, weekPlan,
 } from "../chef.js";
+import { CHEF_LANGS } from "../chef.js";
 
 export function registerChef(router, { requireUser, requireAdmin, adminLog, assertBudget }) {
   const chefUser = (ctx) => {
@@ -33,11 +34,11 @@ export function registerChef(router, { requireUser, requireAdmin, adminLog, asse
   router.get("/api/chef/search", (ctx) => { chefUser(ctx); return { dishes: searchDishes(ctx.url.searchParams.get("q") || "") }; });
   router.get("/api/chef/recipe/:id", async (ctx) => {
     const user = chefUser(ctx);
-    const lang = ctx.url.searchParams.get("lang") === "ha" ? "ha" : "en";
+    const lang = CHEF_LANGS.includes(ctx.url.searchParams.get("lang")) ? ctx.url.searchParams.get("lang") : "en";
     if (!recipeExists(ctx.params.id, lang) && aiEnabled()) beforeAi(user);
     const r = await getRecipe(user, ctx.params.id, lang, { ai: aiEnabled() });
     if (r.fresh) quota.noteAsk(user.id);
-    return { ...r, hasHausa: recipeExists(r.dish.id, "ha") };
+    return { ...r, langs: CHEF_LANGS.filter((l) => recipeExists(r.dish.id, l)) };
   });
   router.post("/api/chef/request", async (ctx) => {
     const user = chefUser(ctx);

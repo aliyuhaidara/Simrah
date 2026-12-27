@@ -11,6 +11,8 @@ import { stopAll } from "../deen/audio.js";
 import { deenHead } from "./deen.js";
 import { lessonPlayer } from "./deenKnowledge.js";
 import { PASS } from "../deen/exam.js";
+import { langPick } from "../langPick.js";
+import { DEEN_LANG_NAMES, canRead, talkWords } from "../talkLangs.js";
 
 /*
  * v1.24 Nikah and Usrah in My Deen. A couple (husband and wife) or a family (by role) learn the deen together:
@@ -441,7 +443,7 @@ export async function deenCircleSubject({ main, setTitle, params }) {
 }
 
 /* ---------- v1.55 one lesson: studied together (gathering, then live), then each member's exam ---------- */
-const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde", igl: "Igala" };
+const LANG_NAMES = DEEN_LANG_NAMES;
 const readLang = () => { try { const v = localStorage.getItem("deen-lang") || ""; return v in LANG_NAMES ? v : ""; } catch { return ""; } };
 const saveLang = (v) => { try { v ? localStorage.setItem("deen-lang", v) : localStorage.removeItem("deen-lang"); } catch { /* private window */ } };
 
@@ -498,7 +500,7 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
       c.me.lead ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await confirmDialog("Cancel this lesson?", "Everyone's answers are cleared. You can start it again any time.", "Cancel it", true)) act(() => api.post(`/api/usrah/session/${s.id}/cancel`, {}), "Cancelled."); } }, "Cancel") : null);
   };
 
-  /* The talk panel: Simrah listens while the mic is on, in English or Hausa. */
+  /* The talk panel: Simrah listens while the mic is on, in the language chosen (talkLangs.js). */
   let talkBox = null;
   const talkPanel = () => {
     const s = here();
@@ -508,22 +510,22 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
     drawTalk();
     return talkBox;
   };
-  let talkLang = readLang() === "ha" ? "ha" : "en", talkTo = "", talkAsk = true, mic = null;
+  let talkLang = readLang() || "en", talkTo = "", talkAsk = true, mic = null;
   const drawTalk = () => {
     if (!talkBox) return;
     const s = here();
     if (!c.voice?.mine) {
       talkBox.replaceChildren(h("b", null, icon("mic"), ` Talk with ${who}`),
-        h("p", { class: "small" }, `During the lesson, say something to ${c.kind === "couple" ? "your spouse" : "your family"}, or ask ${who}. She listens, then answers with advice, in English or Hausa.`),
+        h("p", { class: "small" }, `During the lesson, say something to ${c.kind === "couple" ? "your spouse" : "your family"}, or ask ${who}. She listens, then answers with advice, in the language you choose.`),
         h("ul", { class: "tk-privacy small" },
-          h("li", null, icon("lock"), ` ${who} listens only while the microphone is on. In English your phone turns your words into text; in Hausa the short recording is sent once to be written down, then thrown away. Nothing is kept but the text.`),
+          h("li", null, icon("lock"), ` ${who} listens only while the microphone is on. In English your phone turns your words into text; in Hausa, Yoruba, Igbo and other Nigerian languages the short recording is sent once to be written down, then thrown away. Nothing is kept but the text.`),
           h("li", null, icon("eye"), " The text and her answer are shown to your circle in this lesson only. Delete any of your lines at any time."),
           h("li", null, icon("check"), " Each member agrees for themselves, and can stop at any time.")),
         h("button", { class: "btn block", type: "button", onclick: () => act(() => api.post(`/api/usrah/${c.id}/voice`, { on: true }), `${who} can listen when you turn the mic on.`) }, icon("check"), "I agree, let me talk"));
       return;
     }
     const heard = h("p", { class: "tk-heard", "aria-live": "polite" });
-    const typed = h("input", { class: "input", maxlength: 800, placeholder: talkLang === "ha" ? "Ko ka rubuta a nan…" : "Or type it here…" });
+    const typed = h("input", { class: "input", maxlength: 800, placeholder: talkWords(talkLang).type });
     const send = async (text) => {
       const t = String(text || "").trim();
       if (!t) return;
@@ -534,7 +536,7 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
         if (r.note) toast(r.note);
         await refresh();
         drawTalk();
-        if (r.reply) say(r.reply, { lang: talkLang === "ha" ? "ha" : "" }).catch(() => {});
+        if (r.reply && canRead(talkLang)) say(r.reply, { lang: talkLang === "en" ? "" : talkLang }).catch(() => {});
       } catch (e) { heard.textContent = ""; toast(e.message); }
     };
     let said = "";
@@ -546,19 +548,18 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
       mic = await listen({ lang: talkLang, alive: () => alive && micBtn.isConnected,
         onText: (fin, interim) => { said = fin; heard.textContent = [fin, interim].filter(Boolean).join(" "); },
         onStop: () => { mic = null; micBtn.classList.remove("on"); micBtn.replaceChildren(icon("mic")); if (said.trim()) send(said); else heard.textContent = ""; } });
-      if (mic) { micBtn.classList.add("on"); micBtn.replaceChildren(icon("stop")); heard.textContent = talkLang === "ha" ? "Ina saurare…" : "Listening…"; }
+      if (mic) { micBtn.classList.add("on"); micBtn.replaceChildren(icon("stop")); heard.textContent = talkWords(talkLang).hear; }
     });
     const seg = (opts, val, set) => h("div", { class: "dn-seg" }, opts.map(([v, label]) => h("button", { class: "chip", type: "button", "aria-pressed": String(v === val), onclick: () => { set(v); drawTalk(); } }, label)));
     const lines = s.talk || [];
     talkBox.replaceChildren(
-      h("div", { class: "row between" }, h("b", null, icon("mic"), ` Talk with ${who}`), h("small", { class: "muted" }, talkLang === "ha" ? "Hausa" : "English")),
-      seg([["en", "English"], ["ha", "Hausa"]], talkLang, (v) => { talkLang = v; }),
+      h("div", { class: "row between" }, h("b", null, icon("mic"), ` Talk with ${who}`), langPick({ value: talkLang, long: true, label: "Language to talk in", onChange: (v) => { talkLang = v; drawTalk(); } })),
       seg([["", c.kind === "couple" ? `To ${who}` : "To everyone"], ...c.members.filter((m) => m.id !== c.me.id).map((m) => [m.id, `To ${m.first}`])], talkTo, (v) => { talkTo = v; }),
       h("label", { class: "check-row small" }, h("input", { type: "checkbox", checked: talkAsk, onchange: (e) => { talkAsk = e.target.checked; } }), h("span", null, `${who} answers with advice`)),
       h("div", { class: "tk-row" }, micBtn, h("div", { class: "grow" }, heard, h("div", { class: "row", style: { gap: "6px" } }, typed, h("button", { class: "btn small", type: "button", onclick: () => { const t = typed.value; typed.value = ""; send(t); } }, icon("send"))))),
       lines.length ? h("ul", { class: "tk-log" }, lines.slice().reverse().map((t) => h("li", { class: t.mine ? "mine" : "" },
         h("p", null, h("b", null, t.mine ? "You" : t.by), t.to ? h("small", null, ` to ${t.to}`) : null, ": ", t.text),
-        t.reply ? h("p", { class: "tk-reply" }, h("b", null, `${who}: `), t.reply, " ", h("button", { class: "linklike", type: "button", "aria-label": "Read aloud", onclick: () => say(t.reply, { lang: t.lang === "ha" ? "ha" : "" }).catch(() => {}) }, icon("speaker"))) : null,
+        t.reply ? h("p", { class: "tk-reply" }, h("b", null, `${who}: `), t.reply, " ", canRead(t.lang) ? h("button", { class: "linklike", type: "button", "aria-label": "Read aloud", onclick: () => say(t.reply, { lang: t.lang === "en" ? "" : t.lang }).catch(() => {}) }, icon("speaker")) : null) : null,
         t.mine ? h("button", { class: "icon-btn", type: "button", "aria-label": "Delete", onclick: () => act(() => api.post(`/api/usrah/${c.id}/talk/delete`, { line: t.id })).then(drawTalk) }, icon("trash")) : null))) : h("p", { class: "tiny muted" }, "Tap the microphone, speak, then tap again to send."),
       h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
         c.me.lead && lines.length ? h("button", { class: "linklike tiny", type: "button", onclick: () => act(() => api.post(`/api/usrah/${c.id}/talk/delete`, { all: true }), "Cleared.").then(drawTalk) }, "Clear this lesson's talk") : null,

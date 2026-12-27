@@ -4,6 +4,8 @@ import { go, state } from "./main.js";
 import { h, icon, companionFace, mdEl, toast, speak, stopSpeaking } from "./ui.js";
 import { listen, Recognition } from "./listen.js";
 import { answerTools, chatBlocks, exportButton } from "./export.js";
+import { langPick } from "./langPick.js";
+import { HEARD_BY_PHONE, TALK_BY, canRead, talkWords } from "./talkLangs.js";
 
 let root = null;
 let panel = null;
@@ -17,9 +19,9 @@ let history = []; // the conversation as it stands, for "Save chat" (v1.14)
 let readAloud = false;
 try { readAloud = localStorage.getItem("simrah-read-aloud") === "1"; } catch { /* private window */ }
 const talkOn = () => state.config?.features?.talk !== false;
-// v1.56 Talk in Hausa: the mic hears Hausa (written down on the server), and Simrah answers and speaks in Hausa.
+// v1.56 Talk in Hausa, and v3.4 in any language of talkLangs.js: the mic hears it, and Simrah answers in it.
 let talkLang = "";
-try { talkLang = localStorage.getItem("simrah-talk-lang") === "ha" ? "ha" : ""; } catch { /* private window */ }
+try { talkLang = localStorage.getItem("simrah-talk-lang") || ""; if (talkLang === "en" || !TALK_BY[talkLang]) talkLang = ""; } catch { /* private window */ }
 const canRecord = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 /** Markdown as plain speech: no stars, hashes, links or code marks. */
 const spoken = (md) => String(md || "").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -86,7 +88,7 @@ async function ask(text, { byVoice = false } = {}) {
     const r = await api.post("/api/assistant", { message, packId: packFromUrl(), ...(talkLang ? { lang: talkLang } : {}) });
     t.replaceWith(bubble({ role: "assistant", ...r }, message));
     history.push({ role: "user", content: message }, { role: "assistant", content: r.content });
-    if (talkOn() && (readAloud || byVoice) && r.content) speak(spoken(r.content), null, talkLang ? { lang: talkLang } : {});
+    if (talkOn() && (readAloud || byVoice) && r.content && canRead(talkLang)) speak(spoken(r.content), null, talkLang ? { lang: talkLang } : {});
   } catch (e) {
     t.replaceWith(bubble({ role: "assistant", content: e.message || "Sorry — something went wrong. Please try again.", upgrade: e.status === 402 }, null, false));
   } finally {
@@ -108,7 +110,7 @@ export function toggle(force) {
 export function mountCompanion() {
   if (root) return root;
   chat = h("div", { class: "mm-chat", role: "log", "aria-live": "polite" });
-  const placeholder = () => (talkLang === "ha" ? `Rubuta wa ${name()}…` : `Message ${name()}…`);
+  const placeholder = () => talkWords(talkLang).write(name());
   const input = h("input", { class: "input", placeholder: placeholder(), maxlength: 1000, "aria-label": `Message ${name()}` });
   // v1.32 the microphone: tap, speak, tap again (or pause) and it sends; the answer is read aloud.
   let session = null;
@@ -124,22 +126,18 @@ export function mountCompanion() {
     if (session) return session.stop();
     stopSpeaking();
     input.value = "";
-    input.placeholder = talkLang === "ha" ? "Ina saurare… danna makirufo idan ka gama" : "Listening… tap the mic when you're done";
+    input.placeholder = talkWords(talkLang).hear;
     mic.classList.add("on"); mic.setAttribute("aria-pressed", "true");
-    session = await listen({ lang: talkLang, alive: () => open && input.isConnected, onText: (fin, interim) => { if (fin || !interim || talkLang !== "ha") input.value = [fin, interim].filter(Boolean).join(" ").slice(0, 1000); else input.placeholder = interim; }, onStop: micDone });
+    session = await listen({ lang: talkLang, alive: () => open && input.isConnected, onText: (fin, interim) => { if (fin || !interim || !talkLang || HEARD_BY_PHONE.includes(talkLang)) input.value = [fin, interim].filter(Boolean).join(" ").slice(0, 1000); else input.placeholder = interim; }, onStop: micDone });
     if (!session) { mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); input.placeholder = placeholder(); }
   });
-  const langBtn = talkOn() ? h("button", { class: "mm-lang" + (talkLang ? " on" : ""), type: "button", title: "Talk in English or Hausa", "aria-label": talkLang === "ha" ? "Talking in Hausa. Switch to English" : "Talking in English. Switch to Hausa" }, talkLang === "ha" ? "HA" : "EN") : null;
-  langBtn?.addEventListener("click", () => {
+  const langBtn = talkOn() ? langPick({ value: talkLang || "en", cls: "mm-lang", label: `Language to talk to ${name()} in`, onChange: (v) => {
     if (session) session.stop();
-    talkLang = talkLang === "ha" ? "" : "ha";
+    talkLang = v === "en" ? "" : v;
     try { localStorage.setItem("simrah-talk-lang", talkLang); } catch { /* private window */ }
-    langBtn.textContent = talkLang === "ha" ? "HA" : "EN";
-    langBtn.classList.toggle("on", !!talkLang);
-    langBtn.setAttribute("aria-label", talkLang === "ha" ? "Talking in Hausa. Switch to English" : "Talking in English. Switch to Hausa");
     input.placeholder = placeholder();
-    toast(talkLang === "ha" ? `Za ku yi magana da Hausa. ${name()} za ta ba ku amsa da Hausa.` : `Back to English. ${name()} answers in English.`);
-  });
+    toast(talkWords(v).on(name()));
+  } }) : null;
   const form = h("form", { class: "mm-form" }, langBtn, input, mic, h("button", { class: "btn", type: "submit", "aria-label": "Send" }, icon("next")));
   const aloud = talkOn() ? h("button", { class: "icon-btn mm-aloud" + (readAloud ? " on" : ""), type: "button", title: "Read answers aloud", "aria-label": "Read answers aloud", "aria-pressed": String(readAloud) }, icon("speaker")) : null;
   aloud?.addEventListener("click", () => {

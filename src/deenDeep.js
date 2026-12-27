@@ -237,7 +237,7 @@ export const deepExists = (id) => { ensure(); return !!db.get("SELECT 1 FROM dee
  * for everyone, like the lesson itself. Only the teaching is translated: the Arabic (ayat, hadith, du'a, terms), the
  * references and the right answers stay exactly as they are.
  */
-export const DEEN_LANGS = ["ha", "yo", "ff", "igl"];
+export const DEEN_LANGS = ["ha", "yo", "ff", "igl", "ig", "pcm", "fr"]; // the same list as DEEN_LANG_NAMES in public/js/talkLangs.js
 const KEEP = new Set(["ref", "term", "id", "kind", "a", "level", "book"]);
 /** The English lesson with every string the translation gave at the same place (anything missing stays English). */
 function merge(en, tr) {
@@ -252,7 +252,7 @@ export const langExists = (id, lang) => { ensure(); return !!db.get("SELECT 1 FR
 export function translateDeep(user, id, lang) {
   ensure();
   const L = LESSON_LANGS[lang];
-  if (!DEEN_LANGS.includes(lang) || !L) throw new HttpError(400, "Choose Hausa, Yoruba, Fulfulde or Igala.");
+  if (!DEEN_LANGS.includes(lang) || !L) throw new HttpError(400, "Choose one of the languages shown.");
   const en = readDeep(id);
   if (!en) throw new HttpError(409, "The full lesson isn't written yet.");
   const key = `${id}|${lang}`;

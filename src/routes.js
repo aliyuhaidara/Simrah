@@ -1046,7 +1046,7 @@ router.post("/api/assistant", async (ctx) => {
   try {
     // With the chat switched off, Simrah still answers questions about the app — without the AI.
     const companion = companionOnly(user);
-    answer = await assistantAnswer({ question, user, topics: companion ? [] : assistantTopics(user.id, packId), history: companion ? db.all("SELECT role, content FROM tutor_messages WHERE user_id=? AND pack_id=? ORDER BY id DESC LIMIT 12", user.id, ASSISTANT).reverse() : history, useAi: aiEnabled() && (companion || featureOn("tutor", user)), student: studentBrief(user.id), today: companion ? null : todayContext(user, packId), lang: b.lang === "ha" ? "ha" : "", companion });
+    answer = await assistantAnswer({ question, user, topics: companion ? [] : assistantTopics(user.id, packId), history: companion ? db.all("SELECT role, content FROM tutor_messages WHERE user_id=? AND pack_id=? ORDER BY id DESC LIMIT 12", user.id, ASSISTANT).reverse() : history, useAi: aiEnabled() && (companion || featureOn("tutor", user)), student: studentBrief(user.id), today: companion ? null : todayContext(user, packId), lang: cleanLang(b.lang), companion });
   } catch {
     // AI hiccup: fall back to the offline answer rather than failing.
     answer = await assistantAnswer({ question, user, topics: assistantTopics(user.id, packId), history, useAi: false, today: todayContext(user, packId) });
@@ -2463,6 +2463,7 @@ import { registerApps } from "./routes/apps.js";
 import { registerServices } from "./routes/services.js";
 import { appsForPage } from "./nativeApps.js";
 import { registerDevPlus } from "./routes/devPlus.js";
+import { cleanLang } from "./answerLangs.js"; // v3.4
 registerDevPlus(router, { requireAdmin, adminLog }); // v1.42 server settings, code, packages, data folder, database restore
 registerServices(router, { requireAdmin, adminLog }); // v1.41 AI provider, models and keys, voice, Paystack, email and WhatsApp set in the app
 registerApps(router, { requireUser, requireAdmin, adminLog, deletePack }); // v1.41 the Android and iPhone apps, deleting your own account

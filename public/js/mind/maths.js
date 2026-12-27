@@ -11,7 +11,7 @@ const join = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} a
 /* ---------- averages and spread ---------- */
 function stats({ t, nums }) {
   const w = /\b(average|mean|median|mode|range|variance|standard deviation|sum|total|add up)\b/.exec(t); if (!w || !isList(t) || /=|\bx\b/.test(t)) return null;
-  if (/\b(speed|each|per|even|odd|first|natural|angles?|prime|how many|numbers? is \d)\b/.test(t)) return null;
+  if (/%|percent|\b(?:vat|tax|discount|charge|less|off|plus|minus|after|delivery)\b/.test(t) || /\b(speed|each|per|even|odd|first|natural|angles?|prime|how many|numbers? is \d)\b/.test(t)) return null;
   const list = listOf(t.replace(/^.*?\b(?:average|mean|median|mode|range|variance|deviation|sum|total|add up)\b/, "").replace(/^\s*(?:and|or)?\s*(?:median|mode|range)?/, "") ).map(num); const a = list.length >= 2 ? list : listOf(t).map(num); if (a.length < 2 || a.length !== nums.length) return null;
   const n = a.length, s = near(a.reduce((x, y) => x + y, 0)), mean = s / n, o = [...a].sort((x, y) => x - y), med = n % 2 ? o[(n - 1) / 2] : (o[n / 2 - 1] + o[n / 2]) / 2, c = new Map(); for (const x of a) c.set(x, (c.get(x) || 0) + 1);
   const top = Math.max(...c.values()), modes = [...c].filter(([, k]) => k === top).map(([x]) => x), ss = a.reduce((x, y) => x + (y - mean) ** 2, 0), order = `In order: ${o.map((x) => say(x)).join(", ")}`, want = [...t.matchAll(/\b(average|mean|median|mode|range|variance|standard deviation|sum|total)\b/g)].map((x) => x[1]), R = [];

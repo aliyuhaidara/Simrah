@@ -57,11 +57,11 @@ export function saveSeoSettings(b = {}) {
  * what it does, questions people ask, address in the app]
  */
 export const FEATURES = [
-  { slug: "ai-chat", name: "Simrah AI Chat", title: "Simrah AI Chat: free AI assistant and tutor in English and Hausa", app: "/chat",
-    description: "Ask Simrah anything in English or Hausa: homework, exam questions, letters, business and research. Attach files and photos, talk by voice, and let her open the right tool for you.",
-    keywords: ["AI chat Nigeria", "AI assistant", "Hausa AI", "AI tutor", "ChatGPT alternative Nigeria", "ask AI questions"],
-    points: ["Answers in English or Hausa, by text or voice", "Reads your PDFs, Word files, slides and photos", "Opens Simrah's tools for you: lessons, quizzes, CVs, documents", "Remembers what you are studying so answers fit your level", "Many tools on your phone work without the AI and without data"],
-    faqs: [["Is Simrah AI free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Can Simrah answer in Hausa?", "Yes. Write in Hausa or English and Simrah answers in the same language."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
+  { slug: "ai-chat", name: "Simrah AI Chat", title: "Simrah AI Chat: free AI assistant and tutor in English, Hausa, Yoruba, Igbo and Pidgin", app: "/chat",
+    description: "Ask Simrah anything in English, Hausa, Yoruba, Igbo, Pidgin, Arabic or French: homework, exam questions, letters, business and research. Attach files and photos, talk by voice, and let her open the right tool for you.",
+    keywords: ["AI chat Nigeria", "AI assistant", "Hausa AI", "Yoruba AI", "Igbo AI", "AI tutor", "ChatGPT alternative Nigeria", "ask AI questions"],
+    points: ["Answers in the language you write or speak: English, Hausa, Yoruba, Igbo, Pidgin, Arabic, French and more", "Reads your PDFs, Word files, slides and photos", "Opens Simrah's tools for you: lessons, quizzes, CVs, documents", "Remembers what you are studying so answers fit your level", "Many tools on your phone work without the AI and without data"],
+    faqs: [["Is Simrah AI free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Which languages does Simrah answer in?", "Write in English, Hausa, Yoruba, Igbo, Nigerian Pidgin, Arabic or French and Simrah answers in the same language. Fulfulde, Kanuri, Igala, Tiv, Efik, Ibibio, Edo, Ijaw and Nupe can be chosen too."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
   { slug: "waec-neco-jamb", name: "WAEC, NECO and JAMB prep", title: "WAEC, NECO and JAMB preparation: lessons, past questions and CBT practice", app: "/school",
     description: "Prepare for WAEC, NECO, BECE and JAMB by subject: short lessons from the official syllabus, past questions, timed CBT mock exams and an AI tutor for every topic.",
     keywords: ["WAEC past questions", "JAMB CBT practice", "NECO preparation", "BECE", "JAMB past questions", "WAEC syllabus lessons"],
@@ -268,7 +268,7 @@ ${t && !list.length ? `<p>No feature matches “${esc(q)}”. <a href="/features
 ${cta("/", "Open Simrah")}`;
   return page({ origin, path: t ? `/features?q=${encodeURIComponent(t)}` : "/features", noindex: !!t,
     title: `${brand()} features: AI tutor, WAEC & JAMB prep, PDF tools, CV maker, research and more`,
-    description: `Every ${brand()} app and feature: AI chat in English and Hausa, WAEC, NECO and JAMB prep, lessons from a course code, past questions, PDF and document tools, CV Studio, research, business, Medical Desk, Law and the Qur'an.`,
+    description: `Every ${brand()} app and feature: AI chat in English, Hausa, Yoruba, Igbo and Pidgin, WAEC, NECO and JAMB prep, lessons from a course code, past questions, PDF and document tools, CV Studio, research, business, Medical Desk, Law and the Qur'an.`,
     keywords: [...new Set(FEATURES.flatMap((f) => f.keywords.slice(0, 2)))],
     body, graph: [crumbs(origin, [[brand(), "/"], ["Features", "/features"]]), appLd(origin),
       { "@type": "ItemList", name: `${brand()} features`, itemListElement: FEATURES.map((f, i) => ({ "@type": "ListItem", position: i + 1, url: `${origin}/features/${f.slug}`, name: f.name })) }] });
@@ -366,7 +366,7 @@ ${urls.map(([p, d, pr, f]) => `<url><loc>${esc(origin + p)}</loc><lastmod>${d}</
 /* ---------- the app's own pages ---------- */
 // Pages anyone may find in search. Everything else is a signed-in screen and is marked noindex.
 const PUBLIC_META = {
-  "/": [`${brand()}: AI tutor and assistant for exams, courses, PDFs, CVs and more`, `${brand()} is one free app with an AI tutor and assistant in English and Hausa: WAEC, NECO and JAMB prep, lessons from any course code, past questions and mock exams, PDF and document tools, CV Studio, research, business and the Qur'an. Works offline.`],
+  "/": [`${brand()}: AI tutor and assistant for exams, courses, PDFs, CVs and more`, `${brand()} is one free app with an AI tutor and assistant in English, Hausa, Yoruba, Igbo and Pidgin: WAEC, NECO and JAMB prep, lessons from any course code, past questions and mock exams, PDF and document tools, CV Studio, research, business and the Qur'an. Works offline.`],
   "/login": [`Sign in | ${brand()}`, `Sign in to ${brand()}: your courses, chats, documents and progress on any phone or computer.`],
   "/join": [`Create your free account | ${brand()}`, `Join ${brand()} free: an AI tutor and assistant, exam prep, course lessons, PDF tools, CV Studio and more in one app.`],
   "/install": [`Install the ${brand()} app on Android, iPhone or computer`, `Install ${brand()} from your browser on Android, iPhone, Windows or Mac in seconds. Small, fast and works offline.`],

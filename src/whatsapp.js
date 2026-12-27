@@ -328,13 +328,16 @@ async function handleMessage(m) {
 
 /** v2.64 Simrah Next on WhatsApp: her own tools first (no AI), then a short AI answer in the person's language and manner. */
 async function chatFromWhatsApp(user, to, text) {
+  const { CARE_RULE, careText, inDanger } = await import("../public/js/care.js"), danger = inDanger(text); // v3.4 the help lines first, whatever else is on
+  if (danger) { const { tongueOf } = await import("../public/js/mind/tongue.js"); await sendText(to, waText(careText(danger, tongueOf(text) || "en")).slice(0, 3500)); }
   const { answerNext } = await import("./routes/next.js");
   const tz = zoneOf(user) || "Africa/Lagos";
-  const a = await answerNext(user, text, { tz });
+  const a = danger ? null : await answerNext(user, text, { tz });
   if (a?.card || a?.md) return sendText(to, waText(a.card?.md || a.md).slice(0, 3500));
   if (a?.pay) return sendText(to, `💳 To pay safely, open ${config.appName} and say the same thing in Simrah AI: you'll see the details and confirm before any money moves.${appLink("/chat") ? `\n\n${appLink("/chat")}` : ""}`);
   const { aiEnabled } = await import("./config.js");
   const { overBudget } = await import("./cost.js");
+  if (danger && (!aiEnabled() || overBudget())) return;
   if (!aiEnabled() || overBudget()) return sendText(to, "I can't answer general questions right now. Try again later, or send a photo of a school question.");
   const { chatLines } = await import("./simrahNext.js");
   const { completeFull } = await import("./engine/ai.js");
@@ -342,7 +345,7 @@ async function chatFromWhatsApp(user, to, text) {
   const n = db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE user_id=? AND purpose='whatsapp-chat' AND created_at>=?", user.id, day)?.n || 0;
   if (user.role !== "admin" && n >= 40) return sendText(to, "That's 40 messages today on WhatsApp. I'll be ready again tomorrow, or continue in the app.");
   const first = String(user.name || "").split(" ")[0];
-  const system = [`You are ${config.assistantName}, a friendly, accurate assistant for people in Nigeria, chatting on WhatsApp. Today is ${day}. Keep answers short for a phone screen (under 180 words unless asked), use WhatsApp formatting (*bold*, _italic_, simple lists), no tables, no markdown headings. If you are not sure of a fact, say so.`, first ? `You are talking to ${first}.` : "", ...chatLines(user, {})].filter(Boolean).join("\n\n");
+  const system = [danger ? `${CARE_RULE} The help lines were already sent to them a moment ago.` : "", `You are ${config.assistantName}, a friendly, accurate assistant for people in Nigeria, chatting on WhatsApp. Today is ${day}. Keep answers short for a phone screen (under 180 words unless asked), use WhatsApp formatting (*bold*, _italic_, simple lists), no tables, no markdown headings. If you are not sure of a fact, say so.`, first ? `You are talking to ${first}.` : "", ...chatLines(user, {})].filter(Boolean).join("\n\n");
   const r = await completeFull({ purpose: "whatsapp-chat", task: "whatsapp", userId: user.id, maxTokens: 900, fast: true, system, messages: [{ role: "user", content: text }], reasoningEffort: "minimal" });
   await sendText(to, waText(r.text || "Sorry, I lost my words there. Please ask again.").slice(0, 3800));
 }
