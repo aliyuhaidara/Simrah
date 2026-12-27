@@ -13,8 +13,10 @@ let shown = false, wired = false, dismissedAt = 0, timer = null;
 export async function notifyGate() {
   if (!wired) { wired = true; document.addEventListener("visibilitychange", () => { if (!document.hidden && !shown && dismissedAt && Date.now() - dismissedAt >= AGAIN_MS) notifyGate(); }); }
   if (shown) return;
+  if (document.documentElement.classList.contains("sc-root-off")) { clearTimeout(timer); timer = setTimeout(notifyGate, 60_000); return; } // v3.5 never over a video that is being cut or recorded; it asks later
   let st; try { st = await api.get("/api/push/state", { quiet: true, noOffline: true }); } catch { return; }
   if (!st.required || st.on) return;
+  if (document.documentElement.classList.contains("sc-root-off")) return notifyGate(); // opened while the answer was on its way
   try { const f = Number(localStorage.getItem("simrah.pushfail") || 0); if (f && Date.now() - f < 6 * 3600_000) return; } catch {}
   shown = true;
   const ios = /iphone|ipad/i.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;

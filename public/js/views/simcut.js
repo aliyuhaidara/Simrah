@@ -11,8 +11,8 @@ export const canCut = () => typeof indexedDB !== "undefined" && !!document.creat
 
 export async function simcut(ctx) { return ctx.params?.id ? edit(ctx) : home(ctx); }
 
-async function home({ main, onCleanup }) {
-  document.title = `Simcut · ${state.config?.appName || "Simrah"}`; main.replaceChildren(h("div", { class: "scx" }, skeleton("list", { rows: 4 }))); await styled(); const urls = []; let gone = false; onCleanup(() => { gone = true; for (const u of urls) URL.revokeObjectURL(u); });
+async function home({ main, onCleanup, setTitle }) {
+  document.title = `Simcut · ${state.config?.appName || "Simrah"}`; setTitle?.("Simcut"); main.replaceChildren(h("div", { class: "scx" }, skeleton("list", { rows: 4 }))); await styled(); const urls = []; let gone = false; onCleanup(() => { gone = true; for (const u of urls) URL.revokeObjectURL(u); });
   if (!canCut()) { main.replaceChildren(h("div", { class: "scx" }, h("div", { class: "empty" }, h("h3", null, "Simcut needs a newer browser"), h("p", { class: "muted" }, "Update Chrome or Safari on this phone, then open Simcut again.")))); return; }
   const [{ store, sweep }, { newProject }, { READY }, { unpack, pack, saveBlob, shareBlob, fileName }, { dropTemp }] = await Promise.all([import("../cut/media.js"), import("../cut/model.js"), import("../cut/auto.js"), import("../cut/file.js"), import("../cut/export.js")]); void dropTemp; if (gone) return;
   const begin = async (o = {}) => { const p = newProject(); await store.put("projects", p.id, { p, dur: 0, at: Date.now(), cover: null }); go(`/simcut/edit/${p.id}${o.ready ? `?ready=${o.ready}` : o.open ? `?open=${o.open}` : ""}`); };
@@ -23,8 +23,8 @@ async function home({ main, onCleanup }) {
   const big = (i, a, b, f) => h("button", { type: "button", onclick: f }, icon(i), h("span", null, h("b", null, a), h("br"), h("small", null, b)));
   main.replaceChildren(h("div", { class: "scx" }, left,
     h("div", { class: "scx-new" }, big("plus", "New video", "Cut, add music and words, export", () => begin()), big("camera", "Record", "Read your words beside the lens", () => begin({ open: "camera" })), big("sparkle", "Make it for me", "Add clips, Simcut does the rest", () => begin({ open: "forme" })), big("folder", "Open a project", "A .simcut file from another phone", () => file.click())), file,
-    h("h2", { hidden: true }, "Your projects"), grid, h("h2", null, "Start from a ready-made video"), h("p", { class: "scx-say" }, "Add your pictures and write your words. Music, movement and colour are already set, and all of it can be changed."), h("div", { class: "scx-roll" }, ...Object.entries(READY).map(([k, r]) => h("button", { type: "button", onclick: () => begin({ ready: k }) }, h("img", { src: `/img/cut/${k}.webp?v=350`, alt: "", loading: "lazy", width: 112, height: 199 }), h("b", null, r.n)))),
-    h("h2", null, "On this phone only"), h("p", { class: "scx-say" }, "Your videos are not uploaded. Editing, music, captions from your own words and export work with no internet. There is no watermark and nothing to pay at the end."), room, h("div", { class: "scx-foot" }, productOf())));
+    h("h2", { hidden: true }, "Your projects"), grid, h("h2", null, "Start from a ready-made video"), h("p", { class: "scx-say" }, "Add your pictures and write your words. Music, movement and colour are already set, and all of it can be changed."), h("div", { class: "scx-roll" }, ...Object.entries(READY).map(([k, r]) => h("button", { type: "button", onclick: () => begin({ ready: k }) }, h("img", { src: `/brand/cut/${k}.webp?v=350`, alt: "", loading: "lazy", width: 112, height: 199 }), h("b", null, r.n)))),
+    h("h2", null, "Kept on your own device"), h("p", { class: "scx-say" }, "Your videos are not uploaded. Editing, music, captions from your own words and export work with no internet. There is no watermark and nothing to pay at the end."), room, h("div", { class: "scx-foot" }, productOf())));
   await draw(); sweep().catch(() => {}); navigator.storage?.persist?.().catch(() => {});
 }
 
