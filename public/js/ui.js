@@ -206,6 +206,7 @@ const ICONS = {
 
 /* aliases and a few extra marks used by the Business screens */
 ICONS.sparkles ??= ICONS.sparkle;
+ICONS.fingerprint ??= "M12 11c0 3.5-.6 6.4-2 9M8.2 18.6c.9-2 1.3-4.6 1.3-7.6a2.5 2.5 0 0 1 5 0c0 1.7-.1 3.4-.4 5M13.6 19.8l-.4 1.2M5.4 16.2c.5-1.500.7-3.200.7-5.200a5.900 5.900 0 0 1 9.300-4.800M17.800 9.600c.1.500.1.900.1 1.400 0 2.800-.2 5.200-.8 7.400M3.200 9.900A9 9 0 0 1 16.300 3.200M20.800 8.800c.2.700.200 1.500.200 2.200 0 1-.050 2-.150 3"; // v3.6
 ICONS.box ??= ICONS.cube;
 ICONS.pen ??= ICONS.pencil;
 ICONS.calculator ??= ICONS.calc;

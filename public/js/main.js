@@ -35,14 +35,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=2.69.0").then((m) => m.join), { public: true, noCompanion: true }],
+  ["/login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=3.6.0").then((m) => m.join), { public: true, noCompanion: true }],
   // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
-  ["/research/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/research/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/business/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/business/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/research/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -403,6 +403,7 @@ const routes = [
   ["/record", () => import("./views/record.js").then((m) => m.record), { tab: "records", noCompanion: true }],
   ["/timetable", () => import("./views/timetable.js").then((m) => m.timetable), { tab: "records" }],
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
+  ["/me/signin", () => import("./views/signinDevices.js").then((m) => m.signinDevices), { tab: "me", noCompanion: true }], // v3.6
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
   ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
   ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages

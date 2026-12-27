@@ -38,3 +38,16 @@ test("a page shows the company badge once, and it opens lit", () => {
   assert.equal(rd("public/js/views/landing.js").match(/productOf\(state/g).length, 1);
   const svg = rd("public/brand/live/haidar.svg"); assert.match(svg, /dur="14s" begin="-6\.3s"/); assert.ok(existsSync(new URL("../public/brand/live/haidar-dark.svg", import.meta.url)));
 });
+
+/* ---------- the sign-in page ---------- */
+test("the sign-in form is there from the first moment, with every way in, and nothing hides it", () => {
+  const auth = rd("public/js/views/auth.js"), shell = rd("public/js/signin/shell.js"), css = rd("public/css/signin.css");
+  assert.doesNotMatch(auth + shell, /inert|is-lit|Quick sign in/); assert.match(auth, /username webauthn/); assert.match(shell, /one-time-code/); assert.match(css, /prefers-reduced-motion/);
+  for (const gone of ["public/js/lamp.js", "public/css/lamp.css", "public/css/auth-v3.css"]) assert.equal(existsSync(new URL(`../${gone}`, import.meta.url)), false);
+  assert.match(rd("public/js/main.js"), /\/me\/signin/); assert.match(rd("public/js/main.js"), /removeItem\("simrah\.who"\)/, "signing out forgets the name");
+});
+test("a slip in an email address is noticed, a good one is left alone", async () => {
+  const src = rd("public/js/signin/shell.js"), cut = src.slice(src.indexOf("const COMMON"), src.indexOf("const WHO")); const { emailSlip } = await import(`data:text/javascript,${encodeURIComponent(cut)}`);
+  for (const [a, b] of [["ada@gmial.com", "ada@gmail.com"], ["ada@gmail.co", "ada@gmail.com"], ["ada@yaho.com", "ada@yahoo.com"], ["ada@hotmial.com", "ada@hotmail.com"], ["ada@outlok.com", "ada@outlook.com"]]) assert.equal(emailSlip(a), b, a);
+  for (const ok of ["ada@gmail.com", "ada@haidar.com.ng", "ada@mail.com", "ada@fud.edu.ng", "ada", "ada@", ""]) assert.equal(emailSlip(ok), "", ok);
+});

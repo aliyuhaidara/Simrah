@@ -92,11 +92,11 @@ export function againButton(seconds, send) {
   b.start(seconds); return b;
 }
 
-const COMMON = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "ymail.com", "yahoo.co.uk", "live.com"];
+const COMMON = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "ymail.com", "yahoo.co.uk", "live.com"], REAL = [...COMMON, "mail.com", "aol.com", "gmx.com", "email.com", "yahoo.fr", "yahoo.in"];
 const away = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
 /** "ada@gmial.com" → "ada@gmail.com"; "" when the address looks right. */
 export function emailSlip(email) {
-  const m = /^([^\s@]+)@([^\s@]+)$/.exec(String(email).trim().toLowerCase()); if (!m || COMMON.includes(m[2])) return "";
+  const m = /^([^\s@]+)@([^\s@]+)$/.exec(String(email).trim().toLowerCase()); if (!m || REAL.includes(m[2])) return "";
   const near = COMMON.map((d) => [away(m[2], d), d]).filter(([n, d]) => n && n <= (d.length > 9 ? 2 : 1)).sort((a, b) => a[0] - b[0])[0]; return near ? `${m[1]}@${near[1]}` : "";
 }
 

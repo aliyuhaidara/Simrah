@@ -11,7 +11,11 @@ const HELP = {
 export async function adminSignin({ main, setTitle }) {
   setTitle("Sign-in & security", "/admin");
   main.className = "main";
-  let d; try { d = await api.get("/api/admin/oauth"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
+  let d, o = null; try { o = await api.get("/api/admin/signin"); } catch { /* another administrator's area */ }
+  try { d = await api.get("/api/admin/oauth"); } catch (e) { if (!o) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; } d = { providers: [] }; }
+  const pick = (k, title, sub) => { const i = h("input", { type: "checkbox", checked: o[k] }); i.addEventListener("change", async () => { try { o = await api.put("/api/admin/signin", { [k]: i.checked }); toast("Saved."); } catch (e) { i.checked = !i.checked; toast(e.message); } }); return h("label", { class: "switch-row" }, h("span", null, h("b", null, title), h("small", null, sub)), h("span", { class: "switch" }, i, h("i"))); };
+  const ways = o ? h("section", { class: "card stack" }, h("h3", null, "Ways to sign in"), o.mail ? null : h("p", { class: "notice small" }, "Email isn't set up yet, so codes and new device notes can't be sent. Add your mailbox in Developer, Keys and services."),
+    pick("code", "Code by email", "Six digits instead of the password, for anyone who forgot it. Two-step sign-in uses the same codes."), pick("passkey", "Fingerprint or face", "People turn it on for their own phone or computer. Nothing about the finger or face reaches Simrah."), pick("alerts", "Tell people about a new device", "An email and a note under the bell when their account is opened somewhere new.")) : null;
   const card = (p) => {
     const on = h("input", { type: "checkbox", checked: p.enabled }), id = h("input", { class: "input", value: p.clientId, placeholder: "Client ID", autocomplete: "off" }), secret = h("input", { class: "input", type: "password", placeholder: p.secretSet ? "Saved (leave blank to keep it)" : "Client secret", autocomplete: "new-password" });
     const uri = h("code", { class: "adm-uri" }, p.redirectUri);
@@ -23,7 +27,7 @@ export async function adminSignin({ main, setTitle }) {
       h("div", { class: "field" }, h("span", null, "Redirect address to add"), uri, h("button", { class: "btn ghost small", type: "button", onclick: async () => { await navigator.clipboard.writeText(p.redirectUri); toast("Copied."); } }, icon("copy"), "Copy")),
       h("label", { class: "field" }, h("span", null, "Client ID"), id), h("label", { class: "field" }, h("span", null, "Client secret"), secret), save);
   };
-  main.replaceChildren(h("div", { class: "ac" },
+  main.replaceChildren(h("div", { class: "ac" }, ways,
     ...d.providers.map(card),
     h("section", { class: "card stack" }, h("h3", null, "Organisations"), h("p", { class: "small" }, "The sign-in page is for personal accounts only. Organisation learners and staff use these addresses, which are linked from the homepage footer. Share them with your organisations:"),
       ...[["Organisation sign-in", "/organization-login"], ["Join an organisation", "/join?org=1"]].map(([t, path]) => h("div", { class: "row wrap" }, h("b", null, t), h("code", { class: "adm-uri" }, location.origin + path), h("button", { class: "btn ghost small", type: "button", onclick: async () => { await navigator.clipboard.writeText(location.origin + path); toast("Copied."); } }, icon("copy")))))));
