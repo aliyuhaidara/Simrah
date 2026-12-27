@@ -1,0 +1,5 @@
+/* v3.5 Simcut, the video editor */
+@font-face { font-family: "Simcut Inter"; font-weight: 400 500; src: url("/fonts/simrah-inter-regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Simcut Inter"; font-weight: 600 900; src: url("/fonts/simrah-inter-bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Simcut Mono"; font-weight: 400 800; src: url("/fonts/simrah-mono.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Simcut Hand"; font-weight: 400 800; src: url("/fonts/simrah-hand-caveat.woff2") format("woff2"); font-display: swap; }
