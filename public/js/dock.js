@@ -1,9 +1,7 @@
-import { seesChristian, seesIslamic } from "./profileRules.js";
-import { hrefOn } from "./appSwitches.js";
+import { seesIslamic } from "./profileRules.js";
 import { isPostgrad } from "./proTracks.js";
 import { isPro, isSecondary, learnerType, state } from "./main.js";
 import { h, icon } from "./ui.js";
-import { growFrom } from "./craft.js";
 import { DESK_NAME, superAdmin } from "./navroles.js";
 import { appAllowed, openFeatureHub } from "./featureHub.js";
 
@@ -29,13 +27,7 @@ const on = (key) => superAdmin() || f()[key] !== false;
 // v1.65.2 a part an administrator gave this learner shows whatever kind of learner they are.
 const gave = (...keys) => keys.some((k) => (state.config?.given || []).includes(k));
 
-/** v3.0 The places in the bar and side bar, without the apps an administrator switched off. */
 export function places() {
-  const list = allPlaces(); if (superAdmin() || state.user?.organizationProgram) return list;
-  const open = (x) => !x.href || hrefOn(x.href, f());
-  return list.map((p) => (p.group ? { ...p, group: p.group.filter(open) } : p)).filter((p) => (p.group ? p.group.length : open(p)));
-}
-function allPlaces() {
   const all = superAdmin();
   // v2.17 an organization learner has a short bar of its own: Home, Courses, Services, AI credit and Profile.
   const org = state.user?.organizationProgram;
@@ -95,7 +87,6 @@ function allPlaces() {
   const school = (isSecondary() || all || gave("school")) && on("school");
   // My Deen (prayer times, azkar, the Qur'an, Ramadan, Nikah and Usrah) for Muslim learners.
   const deen = all || (on("myDeen") && (seesIslamic(state.user?.profile) || gave("myDeen")));
-  const faith = on("myFaith") && !all && seesChristian(state.user?.profile); // v2.92 My Faith, for Christians only
   const pathOn = (!!learnerType() || all || gave("career", "futureReady")) && (on("career") || on("futureReady"));
   const desk = (learnerType() || all || gave("helpers", "knowMe")) && (on("helpers") || on("knowMe"));
   const lawOn = (learnerType() || all || gave("law")) && on("law");
@@ -136,14 +127,13 @@ function allPlaces() {
   ].filter(Boolean);
   const home = { id: "home", href: "/", label: "Home", ic: "home" };
   const me = { id: "me", href: "/me", also: ["/settings", "/data", "/privacy"], label: "Profile", ic: "user" };
-  const deenTab = deen ? { id: "deen", href: "/deen", also: ["/deen/knowledge", "/deen/school", "/deen/library"], label: "Deen", ic: "crescent", tone: "gold", featured: true } : null;
-  const faithTab = faith ? { id: "faith", href: "/faith", label: "Faith", ic: "cross", tone: "gold", featured: true } : null;
+  const deenTab = deen ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null;
   const studyTab = { id: "study", label: pro ? "Courses" : "Study", ic: "library", group: study };
   const growTab = { id: "grow", label: "Grow", ic: "compass", group: grow };
   // v2.24 "Simrah": Code, Image and Video, and every Simrah tool (3D Lab, Build Lab, Brain training, Translate,
   // Identify, News, Law, Desk, Health Desk, Chef, Reset & Rise) in one place.
   const studioTab = studioOn() ? { id: "studio", href: "/simrah", also: SIMRAH_ALSO, label: "Simrah", ic: "sparkle", tone: "studio" } : null;
-  void home; void studyTab; void growTab; void studioTab; void pro;
+  void home; void studyTab; void growTab; void studioTab; void deenTab; void pro;
   // v2.36 a short, clear bar. Chat first: Chat · Docs · Apps · Me. Classic app: Home · Chat · Apps · Docs · Me.
   // Everything else (courses, Deen, Studio, Medical Desk, Law…) is one tap away in Apps, with search and pins.
   const chatOn = on("chat"), chatFirst = chatOn && uiPref() === "chat";
@@ -153,15 +143,14 @@ function allPlaces() {
   // professionals get Grow (promotion exams, certifications, Law, Medical Desk…); everyone else keeps Home.
   const lt = learnerType();
   const libraryTab = { id: "library", href: "/library", also: ["/pack", "/topic", "/catalogue", "/exam-kit", "/notes", "/new", "/review", "/mistakes", "/record", "/find-courses", "/school"], label: "Library", ic: "library" }; // v2.47 no flashcard badge
-  const growHome = { id: "home", href: "/home", also: ["/study", "/grow", "/pro", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
+  const growHome = { id: "home", href: "/home", also: ["/grow", "/promotion", "/career", "/law", "/health", "/cv", "/toolkit", "/cgpa", "/jobs", "/ai-proof", "/ai-skills", "/certs", "/goal", "/brief", "/skill-hub", "/future", "/growth"], label: "Home", ic: "home" };
   // v2.50 students (secondary school, university, college) now have Grow where the Library was; the Library is in Apps and on their Grow home.
   const student = ["secondary", "university", "tertiary"].includes(lt);
   // v2.53 everyone has Home in the bar, and it is a different home for each kind of person.
   const first = growHome;
   const appsTab = { id: "apps", href: "/apps", also: ["/simrah", "/studio", "/deen", "/chef", "/translate", "/recall"].concat(!pro ? ["/library", "/school", "/record", "/health", "/law", "/find-courses", "/catalogue", "/exam-kit", "/notes", "/pack", "/topic", "/new", "/review", "/mistakes"] : []), label: "Apps", ic: "apps" };
-  // v2.89 My Deen (with its Library and Academy) is a featured gold button in the middle of the bar for Muslims.
-  if (chatFirst) return [first, chatTab, deenTab || faithTab, docsTab, appsTab, me].filter(Boolean);
-  return [first, chatTab, deenTab || faithTab, appsTab, docsTab, me].filter(Boolean);
+  if (chatFirst) return [first, chatTab, docsTab, appsTab, me].filter(Boolean);
+  return [first, chatTab, appsTab, docsTab, me].filter(Boolean);
 }
 
 /** v2.24 the Simrah place shows when any of its tools is on. */
@@ -179,8 +168,7 @@ function awayBar(env) {
   return [
     homeItem,
     on("chat") && appAllowed("chat") ? { id: "chat", href: "/chat", label: "Chat", ic: "chat", raised: true } : null, // v2.36
-    on("myFaith") && appAllowed("faith") && seesChristian(state.user?.profile) ? { id: "faith", href: "/faith", label: "Faith", ic: "cross", tone: "gold" } : null,
-    appAllowed("deen") && seesIslamic(state.user?.profile) ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null,
+    appAllowed("deen") ? { id: "deen", href: "/deen", label: "Deen", ic: "crescent", tone: "gold" } : null,
     appAllowed("studio") ? { id: "studio", href: "/simrah", also: SIMRAH_ALSO, label: "Simrah", ic: "sparkle" } : null,
     { id: "apps", label: "Apps", ic: "apps", action: openFeatureHub },
     { id: "me", href: env === "business" ? "/business/profile" : "/me", label: "Profile", ic: "user" },
@@ -201,7 +189,7 @@ const TONES = {
   career: ["#7c5cff", "#0b9bb3"], promotion: ["#6b1b3d", "#b4466b"], desk: ["#0b2a45", "#1d6b5c"], timetable: ["#0b7f8a", "#3cc0b8"],
   circles: ["#d9480f", "#f08c3a"], record: ["#475569", "#7c8aa0"], "me-item": ["#334155", "#64748b"], admin: ["#111827", "#4b5563"],
   dev: ["#1e293b", "#0b9bb3"], default: ["#0b7a5a", "#1f6fb2"],
-  studio: ["#6d28d9", "#ec4899"], apps: ["#0b2a45", "#c9a227"], deen: ["#0b6b4f", "#c9a227"], faith: ["#4a2c7a", "#c9a227"], research: ["#0b2a45", "#1f6fb2"], projects: ["#1f6fb2", "#38a3d1"], discover: ["#0e7490", "#38bdf8"], lab: ["#6a4fc4", "#9b7bf0"],
+  studio: ["#6d28d9", "#ec4899"], apps: ["#0b2a45", "#c9a227"], deen: ["#0b6b4f", "#c9a227"], research: ["#0b2a45", "#1f6fb2"], projects: ["#1f6fb2", "#38a3d1"], discover: ["#0e7490", "#38bdf8"], lab: ["#6a4fc4", "#9b7bf0"],
 };
 
 // Which place a screen belongs to (route tab ids), when its address doesn't say.
@@ -278,7 +266,6 @@ export function dock(activeTab) {
     tray.hidden = false;
     for (const [id, b] of buttons) if (b.tagName === "BUTTON") b.setAttribute("aria-expanded", String(id === p.id));
     document.documentElement.classList.add("dock-open");
-    growFrom(tray); // v2.99 the tray rises out of the place that was tapped
     requestAnimationFrame(() => { root.classList.add("open"); tray.querySelector(".dock-item")?.focus({ preventScroll: true }); });
     document.addEventListener("keydown", onKey);
   };
@@ -288,7 +275,7 @@ export function dock(activeTab) {
   for (const p of list) {
     const inner = [h("span", { class: "dock-ico" }, icon(p.ic), p.badge ? h("b", { class: "badge-dot" }, p.badge > 99 ? "99+" : p.badge) : null),
       h("span", { class: "dock-label" }, p.label, p.group ? h("i", { class: "dock-caret", "aria-hidden": "true" }) : null)];
-    const cls = `dock-btn d-${p.id}` + (p.id === current ? " active" : "") + (p.raised ? " raised" : "") + (p.featured ? " featured" : "") + (p.tone ? ` tone-${p.tone}` : "");
+    const cls = `dock-btn d-${p.id}` + (p.id === current ? " active" : "") + (p.raised ? " raised" : "") + (p.tone ? ` tone-${p.tone}` : "");
     const el = p.group
       ? h("button", { class: cls, type: "button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "dock-tray", onclick: () => open(p) }, ...inner)
       : p.action ? h("button", { class: cls, type: "button", "aria-haspopup": "dialog", onclick: () => { close(); p.action(); } }, ...inner)

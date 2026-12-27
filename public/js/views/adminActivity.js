@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, icon, toast, skeleton } from "../ui.js";
+import { h, icon, toast } from "../ui.js";
 
 const when = (value) => {
   const d = new Date(value);
@@ -46,7 +46,7 @@ export async function adminActivity({ main, setTitle }) {
     loading = true;
     const generation = requestGeneration;
     more.disabled = true;
-    if (!append) list.replaceChildren(skeleton());
+    if (!append) list.replaceChildren(h("p", { class: "muted small" }, "Loading activity…"));
     try {
       const data = await api.get(`/api/admin/log?${params(append ? nextBefore : null)}`, { noOffline: true });
       if (generation !== requestGeneration) return;

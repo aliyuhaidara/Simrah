@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { confirmDialog, h, icon, scene, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
 import { FIVE, PRAYERS } from "../deen/prayer.js";
 import { JUZ, SURAHS } from "../deen/quran.js";
 import { RULES, addDays, daysBetween, prayersOnPurity, rulesFor, whereNow } from "../deen/cycle.js";
@@ -20,7 +20,7 @@ export async function deenCycle({ main, setTitle }) {
   setTitle("Period & purity guide", "/deen?tab=tools");
   main.className = "main deen-main narrow";
   const d = await deenData({ fresh: true });
-  if (isMale(d)) return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, "This guide is for sisters"), h("a", { class: "btn soft", href: "/deen?tab=tools", "data-link": "" }, "My Deen tools")));
+  if (isMale(d)) return main.replaceChildren(h("div", { class: "empty" }, icon("heart"), h("h3", null, "This guide is for sisters"), h("a", { class: "btn soft", href: "/deen?tab=tools", "data-link": "" }, "My Deen tools")));
   let cycles = (await api.get("/api/deen/cycles")).cycles;
   const madhhab = d.settings.madhhab || "maliki";
   const r = rulesFor(madhhab);

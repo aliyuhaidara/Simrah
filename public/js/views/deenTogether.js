@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { companionFace, confirmDialog, h, icon, scene, toast, skeleton } from "../ui.js";
+import { companionFace, confirmDialog, h, icon, toast } from "../ui.js";
 import { ROLES, KINDS, COUPLE_ROLES, FAMILY_ROLES, GOAL_IDEAS, NOTE_KINDS, coupleQuestionFor } from "../deen/together.js";
 import { sessionById } from "../deen/togetherYear.js";
 import { STAGES, academyLesson, academyLessons, academyOf, academySubject } from "../deen/academy.js";
@@ -81,7 +81,7 @@ export async function deenTogetherJoin({ main, setTitle, params }) {
   main.className = "main deen-main narrow";
   let p;
   try { p = await api.get(`/api/usrah/join/${encodeURIComponent(params.code)}`); } catch (e) {
-    return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, "This invitation can't be used"), h("p", { class: "muted" }, e.message), h("a", { class: "btn soft", href: "/deen/together", "data-link": "" }, "Nikah & Usrah")));
+    return main.replaceChildren(h("div", { class: "empty" }, icon("family"), h("h3", null, "This invitation can't be used"), h("p", { class: "muted" }, e.message), h("a", { class: "btn soft", href: "/deen/together", "data-link": "" }, "Nikah & Usrah")));
   }
   const btn = h("button", { class: "btn block", type: "button" }, icon("check"), `Join as ${roleName(p.role).toLowerCase()}`);
   btn.addEventListener("click", async () => { btn.disabled = true; try {
@@ -407,13 +407,13 @@ export async function deenCircleSubject({ main, setTitle, params }) {
   main.className = "main deen-main narrow";
   setTitle("Subject", `/deen/together/${params.id}`);
   let c;
-  try { c = await loadCircle(params.id); } catch (e) { return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, "That circle isn't open to you"), h("p", { class: "muted" }, e.message))); }
+  try { c = await loadCircle(params.id); } catch (e) { return main.replaceChildren(h("div", { class: "empty" }, icon("group"), h("h3", null, "That circle isn't open to you"), h("p", { class: "muted" }, e.message))); }
   const x = academySubject(params.sid);
-  if (!x || x.academy.kind !== c.kind) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That subject isn't in your academy"), h("a", { class: "btn soft", href: `/deen/together/${c.id}`, "data-link": "" }, c.name)));
+  if (!x || x.academy.kind !== c.kind) return main.replaceChildren(h("div", { class: "empty" }, icon("book"), h("h3", null, "That subject isn't in your academy"), h("a", { class: "btn soft", href: `/deen/together/${c.id}`, "data-link": "" }, c.name)));
   const sub = x.subject;
   setTitle(sub.title, `/deen/together/${c.id}`);
   const done = new Set(c.academy.done);
-  const shelf = h("div", { class: "stack" }, skeleton());
+  const shelf = h("div", { class: "stack" }, h("p", { class: "muted small" }, "Loading the videos and books…"));
   main.replaceChildren(
     h("section", { class: `ac-subject-head tone-${sub.tone}` }, h("span", { class: "dn-month-ico" }, icon(sub.ic)),
       h("small", null, `${x.academy.name} · stage ${sub.stage} · ${STAGES[sub.stage - 1].title}`), h("h2", null, sub.title), h("p", { class: "dn-track-ar", dir: "rtl", lang: "ar" }, sub.ar), h("p", null, sub.blurb)),
@@ -441,7 +441,7 @@ export async function deenCircleSubject({ main, setTitle, params }) {
 }
 
 /* ---------- v1.55 one lesson: studied together (gathering, then live), then each member's exam ---------- */
-const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde", igl: "Igala" };
+const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde" };
 const readLang = () => { try { const v = localStorage.getItem("deen-lang") || ""; return v in LANG_NAMES ? v : ""; } catch { return ""; } };
 const saveLang = (v) => { try { v ? localStorage.setItem("deen-lang", v) : localStorage.removeItem("deen-lang"); } catch { /* private window */ } };
 
@@ -450,9 +450,9 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
   onCleanup(stopAll);
   setTitle("Lesson", `/deen/together/${params.id}`);
   let c;
-  try { c = await loadCircle(params.id); } catch (e) { return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, "That circle isn't open to you"), h("p", { class: "muted" }, e.message))); }
+  try { c = await loadCircle(params.id); } catch (e) { return main.replaceChildren(h("div", { class: "empty" }, icon("group"), h("h3", null, "That circle isn't open to you"), h("p", { class: "muted" }, e.message))); }
   const x = academyLesson(params.lesson);
-  if (!x || x.academy.kind !== c.kind) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That lesson isn't in your academy"), h("a", { class: "btn soft", href: `/deen/together/${c.id}`, "data-link": "" }, c.name)));
+  if (!x || x.academy.kind !== c.kind) return main.replaceChildren(h("div", { class: "empty" }, icon("book"), h("h3", null, "That lesson isn't in your academy"), h("a", { class: "btn soft", href: `/deen/together/${c.id}`, "data-link": "" }, c.name)));
   const who = state.config.assistantName;
   const list = academyLessons(c.kind);
   setTitle(x.lesson.title, `/deen/together/${c.id}/subject/${x.subject.id}`);
@@ -609,7 +609,7 @@ export async function deenCircleLesson({ main, setTitle, params, query, onCleanu
       };
       return setTimeout(poll, 6000);
     }
-    stage.replaceChildren(h("div", { class: "empty" }, scene("loading"),
+    stage.replaceChildren(h("div", { class: "empty" }, icon("clock"),
       h("p", null, r.status === "later" ? `${who} has written several new lessons for you today. This one will be written tomorrow, in sha Allah.` : r.status === "failed" ? r.error : `${who}'s AI is off just now, so the lesson can't be written yet.`)));
   };
 

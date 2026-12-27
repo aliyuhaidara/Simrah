@@ -2,9 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
-import { plainLength, unpackRow } from "./packing.js";
 import { config } from "./config.js";
-import { normalizePhone } from "./phoneKey.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -95,31 +93,6 @@ function migrate(c) {
   add("ai_usage", "search_requests", "INTEGER NOT NULL DEFAULT 0");
   add("ai_usage", "image_count", "INTEGER NOT NULL DEFAULT 0");
   add("ai_usage", "duration_ms", "INTEGER"); // v2.41 how long each AI call took (Developer → AI)
-  // v2.88.1 each call's priced cost is frozen when it is logged, so changing provider, model or price later never rewrites
-  // what a learner already cost. NULL on older rows, which are still priced from their tokens as before.
-  add("ai_usage", "cost_token_usd", "REAL");
-  add("ai_usage", "cost_ground_usd", "REAL");
-  add("ai_usage", "cost_image_usd", "REAL");
-  // 1 = counted as settled/not owed to the current provider (e.g. a free trial elsewhere). The row and its cost stay in every history.
-  add("ai_usage", "settled", "INTEGER NOT NULL DEFAULT 0");
-  // v2.89 one phone number, one Simrah account. users.phone_key holds the number in international form; the unique index
-  // makes a second account with the same number impossible. Older duplicates: the earliest account keeps the number, the
-  // later ones are asked for a new one (their old value is kept in the setting "phoneDuplicates" for an administrator).
-  add("users", "phone_key", "TEXT");
-  {
-    const dupes = [];
-    const rows = c.prepare("SELECT id, profile FROM users WHERE phone_key IS NULL AND profile IS NOT NULL ORDER BY created_at, id").all();
-    const taken = new Set(c.prepare("SELECT phone_key FROM users WHERE phone_key IS NOT NULL").all().map((r) => r.phone_key));
-    for (const r of rows) {
-      let p; try { p = JSON.parse(r.profile); } catch { continue; }
-      const key = normalizePhone(p?.phone);
-      if (!key) continue;
-      if (taken.has(key)) { dupes.push({ userId: r.id, phone: key }); delete p.phone; c.prepare("UPDATE users SET profile=? WHERE id=?").run(JSON.stringify(p), r.id); continue; }
-      taken.add(key); c.prepare("UPDATE users SET phone_key=? WHERE id=?").run(key, r.id);
-    }
-    if (dupes.length) { try { const old = JSON.parse(c.prepare("SELECT value FROM settings WHERE key='phoneDuplicates'").get()?.value || "[]"); c.prepare("INSERT INTO settings (key, value) VALUES ('phoneDuplicates', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify([...old, ...dupes])); } catch { /* settings table not made yet */ } }
-    c.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_phone_key ON users(phone_key) WHERE phone_key IS NOT NULL");
-  }
   c.exec(`CREATE TABLE IF NOT EXISTS school_lesson_drafts (
     id TEXT PRIMARY KEY, school_key TEXT NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'detail', source TEXT NOT NULL DEFAULT 'manual', book_id TEXT, section_id TEXT, pages TEXT,
@@ -178,12 +151,6 @@ function migrate(c) {
     CREATE TABLE IF NOT EXISTS research_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
     CREATE INDEX IF NOT EXISTS research_log_project ON research_log(project_id);
-    CREATE TABLE IF NOT EXISTS research_manuscript (
-      project_id TEXT NOT NULL, key TEXT NOT NULL, grp TEXT NOT NULL DEFAULT 'body', ord INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL DEFAULT '',
-      body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'todo', data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT '',
-      PRIMARY KEY (project_id, key));
-    CREATE TABLE IF NOT EXISTS research_layout (
-      project_id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS research_trials (
       user_id TEXT PRIMARY KEY, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS research_subs (
@@ -208,7 +175,7 @@ function migrate(c) {
       reps INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, last TEXT, PRIMARY KEY (user_id, card_id));
     CREATE INDEX IF NOT EXISTS recall_reviews_due ON recall_reviews(user_id, due);
     CREATE TABLE IF NOT EXISTS recall_days (user_id TEXT NOT NULL, day TEXT NOT NULL, reviews INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));
-    -- v2.36 Simrah AI: what Simrah remembers about each person (they can see and delete it), their chat preferences,
+    -- v2.36 Simrah Chat: what Simrah remembers about each person (they can see and delete it), their chat preferences,
     -- and a daily count for administrators. Conversations themselves stay on the person's phone.
     CREATE TABLE IF NOT EXISTS chat_memory (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS chat_memory_user ON chat_memory(user_id, created_at);
@@ -575,35 +542,6 @@ function migrate(c) {
     WHERE json_valid(profile) AND json_extract(profile, '$.track') = 'Postgraduate study (MBA, Masters, PhD)' AND COALESCE(json_extract(profile, '$.certification'), '') = ''`);
 }
 
-/* v3.4 user IDs in the order people registered: SIM-00001 is the first account, and so on. The accounts that were here before
-   are numbered by the date and time they registered. A trigger numbers every new one, whichever way it is made, and a number
-   is never given twice, even after an account is deleted. The key inside the database (users.id) stays as it was, because
-   everything a person owns hangs on it. */
-function memberNumbers(c) {
-  if (!c.prepare("PRAGMA table_info(users)").all().some((r) => r.name === "member_no")) c.exec("ALTER TABLE users ADD COLUMN member_no INTEGER");
-  c.exec("CREATE TABLE IF NOT EXISTS member_count (one INTEGER PRIMARY KEY CHECK (one=1), n INTEGER NOT NULL)");
-  c.exec("INSERT OR IGNORE INTO member_count (one, n) VALUES (1, (SELECT COALESCE(MAX(member_no),0) FROM users))");
-  const waiting = c.prepare("SELECT id FROM users WHERE member_no IS NULL ORDER BY COALESCE(julianday(created_at), 0), created_at, rowid").all();
-  if (waiting.length) {
-    c.exec("BEGIN IMMEDIATE");
-    try {
-      let { n } = c.prepare("SELECT MAX(n, (SELECT COALESCE(MAX(member_no),0) FROM users)) AS n FROM member_count").get();
-      const put = c.prepare("UPDATE users SET member_no=? WHERE id=?");
-      for (const u of waiting) put.run(++n, u.id);
-      c.prepare("UPDATE member_count SET n=?").run(n);
-      c.exec("COMMIT");
-    } catch (e) { c.exec("ROLLBACK"); throw e; }
-  }
-  c.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_member_no ON users(member_no);
-    CREATE TRIGGER IF NOT EXISTS users_member_no AFTER INSERT ON users WHEN NEW.member_no IS NULL BEGIN
-      UPDATE member_count SET n=n+1; UPDATE users SET member_no=(SELECT n FROM member_count) WHERE id=NEW.id; END;`);
-}
-/** The ID people see: SIM-00042. */
-export const memberId = (n) => (Number(n) > 0 ? "SIM-" + String(n).padStart(5, "0") : "");
-
-/** What somebody typed in a search box, as a user number ("SIM-00042", "sim 42", "42"), or -1 when it isn't one. */
-export const memberNoOf = (q) => { const m = /^\s*(?:sim[\s-]*)?0*(\d{1,9})\s*$/i.exec(String(q || "")); return m ? Number(m[1]) : -1; };
-
 let sqlite;
 let inTx = false;
 
@@ -614,8 +552,6 @@ export function openDatabase(path = resolve(config.dataDir, "studyloop.sqlite"))
   sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
   sqlite.exec(SCHEMA);
   migrate(sqlite);
-  memberNumbers(sqlite);
-  sqlite.function("plain_len", { deterministic: true }, plainLength); // v3.4 length() of a text that may be packed
   return sqlite;
 }
 
@@ -628,10 +564,8 @@ const conn = () => sqlite ?? openDatabase();
 
 export const db = {
   run: (sql, ...params) => conn().prepare(sql).run(...params),
-  get: (sql, ...params) => unpackRow(conn().prepare(sql).get(...params)) ?? null,
-  all: (sql, ...params) => { const rows = conn().prepare(sql).all(...params); for (const r of rows) unpackRow(r); return rows; },
-  /** The rows as they are stored, packed texts left packed (storage.js). */
-  raw: (sql, ...params) => conn().prepare(sql).all(...params),
+  get: (sql, ...params) => conn().prepare(sql).get(...params) ?? null,
+  all: (sql, ...params) => conn().prepare(sql).all(...params),
   exec: (sql) => conn().exec(sql),
   tx(fn) {
     const c = conn();

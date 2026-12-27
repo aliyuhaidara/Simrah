@@ -20,8 +20,6 @@ function key(dataDir) {
   keys.set(dataDir, k);
   return k;
 }
-/** v2.95 the same key, for boxes made per person (src/chatVault.js). */
-export const masterKey = (dataDir) => key(dataDir);
 export function seal(dataDir, text) {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key(dataDir), iv);

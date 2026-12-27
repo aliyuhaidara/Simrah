@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, icon, scene, mdEl, plural, toast } from "../ui.js";
+import { h, icon, mdEl, plural, toast } from "../ui.js";
 
 /*
  * v1.13 Mistake notebook: every question the learner got wrong and hasn't got right since, with their answer next to
@@ -67,7 +67,7 @@ export async function mistakes({ main, setTitle, query }) {
         h("span", { class: "btn small" }, icon("refresh"), g.questionIds.length < g.n ? `Fix ${g.questionIds.length} now` : "Repair drill")))) : null,
     d.items.length
       ? h("div", { class: "mk-list" }, d.items.map(item))
-      : h("div", { class: "empty" }, scene("done"), h("h3", null, d.fixed ? "Nothing left to fix" : "No mistakes yet"),
+      : h("div", { class: "empty" }, icon("check"), h("h3", null, d.fixed ? "Nothing left to fix" : "No mistakes yet"),
         h("p", { class: "muted" }, d.fixed ? `You've fixed all ${plural(d.fixed, "mistake")}. Keep practising and any new ones will appear here.` : "Questions you get wrong in quizzes and mock exams will appear here, so you can fix them.")),
   );
 }

@@ -82,7 +82,12 @@ async function readBundles() {
   } catch { /* no caches here */ }
   return out;
 }
-async function readChats(uid) { try { const { convos } = await import("../chat/convos.js"); return await convos(uid).list(); } catch { return []; } }
+async function readChats(uid) {
+  try {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open(`simrah-chat-${uid}`, 1); r.onupgradeneeded = () => r.result.createObjectStore("convos", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    return await new Promise((ok, no) => { const r = db.transaction("convos", "readonly").objectStore("convos").getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); });
+  } catch { return []; }
+}
 async function readDocs(uid) {
   try {
     const { docStore } = await import("../docs/store.js");

@@ -11,15 +11,25 @@
 // The data saver ("auto" by default) is on when the phone asks to save data or is on mobile data rather than Wi-Fi.
 import { h, icon } from "./ui.js";
 
+const PREFS = "lwm-data-prefs";
 const LOG = "lwm-data-log";
 const KEEP_DAYS = 40;
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window or full */ } };
 
-export { dataPrefs, setDataPrefs, lowData, dataMode, DATA_MODES } from "./dataMode.js";
-import { dataPrefs, conn } from "./dataMode.js";
+export const dataPrefs = () => ({ meter: true, saver: "auto", ...read(PREFS, {}) });
+export function setDataPrefs(patch) { write(PREFS, { ...dataPrefs(), ...patch }); window.dispatchEvent(new CustomEvent("data-prefs")); }
 
+const conn = () => navigator.connection || {};
+/** True when the app should use less data: the learner turned the saver on, or (auto) the phone is on mobile data or asks to save data. */
+export function lowData() {
+  const s = dataPrefs().saver;
+  if (s === "on") return true;
+  if (s === "off") return false;
+  const c = conn();
+  return !!c.saveData || c.type === "cellular" || ["slow-2g", "2g"].includes(c.effectiveType);
+}
 /** On Wi-Fi or a wired line (as far as the phone says). */
 export const onWifi = () => ["wifi", "ethernet"].includes(conn().type);
 

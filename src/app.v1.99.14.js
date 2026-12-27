@@ -1,11 +1,9 @@
-import { announceStart, watchCrashes } from "./notify/incidents.js"; // v2.98
 import { nextShortcuts } from "./simrahNext.js";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "./config.js";
-import { answered, doneAt, offlineId, remember } from "./offlineOnce.js";
 import { db, openDatabase } from "./db.js";
 import { loadSubjects } from "./deenSubjects.js";
 import { confirmReminderEmail, readNotify, startReminderTimer } from "./reminders.js";
@@ -18,17 +16,12 @@ import { startWorker } from "./pipeline.js";
 import { applyEngine } from "./character.js";
 import { applyServices } from "./services.js";
 import { handleEvent, signatureValid } from "./paystack.js";
-import { linkCard } from "./settings.js";
-import { ownCardFile } from "./linkCard.js";
+import { SHARE_CARDS, getShareCard } from "./settings.js";
 import { organizationApiAllowed } from "./organizationAccess.js";
-import { billingOn, companyName, planLockHit } from "./control.js";
+import { companyName, planLockHit } from "./control.js";
 import { getPlan } from "./plans.js";
 import { attentionList, loadSwitches, maintenance, noteServerVersion, recordRequest, refreshAt, touchSeen } from "./ops.js";
 import { alertAdmins, startAlertTimer } from "./notify/alerts.js";
-import { passSettings, startPassTimer } from "./passes.js";
-import { startStorageCare } from "./storage.js"; // v3.4
-import { startMind } from "./mind.js"; // v3.4
-import { assertAdminPath } from "./adminAccess.js";
 import { handleWebhook as handleWhatsApp, webhookSignatureValid } from "./whatsapp.js";
 import { stopParentReports } from "./parents.js";
 import { passportData, passportHtml } from "./careerkit.js";
@@ -38,7 +31,7 @@ import { recordRoute } from "./perf.js";
 import { cssVersion, fullCss, getCustom } from "./customize.js";
 import { appleAssociation, assetLinks } from "./nativeApps.js";
 import { startDevTimer } from "./devReports.js";
-import { deenPreview, isDeenShare, envAuthPreview, isEnvAuth } from "./sharePreviews.js";
+import { deenPreview, isDeenShare } from "./sharePreviews.js";
 import { seoRoute, seoShell, siteOrigin } from "./seo.js";
 import { canHandOff, maybeHandOff, collect } from "./handoff.js";
 import { noteServerError } from "./liveLog.js";
@@ -49,9 +42,6 @@ const VERSION = JSON.parse(readFileSync(resolve(config.root, "package.json"), "u
 /** Files the app needs to open with no connection (the service worker saves them when it installs). */
 const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\//;
 let assets;
-/** v3.0 the pages of Insight Studio and Audit House carry their own scripts and are shown in a frame, by Simrah only. They
- *  may talk to this server and nowhere else, so nothing a file or an AI answer carries can send figures away. */
-const SUITE_PAGE = { frameable: true, headers: { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" } };
 function assetList() {
   if (assets) return assets;
   const out = ["/"];
@@ -65,7 +55,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/live/haidar.svg?v=330", "/brand/live/haidar-dark.svg?v=330", "/brand/haidar-mark-400.png?v=330", "/brand/haidar-logo-tab.png?v=330", ...["offline", "loading", "processing", "problem", "searching", "writing"].map((n) => `/brand/scenes/${n}.svg?v=330`), "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/haidar-badge-128.webp", "/brand/haidar-badge-256.webp", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */
@@ -88,24 +78,25 @@ function assetHash() {
 let template;
 const shells = new Map();
 /**
- * The app shell (index.html) with the link-preview card stamped in. `?card=study` (any id in SHARE_CARDS) on any address
- * forces that card: a different address per card, so each can be sent in WhatsApp without another's
+ * The app shell (index.html) with the link-preview card stamped in. `?card=wide` or `?card=square` on any address
+ * forces one of the two cards — a different address per card, so each can be tried in WhatsApp without the other's
  * saved preview getting in the way. Without it, the card the administrator chose is used.
  */
 function appShell(url, req) {
   // index.html is small; cache it with the version stamped into asset URLs for cache-busting.
   template ??= readFileSync(resolve(publicDir, "index.html"), "utf8").replaceAll("{{VERSION}}", VERSION).replaceAll("{{APP_NAME}}", config.appName).replaceAll("{{ORIGIN}}", config.origin || "");
-  const asked = url.searchParams.get("card") || "", card = linkCard(asked);
-  const forced = asked && card.id === asked ? asked : null;
+  const asked = url.searchParams.get("card");
+  const forced = Object.hasOwn(SHARE_CARDS, asked || "") ? asked : null;
+  const chosen = forced || getShareCard();
   // Preview images must be full addresses. APP_ORIGIN is the reliable source; without it, use the address asked for.
   const origin = config.origin || requestOrigin(req);
   const company = companyName();
-  const key = `${forced ? "?" : ""}${card.path} ${card.title} ${card.text} ${origin} ${company}`;
+  const key = `${forced ? "?" : ""}${chosen} ${origin} ${company}`;
   if (shells.size > 40) shells.clear();
   if (!shells.has(key)) {
+    const card = SHARE_CARDS[chosen];
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const title = card.ownTitle ? card.title : `${config.appName}: ${card.title}`;
-    shells.set(key, template.replaceAll("{{OG_TITLE}}", () => esc(title)).replaceAll("{{OG_TEXT}}", () => esc(card.text)).replaceAll("{{OG_ALT}}", () => esc(card.alt || title)).replaceAll("{{OG_TYPE}}", /\.png$/.test(card.path) ? "image/png" : "image/jpeg").replaceAll("{{COMPANY}}", esc(company.toUpperCase())).replaceAll("{{COMPANY_NAME}}", esc(company)).replaceAll("{{OG_IMAGE}}", origin + card.path).replaceAll("{{OG_W}}", String(card.width)).replaceAll("{{OG_H}}", String(card.height)).replaceAll("{{OG_URL}}", `${origin}/${forced ? "?card=" + forced : ""}`));
+    shells.set(key, template.replaceAll("{{COMPANY}}", esc(company.toUpperCase())).replaceAll("{{COMPANY_NAME}}", esc(company)).replaceAll("{{OG_IMAGE}}", origin + card.path).replaceAll("{{OG_W}}", String(card.width)).replaceAll("{{OG_H}}", String(card.height)).replaceAll("{{OG_URL}}", `${origin}/${forced ? "?card=" + forced : ""}`));
   }
   return shells.get(key);
 }
@@ -281,16 +272,13 @@ export async function handle(req, res) {
       try { nextShortcuts(manifest); } catch { /* v2.64 Simrah Next shortcuts are optional */ }
       return send(res, 200, JSON.stringify(manifest), { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache", ...securityHeaders(req) });
     }
-    // v3.4 the administrator's own link card (its name changes with every new picture, so it can be kept for good)
-    const own = /^\/link-card\/([a-f0-9]{16}\.(?:jpg|png))$/.exec(path);
-    if (own && (req.method === "GET" || req.method === "HEAD")) { const f = ownCardFile(own[1]); return f ? send(res, 200, f, { "Content-Type": own[1].endsWith("png") ? "image/png" : "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable", ...securityHeaders(req) }) : send(res, 404, "Not found", securityHeaders(req)); }
     // v2.48 search engines: robots.txt, sitemap.xml and the public feature and course pages, readable without the app.
     if ((req.method === "GET" || req.method === "HEAD") && /^\/(robots\.txt|sitemap\.xml|features|courses)(\/|$)|^\/[a-f0-9]{32}\.txt$/.test(path)) {
       const r = seoRoute(path, url, siteOrigin(requestOrigin(req)));
       if (r) return send(res, r.status || 200, r.body, { "Content-Type": r.type || "text/html; charset=utf-8", "Cache-Control": r.cache || "public, max-age=600", ...securityHeaders(req) });
     }
     if (path.startsWith("/api/")) {
-      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req) && path !== "/api/email-prefs" && path !== "/api/suite/partner") // v2.98 a mail app's Unsubscribe button has no origin; the link itself is signed. v3.0 nor has a partner's system, which signs every request
+      if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req))
         throw new HttpError(403, "Please use the app to make this request.");
       // v2.49 the app collects an answer that was handed off because it took long (src/handoff.js)
       const ho = /^\/api\/handoff\/(ho_[0-9a-f-]{36})$/.exec(path);
@@ -301,21 +289,15 @@ export async function handle(req, res) {
       // v1.34 how fast each route answers (Developer → Speed).
       res.once("finish", () => recordRoute(found.route.label || (found.route.label = `${found.route.method} ${found.route.regex.source.replace(/^\^|\/\?\$$/g, "").replace(/\(\[\^\/\]\+\)/g, ":x").replace(/\\\//g, "/")}`), res.statusCode, performance.now() - t0));
       const ctx = { req, res, url, params: found.params, user: currentUser(req) };
-      ctx.doneAt = doneAt(req); // v3.4 when a change made offline was really made
       reqUser = ctx.user;
       if (ctx.user && !organizationApiAllowed(ctx.user, path, req.method))
         throw new HttpError(403, "This account is set up for its organization programme. Add Simrah AI credit or ask an administrator for an allowance to unlock other features.");
-      // v2.65 each administrator only reaches the admin areas their access includes (src/adminAccess.js).
-      if (path.startsWith("/api/admin/")) assertAdminPath(ctx.user, path);
       if (!ctx.user?.acting_admin) touchSeen(ctx.user);
       // v1.24: an administrator signed in as a learner can look and try things, but not touch their account or money.
       if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
         throw new HttpError(403, "You're signed in as this learner to look around. Their password, email, payments and connections stay theirs.");
       // Maintenance mode: everyone but administrators gets a "back soon" answer (sign-in and the app's settings still work, so admins can get in).
       if (ctx.user?.role !== "admin" && !/^\/api\/(config|auth\/|files\/|v1(\/|$))/.test(path)) { const m = maintenance(); if (m.on) throw new HttpError(503, m.message || "We're making a quick improvement. Please check back shortly.", { maintenance: true }); }
-      // v3.4 a change made offline that has already been applied gets the same answer again (src/offlineOnce.js).
-      const once = ctx.user && offlineId(req), before = once && answered(ctx.user.id, once);
-      if (before) return send(res, 200, before.answer, { ...securityHeaders(req), "X-App-Version": VERSION });
       // v2.49 a slow answer is handed off after 25 s instead of being cut by the web host (the old "500" in Research).
       let out;
       if (canHandOff(req, path, ctx.user)) {
@@ -323,24 +305,16 @@ export async function handle(req, res) {
         if (r.ticket) return send(res, 202, r.ticket, { ...securityHeaders(req), "Cache-Control": "no-store" });
         out = r.value;
       } else out = await found.route.handler(ctx);
-      if (once) remember(ctx.user.id, once, out);
       // v2.45.3 every answer says which version is live and when an administrator last forced an update, so an open
       // app updates the moment it next talks to the server (the long-poll below makes that seconds, not minutes).
       return send(res, 200, out ?? { ok: true }, { ...securityHeaders(req), "X-App-Version": VERSION, "X-Refresh-At": refreshAt() || "" });
     }
-    // v3.4 the meeting room of Office Desk: a page of its own, which a guest opens with a link and no account
-    if ((req.method === "GET" || req.method === "HEAD") && /^\/(meeting\/?|suite\/meeting\.html)$/.test(path)) {
-      const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-      const page = readFileSync(resolve(publicDir, "suite/meeting.html"), "utf8").replaceAll("__APP__", () => escapeHtml(config.appName)).replaceAll("__ORIGIN__", () => escapeHtml(siteOrigin(requestOrigin(req))));
-      return send(res, 200, page, { ...securityHeaders(req), ...SUITE_PAGE.headers, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
-    }
-    if ((req.method === "GET" || req.method === "HEAD") && path !== "/" && path !== "/index.html" && serveStatic(req, res, publicDir, path, path.startsWith("/suite/") ? SUITE_PAGE : undefined)) return;
+    if ((req.method === "GET" || req.method === "HEAD") && path !== "/" && path !== "/index.html" && serveStatic(req, res, publicDir, path)) return;
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Method not allowed.");
     if (/\.[a-z0-9]{2,5}$/i.test(path)) return send(res, 404, "Not found", securityHeaders(req));
     // Single-page app: every other path renders the app shell.
     // v2.22 shared Deen links (videos, ayahs, hadith) get their own rich preview card (src/sharePreviews.js).
     let shellHtml = seoShell(withPreview(appShell(url, req), path, req), path, siteOrigin(requestOrigin(req)));
-    if (isEnvAuth(path)) shellHtml = envAuthPreview(shellHtml, path, config.origin || requestOrigin(req));
     if (isDeenShare(path)) shellHtml = await deenPreview(shellHtml, path, url, config.origin || requestOrigin(req)).catch(() => shellHtml);
     return send(res, 200, shellHtml, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...securityHeaders(req) });
   } catch (error) {
@@ -357,10 +331,10 @@ function errorAnswer(error, req, path, user = null) {
     const lock = planLockHit(user);
     if (lock) {
       const names = lock.plans.map((id) => getPlan(id)?.name || id);
-      return { status: 402, body: { error: passSettings().sellPlans ? `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.` : `${lock.label} comes with a Simrah pass.`, upgrade: true, pass: "auto", feature: lock.feature } };
+      return { status: 402, body: { error: `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.`, upgrade: true, feature: lock.feature } };
     }
   }
-  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
+  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
   console.error("[request]", req.method, path, error);
   noteServerError(req.method, path, error);
   alertAdmins("error", { title: "A server error", lines: [`${req.method} ${path} failed: ${String(error?.message || error).slice(0, 300)}`, "The learner was told something went wrong. If it keeps happening, send this email to whoever looks after the app."], href: "/admin/live", key: `err:${path.replace(/[0-9a-f-]{8,}/gi, ":id")}:${String(error?.message).slice(0, 60)}`, every: 6 * 3_600_000 });
@@ -448,10 +422,7 @@ export function start() {
   server.listen(config.port, config.host, () => console.log(`[${config.appName}] v${VERSION} listening on http://${config.host}:${config.port}`));
   startWorker();
   startReminderTimer();
-  watchCrashes(); announceStart().catch(() => {}); // v2.98
-  startAlertTimer(attentionList); startPassTimer(); // v2.97 AI pass reminders
-  startStorageCare(); // v3.4 the weekly tidy-up
-  startMind(); // v3.4 Simrah learns from new lessons and, if allowed, from questions she couldn't answer
+  startAlertTimer(attentionList);
   startDevTimer(); // v1.34 scheduled reports and webhook retries
   return server;
 }

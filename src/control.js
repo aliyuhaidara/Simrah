@@ -3,7 +3,6 @@ import { getContact, getSetting, putSetting } from "./settings.js";
 import { cleanLook } from "../public/js/look.js";
 import { cleanHomeLayout } from "../public/js/homeLayout.js";
 import { readAccess } from "./access.js";
-import { APP_PARTS, closeParts, partsOf } from "../public/js/appSwitches.js";
 import { rolledOut, rolloutRules } from "./rollout.js";
 import { organizationForUser } from "./organizationAccess.js";
 import { APP_GROUPS, APP_IDS, ENVIRONMENTS, SIMRAH_APPS, cleanEnvApps, envOf } from "../public/js/simrahFeatures.js";
@@ -25,41 +24,18 @@ export function saveBilling(enabled) {
   return billingOn();
 }
 
-/**
- * v2.88 How the Apps screen is laid out for everyone: `hidden` apps are taken off the screen (they still work from
- * links and search), `featured` apps are shown in a "Featured" row at the top. Who can use each app is set with the
- * feature switches, Who sees what, plans and per-person access.
- */
-export function getAppsScreen() {
-  const s = getSetting("appsScreen", {}) || {}, ids = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => String(x).slice(0, 40)).filter((x) => /^[a-z0-9-]+$/i.test(x)))].slice(0, 120) : []);
-  return { hidden: ids(s.hidden), featured: ids(s.featured).slice(0, 8) };
-}
-export function saveAppsScreen(input = {}) {
-  const cur = getAppsScreen(), pick = (k) => (Array.isArray(input[k]) ? input[k] : cur[k]);
-  putSetting("appsScreen", { hidden: pick("hidden"), featured: pick("featured") });
-  return getAppsScreen();
-}
-
 /** Parts of the app an administrator can switch off for everyone (administrators still see them). */
 export const FEATURES = {
   cvStudio: { label: "CV Studio", note: "Professional CVs in 14 designs, AI writing, job tailoring, ATS checks, cover letters and interview prep; Word and PDF export." },
   dailyBriefLearners: { label: "Daily brief for learners", off: true, note: "Off by default since 2.36: no daily AI brief is written or sent to learners. Switch on to bring back the Dashboard card and daily notification." },
   adminFab: { label: "Administration shortcut", note: "A floating button on every page that only administrators see, with quick links to Administration, Developer, AI spending and more. Each administrator can also hide it on their own phone." }, // v2.42
-  gist: { label: "Simchat (messages and calls)", note: "Chat, share files, send money and call people on Simrah and the Simrah team. Choose who sees it under Who sees what, and by plan. The hard switch for messages and calls is in Administration → People → Chats." }, // v2.88
-  wallet: { label: "Simrah Wallet", note: "Top up, pay bills and send money. Choose who sees it under Who sees what, and by plan. Limits and bill payments are in Administration → Wallet." }, // v2.88
-  chat: { label: "Simrah AI", note: "The all-in-one chat: tools first (no AI), Simrah's AI when nothing fits; memory, files and pictures, offline queue. Rules in Administration → Simrah AI." },
+  chat: { label: "Simrah Chat", note: "The all-in-one chat: tools first (no AI), Simrah's AI when nothing fits; memory, files and pictures, offline queue. Rules in Administration → Simrah Chat." },
   // v2.59 both are off for everyone until an administrator switches them on (for everyone here, or for chosen people in
   // Administration → Learners → a person → Access). Administrators always have both.
-  work: { label: "Simrah Work (in chat)", off: true, note: "A Work mode in Simrah AI: give Simrah several jobs at once and she does them side by side, using her built-in tools and installed plugins first (no AI) and the AI only for what is left. Off by default. Set it up in Administration → Simrah Work." },
+  work: { label: "Simrah Work (in chat)", off: true, note: "A Work mode in Simrah Chat: give Simrah several jobs at once and she does them side by side, using her built-in tools and installed plugins first (no AI) and the AI only for what is left. Off by default. Set it up in Administration → Simrah Work." },
   pocketAi: { label: "Pocket Simrah (offline model on the phone)", off: true, note: "A small language model (SmolLM2 360M) that learners can download to their own phone and use with no connection and no AI request: short answers, rewrites and summaries. It runs in the learner's browser, so it costs the server nothing but the one-off download (about 390 MB). Off by default. Download the model to the server in Administration → Simrah Work → Pocket Simrah." },
-  unrestrictedChat: { label: "Unrestricted chat", off: true, note: "Simrah AI without the everyday limits: no daily message cap, no plan limits on files, web or documents, no blocked-topic list, full-length answers, much more conversation and file context, and the main model. Simrah's own safety rules still apply. Off by default; the monthly AI budget cap still applies." },
+  unrestrictedChat: { label: "Unrestricted chat", off: true, note: "Simrah Chat without the everyday limits: no daily message cap, no plan limits on files, web or documents, no blocked-topic list, full-length answers, much more conversation and file context, and the main model. Simrah's own safety rules still apply. Off by default; the monthly AI budget cap still applies." },
   docsImageAi: { label: "AI in Image tools", off: true, note: "Off by default: every image tool works on the phone with no AI. Switch on to add Simrah's optional picture actions (describe a picture, read its text) to the Image tools." },
-  // v3.0 apps that had no switch of their own (Live TV, Writer, Notes, Calculator and more)
-  ...APP_PARTS,
-  analystInChat: { label: "Data analysis in ordinary chat", off: true, note: "Simrah analyses sheets, makes charts, forecasts, audit checks and presentations inside Simrah Work. Switch on to allow the same in ordinary chat, for everyone here or for one person on their own page. Works offline and uses no AI." },
-  insight: { label: "Insight Studio", note: "Data analysis on the phone, by Haidar IT Solutions: open Excel, CSV, Google Sheets, KoboToolbox or DHIS2, clean the data, get findings, charts, forecasts and statistical tests, and make dashboards, PowerPoint and Word reports. The built-in engine works without internet and uses no AI; an optional question to the AI counts as one of the day's questions." },
-  audit: { label: "Audit House", note: "Audit and accounting work, by Haidar IT Solutions: engagements, working papers, evidence, bookkeeping, reconciliation, cash flow, tax audit, supervision and an audit assistant. Records stay on the phone, or are shared inside a practice when its owner turns sharing on. The built-in engine uses no AI." },
-  office: { label: "Office Desk", note: "The office on the phone, by Haidar IT Solutions: letters on the office's letterhead, documents that go round for review, approval, signature and stamp, tasks and automations, staff, leave and pay, messages, and video and audio meetings with a calendar. People join an office with its code. Work is shared only after the person who set the office up turns sharing on. News comes to the phone, and by email." }, // v3.4
   docs: { label: "Simrah Docs", note: "Document scanner and PDF/Office tools on the phone: scan, crop, clean, sign, merge, split, compress, convert any file; Simrah reads, explains, translates and answers questions." },
   recall: { label: "Simrah Gizmo", note: "AI flashcards and quizzes from notes, files or a topic, spaced repetition, exam mode, live group quizzes and shared decks." },
   healthDesk: { label: "Simrah Medical Desk", note: "Symptom checks, medicines and interactions, lab results, nursing tools, clinical calculators, first aid, and a clinician mode for health workers." },
@@ -77,26 +53,14 @@ export const FEATURES = {
   player: { label: "Simrah Player", note: "Play videos, music and pictures from the phone, and free live TV and radio channels. Uses no AI." },
   reader: { label: "Document reader", note: "Opens PDF, Word, Excel, PowerPoint and text files as they are, with editing and saving. Uses no AI." },
   skillHub: { label: "Skill Hub", note: "A free library of courses and resources to learn any skill, with search across open course catalogues." },
-  career: { label: "Career tools", note: "Jobs, goals, the career toolkit, the CGPA planner and Build Lab. Certifications and memberships suggested to working learners from their workplace, role and qualifications." },
+  career: { label: "Certification suggestions", note: "Certifications and memberships suggested to working learners from their workplace, role and qualifications." },
   watch: { label: "Animated lessons", note: "A Watch button on lessons: short animated scenes read aloud by the phone. School lessons are written by the AI once and shared; others are made from the lesson at no cost." },
   summary: { label: "Course summaries", note: "A summary of a whole course for learners with an exam soon, with an optional one-page cram sheet from the AI." },
   invites: { label: "Invite friends", note: "Each learner gets an invitation link; when a friend joins and finishes a lesson, both get an extra course upload." },
   challenges: { label: "Quiz challenges", note: "Learners send a 5-question challenge on a lesson to friends, who can play it without an account." },
-  myFaith: { label: "My Faith", note: "For learners who chose Christianity (nobody else sees it): the Bible with highlights, notes and audio, daily devotions, guided prayer and a prayer journal, reading plans, the School of Faith, Bible games, fellowship groups and Ask Simrah. Manage it in Administration → My Faith." },
   myDeen: { label: "My Deen", note: "For learners who chose Islam (or Personal): prayer times for their town, the qibla, morning, afternoon, evening and bedtime azkar with Simrah saying exactly what to recite (and a notification at each), the Qur'an with a reciter and Hausa and English meanings, duas, a prayer and fasting tracker that knows brothers from sisters, tasbih, Zakat, the Hijri calendar, learning to pray, and questions about the deen answered with the evidence (one AI call each, on the daily allowance of questions to Simrah). Everything else uses no AI." },
   islamicBooks: { label: "Islamic books", note: "Islamic books in the Library, built by administrators: learners read each chapter with Simrah, then sit the book exam." },
   certificates: { label: "Digital certificates", note: "The BECE certificate, the WAEC, NECO and JAMB certificate, the IJMB certificate, Deen Academy certificate and the Nikah and Usrah year certificates." },
-  proCentre: { label: "Professional Center", note: "For working people and older students: certification, licence and membership courses built from the body's own syllabus and marking scheme, lessons, past questions, timed mocks, how ready they are, career skills courses, a career map, and licence and CPD reminders. Build the courses in Administration → Professional Center." },
-  safe: { label: "Simrah Safe", note: "Trusted people who agreed are told if someone doesn't arrive from a journey or presses SOS, with their last known place. Also an emergency card, a siren and a pretend call. Uses no AI." },
-  scamShield: { label: "Scam Shield", note: "Checks a message, link, job offer or phone call for the signs of a scam, on the phone itself. Uses no AI and sends nothing." },
-  handshake: { label: "Handshake", note: "Agreements two people sign on their own phones (a loan, a sale, rent, a job), sealed so any later change shows, with payments confirmed by both. Uses no AI." },
-  ajo: { label: "Ajo", note: "Savings circles (ajo, esusu, adashe) with a fair draw for the turns, payments confirmed by the person who receives them, reminders and a history that shows tampering. Simrah never holds the money. Uses no AI." },
-  powerPlan: { label: "Power Planner", note: "Works out the inverter, batteries and solar panels for a home or shop, and compares the cost with a generator. Works without internet and uses no AI." },
-  fieldwork: { label: "Fieldwork", note: "Questionnaires answered by link, by code or on the researcher's phone with no internet, with the tables and tests for Chapter Four. Answers are anonymous. Uses no AI." },
-  logbook: { label: "Logbook", note: "A daily record for SIWES, teaching practice, NYSC, housemanship or work, signed each week by the supervisor on the phone, ready to print. Uses no AI." },
-  classCount: { label: "Class Count", note: "Counts classes attended and missed, and says how many more a student can miss before falling below the attendance rule. Uses no AI." },
-  payslip: { label: "Payslip Check", note: "Checks the tax, pension and housing fund on a payslip against the Nigerian rules from January 2026. Uses no AI." },
-  recorder: { label: "Recorder", note: "Records lectures and meetings with marks to jump back to. The sound stays on the phone. Uses no AI." },
   promotion: { label: "Promotion exam prep", note: "For working learners in the public sector, health, education, the uniformed services, the private sector and NGOs: the papers their promotion exam covers (lessons written by the AI once and shared), a mock exam for each paper, a full computer-based mock, interview board practice and memo and essay marking. Each AI answer counts towards the daily limit of new pieces." },
   marking: { label: "Examiner marking", note: "Learners photograph a written theory or essay answer and Simrah marks it like a WAEC, NECO or university examiner, with the marks lost and a full-mark answer." },
   requiredProfile: { label: "Required profile details", note: "Learners must give the key details Simrah needs to understand them (their school or work, class or level, course, exams or certification, and goal) before they carry on. Learners who signed up earlier are asked once for anything missing." },
@@ -114,12 +78,12 @@ export const FEATURES = {
   knowMe: { label: "Get to know me", note: "Simrah chats with the learner, one question at a time, about how they learn, what worries them, what they love and how they like to be corrected, then writes how she will teach them. Everything she learns shapes her lessons, Quick Solve, chat, marking and Simrah Law answers. Asking uses no AI; her portrait and \u201cAsk me more\u201d are one AI call each. Learners can see, change and delete it all." },
   support: { label: "Support page", note: "The help button in the top bar: contact details and a form to report a problem." },
   // v1.32
-  myLanguage: { label: "Lessons in Nigerian languages", note: "An “In my language” row on every lesson: Simrah explains it in Hausa, Yoruba, Igbo, Fulfulde, Igala or Nigerian Pidgin, with the English terms kept. Written by the AI once per lesson and language and kept for everyone, so a shared course costs one AI call per language. The first time counts as one question to Simrah." },
+  myLanguage: { label: "Lessons in Nigerian languages", note: "An “In my language” row on every lesson: Simrah explains it in Hausa, Yoruba, Igbo or Nigerian Pidgin, with the English terms kept. Written by the AI once per lesson and language and kept for everyone, so a shared course costs one AI call per language. The first time counts as one question to Simrah." },
   talk: { label: "Talk to Simrah", note: "A microphone in Simrah's chat: learners ask by voice, and the answer is read aloud. Uses the phone's own speech to text in English (no AI cost beyond the question itself); v1.56 in Hausa a short recording is written down on the server (Keys & services → Simrah's voice)." },
   checkIn: { label: "How are you feeling?", note: "A one-tap check-in on the Dashboard. On a stressed, overwhelmed or tired day the plan gets lighter, Simrah is gentler, and a two-minute breathing exercise is offered. Moods are private: nobody else sees them. Uses no AI." },
   focus: { label: "Focus sessions", note: "A calm study timer (15 to 60 minutes) that keeps the phone awake and adds the minutes to the week's study time. No sounds, no points. Uses no AI." },
   // v1.61
-  translate: { label: "Simrah Translate", note: "Type, speak or snap text and Simrah translates it into Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Igala, Arabic, French and 17 more languages, reads it aloud and keeps a phrasebook. Also language lessons (built in for Hausa, Yoruba, Igbo and Pidgin) and gisting with Simrah in the language (two gist messages for each new translation the plan allows). One short AI call per new text or photo on the fast model; a translation anyone made before is free. Limited per plan (New translations a day)." },
+  translate: { label: "Simrah Translate", note: "Type, speak or snap text and Simrah translates it into Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Arabic, French and 17 more languages, reads it aloud and keeps a phrasebook. One short AI call per new text or photo on the fast model; a translation anyone made before is free. Limited per plan (New translations a day)." },
   games: { label: "Brain training", note: "20+ adult-friendly board games, puzzles and quick exercises for memory, reasoning, numeracy, language, focus, strategy and general knowledge. New offline games: Odd One Out and Pattern Pulse. A shared, accessible start screen explains each game, rules and whether it needs a connection or AI. Each game can be switched off for everyone in Administration → Brain training games, or for one learner on their page. Includes a short daily session, a brain profile by skill and a weekly table, with no coins, crowns or badges. Learners can challenge each other or join live sessions by code (plan limits apply to starting a challenge; accepting is free). Offline games run on the phone and use no AI; administrators can add shared General Knowledge questions in Build ahead (one AI call per 20 questions)." },
   aiGames: { label: "AI brain training", note: "Three exercises that use the AI, kept cheap: Twenty Questions (yes/no questions to find what Simrah has in mind), Explain It (explain a topic, Simrah scores it and shows a better version) and Reasoning Puzzles (word links and reasoning questions written ahead in shared batches of 20). Every call is short, on the fast model, and every answer is kept for everyone, so repeats are free. Limited per plan (AI brain-training turns a day); Reasoning Puzzles cost nothing to use." },
   // v1.60
@@ -137,7 +101,7 @@ export const FEATURES = {
 };
 const AI_REQUIRED_FEATURES = new Set([
   "quickSolve", "pastQuestions", "tutor", "photos", "recordings", "uniCourses", "school", "career", "watch", "summary",
-  "myDeen", "myFaith", "promotion", "proCentre", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
+  "myDeen", "promotion", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
   "aiGames", "identify", "chef", "encyclopedia", "coding", "images", "unrestrictedChat",
 ]);
 for (const [id, feature] of Object.entries(FEATURES)) feature.aiRequired = AI_REQUIRED_FEATURES.has(id);
@@ -212,8 +176,6 @@ export function planLockHit(user) {
   const plans = featurePlans()[k] || [];
   return { feature: k, label: FEATURES[k]?.label || k, plans };
 }
-/** The features this person's plan leaves out (after featuresFor has looked). */
-export const planLocksOf = (user) => { if (!user || user.role === "admin") return []; const f = featuresFor(user); return [...(planLocks.get(user) || [])].filter((k) => f[k] === false); };
 const typeOfUser = (user) => {
   let role = "";
   try { role = (typeof user?.profile === "string" ? JSON.parse(user.profile || "{}") : user?.profile || {})?.role || ""; } catch { /* unreadable */ }
@@ -222,7 +184,7 @@ const typeOfUser = (user) => {
 /** The switches as this person sees them: off for everyone, or off because the feature is for other kinds of learner. */
 export function featuresFor(user = null) {
   const f = getFeatures();
-  if (!user) return closeParts(f);
+  if (!user) return f;
   // An administrator's own session is a safe preview space. This only shapes that account's
   // navigation/config response; the saved switches remain unchanged for learners and settings.
   if (user.role === "admin") { for (const key of Object.keys(f)) f[key] = true; return f; }
@@ -231,7 +193,6 @@ export function featuresFor(user = null) {
     for (const key of Object.keys(f)) f[key] = false;
     if (organization.modules.includes("school") || organization.isIjmb) f.school = true;
     if (organization.modules.includes("ijmb") || organization.isIjmb) f.ijmb = true;
-    f.library = f.records = f.notes = true; // v3.0 these had no switch before; the programme's own page rules still decide
     f.videos = true; // Curated videos are available in organization lessons; admins control what is built and approved.
     for (const id of organization.featureIds || []) if (FEATURES[id] && (!FEATURES[id].aiRequired || organization.hasAllowance)) f[id] = true;
     return f;
@@ -254,7 +215,7 @@ export function featuresFor(user = null) {
   // v1.29: what an administrator gave or took away from this learner comes last, so it always wins.
   for (const [k, on] of Object.entries(readAccess(user).features)) if (k in f) f[k] = on;
   if (!recoveryOn) f.recovery = false;
-  return closeParts(f, readAccess(user).features); // v3.0 Live TV goes with the Player, Writer with Docs, and so on
+  return f;
 }
 /**
  * v2.22 which Simrah features Business and Academic Research users can open from their "All Simrah features" drawer
@@ -273,9 +234,9 @@ export function envAppsFor(user) {
   try { profile = typeof user?.profile === "string" ? JSON.parse(user.profile || "{}") : user?.profile || {}; } catch { /* unreadable */ }
   const env = envOf(profile);
   if (!env && user?.role !== "admin") return null;
-  const all = getEnvApps(), flags = featuresFor(user), given = readAccess(user).features;
+  const all = getEnvApps(), flags = featuresFor(user);
   const list = env ? all[env] : Object.fromEntries(APP_IDS.map((id) => [id, true]));
-  return { env: env || "admin", apps: Object.fromEntries(SIMRAH_APPS.map((a) => [a.id, user?.role === "admin" || ((!!list[a.id] || (a.flag && given[a.flag] === true)) && (!a.flag || flags[a.flag] !== false))])) };
+  return { env: env || "admin", apps: Object.fromEntries(SIMRAH_APPS.map((a) => [a.id, user?.role === "admin" || (!!list[a.id] && (!a.flag || flags[a.flag] !== false))])) };
 }
 globalThis.__simrahEnvApps = getEnvApps; // read by the v2 business layer (a separate database)
 export const ENV_APP_CATALOGUE = () => ({ groups: APP_GROUPS, apps: SIMRAH_APPS.map(({ id, group, label, sub, href, icon }) => ({ id, group, label, sub, href, icon })), environments: ENVIRONMENTS });
@@ -283,13 +244,10 @@ export const ENV_APP_CATALOGUE = () => ({ groups: APP_GROUPS, apps: SIMRAH_APPS.
 /** Is this part of the app on for this person? Administrators always have everything, so they can try it out. */
 export const featureOn = (key, user = null) => {
   if (user?.role === "admin") return true;
-  const on = featuresFor(user)[key] !== false;
+  const on = (user ? featuresFor(user) : getFeatures())[key] !== false;
   if (!on && user && typeof user === "object" && planLocks.get(user)?.has(key) && readAccess(user).features[key] !== false) lastLock.set(user, key);
   return on;
 };
-
-/** The app, or a part of it an administrator gave this person (Radio without the rest of the Player). */
-export const appOrPartOn = (key, user) => featureOn(key, user) || partsOf(key).some((k) => featureOn(k, user) || partsOf(k).some((x) => featureOn(x, user)));
 
 /** Who can create an account: anyone ("open"), people with an invitation ("invite"), or nobody for now ("closed"). */
 export const SIGNUP_MODES = ["open", "invite", "closed"];
@@ -325,7 +283,6 @@ export function saveAnnouncement(input = {}) {
 
 /** The company behind the app (certificates, Simrah's answers). The sticker is shown in place of the old "A product of …" text. */
 export const companyName = () => (getContact().company || "Haidar IT Solutions").trim();
-export const companySlogan = () => getContact().slogan;
 
 /**
  * The look new visitors start with (colour skin, wallpaper, layout style). Learners can still change it for

@@ -8,7 +8,6 @@ import { HttpError } from "./http.js";
 import { getSetting, putSetting } from "./settings.js";
 import { unlimited } from "./access.js";
 import { trialDays, trialMs } from "./trials.js";
-import { passOf, passRunning, passSettings } from "./passes.js";
 
 /** Days of free trial for new researchers (Administration → Free trials). */
 export const researchTrialDays = () => trialDays("research");
@@ -99,17 +98,19 @@ export function researchAccess(user, { start = true } = {}) {
   const plan = sub ? plans[sub.plan] || null : null;
   const enforce = subscriptionsOn();
   return {
-    // v2.97 the research tools are open to every researcher. What AI they get a day depends on this: a pass, an older
-    // plan, the trial, or the free allowance.
-    allowed: true, freeDaily: passSettings().researchFree, full: exempt || !enforce || !!sub || trial.active || !!passOf(user.id, "research")?.usable, pass: passRunning(user.id, "research"),
+    allowed: exempt || !enforce || !!sub || trial.active,
     exempt, enforce, trial,
     subscription: sub ? { active: true, id: sub.id, plan: sub.plan, name: plan?.name || sub.plan, icon: plan?.icon || "crown", color: plan?.color || "", until: sub.ends_at, interval: sub.interval, source: sub.source } : { active: false },
     dailyCalls: plan?.dailyCalls ?? null,
   };
 }
 
-/** v2.97 nothing is locked after the trial any more: the daily AI allowance decides (researchCallsLeft). */
-export const requireResearchPlan = (user) => researchAccess(user);
+/** Throws 402 when the trial is over and there is no plan. */
+export function requireResearchPlan(user) {
+  const a = researchAccess(user);
+  if (a.allowed) return a;
+  throw new HttpError(402, "Your free trial of Simrah Research has ended. Choose a plan to keep using the research tools; your projects stay here and you can still read and export them.", { code: "RESEARCH_PLAN_REQUIRED", upgrade: true, href: "/research/plans" });
+}
 
 /**
  * Adds a plan period. A payment for the plan already in force runs on from its end; a different plan starts now.
@@ -152,6 +153,6 @@ export function publicResearchPlans(user, { checkout = false } = {}) {
   const profile = parse(user.profile || "{}", {}) || {};
   const lvl = String(profile.researchLevel || "").toLowerCase();
   const recommended = /professor|lecturer|reader|fellow|post-doctoral|researcher|staff/.test(lvl) ? "faculty" : /master|phd|doctor|mphil|mres|mba|mph|llm|postgraduate|residency|fellowship/.test(lvl) ? "postgrad" : "scholar";
-  return { access: researchAccess(user), checkout, sellPlans: passSettings().sellPlans, recommended: plans[recommended]?.visible ? recommended : null, trialDays: researchTrialDays(),
+  return { access: researchAccess(user), checkout, recommended: plans[recommended]?.visible ? recommended : null, trialDays: researchTrialDays(),
     plans: RESEARCH_PLAN_IDS.map((id) => plans[id]).filter((p) => p.visible) };
 }

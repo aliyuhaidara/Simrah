@@ -3,7 +3,6 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "../config.js";
 import { sendApns } from "../nativeApps.js";
-import { polishPush } from "./pushStyle.js"; // v2.65 every notification, made over
 
 /*
  * Web Push with no dependencies: VAPID (RFC 8292) + aes128gcm payload encryption (RFC 8291).
@@ -67,7 +66,6 @@ export function encryptPayload(payload, { p256dh, auth }, { salt = randomBytes(1
  * data: { title, body, url, tag }
  */
 export async function sendPush(sub, data, { ttl = 3600, urgency = "normal" } = {}) {
-  data = polishPush(data);
   // v1.41 the iPhone app registers an Apple push token (kept as "apns:<token>"), since Apple's web view has no web push.
   if (String(sub.endpoint).startsWith("apns:")) return sendApns(sub.endpoint.slice(5), data, { ttl, urgency });
   const res = await fetch(sub.endpoint, {

@@ -31,7 +31,6 @@ export function docStore(user) {
     put: (doc) => tx(user, ["docs"], "readwrite", (t) => { doc.updated = Date.now(); return req(t.objectStore("docs").put(doc)); }),
     blob: (key) => tx(user, ["blobs"], "readonly", (t) => req(t.objectStore("blobs").get(key))),
     putBlob: (key, blob) => tx(user, ["blobs"], "readwrite", (t) => req(t.objectStore("blobs").put(blob, key))),
-    putBlobs: (map) => tx(user, ["blobs"], "readwrite", (t) => Promise.all(Object.entries(map).map(([k, b]) => req(t.objectStore("blobs").put(b, k))))), // v2.91 a page's pictures in one go
     dropBlobs: (keys) => tx(user, ["blobs"], "readwrite", (t) => Promise.all(keys.map((k) => req(t.objectStore("blobs").delete(k))))),
     async remove(doc) {
       const keys = [...(doc.pdfKeys || []), ...doc.pages.flatMap((p) => [`${p.id}:src`, `${p.id}:img`, `${p.id}:th`])];

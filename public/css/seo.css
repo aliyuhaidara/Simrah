@@ -10,7 +10,6 @@ a{color:#0b5cad}
 .sx-brand img{border-radius:50%;flex:none}
 .sx-brand span{display:flex;flex-direction:column;line-height:1.15}
 .sx-brand small{opacity:.75;font-size:12px}
-@media(max-width:520px){.sx-top .sx-wrap{padding-block:10px 6px;gap:6px}}
 .sx-top nav{display:flex;gap:4px;flex-wrap:wrap}
 .sx-top nav a{color:#fff;text-decoration:none;padding:8px 10px;border-radius:10px;font-weight:600;font-size:15px}
 .sx-top nav a:hover{background:rgba(255,255,255,.12)}

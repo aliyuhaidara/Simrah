@@ -48,7 +48,7 @@ export async function adminCatalogue({ main, setTitle }) {
     if (ok) review(e, "decline", "Declined", note.value.trim());
   };
   const remove = async (e) => {
-    if (!(await confirmDialog(`Remove “${e.title}”?`, `It leaves the Library for good. ${e.adds ? `The ${plural(e.adds, "learner")} who added it keep${e.adds === 1 ? "s" : ""} their copy.` : "Nobody has added it."}`, "Remove", "hold"))) return;
+    if (!(await confirmDialog(`Remove “${e.title}”?`, `It leaves the Library for good. ${e.adds ? `The ${plural(e.adds, "learner")} who added it keep${e.adds === 1 ? "s" : ""} their copy.` : "Nobody has added it."}`, "Remove", true))) return;
     act(() => api.del(`/api/catalogue/${e.id}`), "Removed");
   };
 

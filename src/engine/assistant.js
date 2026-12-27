@@ -111,7 +111,7 @@ export function matchHelp(question, n = 3) {
     .map((t) => {
       const words = new Set(termsOf(t.q));
       const hit = q.filter((w) => words.has(w));
-      return { ...t, hits: hit.length, score: hit.reduce((s, w) => s + helpIdf(w), 0) / Math.sqrt(q.length) };
+      return { ...t, score: hit.reduce((s, w) => s + helpIdf(w), 0) / Math.sqrt(q.length) };
     })
     .filter((t) => t.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -174,9 +174,7 @@ export async function assistantAnswer({ question, user, topics = [], history = [
 
   const strongKnow = know[0] && know[0].score >= 1.4 && (!help[0] || know[0].score >= help[0].score * (APPISH.test(q) ? 1.15 : 0.9)) && (!passages[0] || know[0].score >= 2.2);
   const knowLeads = strongKnow && (know[0].score >= 2.5 || know[0].custom || !help[0] || know[0].score >= help[0].score * 1.5);
-  // v2.98.1 one shared word out of four or more ("library" in a question about something else) is a guess, not an answer: note it for the administrator.
-  const guess = help[0]?.hits === 1 && termsOf(q).length >= 4;
-  if ((!useAi || !user) && (guess || !strongHelp) && !strongKnow && !passages.length && (guess || !help[0] || help[0].score < 1.2) && !(know[0] && know[0].score >= 1)) logGap(q);
+  if ((!useAi || !user) && !strongHelp && !strongKnow && !passages.length && (!help[0] || help[0].score < 1.2) && !(know[0] && know[0].score >= 1)) logGap(q);
 
   if (!useAi || !user) {
     if (strongKnow && (!strongHelp || knowLeads)) return { content: know[0].a, citations: [], kind: "help", suggestions: know.slice(1).map((k) => k.title) };

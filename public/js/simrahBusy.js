@@ -2,11 +2,12 @@
 // while (research, building courses, Docs, images, uploads, tools), whether the AI or her built-in engine does it.
 // Chat keeps its own small line, with its playful thinking words (THINK_WORDS).
 //
-// What it shows: since v3.1 a moving scene that suits the job (scenes.js), a status line that changes every couple of seconds (what she's doing, in words that suit the job),
+// What it shows: Simrah's mark in a breathing orb with three little helpers (a book, a bulb and a magnifier)
+// orbiting it, a status line that changes every couple of seconds (what she's doing, in words that suit the job),
 // a "while you wait" card with study tips and odd facts, the time so far and which engine is working. "Keep using the
-// app" shrinks it to a small pulsing pill; the job carries on. No libraries, and it honours
+// app" shrinks it to a small pulsing pill; the job carries on. No libraries, CSS-only motion, and it honours
 // prefers-reduced-motion. It appears only for jobs that last over ~0.9 s, so quick ones never flash.
-import { h, icon, scene } from "./ui.js";
+import { h, icon } from "./ui.js";
 
 /** Chat's "thinking" words: shown one after another while Simrah prepares an answer. */
 export const THINK_WORDS = [
@@ -28,15 +29,8 @@ const SCRIPTS = {
   food: ["Checking your pantry…", "Tasting the idea…", "Balancing the plate…", "Writing the steps…", "Counting the naira…"],
   law: ["Reading the statute…", "Finding the cases…", "Weighing both sides…", "Writing it plainly…"],
   code: ["Reading your code…", "Tracing the bug…", "Thinking like the computer…", "Writing a clean example…"],
-  download: ["Bringing it to your phone…", "Packing the lessons…", "Almost there…"],
-  payment: ["Opening the payment page…", "Checking the details…"],
-  update: ["Backing up first…", "Putting the new files in place…", "Checking everything…"],
-  send: ["Preparing each message…", "Sending…"],
-  secure: ["Locking it…", "Checking it is safe…"],
   work: ["Getting to work…", "Rolling up her sleeves…", "Putting it together…", "Checking her work…", "Adding the finishing touches…"],
 };
-/** v3.1 which scene plays for which job. */
-const WORKING = { research: "searching", course: "searching", law: "searching", lesson: "writing", docs: "writing", deen: "checking", image: "scanning", upload: "uploading", business: "analysing", data: "analysing", food: "thinking", code: "processing", work: "processing", download: "downloading", payment: "payment", update: "updating", send: "sending", secure: "securing" };
 const TIPS = [
   "Tip: explaining an idea to a friend is one of the fastest ways to remember it.",
   "Tip: short, spaced revision beats one long night of cramming.",
@@ -62,7 +56,10 @@ function draw(o) {
   const clock = h("span", { class: "sb-clock" }, "0:00");
   const shrink = h("button", { type: "button", class: "btn soft small sb-hide" }, icon("down"), "Keep using the app");
   const card = h("div", { class: "sb-card", role: "status" },
-    h("div", { class: "sb-stage", "aria-hidden": "true" }, scene(WORKING[o.kind] || "processing", { size: 280 })),
+    h("div", { class: "sb-stage", "aria-hidden": "true" },
+      h("span", { class: "sb-ring" }), h("span", { class: "sb-ring r2" }),
+      h("span", { class: "sb-orb" }, h("img", { src: "/brand/portrait-circle-160.png?v=6", alt: "", width: 64, height: 64 })),
+      h("span", { class: "sb-orbit" }, h("i", { class: "o1" }, icon("book")), h("i", { class: "o2" }, icon("bulb")), h("i", { class: "o3" }, icon("search")))),
     h("h3", { class: "sb-title" }, o.title || "Simrah is on it"),
     say,
     h("div", { class: "sb-bar" }, h("i")),

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, scene, toast } from "../ui.js";
+import { h, icon, toast } from "../ui.js";
 import { mediaPlayer } from "../mediaPlayer.js";
 
 /*
@@ -16,11 +16,11 @@ export function videoTile(v) {
 }
 
 /** A subject's videos as a shelf (nothing at all when it has none, unless the viewer is the administrator). */
-export function videoShelf(scope, subject, { title = "Videos", topic = "", quiet = false } = {}) {
+export function videoShelf(scope, subject, { title = "Videos", topic = "" } = {}) {
   const box = h("section", { class: "vh-box" });
   api.get(`/api/videos?scope=${encodeURIComponent(scope)}&subject=${encodeURIComponent(subject)}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`).then((r) => {
     const admin = state.user?.role === "admin";
-    if (!r.videos.length && (!admin || quiet)) return;
+    if (!r.videos.length && !admin) return;
     box.replaceChildren(
       h("h3", { class: "section-title" }, icon("play"), ` ${title}`, admin ? h("a", { class: "small", href: `/admin/videos?scope=${scope}&subject=${encodeURIComponent(subject)}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`, "data-link": "" }, r.videos.length ? "Manage" : "Add videos") : null),
       r.videos.length ? h("div", { class: "vh-shelf" }, r.videos.map(videoTile)) : h("p", { class: "small muted" }, "No videos for this yet. Add some from Administration → Videos."));
@@ -47,10 +47,10 @@ export async function videoPage({ main, setTitle, params }) {
   setTitle("Video", "/");
   main.className = "main narrow";
   const r = await api.get(`/api/videos/${encodeURIComponent(params.id)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message)));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message)));
   const v = r.video;
   if (v.scope === "deen") { history.replaceState(history.state, "", `/deen/videos/${v.id}`); }
-  setTitle(v.title, v.scope === "school" && v.subject ? `/school/${v.subject}` : v.scope === "faith" ? "/faith/learn" : /^prog-/.test(v.subject || "") ? `/pro/c/${v.subject.slice(5)}` : "/");
+  setTitle(v.title, v.scope === "school" && v.subject ? `/school/${v.subject}` : "/");
   let seenEl;
   const mark = async () => { try { await api.post(`/api/videos/${v.id}/watched`, {}); v.watched = true; seenEl.disabled = true; seenEl.lastChild.textContent = "Watched"; } catch (e) { toast(e.message); } };
   seenEl = h("button", { class: "btn soft small", type: "button", disabled: !!v.watched, onclick: mark }, icon("check"), h("span", null, v.watched ? "Watched" : "I've watched it"));

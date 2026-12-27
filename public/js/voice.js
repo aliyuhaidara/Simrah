@@ -11,24 +11,13 @@
 const PREF = "lwm-voice"; // "" = the best voice there is, or the voiceURI of a phone voice the learner chose
 const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
 let natural = false; // the server has a speech service switched on
-// v2.91 Why the phone's plain voice sometimes answered instead of Simrah's: three slow or failed lines switched her voice
-// off for the rest of the visit, a line had only 9 seconds to be made, long answers were asked for in big slow pieces, and
-// one failed piece made the phone start the whole answer again. Now her voice only rests for a moment after repeated
-// failures, pieces are short and the next one is made while the last is playing, and only what is left is handed over.
-let strikes = 0, restUntil = 0;
-let lastWhy = ""; // why the phone's voice was used last ("" = Simrah's own voice)
-let cut = null; // ends the clip that is playing
+let naturalFails = 0;
 let run = 0; // every say() and stop() moves this on, so an older line never carries on talking
 let player = null;
 let unlocked = false;
 
-export const setNaturalVoice = (on) => { natural = !!on; strikes = 0; restUntil = 0; };
-export const usesNatural = () => natural && Date.now() >= restUntil && choice() === "";
-export const naturalOn = () => natural;
-export const voiceWhy = () => lastWhy;
-const rest = (ms) => { restUntil = Date.now() + ms; strikes = 0; };
-/** Pure: how long her voice rests after a failure (ms). A switched-off voice or a used-up day rests longer. */
-export const restFor = (status, count) => (status === 409 || status === 403 ? 600000 : status === 429 ? 900000 : count >= 3 ? 20000 : 0);
+export const setNaturalVoice = (on) => { natural = !!on; naturalFails = 0; };
+export const usesNatural = () => natural && naturalFails < 3 && choice() === "";
 export const canSpeak = () => usesNatural() || !!synth;
 
 // v1.22.1 Only the administrator chooses Simrah's voice (Administration → Simrah → Voice); a choice a learner saved
@@ -215,140 +204,108 @@ function sayOnPhone(text, rate, mine, onPhrase, lang = "") {
 /* ---------- the natural voice from the server ---------- */
 
 const clips = new Map(); // text → Promise of a blob: address
-const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 function fetchClip(text, lang = "") {
   const key = lang ? `${lang}|${text}` : text; // v1.54 a line in a chosen language is read by that language's voice
   if (clips.has(key)) return clips.get(key);
-  const ask = async () => {
-    const r = await fetch("/api/voice/say", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(lang ? { text, lang } : { text }) });
-    if (!r.ok) { const e = new Error(`voice ${r.status}`); e.status = r.status; throw e; }
-    return URL.createObjectURL(await r.blob());
-  };
-  // A dropped connection or a busy server is tried once more before anything else.
-  const p = ask().catch(async (e) => { if (e.status && e.status < 500) throw e; if (navigator.onLine === false) throw e; await pause(500); return ask(); });
-  p.catch(() => clips.delete(key));
+  const p = fetch("/api/voice/say", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(lang ? { text, lang } : { text }) })
+    .then(async (r) => {
+      if (!r.ok) { const e = new Error(`voice ${r.status}`); e.status = r.status; throw e; }
+      return URL.createObjectURL(await r.blob());
+    });
+  p.catch((e) => {
+    clips.delete(key);
+    if (e.status === 409 || e.status === 429 || e.status === 403) naturalFails = 3; // switched off, or the day's listening is used up
+  });
   clips.set(key, p);
   if (clips.size > 60) { const [k, old] = clips.entries().next().value; clips.delete(k); old.then((u) => URL.revokeObjectURL(u)).catch(() => {}); }
   return p;
 }
-/** Lines cut between sentences: a short first piece so she starts speaking quickly, then longer ones. */
-export function pieces(text, first = 200, more = 420) {
+/** Lines of at most ~600 characters, cut between sentences, so long answers still go to the server whole. */
+function pieces(text) {
   const out = [];
   let cur = "";
-  for (const { text: t } of phrases(text, 400)) {
-    if (cur && cur.length + t.length > (out.length ? more : first)) { out.push(cur); cur = ""; }
+  for (const { text: t } of phrases(text, 600)) {
+    if (cur && cur.length + t.length > 600) { out.push(cur); cur = ""; }
     cur = cur ? `${cur} ${t}` : t;
   }
   if (cur) out.push(cur);
   return out;
 }
 /** Starts making the clips for a line that comes next, so it plays without a wait. */
-export function prepare(text, lang = "") {
+export function prepare(text) {
   if (!usesNatural() || !text) return;
-  for (const p of pieces(text).slice(0, 2)) fetchClip(p, lang).catch(() => {});
+  for (const p of pieces(text)) fetchClip(p).catch(() => {});
 }
 
-const WAIT = 20000; // how long a line may take to be made
-const wait = (ms) => new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("slow"), { slow: true })), ms));
-/** Says the text; when a piece can't be said it throws, with `left` holding what hasn't been said yet. */
+const wait = (ms) => new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms));
 async function sayNatural(text, rate, mine, onPhrase, lang = "") {
-  const list = pieces(text);
-  for (let n = 0; n < list.length; n++) {
-    const p = list[n], fail = (e) => Object.assign(e, { left: list.slice(n).join(" ") });
-    let url;
-    try { url = await Promise.race([fetchClip(p, lang), wait(WAIT)]); } catch (e) { throw fail(e); }
+  for (const p of pieces(text)) {
+    const url = await Promise.race([fetchClip(p, lang), wait(9000)]);
     if (mine !== run) return false;
-    if (list[n + 1]) fetchClip(list[n + 1], lang).catch(() => {}); // the next piece is made while this one plays
     // Captions follow the voice: the sentence shown is the one the clip has reached, judged by its share of the words.
     const parts = phrases(p);
-    const total = parts.reduce((k, x) => k + x.text.length, 0) || 1;
-    let shown = -1, moved = Date.now(), at0 = 0;
+    const total = parts.reduce((n, x) => n + x.text.length, 0) || 1;
+    let shown = -1;
     const follow = () => {
-      if (player.currentTime !== at0) { at0 = player.currentTime; moved = Date.now(); }
       if (!onPhrase || !player.duration) return;
       let at = (player.currentTime / player.duration) * total, k = 0;
       while (k < parts.length - 1 && at > parts[k].text.length) at -= parts[k++].text.length;
       if (k !== shown) { shown = k; onPhrase(parts[k].text, k, parts.length); }
     };
     if (parts[0]) { shown = 0; onPhrase?.(parts[0].text, 0, parts.length); }
-    let why = null, dog = 0;
     const ok = await new Promise((resolve) => {
-      cut = () => resolve(false);
       player.ontimeupdate = follow;
       player.onended = () => resolve(true);
       player.onerror = () => resolve(null);
       player.src = url;
       player.playbackRate = rate;
       player.preservesPitch = true;
-      player.play().catch((e) => { why = e; resolve(null); });
-      // Another app (a call, a video) can take the sound away without a word: carry on instead of hanging.
-      dog = setInterval(() => { if (Date.now() - moved > 6000) { if (player.paused && !document.hidden) { moved = Date.now(); player.play().catch(() => resolve(null)); } else if (!player.paused) resolve(null); } }, 1500);
+      player.play().catch(() => resolve(null));
     });
-    clearInterval(dog); cut = null;
-    if (mine !== run || ok === false) return false;
-    if (ok === null) throw fail(Object.assign(new Error("couldn't play"), { blocked: why?.name === "NotAllowedError" }));
+    if (mine !== run) return false;
+    if (ok === null) throw new Error("couldn't play");
   }
-  strikes = 0;
+  naturalFails = 0;
   return true;
 }
 
-// Phones only let a page make sound in answer to a tap. The first say() usually runs inside one, so the player and the
-// phone's speech are woken there, before anything waits for the network. v2.91 an iPhone also wakes the player on any tap
-// (an answer spoken a while after the tap was refused, and the plain voice took over), and a refused wake is tried again.
-const IOS = typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-function wakePlayer() {
-  const silent = new Uint8Array([82, 73, 70, 70, 38, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, 100, 97, 116, 97, 2, 0, 0, 0, 0, 0]);
-  try {
-    player ||= new Audio();
-    if (cut) return;
-    player.src = URL.createObjectURL(new Blob([silent], { type: "audio/wav" }));
-    player.play().then(() => { unlocked = true; }).catch((e) => { if (e?.name === "NotAllowedError") unlocked = false; });
-  } catch { player = null; }
-}
+// Phones only let a page make sound in answer to a tap. The first say() runs inside one, so the player and the
+// phone's speech are woken there, before anything waits for the network.
 function unlock() {
-  if (unlocked && player) return;
+  if (unlocked) return;
   unlocked = true;
-  wakePlayer();
+  try {
+    player = new Audio();
+    const silent = new Uint8Array([82, 73, 70, 70, 38, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, 100, 97, 116, 97, 2, 0, 0, 0, 0, 0]);
+    player.src = URL.createObjectURL(new Blob([silent], { type: "audio/wav" }));
+    player.play().catch(() => {});
+  } catch { player = null; }
   try { if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } } catch { /* fine */ }
-}
-if (IOS) {
-  const tap = () => { if (!natural) return; if (!unlocked) unlock(); if (unlocked) removeEventListener("touchend", tap, true); };
-  addEventListener("touchend", tap, { capture: true, passive: true });
 }
 
 /**
  * Says a line. Resolves true when it was said to the end, false when something else was said or stop() was called.
- * `rate` is the learner's speed (1 = normal). `own: true` never uses the phone's plain voice (language learning: an
- * English voice reading Yoruba teaches the wrong sound); it resolves null when Simrah's voice can't say it.
+ * `rate` is the learner's speed (1 = normal).
  */
-export async function say(text, { rate = 1, onPhrase = null, lang = "", own = false } = {}) {
+export async function say(text, { rate = 1, onPhrase = null, lang = "" } = {}) {
   stop();
   const mine = ++run;
   if (!String(text || "").trim()) return true;
   unlock();
-  lastWhy = "";
-  let left = text;
   if (usesNatural() && player) {
-    try { return await sayNatural(text, rate, mine, onPhrase, lang); } catch (e) {
+    try { return await sayNatural(text, rate, mine, onPhrase, lang); } catch {
+      naturalFails++;
       if (mine !== run) return false;
-      left = e.left || text;
-      lastWhy = e.blocked ? "blocked" : e.slow ? "slow" : e.status ? `error ${e.status}` : "network";
-      if (e.blocked) unlocked = false; // the phone refused the sound, not the voice: woken again at the next tap
-      else { const ms = restFor(e.status, ++strikes); if (ms) rest(ms); }
     }
-  } else lastWhy = natural ? "resting" : "off";
-  if (!synth) return own ? null : false;
+  }
+  if (!synth) return false;
   await voicesReady();
   if (mine !== run) return false;
-  if (own && !hasPhoneVoice(lang)) return null;
-  return sayOnPhone(left, rate, mine, onPhrase, lang);
+  return sayOnPhone(text, rate, mine, onPhrase, lang);
 }
-/** Does this phone have a real voice for the language? (Few have Hausa, Yoruba or Igbo.) */
-export const hasPhoneVoice = (lang) => !lang || lang === "en" || lang === "pcm" || !!synth?.getVoices().some((v) => String(v.lang || "").toLowerCase().split(/[-_]/)[0] === lang);
 
 export function stop() {
   run++;
-  cut?.(); cut = null;
   if (player) { try { player.pause(); player.onended = player.onerror = player.ontimeupdate = null; } catch { /* fine */ } }
   if (synth) synth.cancel();
 }

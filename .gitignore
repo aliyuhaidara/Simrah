@@ -1,6 +1,6 @@
 node_modules/
-/data/
-/graphify-out/
+data/
+graphify-out/
 *.sqlite
 *.sqlite-*
 .env

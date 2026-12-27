@@ -138,10 +138,7 @@ test("Simrah Next is off for everyone until an administrator makes it live; admi
   r = await admin.call("PUT", "/api/admin/next", { live: true, on: { family: false } });
   assert.equal(r.data.live, true);
   r = await user.call("GET", "/api/next");
-  assert.equal(r.data.on.business, undefined); // v2.74 the trader's book is a Business tool: not for a learner's account
-  assert.ok(r.data.on.routines);
-  db.run("UPDATE users SET profile=? WHERE id=?", JSON.stringify({ role: "self-employed" }), user.id);
-  assert.equal((await user.call("GET", "/api/next")).data.on.business, true); // a business account has it
+  assert.equal(r.data.on.business, true);
   assert.equal(r.data.on.family, undefined); // held back on its own switch
   const m2 = (await user.call("GET", "/manifest.webmanifest")).data;
   assert.ok(m2.shortcuts.some((s) => /talk=1/.test(s.url)));
@@ -195,8 +192,7 @@ test("families: make, join with a code, and a family pass covers everyone", asyn
   const j = (await kid.call("POST", "/api/next/family", { action: "join", code: f.code.toLowerCase() })).data.family;
   assert.equal(j.members.length, 2);
   assert.equal(j.code, undefined); // only the owner sees the code
-  // the pass, with Paystack mocked (v2.97: sold only when the administrator also sells the older plans)
-  const { savePassSettings } = await import("../src/passes.js"); savePassSettings({ sellPlans: true });
+  // the pass, with Paystack mocked
   let verified = 0;
   NX.setPaystackCall(async (method, path, body) => {
     if (path === "/transaction/initialize") return { authorization_url: `https://paystack.test/${body.reference}` };
@@ -212,7 +208,6 @@ test("families: make, join with a code, and a family pass covers everyone", asyn
   await owner.call("GET", `/api/next/pay/${start.reference}`); // asking again never applies it twice
   assert.equal(verified, 1);
   assert.equal((await kid.call("GET", `/api/next/pay/${start.reference}`)).status, 404); // not theirs
-  savePassSettings({ sellPlans: false });
   await owner.call("PUT", "/api/admin/next", { live: false });
 });
 

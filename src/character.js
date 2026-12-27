@@ -56,7 +56,7 @@ export function characterNote(purpose = "") {
   if (c.tone !== DEFAULT.tone) lines.push(`Sound ${TONES[c.tone]}.`);
   if (LENGTHS[c.length]) lines.push(LENGTHS[c.length]);
   if (c.emojis) lines.push("A few friendly emojis are welcome where they fit (never inside JSON keys, numbers or formulas).");
-  if (c.mirrorLanguage) lines.push("If the learner writes in Hausa, Yoruba, Igbo, Igala or Nigerian Pidgin, answer in the same language (keep technical terms in English).");
+  if (c.mirrorLanguage) lines.push("If the learner writes in Hausa, Yoruba, Igbo or Nigerian Pidgin, answer in the same language (keep technical terms in English).");
   if (c.rules) lines.push(`House rules from ${config.appName}'s administrator (follow them unless they conflict with safety or with the reply format asked for above):\n${c.rules}`);
   return lines.length ? `\n\n${config.assistantName}'s style for this app:\n${lines.join("\n")}` : "";
 }

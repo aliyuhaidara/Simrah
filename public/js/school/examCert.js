@@ -6,7 +6,6 @@
 //   ijmb – v1.63 IJMB A-Level: deep maroon and gold, three subjects with grade and points, and the points out of 16.
 // Both are Simrah's own awards for her mock examinations and say so on the paper; the wording comes from
 // Administration → Certificates.
-import { badgePicture, drawWholeBadge } from "../poweredBy.js";
 import { h } from "../ui.js";
 import { SANS, SERIF, loadFonts, loadImage, pictureSheet, roundRect, spaced, wrap } from "../deen/canvasArt.js";
 
@@ -143,7 +142,7 @@ function fitText(ctx, text, max, weight, size, min = 18) {
 /** Draws either certificate onto a canvas. */
 export async function drawExamCertificate(canvas, c, d = {}, { app = "Simrah", company = "", host = location.host } = {}) {
   await loadFonts();
-  const [mark, badge] = await Promise.all([loadImage("/brand/mark.svg"), loadImage(badgePicture())]);
+  const [mark, badge] = await Promise.all([loadImage("/brand/mark.svg"), loadImage("/brand/haidar-badge-256.png")]);
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
@@ -376,7 +375,7 @@ export async function drawExamCertificate(canvas, c, d = {}, { app = "Simrah", c
   ctx.fillText(`${app}'s own award for its mock examinations. It is not a result or certificate of ${kind === "bece" ? "the BECE" : kind === "ijmb" ? "the IJMB or Ahmadu Bello University" : "WAEC, NECO or JAMB"}.`, cx, H - M - 76);
   ctx.font = `400 23px ${SANS}`;
   ctx.fillText(`Certificate ${c.id} · Check it at ${host}/cert/${c.id}${company ? ` · ${company}` : ""}`, cx, H - M - 44);
-  drawWholeBadge(ctx, badge, W - M - 200, H - M - 208, 146, { font: SANS });
+  if (badge) ctx.drawImage(badge, W - M - 186, H - M - 196, 124, 124);
   if (c.revoked) {
     ctx.save();
     ctx.translate(cx, H / 2);

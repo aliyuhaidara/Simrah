@@ -1,4 +1,3 @@
-import { sendOrQueue } from "./notify/outbox.js";
 import { config } from "./config.js";
 import { db } from "./db.js";
 import { getPlans } from "./plans.js";
@@ -52,7 +51,7 @@ export async function sendPlanMail(userId, planId, opts = {}) {
     const user = db.get("SELECT id, name, email, profile FROM users WHERE id=?", userId);
     const m = user && planMail(user, planId, opts);
     if (!m) return false;
-    await sendOrQueue(m, { userId: userId, category: "account", priority: 2, expiresIn: 172_800_000 }); // v2.98 kept and tried again if the mail server is busy
+    await sendMail(m);
     return true;
   } catch (e) {
     console.error("[plan-mail]", e.message);

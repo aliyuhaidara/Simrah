@@ -55,10 +55,6 @@ before(async () => {
 });
 after(() => { server.close(); smtp.close(); rmSync(dataDir, { recursive: true, force: true }); });
 
-/** What was sent since `from`, without the alerts administrators get about new people (they arrive in their own time). */
-const subjectOf = (m) => { const s = /^Subject: (.*)$/m.exec(m)?.[1] || "", e = /B\?(.*?)\?=/.exec(s); return e ? Buffer.from(e[1], "base64").toString("utf8") : s; };
-const sentSince = (from) => mails.slice(from).filter((m) => !subjectOf(m).startsWith("[Simrah Admin]"));
-
 function client() {
   let cookie = "";
   return { call: async (method, path, body) => {
@@ -117,12 +113,12 @@ test("a greeting sent now reaches learners in the app and by email, personalised
   assert.equal(a.title, "Eid Mubarak, Aisha! 🌙");
   const t = (await inbox(tunde)).items?.find?.((n) => n.kind === "broadcast") || (await inbox(tunde)).find?.((n) => n.kind === "broadcast");
   assert.ok(t, "an opted-out learner still gets it in the app");
-  const sent = sentSince(before).join("\n");
+  const sent = mails.slice(before).join("\n");
   assert.match(sent, /aisha/i);
   assert.ok(!new RegExp(tunde.email, "i").test(sent), "the learner who opted out of emails gets none");
   assert.ok(!new RegExp(paused.email, "i").test(sent), "paused accounts get none");
   assert.ok(!new RegExp(admin.email, "i").test(sent), "administrators are left out unless included");
-  assert.equal(h.emailCount, sentSince(before).length);
+  assert.equal(h.emailCount, mails.length - before);
   assert.match(sent, /Simrah/);
 });
 
@@ -167,6 +163,6 @@ test("an administrator can preview a message to themselves first", async () => {
   const r = await admin.call("POST", "/api/admin/occasions/preview", { title: "Preview for {name}", body: "Just checking.", email: true });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.emailed, true);
-  assert.equal(sentSince(before).length, 1);
-  assert.match(sentSince(before)[0], /Haidar/);
+  assert.equal(mails.length, before + 1);
+  assert.match(mails.at(-1), /Haidar/);
 });

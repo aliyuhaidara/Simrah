@@ -381,7 +381,7 @@ export async function recoveryHome({ main, setTitle }) {
       d, go2, h("a", { class: "btn ghost block", href: "/new-life/guide/relapse", "data-link": "", onclick: () => close(false) }, T("Read: if you used again", "Karanta: idan ka sake sha")));
   });
   const deleteAll = async () => {
-    if (!(await confirmDialog(T("Delete everything?", "Goge komai?"), T("Your enrollment, supporter details, start date, plan, check-ins and conversations with Simrah are deleted for good. Your access stays.", "Bayanan shigarka, shiri, dubawa da maganganunka da Simrah za a goge su gaba daya."), T("Delete", "Goge"), { label: T("Hold to delete", "Danna ka riƙe don gogewa"), note: T("Press and hold the button until it fills.", "Ka danna maɓallin ka riƙe har sai ya cika."), cancel: T("Cancel", "A bari") }))) return;
+    if (!(await confirmDialog(T("Delete everything?", "Goge komai?"), T("Your enrollment, supporter details, start date, plan, check-ins and conversations with Simrah are deleted for good. Your access stays.", "Bayanan shigarka, shiri, dubawa da maganganunka da Simrah za a goge su gaba daya."), T("Delete", "Goge"), true))) return;
     try { await api.del("/api/recovery"); space.c = null; go("/new-life", { replace: true }); } catch (e) { toast(e.message); }
   };
   draw();

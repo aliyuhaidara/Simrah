@@ -75,7 +75,7 @@ export async function adminBuildAhead({ main, setTitle }) {
   const deepBox = h("div", { class: "stack" });
   const deepBtn = h("button", { class: "btn", type: "button" }, icon("sparkle"), "Write the chosen subjects in full");
   // v1.54 the same lessons in Hausa, Yoruba or Fulfulde, translated once for everyone.
-  const LANGS = [["", "In English (the full lessons)"], ["ha", "In Hausa"], ["yo", "In Yoruba"], ["ff", "In Fulfulde"], ["igl", "In Igala"]];
+  const LANGS = [["", "In English (the full lessons)"], ["ha", "In Hausa"], ["yo", "In Yoruba"], ["ff", "In Fulfulde"]];
   let deepLang = "";
   const deepLangSel = h("select", { class: "input" }, LANGS.map(([v, t]) => h("option", { value: v }, t)));
   deepLangSel.addEventListener("change", () => { deepLang = deepLangSel.value; pickedDeep.clear(); deepBtn.lastChild.textContent = deepLang ? `Translate the chosen subjects` : "Write the chosen subjects in full"; drawDeep(); });

@@ -1,7 +1,6 @@
 // Share pictures: a Quick Solve answer, an achievement or a streak, drawn as a branded "Simrah" image
 // (1080 × 1350, the shape WhatsApp Status, Instagram and X all show well). Drawn on a canvas in the browser, so
 // nothing is uploaded; the learner shares it with the phone's own share sheet or saves it.
-import { CAPTION, LOGO, drawCredit, picture } from "./poweredBy.js";
 import { state } from "./main.js";
 import { h, icon, sheet, toast } from "./ui.js";
 import { composeShareCanvas, imageDesignControls } from "./deen/canvasArt.js";
@@ -109,7 +108,7 @@ async function frame(kicker) {
   glow(W - 80, 60, 520, "rgba(22,201,194,.35)");
   glow(60, H - 40, 520, "rgba(237,171,114,.20)");
 
-  const [mark, face, company] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6"), loadImage(LOGO.tab)]);
+  const [mark, face] = await Promise.all([loadImage("/brand/mark.svg?v=3"), loadImage("/brand/companion-256.jpg?v=6")]);
   if (mark) ctx.drawImage(mark, 64, 60, 92, 92);
   ctx.fillStyle = "#cfe9f2"; ctx.font = `600 26px ${FONT}`; ctx.textBaseline = "alphabetic";
   ctx.fillText("", 176, 98);
@@ -135,9 +134,8 @@ async function frame(kicker) {
   ctx.fillText(location.host || "study.haidar.com.ng", 196, fy + 90);
   ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(64, H - 72, W - 128, 2);
   ctx.fillStyle = "#cfe0ea"; ctx.font = `800 23px ${FONT}`; ctx.textAlign = "center";
-  ctx.fillText(`SIMRAH · ${CAPTION.toUpperCase()}`, W / 2, H - 30);
+  ctx.fillText("SIMRAH · A THOUGHT WORTH SHARING", W / 2, H - 30);
   ctx.textAlign = "left";
-  if (company) ctx.drawImage(company, W - 64 - 250, fy + 22, 250, Math.round(250 * LOGO.tabRatio)); // v3.0
   return { canvas, ctx };
 }
 
@@ -206,78 +204,6 @@ export async function solveCard({ question, answer, solution, subject, name, pho
       for (const l of lines) { if (y + plan.ss > limit) break; ctx.fillText(l, x + pad + 64, y + plan.ss); y += plan.ss * 1.35; }
     });
   }
-  return toBlob(canvas);
-}
-
-/**
- * v2.89 the picture card of a reply, redesigned: warm paper, a navy masthead with the Simrah mark, the question as a
- * small italic line, the answer in a serif with a gold rule, and a quiet signature with Simrah's portrait. Used by the
- * picture-card button under every reply in Simrah chat.
- */
-const SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
-const PAPER = "#f8f4ea", GOLD = "#b8923a", GOLD2 = "#e3c77a";
-export async function answerCard({ question = "", answer = "", name = "", photo = true } = {}) {
-  const canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext("2d");
-  const [mark, face, company] = await Promise.all([loadImage("/brand/mark.svg?v=4"), loadImage("/brand/companion-256.jpg?v=6"), picture(LOGO.wide)]);
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
-  // A fine paper grain: faint diagonal hairlines.
-  ctx.strokeStyle = "rgba(120,100,60,.045)"; ctx.lineWidth = 1;
-  for (let i = -H; i < W; i += 9) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H, H); ctx.stroke(); }
-  // Masthead.
-  const head = 190;
-  const bg = ctx.createLinearGradient(0, 0, W, head); bg.addColorStop(0, "#062a4a"); bg.addColorStop(1, "#0b4f86");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, head);
-  ctx.fillStyle = GOLD2; ctx.fillRect(0, head, W, 6);
-  if (mark) ctx.drawImage(mark, 64, 46, 98, 98);
-  ctx.fillStyle = "#fff"; ctx.font = `700 54px ${SERIF}`; ctx.fillText("Simrah", 184, 106);
-  ctx.fillStyle = GOLD2; ctx.font = `700 22px ${FONT}`; ctx.fillText("A THOUGHT WORTH KEEPING", 186, 142);
-  const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-  ctx.textAlign = "right"; ctx.fillStyle = "#cfe3ee"; ctx.font = `600 26px ${FONT}`; ctx.fillText(date, W - 64, 104); ctx.textAlign = "left";
-  // Inner frame.
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 2; roundRect(ctx, 40, head + 40, W - 80, H - head - 80, 10); ctx.stroke();
-  ctx.strokeStyle = "rgba(184,146,58,.4)"; ctx.lineWidth = 1; roundRect(ctx, 52, head + 52, W - 104, H - head - 104, 6); ctx.stroke();
-  const x = 104, w = W - 208, top = head + 100, bottom = H - 260;
-  // The question.
-  let y = top;
-  const q = clean(question);
-  if (q) {
-    ctx.fillStyle = GOLD; ctx.font = `700 22px ${FONT}`; ctx.fillText("YOU ASKED", x, y); y += 14;
-    ctx.fillStyle = "#5b6470"; ctx.font = `italic 400 34px ${SERIF}`;
-    for (const l of wrap(ctx, q, w, 3)) { y += 46; ctx.fillText(l, x, y); }
-    y += 34; ctx.fillStyle = GOLD; ctx.fillRect(x, y, 120, 3); y += 44;
-  }
-  // The answer: the largest size that fits.
-  const paras = String(answer || "").replace(/```[\s\S]*?```/g, "").split(/\n+/).map(clean).map((l) => l.replace(/^(?:[-•]|\d+[.)])\s+/, "")).filter((l) => l.length > 1);
-  const avail = bottom - y;
-  let plan = null;
-  for (const size of [44, 40, 36, 32, 29, 26, 24]) {
-    ctx.font = `400 ${size}px ${SERIF}`;
-    const lines = []; let used = 0, cut = false;
-    for (const para of paras) {
-      const room = Math.floor((avail - used) / (size * 1.5));
-      if (room < 1) { cut = true; break; }
-      const ls = wrap(ctx, para, w, room);
-      if (ls.length && ls[ls.length - 1].endsWith("…") && !para.endsWith("…") && ls.join(" ").length < para.length) cut = true;
-      lines.push(...ls, ""); used += ls.length * size * 1.5 + size * 0.45;
-    }
-    while (lines.length && lines[lines.length - 1] === "") lines.pop();
-    plan = { size, lines }; if (!cut) break;
-  }
-  ctx.fillStyle = INK; ctx.font = `400 ${plan.size}px ${SERIF}`;
-  let ay = y + plan.size;
-  for (const l of plan.lines) { if (ay > bottom + plan.size * 0.6) break; if (l) { ctx.fillText(l, x, ay); ay += plan.size * 1.5; } else ay += plan.size * 0.45; }
-  // Signature.
-  const fy = H - 215;
-  ctx.fillStyle = GOLD; ctx.fillRect(x, fy - 20, w, 2);
-  if (face) {
-    ctx.save(); ctx.beginPath(); ctx.arc(x + 46, fy + 62, 46, 0, Math.PI * 2); ctx.closePath(); ctx.clip(); ctx.drawImage(face, x, fy + 16, 92, 92); ctx.restore();
-    ctx.beginPath(); ctx.arc(x + 46, fy + 62, 48, 0, Math.PI * 2); ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.stroke();
-  }
-  ctx.fillStyle = NAVY; ctx.font = `700 34px ${SERIF}`; ctx.fillText("Simrah", x + 118, fy + 56);
-  ctx.fillStyle = MUTED; ctx.font = `500 25px ${FONT}`; ctx.fillText(`${name && photo ? `For ${name} · ` : ""}${location.host || "learn with Simrah"}`, x + 118, fy + 96);
-  drawCredit(ctx, company, x + w, fy + 16, 210, { align: "right", ink: MUTED, font: FONT });
   return toBlob(canvas);
 }
 

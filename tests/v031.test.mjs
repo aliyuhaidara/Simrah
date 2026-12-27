@@ -134,7 +134,7 @@ test("timetable API: suggest, save, calendar feed; reminders stay off until swit
   const saved = await c.call("PUT", "/api/timetable", { slots: [...sug.data.slots, { day: 9, start: "25:00" }], prefs: sug.data.prefs, timezone: "Africa/Lagos" });
   assert.equal(saved.status, 200);
   assert.equal(saved.data.slots.length, sug.data.slots.length, "invalid slots are dropped");
-  assert.deepEqual(saved.data.notify, { push: false, email: false, lead: 10, news: true, dailyBriefs: true, emailTo: null, emailPending: null });
+  assert.deepEqual(saved.data.notify, { push: false, email: false, lead: 10, news: true, emailTo: null, emailPending: null });
   assert.equal(saved.data.channels.email, true);
   assert.ok(saved.data.next);
   const ics = await fetch(base + saved.data.calendar.path);

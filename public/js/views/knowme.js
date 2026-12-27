@@ -106,7 +106,7 @@ export async function knowMe({ main, setTitle, query }) {
             try { d = { ...d, ...(await api.del(`/api/knowme/${q.id}`)) }; toast("Deleted. I've forgotten that."); draw(); } catch (e) { toast(e.message, "error"); }
           } }, icon("trash"))))) : h("p", { class: "muted small" }, "Nothing yet."),
         answered.length || p ? h("button", { class: "btn danger small", type: "button", style: { marginTop: "10px" }, onclick: async () => {
-          if (!(await confirmDialog("Forget everything?", `${who} deletes all your answers and what she understood about you. Your courses, progress and profile stay.`, "Forget everything", "hold"))) return;
+          if (!(await confirmDialog("Forget everything?", `${who} deletes all your answers and what she understood about you. Your courses, progress and profile stay.`, "Forget everything", true))) return;
           try { d = { ...d, ...(await api.del("/api/knowme")) }; said.length = 0; toast("Done. I've forgotten all of it."); tab = "chat"; draw(); } catch (e) { toast(e.message, "error"); }
         } }, icon("trash"), "Forget everything") : null),
       h("a", { class: "card tt-link", href: "/history", "data-link": "" }, h("span", { class: "tt-ico" }, icon("history")), h("span", { class: "grow" }, h("b", null, "My history"), h("small", { class: "muted", style: { display: "block" } }, `Delete questions you asked ${who}: Quick Solve, ${who} Law, chats and more.`)), icon("next")));

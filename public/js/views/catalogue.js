@@ -25,7 +25,6 @@ async function addCourse(entry, btn) {
   } catch (e) {
     btn.disabled = false;
     btn.lastChild.textContent = label;
-    if (e.pass) return; // the passes sheet is open
     if (e.extra?.upgrade || e.status === 402) {
       const see = await modal("Your plan is full", h("p", null, e.message), [{ label: "Not now", class: "ghost", value: false }, { label: "See plans", value: true }]);
       if (see) go("/plans");

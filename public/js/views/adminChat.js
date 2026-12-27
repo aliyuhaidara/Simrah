@@ -6,8 +6,8 @@ import { h, icon, toast } from "../ui.js";
 import { portraitDesigner } from "../portrait.js";
 
 export async function adminChat({ main, setTitle }) {
-  setTitle("Simrah AI Chat", "/admin");
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
+  setTitle("Simrah Chat", "/admin");
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.36.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/chat"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
   const p = d.policy, totals = d.days.reduce((s, x) => ({ asks: s.asks + x.asks, tools: s.tools + x.tools, web: s.web + x.web, blocked: s.blocked + x.blocked }), { asks: 0, tools: 0, web: 0, blocked: 0 });
@@ -49,7 +49,7 @@ export async function adminChat({ main, setTitle }) {
       h("label", { class: "field" }, h("span", null, "Which model answers"), model),
       h("div", { class: "row wrap", style: { gap: "8px" } }, saveCost, clearBtn)),
     h("section", { class: "card stack" }, h("h3", null, "Chat rules"),
-      switchRow(enabled, "Simrah AI is on", "Off: the chat answers with tools only and the AI step is closed."),
+      switchRow(enabled, "Simrah Chat is on", "Off: the chat answers with tools only and the AI step is closed."),
       switchRow(web, "Web search for current information", "News, prices, results and other things that change."),
       switchRow(memory, "Let Simrah remember people", "Each person can still see, delete or switch off their memory."),
       h("div", { class: "row wrap" }, h("label", { class: "field" }, h("span", null, "Daily AI messages per person (0 = plan limits only)"), limit), h("label", { class: "field" }, h("span", null, "Messages of context sent"), hist)),

@@ -2,7 +2,6 @@
 // The engine (src/engine/researchTools.js) does the measuring offline. Here we add Simrah's AI where it is allowed
 // (critique and rewrite), the researcher's own library and other projects, and the scholarly index (OpenAlex) for
 // the plagiarism check. Each tool works without AI and says so.
-import { outOfResearch } from "./researchAdmin.js";
 import { db, parse } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { completeFull, AiError } from "../engine/ai.js";
@@ -15,7 +14,6 @@ import {
 const clip = (v, n) => String(v ?? "").slice(0, n);
 const SELECT = "id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index";
 
-import { assertToolOn } from "./researchAdmin.js";
 export function registerResearchTools(router, { requireUser, requireResearcher, requireResearchPlan, assertCanAsk, assertBudget, noteAsk, researchSettings, researchCallsLeft, alexJson, system }) {
   /** Text from the request: pasted, or one of the researcher's own sections. */
   const textFrom = (user, b, { min = 40 } = {}) => {
@@ -33,7 +31,7 @@ export function registerResearchTools(router, { requireUser, requireResearcher, 
   };
   const aiGate = (user) => {
     requireResearchPlan(user); if (!user.__researchChat) assertCanAsk(user); assertBudget(); // v2.41.2 research chat: no daily limits
-    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw outOfResearch();
+    if (user.role !== "admin" && !user.__researchChat && researchCallsLeft(user.id) <= 0) throw new HttpError(429, "You have used today's research AI allowance. It resets tomorrow. The offline checks still work.");
   };
   const ask = async (user, prompt, { maxTokens = 3500, web = false, smart = true, task = "" } = {}) => {
     try {
@@ -53,7 +51,7 @@ export function registerResearchTools(router, { requireUser, requireResearcher, 
 
   /* ---------------- Critique ---------------- */
   router.post("/api/research/tools/critique", async (ctx) => {
-    const user = requireUser(ctx); requireResearcher(user); assertToolOn(user, "critique", "Critique");
+    const user = requireUser(ctx); requireResearcher(user);
     const b = await readJson(ctx.req, 700_000);
     const { text, project } = textFrom(user, b, { min: 60 });
     const lens = LENSES[b.lens] ? b.lens : "examiner", section = SECTIONS[b.section] ? b.section : "general";
@@ -74,7 +72,7 @@ export function registerResearchTools(router, { requireUser, requireResearcher, 
 
   /* ---------------- Humanizer ---------------- */
   router.post("/api/research/tools/humanize", async (ctx) => {
-    const user = requireUser(ctx); requireResearcher(user); assertToolOn(user, "humanize", "Natural voice rewrite");
+    const user = requireUser(ctx); requireResearcher(user);
     const b = await readJson(ctx.req, 700_000);
     const { text, project } = textFrom(user, b, { min: 25 });
     const strength = ["light", "standard", "strong"].includes(b.strength) ? b.strength : "standard";
@@ -149,7 +147,7 @@ export function registerResearchTools(router, { requireUser, requireResearcher, 
   };
 
   router.post("/api/research/tools/plagiarism", async (ctx) => {
-    const user = requireUser(ctx); requireResearcher(user); assertToolOn(user, "plagiarism", "The similarity check");
+    const user = requireUser(ctx); requireResearcher(user);
     const b = await readJson(ctx.req, 700_000);
     const { text, project } = textFrom(user, b, { min: 30 });
     requireResearchPlan(user);

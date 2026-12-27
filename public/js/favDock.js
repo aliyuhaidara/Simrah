@@ -2,7 +2,6 @@
 // down or to the other edge. People create it themselves (Profile → Favourites widget, or Apps), and pick the apps there.
 // The favourites are the same pinned apps as in Apps (press and hold an app to pin it).
 import { h, icon, sheet, toast } from "./ui.js";
-import { leanWhileDragged } from "./craft.js";
 import { go, state } from "./main.js";
 import { visibleApps, noteAppUse } from "./views/apps.js";
 import { isPhone } from "./wsMode.js";
@@ -59,11 +58,11 @@ export function placeFavWidget() {
   if (!el) {
     el = h("button", { class: "fav-widget", type: "button", "aria-label": "Favourite apps", title: "Favourite apps" }, icon("star"));
     // tap opens; dragging moves it along the edge and to the other side
-    let sx = 0, sy = 0, moved = false, drag = false; const lean = leanWhileDragged(el);
+    let sx = 0, sy = 0, moved = false, drag = false;
     el.addEventListener("pointerdown", (e) => { drag = true; moved = false; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); });
-    el.addEventListener("pointermove", (e) => { if (!drag) return; if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) { moved = true; closeTray(); } if (moved) { lean.move(e.clientX); el.classList.add("drag"); el.style.top = `${Math.min(Math.max(70, e.clientY - 18), innerHeight - 140)}px`; el.style.left = `${e.clientX - 18}px`; el.style.right = "auto"; } });
-    el.addEventListener("pointerup", (e) => { drag = false; lean.end(); el.classList.remove("drag"); if (moved) { const side = e.clientX < innerWidth / 2 ? "left" : "right", y = Math.min(0.9, Math.max(0.1, e.clientY / innerHeight)); save({ ...load(), side, y }); el.style.left = ""; el.style.right = ""; el.style.top = ""; apply(); } else openTray(); });
-    el.addEventListener("pointercancel", () => { drag = false; lean.end(); el.classList.remove("drag"); });
+    el.addEventListener("pointermove", (e) => { if (!drag) return; if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) { moved = true; closeTray(); } if (moved) { el.classList.add("drag"); el.style.top = `${Math.min(Math.max(70, e.clientY - 18), innerHeight - 140)}px`; el.style.left = `${e.clientX - 18}px`; el.style.right = "auto"; } });
+    el.addEventListener("pointerup", (e) => { drag = false; el.classList.remove("drag"); if (moved) { const side = e.clientX < innerWidth / 2 ? "left" : "right", y = Math.min(0.9, Math.max(0.1, e.clientY / innerHeight)); save({ ...load(), side, y }); el.style.left = ""; el.style.right = ""; el.style.top = ""; apply(); } else openTray(); });
+    el.addEventListener("pointercancel", () => { drag = false; el.classList.remove("drag"); });
   }
   apply();
   if (!el.isConnected) document.body.append(el);

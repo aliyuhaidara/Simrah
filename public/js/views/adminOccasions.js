@@ -1,7 +1,7 @@
 // Administration → Occasions & announcements: greetings for holidays and special days, and announcements, sent now or
 // scheduled. They go to every learner's inbox (and phone, if they allowed it), and optionally by email and as a banner.
 import { api } from "../api.js";
-import { confirmDialog, h, icon, toast, skeleton } from "../ui.js";
+import { confirmDialog, h, icon, toast } from "../ui.js";
 
 const num = (n) => Number(n || 0).toLocaleString("en-NG");
 const fmtDate = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -20,7 +20,7 @@ const ago = (iso) => { if (!iso) return "never"; const d = Math.floor((Date.now(
  * `chosen` is a Set of user ids, shared with the composer.
  */
 function learnerPicker(chosen, onChange) {
-  const box = h("div", { class: "pick-learners" }, skeleton());
+  const box = h("div", { class: "pick-learners" }, h("p", { class: "small muted" }, "Loading learners…"));
   let all = [], type = "", plan = "", active = "";
   const search = h("input", { class: "input", type: "search", placeholder: "Search by name or email", "aria-label": "Search learners" });
   const planSel = h("select", { class: "input", "aria-label": "Plan" });
@@ -66,7 +66,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   let d = await api.get("/api/admin/occasions");
   const preset = (query?.get("to") || "").split(",").filter(Boolean);
   const chosen = new Set(preset);
-  const form = { who: preset.length ? "chosen" : "all", title: "", body: "", url: "/", email: !!d.emailReady, banner: false, tone: "info", includeAdmins: false, when: "now", at: "", occasion: "", files: [] };
+  const form = { who: preset.length ? "chosen" : "all", title: "", body: "", url: "/", email: false, banner: false, tone: "info", includeAdmins: false, when: "now", at: "", occasion: "", files: [] };
   const root = h("div");
   main.replaceChildren(root);
 
@@ -88,7 +88,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   }
 
   const title = h("input", { class: "input", maxlength: 120, placeholder: "e.g. Eid Mubarak, {name}! 🌙", "aria-label": "Title" });
-  const body = h("textarea", { class: "input", rows: 4, maxlength: 2000, placeholder: "Your message. Use {name} to greet each learner by first name.", "aria-label": "Message" });
+  const body = h("textarea", { class: "input", rows: 4, maxlength: 500, placeholder: "Your message. Use {name} to greet each learner by first name.", "aria-label": "Message" });
   const url = h("input", { class: "input", maxlength: 120, placeholder: "/", "aria-label": "Where it opens" });
   const tone = h("select", { class: "input", "aria-label": "Banner style" }, [["info", "Notice"], ["celebrate", "Good news"], ["warning", "Heads-up"]].map(([v, l]) => h("option", { value: v }, l)));
   const at = h("input", { class: "input", type: "datetime-local", "aria-label": "Send at" });
@@ -165,7 +165,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
     if (form.who === "chosen" && !chosen.size) return toast("Choose at least one learner.");
     const a = form.who === "chosen" ? { app: chosen.size, email: chosen.size } : d.audience;
     const when = form.when === "later" ? `on ${fmtDate(new Date(form.at).toISOString())}` : "now";
-    const ok = await confirmDialog(form.when === "now" ? (form.who === "chosen" ? `Send this to ${num(chosen.size)} learner${chosen.size === 1 ? "" : "s"} now?` : "Send this to everyone now?") : "Schedule this message?", `“${form.title.replaceAll("{name}", "Aisha")}” will go ${when} to ${num(a.app)} learner${a.app === 1 ? "" : "s"} in the app${form.email ? ` and ${num(a.email)} by email` : ""}${form.banner ? ", with a banner on Home" : ""}${form.files.length ? `, with ${form.files.map((f) => f.name).join(", ")}` : ""}. You can cancel a scheduled message until it goes out.`, form.when === "now" ? "Send" : "Schedule");
+    const ok = await confirmDialog(form.when === "now" ? (form.who === "chosen" ? `Send this to ${num(chosen.size)} learner${chosen.size === 1 ? "" : "s"} now?` : "Send this to everyone now?") : "Schedule this message?", `“${form.title.replaceAll("{name}", "Aisha")}” will go ${when} to ${num(a.app)} learner${a.app === 1 ? "" : "s"} in the app${form.email ? ` and ${num(a.email)} by email` : ""}${form.banner ? ", with a banner on the Dashboard" : ""}${form.files.length ? `, with ${form.files.map((f) => f.name).join(", ")}` : ""}. You can cancel a scheduled message until it goes out.`, form.when === "now" ? "Send" : "Schedule");
     if (!ok) return;
     send.disabled = true;
     const r = await run(() => api.post("/api/admin/occasions", { title: form.title, body: form.body, url: form.url, email: form.email, banner: form.banner, tone: form.tone, includeAdmins: form.includeAdmins, occasion: form.occasion, files: form.files.map(({ id, name }) => ({ id, name })), sendAt: form.when === "later" ? new Date(form.at).toISOString() : undefined, to: form.who === "chosen" ? [...chosen] : undefined }));
@@ -178,7 +178,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
   });
 
   function reset() {
-    title.value = ""; body.value = ""; url.value = "/"; form.occasion = ""; form.banner = false; form.email = !!d.emailReady; form.files = []; paintFile(); setWhen("now"); sync();
+    title.value = ""; body.value = ""; url.value = "/"; form.occasion = ""; form.banner = false; form.email = false; form.files = []; paintFile(); setWhen("now"); sync();
   }
 
   function useSuggestion(o) {
@@ -243,7 +243,7 @@ export async function adminOccasions({ main, setTitle, onCleanup, query }) {
       h("div", { class: "rows-tight" },
         h("div", { class: "switch-row off" }, h("span", null, h("b", null, "In the app (inbox and phone notification)"), h("small", null, "Always included. The phone notification goes to learners who turned notifications on.")), h("span", { class: "switch" }, h("input", { type: "checkbox", checked: true, disabled: true }), h("i"))),
         check("email", "Also by email", !d.emailReady ? "Email isn't set up yet. Finish it in the command centre first." : direct ? "Sent from Simrah, in her branded layout, to each chosen learner. It's a personal message, so it goes even to people who opted out of announcements." : "Sent from Simrah, in her branded layout, to learners who haven't opted out. Hosts often cap outgoing email per hour, so large lists may be slow.", !d.emailReady),
-        direct ? null : check("banner", "Also show a banner on Home", "Stays until you remove it in App settings → Announcement."),
+        direct ? null : check("banner", "Also show a banner on the Dashboard", "Stays until you remove it in App settings → Announcement."),
         direct ? null : check("includeAdmins", "Include administrators", "Off by default.")),
       form.banner ? field("Banner style", tone) : null,
       h("div", { class: "occ-preview" }, h("small", { class: "muted" }, "Preview"), sample),

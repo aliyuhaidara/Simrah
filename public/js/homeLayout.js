@@ -1,11 +1,11 @@
-// v1.43 what learners see on the Study plan page (/study), chosen by the administrator in Administration → Study plan page.
+// v1.43 what learners see on Home (the Dashboard), chosen by the administrator in Administration → Home screen.
 // Shared by the server (src/control.js keeps it) and the phone. The greeting card with the next step, notices and
 // the first-course card always show; everything below them can be hidden or moved, for everyone or per learner type.
 
 /** Every Home section an administrator can move or hide, in the order the app shows them by default. */
 export const HOME_SECTIONS = [
   ["deen", "My Deen", "The next prayer and the azkar for now (for learners who chose Islam or Personal)"],
-  ["modules", "Your modules", "Pages you built in Administration → Modules that are set to show on Home and here"],
+  ["modules", "Your modules", "Pages you built in Administration → Modules that are set to show on Home"],
   ["examKit", "Exam Day Kit", "Shown in the days before an exam"],
   ["checkIn", "How are you feeling?", "The mood check-in that can lighten the day's plan"],
   ["chips", "Progress figures", "Days to the exam, study time this week, accuracy and cards due"],

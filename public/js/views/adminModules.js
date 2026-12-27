@@ -1,12 +1,12 @@
 // v1.34 Administration → Modules: build a new part of the app from blocks, with no code and no update.
 import { api } from "../api.js";
-import { confirmDialog, h, icon, plural, sheet, toast, skeleton } from "../ui.js";
+import { confirmDialog, h, icon, plural, sheet, toast } from "../ui.js";
 import { go, refreshUser, state } from "../main.js";
 import { MODULE_TONES } from "../dock.js";
 import { drawBlock, moduleHero } from "./module.js";
 
-const PLACE = { grow: "Grow menu", study: "Study menu", home: "Home card", link: "Link only" };
-const PLACE_NOTE = { grow: "A tile in the Grow tray (and the side menu).", study: "A tile in the Study tray.", home: "A card on everyone's Home.", link: "Not in any menu: share its link (in a message, WhatsApp or a button in another module)." };
+const PLACE = { grow: "Grow menu", study: "Study menu", home: "Dashboard card", link: "Link only" };
+const PLACE_NOTE = { grow: "A tile in the Grow tray (and the side menu).", study: "A tile in the Study tray.", home: "A card on everyone's Dashboard.", link: "Not in any menu: share its link (in a message, WhatsApp or a button in another module)." };
 const TYPES = { secondary: "Secondary", university: "University", tertiary: "Poly / college", professional: "Professional", both: "Work + study" };
 const FAITH = { islam: "Islam", christianity: "Christianity", personal: "Personal" };
 const FIELD = { text: "Short answer", long: "Long answer", choice: "One choice", multi: "Several choices", number: "Number", email: "Email", phone: "Phone", date: "Date", rating: "Rating (1–5 stars)" };
@@ -53,7 +53,7 @@ export async function adminModules({ main, setTitle }) {
         h("button", { class: "btn ghost small", type: "button", onclick: async () => { try { const r = await api.post(`/api/admin/modules/${m.id}/duplicate`, {}); toast("Copied as a draft"); go(`/admin/modules/${r.module.id}`); } catch (e) { toast(e.message); } } }, icon("copy"), "Duplicate"),
         h("a", { class: "btn ghost small", href: `/api/admin/modules/${m.id}/export`, download: "" }, icon("download"), "Export"),
         h("button", { class: "btn ghost small danger-text", type: "button", onclick: async () => {
-          if (!(await confirmDialog(`Delete "${m.name}"?`, "The page and everything learners sent from it are deleted. Export it first if you may want it back.", "Delete", "hold"))) return;
+          if (!(await confirmDialog(`Delete "${m.name}"?`, "The page and everything learners sent from it are deleted. Export it first if you may want it back.", "Delete", true))) return;
           try { await api.del(`/api/admin/modules/${m.id}`); toast("Deleted"); await refreshUser(); adminModules({ main, setTitle }); } catch (e) { toast(e.message); }
         } }, icon("trash"), "Delete")));
   };
@@ -263,7 +263,7 @@ export async function moduleEditor({ main, params, setTitle, onCleanup }) {
   }
 
   async function answersTab() {
-    const box = h("div", { class: "stack" }, skeleton());
+    const box = h("div", { class: "stack" }, h("p", { class: "muted" }, "Loading…"));
     try {
       const r = await api.get(`/api/admin/modules/${m.id}/entries`);
       box.replaceChildren(...(r.blocks.length ? r.blocks.map((b) => h("section", { class: "card stack" },

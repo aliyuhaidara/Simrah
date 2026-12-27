@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { online } from "../offline.js";
-import { bar, h, icon, mdEl, plural, toast, skeleton } from "../ui.js";
+import { bar, h, icon, mdEl, plural, toast } from "../ui.js";
 import { domBlocks, exportButton, nodesBlocks } from "../export.js";
 
 /** v1.14 a "Save as PDF or Word" row for a finished piece of the studio. */
@@ -187,7 +187,7 @@ export function futureParts(f) {
 
 export async function futureLesson({ main, setTitle, params }) {
   setTitle("Future skills", "/ai-skills");
-  main.replaceChildren(skeleton("page", { height: 160 }));
+  main.replaceChildren(h("div", { class: "skeleton", style: { height: "160px" } }));
   const stop = waiting(main, ["Writing this lesson for you…", "Finding examples that fit you…"]);
   let l;
   try { l = await api.get(`/api/future/lesson/${params.topic}/${params.n}`); } catch (e) { stop(); main.replaceChildren(h("div", { class: "card empty" }, h("p", null, e.message), h("a", { class: "btn", href: "/career?tab=skills", "data-link": "" }, "Back"))); return; }

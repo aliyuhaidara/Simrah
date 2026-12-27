@@ -32,7 +32,7 @@ function ensure() {
 
 // The classes of the Library, one per subject of Deen Academy.
 export const CLASSES = { aqidah: ["200", "AQD"], quran: ["210", "QUR"], hadith: ["220", "HAD"], fiqh: ["230", "FIQ"], family: ["240", "FAM"], seerah: ["250", "SIR"], heart: ["260", "TAZ"], arabic: ["270", "ARB"], today: ["280", "MOD"] };
-export const LANGUAGES = ["English", "Arabic", "Hausa", "Arabic and English", "Yoruba", "Igala", "French", "Other"];
+export const LANGUAGES = ["English", "Arabic", "Hausa", "Arabic and English", "Yoruba", "French", "Other"];
 const FIELDS = ["language", "translator", "edition", "publisher", "year", "pages", "isbn", "notes"];
 const str = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 

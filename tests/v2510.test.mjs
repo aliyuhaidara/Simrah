@@ -84,8 +84,8 @@ test("the reader tells file types apart by their bytes", async () => {
 
 test("v2.51.1 chat queues messages while Simrah answers; the player turns with the phone", () => {
   const c = read("public/js/views/chat.js");
-  assert.match(c, /if \(desk\.working\) \{ desk\.queue\.push\(/);
-  assert.match(c, /const next = desk\.queue\.shift\(\)/);
+  assert.match(c, /if \(working\) \{ queue\.push\(/);
+  assert.match(c, /const next = queue\.shift\(\)/);
   assert.match(c, /"Add to the queue"/);
   const p = read("public/js/views/player.js");
   assert.match(p, /orientation\?\.lock\?\.\(o\)/);
@@ -112,8 +112,8 @@ test("v2.51.3 scanner: delete shows above the editor and is instant, crop fits t
   assert.match(css, /body\.dc-noscroll \.modal-back \{ z-index: 3500/);
   assert.match(docs, /S\.dropBlobs\(\[`\$\{p\.id\}:src`[^\n]*\.catch\(\(\) => \{\}\)/); // blobs dropped in the background
   assert.match(docs, /class: "dc-estage fit"/); assert.match(docs, /new ResizeObserver\(\(\) => fit\(\)\)/);
-  assert.match(readFileSync(new URL("../public/js/docs/pipeline.js", import.meta.url), "utf8"), /growQuad\(found\.quad, size\.w, size\.h\)/); // v2.91 pages are made in the worker
-  assert.match(docs, /weak \? 1920 : 2560/);
+  assert.match(docs, /growQuad\(r\.quad, canvas\.width, canvas\.height\)/);
+  assert.match(docs, /width: \{ ideal: 2560 \}/);
   assert.match(img, /function paperLight/); assert.doesNotMatch(img, /function evenLight/);
   const { growQuad } = await import("../public/js/docs/imaging.js");
   const g = growQuad([[100, 100], [900, 100], [900, 1300], [100, 1300]], 1000, 1400);
@@ -155,10 +155,10 @@ test("v2.52 Hausa TV, sports and the new home: directory, filters, tabs, home se
   assert.deepEqual(searchTv(list, { hausa: true }).items.map((c) => c.name), ["Arewa24"]);
   assert.deepEqual(searchTv(list, { cat: "sports", sport: "football" }).items.map((c) => c.name), ["SuperSport Football"]);
   assert.equal(searchTv(list, { cat: "sports" }).sportCounts.cricket, 1); assert.ok(HAUSA_RE.test("Saira Movies") && HAUSA_RE.test("Algaita"));
-  const player = rd("public/js/views/player.js"), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/homeHub.js");
+  const player = rd("public/js/views/player.js"), apps = rd("public/js/views/apps.js"), home = rd("public/js/views/home.js");
   assert.match(player, /\["sports", "Sports", "trophy"\]/); assert.match(player, /tvTab\(b, "sports"\)/); assert.match(player, /Hausa & Arewa TV/);
   assert.match(apps, /\["hausatv", "Hausa & Arewa TV"/); assert.match(apps, /\["sports", "Live sports"/); assert.match(apps, /export const FIND_BY/);
-  assert.match(home, /Watch and listen/); assert.match(rd("src/routes/media.js"), /\/api\/media\/guide/);
+  assert.match(home, /Everything Simrah can do/); assert.match(home, /Watch and listen/); assert.match(rd("src/routes/media.js"), /\/api\/media\/guide/);
   assert.match(rd("src/media/channels.js"), /links: Array\.isArray\(s\.links\)/);
 });
 
@@ -218,12 +218,12 @@ test("v2.55 chat documents come in the Simrah template or with none, and can be 
   const chat = rd("public/js/views/chat.js"), out = rd("public/js/chat/docOut.js");
   assert.match(out, /No template/); assert.match(out, /Simrah template/); assert.match(out, /brand: tpl === "simrah"/); assert.match(out, /mailBlob/);
   assert.match(chat, /const shareSheet = /); assert.match(chat, /Send to my email/); assert.match(chat, /onclick: \(\) => shareSheet\(m\)/); assert.match(chat, /docOut\(\{ title: o\.title/);
-  assert.match(rd("public/js/docs/brand.js"), /Prepared for/); // v2.73 the portrait template replaced the SIMRAH band assert.match(rd("public/js/research/docx.js"), /brand = false/); assert.match(rd("public/js/docs/imaging.js"), /brand = false/);
+  assert.match(rd("public/js/docs/brand.js"), /Prepared with Simrah/); assert.match(rd("public/js/research/docx.js"), /brand = false/); assert.match(rd("public/js/docs/imaging.js"), /brand = false/);
   // Word files: branded vs plain
   const { buildDocx } = await import("../public/js/research/docx.js");
   const text = async (b) => Buffer.from(await b.arrayBuffer()).toString("latin1");
   const a = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hi" }], brand: true })), p = await text(buildDocx({ title: "T", sections: [{ title: null, md: "Hi" }] }));
-  assert.ok(a.includes(">Simrah<") && a.includes("C9A24A") && !a.includes("SIMRAH")); assert.ok(!p.includes(">Simrah<") && !p.includes("C9A24A"));
+  assert.ok(a.includes("SIMRAH") && a.includes("Prepared with Simrah")); assert.ok(!p.includes("SIMRAH") && !p.includes("Prepared with Simrah"));
 });
 
 test("v2.56 chat: convert a deck to PDF on the phone; detailed slides come from the AI; the deck is named after the answer", async () => {

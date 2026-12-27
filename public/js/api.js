@@ -2,7 +2,6 @@ import { keep, offlineAnswer } from "./offline.js";
 import { shell } from "./native.js"; // v1.41 which phone app this is, for the stores' rule on selling plans
 import { countData, countRequest } from "./datameter.js";
 import { kindFor } from "./busyKind.js";
-import { portion, sent } from "./netPulse.js"; // v2.99 a pressed button shows its request under way (craft.js)
 
 export class ApiError extends Error {
   constructor(status, message, data = null) {
@@ -11,19 +10,14 @@ export class ApiError extends Error {
     // What kind of limit stopped this, when one did: quota = "courses" | "solves" (weekly allowance), budget = the AI budget.
     this.quota = data?.quota || null;
     this.budget = !!data?.budget;
-    this.extra = data; this.pass = data?.pass || null; // v2.97 "auto" or the environment whose pass carries on from here
   }
 }
 
-const OFFLINE_GET = "This page isn't on your phone yet. Connect once and choose Get everything ready in My data and offline, and it opens with no internet.";
-const OFFLINE_DO = "You're offline, and this needs a connection. Try again when you're back online.";
-
-/** v2.97 anything that needs a pass opens the same sheet (main.js listens); the store apps can't sell, so they only say it. */
-function offerPass(data) { if (data?.pass && !shell) window.dispatchEvent(new CustomEvent("simrah:pass", { detail: data.error })); }
+const OFFLINE_GET = "This page isn't saved on your phone yet. Your courses, lessons, flashcards and quizzes work offline — the rest needs a connection.";
+const OFFLINE_DO = "You're offline. This needs a connection — try again when you're back online.";
 
 async function request(method, path, body, opts = {}) {
   // v2.43 a job that takes a while shows Simrah's full-screen "working" animation (simrahBusy.js), the same everywhere.
-  if (!opts.quiet && !opts.pulsed) { const over = sent(); try { const r = await request(method, path, body, { ...opts, pulsed: true }); over(true); return r; } catch (e) { over(false); throw e; } }
   const kind = opts.quiet || /^\/chat\b/.test(location.pathname) || document.body?.classList.contains("ch-on") ? null : opts.busy?.kind || kindFor(method, path);
   if (!kind) return send(method, path, body, opts);
   let b = null, off = false;
@@ -58,7 +52,6 @@ async function send(method, path, body, opts = {}) {
   if (!res.ok) {
     if (res.status === 503 && data?.maintenance) window.dispatchEvent(new CustomEvent("maintenance", { detail: data.error }));
     if (res.status === 401 && !path.startsWith("/api/auth")) window.dispatchEvent(new CustomEvent("signedout"));
-    if ((method !== "GET" || data?.schoolTime) && !opts.quiet) offerPass(data);
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
   }
   if (method === "GET" && data && !opts.noOffline && !navigator.serviceWorker?.controller) keep(path, data);
@@ -82,8 +75,7 @@ async function collectHandoff(ticket, opts = {}) {
     if (res.status === 202 && data?.pending) { wait = Math.min(6000, (data.wait || 3000)); continue; }
     if (!res.ok) {
       if (res.status === 401) window.dispatchEvent(new CustomEvent("signedout"));
-      offerPass(data);
-    throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
+      throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data);
     }
     return data;
   }
@@ -94,18 +86,17 @@ export const api = {
   get: (p, o) => request("GET", p, undefined, o),
   post: (p, b = {}, o) => request("POST", p, b, o),
   patch: (p, b) => request("PATCH", p, b),
-  put: (p, b, o) => request("PUT", p, b, o),
+  put: (p, b) => request("PUT", p, b),
   del: (p, b) => request("DELETE", p, b),
   // v2.22 Research (and Administration → Research) called api.delete, which didn't exist, so every delete there failed.
   delete: (p, b) => request("DELETE", p, b),
   /** Uploads one file with progress via XHR (fetch has no upload progress). */
   upload(path, file, onProgress) {
-    const over = sent();
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", path);
       xhr.setRequestHeader("content-type", "application/octet-stream");
-      xhr.upload.onprogress = (e) => { if (e.lengthComputable) { portion(e.loaded / e.total); onProgress?.(e.loaded / e.total); } };
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
       xhr.onload = () => {
         countData(file.size + (xhr.responseText?.length || 0), 0, { uploads: file.size + (xhr.responseText?.length || 0) });
         let data = null;
@@ -115,6 +106,6 @@ export const api = {
       };
       xhr.onerror = () => reject(new ApiError(0, "Upload failed — check your connection."));
       xhr.send(file);
-    }).then((r) => { over(true); return r; }, (e) => { over(false); throw e; });
+    });
   },
 };

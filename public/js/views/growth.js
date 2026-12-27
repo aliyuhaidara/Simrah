@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { exportButton, heading, para } from "../export.js";
-import { bar, confirmDialog, h, icon, toast, skeleton } from "../ui.js";
+import { bar, confirmDialog, h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
 
 const DOMAINS = {
@@ -37,7 +37,7 @@ function planDocument(plan) {
 export async function growthStudio({ main, setTitle, host = null }) {
   const embed = !!host, out = host || main;
   if (!embed) { setTitle("Build Lab", "/grow"); main.className = "main wide"; }
-  out.replaceChildren(skeleton("card", { height: 180 }));
+  out.replaceChildren(h("div", { class: "skeleton", style: { height: "180px" } }));
   let data;
   try { data = await api.get("/api/growth", { noOffline: true }); }
   catch (e) { out.replaceChildren(h("div", { class: "card empty" }, h("h2", null, "The goal planner needs a connection"), h("p", { class: "muted" }, e.message), embed ? null : h("a", { class: "btn", href: "/career", "data-link": "" }, "Back to My Path"))); return; }
@@ -165,7 +165,7 @@ export async function growthStudio({ main, setTitle, host = null }) {
   };
 
   const removeGoal = async (plan) => {
-    if (!(await confirmDialog("Delete this goal?", "Its plan, progress and proof notes will be deleted permanently.", "Delete goal", "hold"))) return;
+    if (!(await confirmDialog("Delete this goal?", "Its plan, progress and proof notes will be deleted permanently.", "Delete goal", true))) return;
     try {
       await api.del(`/api/growth/${plan.id}`);
       plans = plans.filter((p) => p.id !== plan.id);

@@ -14,6 +14,6 @@ test("the Business view routes the coach and every make-* tool", () => {
   assert.doesNotMatch(read("src/v2/server/business.mjs"), /Self-employed accounts/);
 });
 test("the share card and page copy carry the new positioning", () => {
-  assert.match(read("public/index.html"), /tell Simrah what you need, and get it done/); // v3.0
+  assert.match(read("public/index.html"), /Ask\. Create\. Done\./); // v2.37 the chat-first positioning
   assert.match(read("public/manifest.webmanifest"), /Ask\. Create\. Done\./);
 });

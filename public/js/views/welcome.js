@@ -1,13 +1,12 @@
 import { api } from "../api.js";
 import { go, refreshUser, state } from "../main.js";
-import { h, icon, scene, companionFace, toast, skeleton } from "../ui.js";
+import { h, icon, companionFace, toast } from "../ui.js";
 import { studyFields } from "./institution.js";
 import { GENDERS, missingGender, missingProfile, okPhone } from "../profileRules.js";
 import {makeLogo} from '../business/palette.js';
 import { PRO_KEYS, PRO_TRACKS, TRACK_IDS, trackKeys, trackOf } from "../proTracks.js";
 import { PATH_PROFILE_VERSION, pathwayForProfile } from "../proPathways.js";
 import { phoneInput } from "../phoneInput.js";
-import { needsApproval, requestMove, moveNotice } from "../profileMove.js";
 
 /** Free-text "tags" input: Enter or comma adds a chip; click a chip to remove it. Suggestions are one-tap. */
 function tags(initial = [], suggestions = [], placeholder = "Type and press Enter") {
@@ -45,7 +44,7 @@ const TYPES = [
 
 export async function welcome({ main, setTitle, query }) {
   const editing = query.get("edit") === "1";
-  setTitle(editing ? "Edit profile" : "", editing ? "/me" : null);
+  setTitle(editing ? "Your study profile" : "", editing ? "/me" : null);
   // v1.11: the key details are required (Controls → Required profile details). Someone who signed up before and is
   // missing some is sent here with ?complete=1 and sees only the steps that hold what's missing.
   const required = state.config.features?.requiredProfile !== false;
@@ -69,19 +68,17 @@ export async function welcome({ main, setTitle, query }) {
   // v1.44.2 "Working and studying" is now a working professional whose aim is postgraduate study.
   let role = organizationProgram ? (["university", "tertiary"].includes(p.role) ? "higher" : p.role === "professional" ? "professional" : "secondary") : ["student", "university", "tertiary"].includes(p.role) ? "higher" : p.role === "both" ? "professional" : p.role || "";
   const roleBox = h("div", { class: "role-grid five four" });
-  const moveBox = h("div"); moveNotice().then((n) => { if (n) moveBox.replaceChildren(n); }); // v2.87
   const drawRole = () => roleBox.replaceChildren(TYPES.map(([v, ic, t, d]) => {
     const b = h("button", { type: "button", class: "role-card" + (role === v ? " on" : ""), "aria-pressed": String(role === v) }, h("span", { class: "rc-ico" }, icon(ic)), h("span", { class: "rc-text" }, h("b", null, t), h("span", null, d)));
     b.addEventListener("click", async () => {
-      if (v === "researcher" && !needsApproval(state.user, v)) { try { await api.patch("/api/me", { profile: { role: "researcher", onboarded: true } }); await refreshUser(); go("/research/setup", { replace: true }); } catch (e) { toast(e.message); } return; }
-      if (needsApproval(state.user, v)) { requestMove(v); return; } // v2.87 needs an administrator's approval
-      role = v; if (editing) draw(); drawRole();
+      if (v === "researcher") { try { await api.patch("/api/me", { profile: { role: "researcher", onboarded: true } }); await refreshUser(); go("/research/setup", { replace: true }); } catch (e) { toast(e.message); } return; }
+      role = v; drawRole();
     });
     return b;
   }));
   drawRole();
   const input = (key, placeholder, max = 120, extra = {}) => h("input", { class: "input", value: p[key] || "", placeholder, maxlength: max, ...extra });
-  const select = (key, options, blank = "Choose…") => h("select", { class: "input" }, h("option", { value: "" }, blank), (p[key] && !options.some((o) => (Array.isArray(o) ? o[0] : o) === p[key]) ? [...options, p[key]] : options).map((o) => (Array.isArray(o) ? h("option", { value: o[0], selected: p[key] === o[0] }, o[1]) : h("option", { value: o, selected: p[key] === o }, o))));
+  const select = (key, options, blank = "Choose…") => h("select", { class: "input" }, h("option", { value: "" }, blank), options.map((o) => (Array.isArray(o) ? h("option", { value: o[0], selected: p[key] === o[0] }, o[1]) : h("option", { value: o, selected: p[key] === o }, o))));
   /** Tap-to-pick chips for a short list (several can be on). */
   const picker = (initial, options) => {
     let on = new Set(initial || []);
@@ -187,7 +184,7 @@ export async function welcome({ main, setTitle, query }) {
   if (organizationIjmb) { schoolClass.value = "IJMB A-Level (after SS 3)"; exams.set(["IJMB"]); }
   const examYear = h("select", { class: "input" }, h("option", { value: "" }, "Choose…"), [0, 1, 2, 3, 4].map((n) => String(new Date().getFullYear() + n)).map((y) => h("option", { value: y, selected: p.examYear === y }, y)));
   const dreamCourse = input("dreamCourse", "e.g. Medicine and Surgery, Law, Computer Science", 100);
-  const subjectBox = h("div", { class: "chip-pick" }, skeleton());
+  const subjectBox = h("div", { class: "chip-pick" }, h("p", { class: "small muted" }, "Loading subjects…"));
   let subjects = null;
   const drawSubjects = async () => {
     const s = await loadSchool();
@@ -291,7 +288,7 @@ export async function welcome({ main, setTitle, query }) {
   const phone = phoneInput(p.phone || "");
   const steps = [
     { id: "role", skip: () => !!organizationProgram, title: editing ? "About you" : first.toLowerCase() === state.config.assistantName.toLowerCase() ? `Hi ${first}, I'm ${state.config.assistantName} too!` : `Hi ${first}, I'm ${state.config.assistantName}`,
-      lead: editing ? "Which describes you best? Tap any section above to go straight to it." : "I'll be your study companion. First, which describes you best?", body: () => [moveBox, roleBox], ok: () => !!role || "Choose one to continue." },
+      lead: "I'll be your study companion. First, which describes you best?", body: () => [roleBox], ok: () => !!role || "Choose one to continue." },
     { id: "where",
       title: () => organizationIjmb ? "Your IJMB profile" : organizationProgram ? `Your ${organizationProgram.name} profile` : ({ secondary: "Your school", higher: "Where you study", professional: "Your work", "self-employed": "Your business" })[role],
       lead: () => ({ secondary: "Tell me your class and the exams you're preparing for. I'll line up your subjects from the Nigerian curriculum.", professional: "Tell me where you work and what you've studied, so I can teach with your job in mind and suggest the certifications that fit.", "self-employed": "Tell me about your business so this workspace can be tailored to your operations and growth goals." })[role] || "Tell me about your course so I can explain things in a way that fits you.",
@@ -405,35 +402,7 @@ export async function welcome({ main, setTitle, query }) {
     return miss.length ? `Please add ${listOf(miss.map((m) => m.label.toLowerCase()))}.` : true;
   };
 
-  // v2.93.3 editing: any section can be opened and saved on its own. Details that were never given are not demanded here.
-  const SECTION = { role: "About you", where: { secondary: "School", higher: "Studies", professional: "Work", "self-employed": "Business" }, extra: { secondary: "Subjects", professional: "Working towards" }, how: "Goals", faith: "Faith", contact: "Phone", learner: "How you learn" };
-  const sectionName = (s) => (typeof SECTION[s.id] === "string" ? SECTION[s.id] : SECTION[s.id][role] || "Details");
-  const saveEdit = async (btn) => {
-    if (!role) return toast("Choose which describes you best.");
-    if (phone.input.value.trim() && !okPhone(phone.value)) { step = Math.max(0, live().findIndex((s) => s.id === "contact")); draw(); return toast("Enter a valid phone number for the selected country."); }
-    btn.disabled = true;
-    try { await save(true); toast("Profile saved"); go("/me", { replace: true }); }
-    catch (e) { btn.disabled = false; toast(e.message); }
-  };
-  const drawEdit = () => {
-    const list = live();
-    step = Math.min(step, list.length - 1);
-    const s = list[step], more = step < list.length - 1;
-    const saveBtn = h("button", { class: "btn big block", type: "button", onclick: () => saveEdit(saveBtn) }, icon("check"), "Save changes");
-    main.className = "auth wide-auth";
-    main.replaceChildren(h("div", { class: "card onboard" },
-      h("div", { class: "chip-pick", role: "group", "aria-label": "Sections", style: { marginBottom: "16px" } }, list.map((x, i) => h("button", { type: "button", class: "chip" + (i === step ? " on" : ""), "aria-pressed": String(i === step), onclick: () => { if (i && !role) return toast("Choose which describes you best."); step = i; draw(); } }, sectionName(x)))),
-      h("h2", null, val(s.title)), h("p", { class: "lead" }, val(s.lead)),
-      h("div", { class: "stack" }, val(s.body)),
-      h("div", { class: "stack", style: { marginTop: "18px" } }, saveBtn,
-        more ? h("button", { class: "btn soft block", type: "button", onclick: () => { if (!role) return toast("Choose which describes you best."); step++; draw(); } }, "Next section", icon("next")) : null,
-        h("button", { class: "btn ghost block", type: "button", onclick: () => go("/me") }, "Cancel")),
-      h("p", { class: "tiny muted center", style: { marginTop: "12px" } }, "Private to you. Used only to tailor Simrah to you.")));
-    window.scrollTo(0, 0);
-  };
-
   const draw = () => {
-    if (editing) return drawEdit();
     const list = live();
     step = Math.min(step, list.length - 1);
     const s = list[step];
@@ -466,7 +435,6 @@ export async function welcome({ main, setTitle, query }) {
     main.className = "auth wide-auth";
     main.replaceChildren(h("div", { class: "card onboard" },
       h("div", { class: "dots" }, list.map((_, i) => h("i", { class: i <= step ? "on" : "" }))),
-      step === 0 && !editing ? scene("welcome", { size: 220 }) : null,
       step === 0 ? h("div", { class: "companion-hello" }, companionFace(64), h("div", { class: "bubble" }, editing ? "Update anything that has changed." : complete ? (forcePathUpdate ? "My Path now follows what you're working toward. Review your goal and learning preferences so Simrah can match your lessons, resources and next steps." : startMissing.length === 1 && startMissing[0].key === "phone" ? "One quick thing before you carry on: your phone number. It's now part of every account, and only you and the administrators can see it." : startMissing.length === 1 && startMissing[0].key === "gender" ? "One quick question so I speak to you the right way: are you male or female? It takes a second." : `To teach you well, I need a few more details: ${listOf(startMissing.map((m) => m.label.toLowerCase()))}. It takes a minute.`) : "I explain, quiz you, and help you apply what you learn. Let's set things up. It takes a minute.")) : null,
       h("h2", null, val(s.title)),
       h("p", { class: "lead" }, val(s.lead)),

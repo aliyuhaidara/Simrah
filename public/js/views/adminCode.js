@@ -289,7 +289,7 @@ export async function adminCode({ main, setTitle }) {
           h("span", { class: "row", style: { gap: "4px" } },
             !it.dir && !it.locked ? h("a", { class: "btn ghost small", href: `/api/admin/data/file?path=${encodeURIComponent(it.path)}`, download: "" }, icon("download")) : null,
             it.locked ? h("span", { class: "pill" }, "App only") : h("button", { class: "btn ghost small", type: "button", "aria-label": `Delete ${it.name}`, onclick: () => withUnlock(async () => {
-              if (!(await confirmDialog(`Delete ${it.name}?`, it.dir ? "Only an empty folder can be deleted." : "It can't be brought back from here.", "Delete", "hold"))) return;
+              if (!(await confirmDialog(`Delete ${it.name}?`, it.dir ? "Only an empty folder can be deleted." : "It can't be brought back from here.", "Delete", true))) return;
               try { await api.del(`/api/admin/data/file?path=${encodeURIComponent(it.path)}`); draw(); } catch (e) { toast(e.message); }
             }) }, icon("trash")))))) : h("p", { class: "small muted" }, "Empty.")));
   }
@@ -298,7 +298,7 @@ export async function adminCode({ main, setTitle }) {
   async function databaseTab() {
     const r = await api.get("/api/admin/data/backups");
     const restore = (from, file) => withUnlock(async () => {
-      if (!(await confirmDialog("Restore this database?", "Everything since that copy was made is replaced by it: accounts, courses, progress and settings. The current database is kept in backups first, so this can be undone the same way. The app restarts.", "Restore and restart", "hold"))) return;
+      if (!(await confirmDialog("Restore this database?", "Everything since that copy was made is replaced by it: accounts, courses, progress and settings. The current database is kept in backups first, so this can be undone the same way. The app restarts.", "Restore and restart", true))) return;
       try {
         const out = from ? await api.post(`/api/admin/data/restore?from=${encodeURIComponent(from)}`) : await api.post("/api/admin/data/restore", file, { headers: { "content-type": "application/octet-stream" } });
         toast(out.note);

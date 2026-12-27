@@ -1,5 +1,4 @@
 import { freshly } from "../aiCache.js";
-import { checkModels } from "../engine/ai.js";
 import { aiEnabled, config } from "../config.js";
 import { FEATURES, featureOn, getFeatures } from "../control.js";
 import { HttpError, readJson } from "../http.js";
@@ -104,13 +103,6 @@ export function registerSimrah(router, { requireUser, requireAdmin, adminLog, as
     await wrap(() => saveCharacter(b));
     adminLog(admin, "simrah-character", "", Object.keys(b).join(", "));
     return simrahState();
-  });
-  // v2.80.3 tries model names without saving them; an empty box means the server's own model, so that is tried.
-  router.post("/api/admin/simrah/engine/check", async (ctx) => {
-    requireAdmin(ctx);
-    const b = await readJson(ctx.req);
-    const pick = (k) => (typeof b[k] === "string" ? b[k].trim().slice(0, 120) : "");
-    return checkModels({ main: pick("model") || engineDefaults().model, fast: pick("fastModel"), solve: pick("solveModel"), research: pick("researchModel") });
   });
   router.put("/api/admin/simrah/engine", async (ctx) => {
     const admin = requireAdmin(ctx);

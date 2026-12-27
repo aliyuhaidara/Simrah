@@ -219,7 +219,7 @@ test("navigation, badge and preview card", () => {
   assert.match(biz, /\['more','Apps','apps'\]/); // v2.45.1 back to Apps
   for (const f of ["today", "chat", "auth", "landing", "researchShell", "business"]) assert.match(readFileSync(new URL(`../public/js/views/${f}.js`, import.meta.url), "utf8"), /productOf\(/, f);
   const settings = readFileSync(new URL("../src/settings.js", import.meta.url), "utf8");
-  assert.match(settings, /og-simrah-1200x630-v321\.jpg/);
+  assert.match(settings, /og-simrah-1200x630-v2452\.jpg/);
   const gen = readFileSync(new URL("../tools/make-og-v244.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(gen, /Passport photo, please/);
 });

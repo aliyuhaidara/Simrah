@@ -5,12 +5,11 @@ import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync
 import { join } from "node:path";
 import { config } from "./config.js";
 import { getSetting, putSetting } from "./settings.js";
-import { ownVideo, ownVideoEnabled, ownVideoSettings } from "./ownImage.js";
 
 const key = () => (process.env.GOOGLE_AI_API_KEY || (config.ai.provider === "gemini" ? config.ai.apiKey : "") || "").trim().replace(/^["']+|["']+$/g, "");
 const model = () => (process.env.GOOGLE_VIDEO_MODEL || "gemini-omni-1.1-flash").trim();
 const dir = () => { const d = join(config.dataDir, "ai-videos"); if (!existsSync(d)) mkdirSync(d, { recursive: true }); return d; };
-export const videoKeyPresent = () => !!key() || ownVideoEnabled();
+export const videoKeyPresent = () => !!key();
 export const videoFile = (id) => (/^[a-f0-9]{24}$/.test(String(id)) ? join(dir(), `${id}.mp4`) : null);
 
 const DEFAULTS = { on: false, perUser: 2, perDay: 20, resolution: "720p" };
@@ -22,7 +21,7 @@ export function videoSettings() {
   };
 }
 export const saveVideoSettings = (b = {}) => { const cur = videoSettings(); const next = { ...cur, ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(b.perUser != null ? { perUser: b.perUser } : {}), ...(b.perDay != null ? { perDay: b.perDay } : {}), ...(b.resolution ? { resolution: b.resolution } : {}) }; putSetting("aiVideo", next); return videoSettings(); };
-export const videoEnabled = () => videoSettings().on && (!!key() || ownVideoEnabled());
+export const videoEnabled = () => videoSettings().on && !!key();
 
 const today = () => new Date().toISOString().slice(0, 10);
 function usage() { const u = getSetting("aiVideoUse", null); return u?.day === today() ? u : { day: today(), total: 0, users: {} }; }
@@ -41,7 +40,6 @@ export function findVideo(body) {
 }
 
 async function generate(prompt, aspect) {
-  if (ownVideoEnabled()) return ownVideo({ prompt, aspect }); // v2.68 your own GPU server first
   const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
     body: JSON.stringify({ model: model(), input: prompt, response_format: { type: "video", aspect_ratio: aspect, resolution: videoSettings().resolution } }),
@@ -71,7 +69,7 @@ export function startVideo({ userId, prompt, aspect = "16:9", admin = false }) {
   const left = videoLeft(userId, admin);
   if (left.user <= 0) throw Object.assign(new Error("You have used today's video allowance. It resets tomorrow."), { status: 429 });
   if (left.day <= 0) throw Object.assign(new Error("Today's video limit for the whole app has been reached. Try again tomorrow."), { status: 429 });
-  if ([...jobs.values()].filter((j) => j.status === "working").length >= (ownVideoEnabled() ? 1 : 3)) throw Object.assign(new Error("Simrah is making other videos right now. Try again in a minute."), { status: 429 });
+  if ([...jobs.values()].filter((j) => j.status === "working").length >= 3) throw Object.assign(new Error("Simrah is making other videos right now. Try again in a minute."), { status: 429 });
   const id = randomBytes(12).toString("hex");
   const job = { userId, status: "working", error: "", at: Date.now() }; jobs.set(id, job);
   if (!admin) spend(userId);
@@ -80,4 +78,4 @@ export function startVideo({ userId, prompt, aspect = "16:9", admin = false }) {
   return id;
 }
 export const jobInfo = (id) => jobs.get(id) || null;
-export const videoMeta = () => ({ model: ownVideoEnabled() ? `own:${ownVideoSettings().model}` : model() });
+export const videoMeta = () => ({ model: model() });

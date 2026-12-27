@@ -117,8 +117,10 @@
 .splash-id{display:flex;align-items:center;gap:14px;animation:splashIn .6s cubic-bezier(.2,.8,.2,1) both}
 .boot.splash .splash-mark{width:96px;height:96px;border-radius:50%;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:none}
 .splash-id .splash-name{text-align:left}
+.sb-orb img{border-radius:50%}
 
 /* v2.45.3 shown for the second before a forced update reloads the app */
 .app-updating{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:color-mix(in srgb,#062a4a 92%,transparent);color:#fff;backdrop-filter:blur(6px)}
 .app-updating>div{display:grid;justify-items:center;gap:8px;text-align:center}
 .app-updating b{font-size:18px}.app-updating small{opacity:.8}
+.app-updating .boot-mark{width:30px;height:30px;border-width:3px;border-color:rgba(255,255,255,.25);border-top-color:#7fe3de}

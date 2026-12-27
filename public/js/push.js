@@ -23,21 +23,7 @@ export async function enablePush(pushKey) {
   const perm = await Notification.requestPermission();
   if (perm !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser settings, then try again.");
   const reg = await navigator.serviceWorker.ready;
-  // v2.89.1 a stale registration (made with another key, or half-broken) makes Chrome answer "push service error".
-  // Drop it and register fresh, once more if the first try fails, before giving the person a plain explanation.
-  const key = b64ToBytes(pushKey);
-  const same = (sub) => { const k = sub?.options?.applicationServerKey; if (!k) return true; const a = new Uint8Array(k); return a.length === key.length && a.every((v, i) => v === key[i]); };
   let sub = await reg.pushManager.getSubscription();
-  if (sub && !same(sub)) { await sub.unsubscribe().catch(() => {}); sub = null; }
-  if (!sub) {
-    for (let attempt = 0; !sub; attempt++) {
-      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); }
-      catch (e) {
-        const old = await reg.pushManager.getSubscription().catch(() => null); if (old) await old.unsubscribe().catch(() => {});
-        if (attempt >= 1) throw new Error(/push service|registration failed/i.test(e.message) ? "This phone couldn't reach Google's notification service. Check that data or Wi-Fi is on (no VPN or data saver), that Google Play services is up to date, and that Chrome isn't restricted in battery settings. Then tap the button again." : e.message);
-        await new Promise((r) => setTimeout(r, 1200));
-      }
-    }
-  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushKey) });
   return api.post("/api/push/subscribe", sub.toJSON());
 }

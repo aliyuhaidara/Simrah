@@ -1,12 +1,11 @@
 // v2.18 Administration → Research: provider (OpenRouter), model, access limits, usage and every research project.
-import { envLinksCard } from "../envLinks.js";
 import { api } from "../api.js";
-import { h, icon, toast, sheet, confirmDialog, mdEl, skeleton } from "../ui.js";
+import { h, icon, toast, sheet, confirmDialog, mdEl } from "../ui.js";
 
 const n = (v) => Number(v || 0).toLocaleString("en-NG");
 const day = (at) => { const d = new Date(at); return isNaN(d) ? "" : d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }); };
 
-export async function adminResearch({ main, setTitle, only = "" }) {
+export async function adminResearch({ main, setTitle }) {
   setTitle("Research", "/admin");
   main.className = "main ar-main";
   let d, svc;
@@ -99,7 +98,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
     const list = h("div", { class: "ar-projects" });
     const q = h("input", { class: "input", type: "search", placeholder: "Search by title, researcher or field", "aria-label": "Search research projects" });
     const load = async () => {
-      list.replaceChildren(skeleton());
+      list.replaceChildren(h("p", { class: "small muted" }, "Loading…"));
       try {
         const r = await api.get(`/api/admin/research/projects?q=${encodeURIComponent(q.value.trim())}`);
         list.replaceChildren(...(r.projects.length ? r.projects.map((p) => h("button", { class: "ar-proj", type: "button", onclick: () => view(p.id) },
@@ -113,10 +112,10 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   function view(id) {
     sheet("Research project", async (close) => {
-      const box = h("div", { class: "stack" }, skeleton());
+      const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
       api.get(`/api/admin/research/projects/${id}`).then((p) => {
         const del = h("button", { class: "btn ghost small bad", type: "button" }, icon("trash"), "Delete project");
-        del.addEventListener("click", async () => { if (!(await confirmDialog("Delete this project?", "The project and everything in it are deleted. This cannot be undone.", "Delete project", "hold"))) return; try { await api.delete(`/api/admin/research/projects/${id}`); close(); draw(); toast("Project deleted."); } catch (e) { toast(e.message); } });
+        del.addEventListener("click", async () => { if (!(await confirmDialog("Delete this project for the researcher? This cannot be undone."))) return; try { await api.delete(`/api/admin/research/projects/${id}`); close(); draw(); toast("Project deleted."); } catch (e) { toast(e.message); } });
         box.replaceChildren(h("h3", null, p.title), h("p", { class: "small muted" }, `${p.name || ""} ${p.email ? `<${p.email}>` : ""} · ${p.field || ""} · ${p.level || ""} · ${p.mode} · ${p.stage}`),
           p.question ? h("blockquote", { class: "rs-question" }, p.question) : null,
           h("h4", null, `Items (${p.items.length})`), ...p.items.map((i) => h("details", { class: "ar-item" }, h("summary", null, `${i.title || i.kind} · ${i.kind}${i.author === "simrah" ? " · Simrah" : ""}`), mdEl(i.body || ""))),
@@ -128,7 +127,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   /* v2.30 research plans: names, prices, daily requests and benefits. Give a plan to someone from Users. */
   const plansCard = () => {
-    const box = h("div", { class: "stack" }, skeleton());
+    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading plans…"));
     api.get("/api/admin/research/plans").then((r) => {
       const ed = {};
       const rows = Object.values(r.plans).map((p) => {
@@ -151,7 +150,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
 
   /* v2.33 free trials: how long each category of user gets free. Applies to trials that start from now on. */
   const trialsCard = () => {
-    const box = h("div", { class: "stack" }, skeleton());
+    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
     api.get("/api/admin/trials").then((r) => {
       const inputs = {};
       const rows = r.trials.map((t) => {
@@ -168,97 +167,10 @@ export async function adminResearch({ main, setTitle, only = "" }) {
     return h("section", { class: "ar-card" }, h("h2", null, "Free trials"), box);
   };
 
-  // v2.67 Quality test: fixed research tasks scored automatically, so the model is judged on evidence, not impressions.
-  const benchCard = () => {
-    const box = h("div", { class: "rb-box" });
-    const model = h("input", { class: "input", placeholder: "Model to test (empty: the current research model)", "aria-label": "Model to test", maxlength: 160 });
-    const go = h("button", { class: "btn", type: "button" }, icon("bolt"), "Run quality test");
-    let timer = null;
-    const tone = (v) => (v == null ? "" : v >= 85 ? "ok" : v >= 70 ? "mid" : "bad");
-    const pct = (v) => (v == null ? "–" : `${v}`);
-    const showRun = (r) => sheet(`Quality test · ${r.model}`, () => h("div", { class: "rb-detail" },
-      h("p", { class: "small muted" }, `${day(r.startedAt)} · ${r.done} of ${r.total} tasks · ${r.verdict}`),
-      ...r.results.map((x) => h("details", { class: "rb-task" },
-        h("summary", null, h("span", { class: `rb-dot ${tone(x.score == null ? null : Math.round(x.score * 100))}` }), h("b", null, x.title), h("small", null, `${x.area} · ${x.score == null ? "not scored" : Math.round(x.score * 100)} · ${(x.ms / 1000).toFixed(1)} s`)),
-        h("ul", { class: "small" }, ...x.notes.map((t) => h("li", null, t))),
-        x.answer ? h("pre", { class: "rb-answer", dir: "auto" }, x.answer) : null))));
-    const draw = (b) => {
-      const runs = b.runs;
-      const last = runs[0];
-      box.replaceChildren(
-        last ? h("div", { class: "rb-latest" },
-          h("div", { class: `rb-score ${tone(last.score)}` }, h("b", null, pct(last.score)), h("small", null, "of 100")),
-          h("div", null, h("b", null, last.status === "running" ? `Running… ${last.done} of ${last.total}` : last.verdict), h("small", { class: "muted" }, `${last.model} · ${day(last.startedAt)}`),
-            h("div", { class: "rb-areas" }, ...last.byArea.map((a) => h("span", { class: `rb-chip ${tone(a.score)}` }, `${a.area} ${a.score}`))),
-            h("button", { class: "btn soft small", type: "button", onclick: () => showRun(last) }, "See every answer"))) : h("p", { class: "small muted" }, `No test yet. ${b.tasks.length} tasks: sample size and statistics with exact answers, methods and thesis structure, spotting flaws, real references checked on Crossref, refusing to invent a paper, and academic Arabic.`),
-        runs.length > 1 ? h("div", { class: "ar-list" }, h("h3", null, "Earlier tests"), ...runs.slice(1).map((r) => h("button", { class: "ar-li rb-row", type: "button", onclick: () => showRun(r) },
-          h("span", null, `${r.model} · ${day(r.startedAt)}`), h("b", { class: tone(r.score) }, r.status === "done" ? pct(r.score) : r.status)))) : null);
-      go.disabled = b.running;
-      clearTimeout(timer);
-      if (b.running) timer = setTimeout(load, 5000);
-    };
-    const load = async () => { if (timer && !box.isConnected) return; // stop polling once the page is left
-      try { draw(await api.get("/api/admin/research/bench")); } catch (e) { box.replaceChildren(h("p", { class: "small bad" }, e.message)); } };
-    go.addEventListener("click", async () => {
-      if (!(await confirmDialog("Run the quality test?", "Simrah asks the research model every test task, one by one. It takes a few minutes and uses AI credit like a short research session.", "Run test"))) return;
-      go.disabled = true;
-      try { await api.post("/api/admin/research/bench", { model: model.value.trim() }); toast("Quality test started"); load(); }
-      catch (e) { toast(e.message); go.disabled = false; }
-    });
-    load();
-    return h("section", { class: "ar-card" }, h("h2", null, "Quality test"),
-      h("p", { class: "small muted" }, "Does the research model meet research standard? Fixed tasks with known answers, scored automatically. Run it again after changing the model to compare."),
-      box, h("div", { class: "rb-run" }, model, go));
-  };
-
-  // v2.69 every research tool can be switched off (administrators still see and use them all)
-  /* v2.77 who may use "Write my whole thesis / article": everyone, only people you grant, or no one */
-  const writerCard = () => {
-    const box = h("section", { class: "card stack" }, h("h3", null, "Write my whole thesis or article"), h("p", { class: "muted small" }, "The whole-paper writer plans the study, finds real papers and writes a full thesis or article. It uses many research AI requests, so you can limit it."));
-    let w = null;
-    const paint = () => {
-      const seg = h("div", { class: "wr-seg", role: "group", "aria-label": "Who can use it" }, [["all", "Everyone with research access"], ["granted", "Only people I grant"], ["off", "Off"]].map(([v, l]) => h("button", { type: "button", class: w.mode === v ? "on" : "", "aria-pressed": String(w.mode === v), onclick: async () => { try { w = (await api.put("/api/admin/research/writer", { mode: v })).writer; paint(); } catch (e) { toast(e.message); } } }, l)));
-      const num = h("input", { class: "input", type: "number", min: 0, max: 300, value: w.maxNewSources, "aria-label": "Most new papers a run may add" });
-      const depth = h("select", { class: "input", "aria-label": "Deepest setting people may choose" }, [["concise", "Concise"], ["standard", "Standard"], ["thorough", "Thorough"], ["exhaustive", "Exhaustive"]].map(([v, l]) => h("option", { value: v, selected: v === w.maxDepth }, l)));
-      const save = h("button", { class: "btn soft small", type: "button", onclick: async () => { try { w = (await api.put("/api/admin/research/writer", { maxNewSources: Number(num.value), maxDepth: depth.value })).writer; paint(); toast("Saved."); } catch (e) { toast(e.message); } } }, "Save limits");
-      const tog = (k, t) => h("label", { class: "wr-chk" }, h("input", { type: "checkbox", checked: w[k] || null, onchange: async (e) => { try { w = (await api.put("/api/admin/research/writer", { [k]: e.target.checked })).writer; paint(); } catch (x) { toast(x.message); } } }), h("span", null, h("b", null, t)));
-      const q = h("input", { class: "input", placeholder: "Find a person by name or email to grant access", "aria-label": "Find a person" }), found = h("div", { class: "stack" });
-      let tm; q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(async () => { try { const r = await api.get(`/api/admin/research/writer/find?q=${encodeURIComponent(q.value.trim())}`); found.replaceChildren(...r.users.map((u) => h("div", { class: "wr-person" }, h("span", null, h("b", null, u.name), h("small", { class: "muted" }, ` ${u.email}`)), h("button", { class: "btn soft small", type: "button", onclick: async () => { try { w = (await api.post("/api/admin/research/writer/grant", { userId: u.id, on: true })).writer; q.value = ""; found.replaceChildren(); paint(); } catch (e) { toast(e.message); } } }, "Grant")))); } catch { /* ignore */ } }, 300); });
-      box.replaceChildren(box.children[0], box.children[1], seg,
-        h("div", { class: "wr-adm-row" }, h("label", { class: "wr-f" }, h("small", null, "Most new papers one run may add"), num), h("label", { class: "wr-f" }, h("small", null, "Deepest setting people may choose"), depth), save),
-        tog("allowWeb", "Allow the web-search source option"), tog("allowExperiment", "Allow running a machine-learning experiment"),
-        h("h4", { class: "wr-adm-h" }, `People with access granted (${w.grants.length})`),
-        ...(w.grants.length ? w.grants.map((g) => h("div", { class: "wr-person" }, h("span", null, h("b", null, g.name), h("small", { class: "muted" }, ` ${g.email}`)), h("button", { class: "btn ghost small", type: "button", onclick: async () => { try { w = (await api.post("/api/admin/research/writer/grant", { userId: g.id, on: false })).writer; paint(); } catch (e) { toast(e.message); } } }, "Remove"))) : [h("p", { class: "muted small" }, "No one yet. Granted people can use it even when it is off for everyone else.")]),
-        q, found);
-    };
-    api.get("/api/admin/research/writer").then((r) => { w = r.writer; paint(); }).catch((e) => box.append(h("p", { class: "small bad" }, e.message)));
-    return box;
-  };
-  const toolsCard = () => {
-    const box = h("div", { class: "ar-tools" }, skeleton()), q = h("input", { class: "input", type: "search", placeholder: "Find a tool", "aria-label": "Find a research tool" });
-    let tools = [];
-    const paint = () => {
-      const t = q.value.trim().toLowerCase(), groups = new Map();
-      for (const x of tools.filter((x) => !t || x.label.toLowerCase().includes(t))) { if (!groups.has(x.group)) groups.set(x.group, []); groups.get(x.group).push(x); }
-      box.replaceChildren(...[...groups].flatMap(([g, list]) => [h("h3", null, g), ...list.map((x) => {
-        const b = h("button", { class: "ar-sw" + (x.on ? " on" : ""), type: "button", role: "switch", "aria-checked": String(x.on), "aria-label": x.label });
-        b.addEventListener("click", async () => { try { tools = (await api.put("/api/admin/research/tools", { tools: { [x.id]: !x.on } })).tools; paint(); toast(`${x.label}: ${x.on ? "off" : "on"}.`); } catch (e) { toast(e.message); } });
-        return h("div", { class: "ar-row" }, h("div", null, h("b", null, x.label)), b);
-      })]));
-    };
-    q.addEventListener("input", paint);
-    api.get("/api/admin/research/tools").then((r) => { tools = r.tools; paint(); }).catch((e) => box.replaceChildren(h("p", { class: "small bad" }, e.message)));
-    const all = (on) => async () => { try { tools = (await api.put("/api/admin/research/tools", { tools: Object.fromEntries(tools.map((x) => [x.id, on])) })).tools; paint(); } catch (e) { toast(e.message); } };
-    return h("section", { class: "ar-card" }, h("h2", null, "Research tools"),
-      h("p", { class: "small muted" }, "Switch any tool off and researchers no longer see it; Simrah won't run it from the chat either. Administrators keep every tool."),
-      h("div", { class: "row wrap", style: { gap: "8px" } }, q, h("button", { class: "btn ghost small", type: "button", onclick: all(true) }, "All on"), h("button", { class: "btn ghost small", type: "button", onclick: all(false) }, "All off")),
-      h("details", { class: "ar-tools-d" }, h("summary", null, "Show every tool"), box));
-  };
-
   function draw() {
     root.replaceChildren(
-      h("header", { class: "ar-top" }, h("h1", null, only === "plans" ? "Research plans" : "Research"), h("p", { class: "small muted" }, only === "plans" ? "Free trials and what each Research plan costs and gives." : "Provider, access and every project in the Academic research environment.")),
-      ...(only === "plans" ? [trialsCard(), plansCard()] : [providerCard(), benchCard(), accessCard(), writerCard(), toolsCard(), envLinksCard("research"), h("a", { class: "btn soft", href: "/admin/plans/research", "data-link": "" }, icon("crown"), "Research trial and plans (Plans & prices)"), statsCard(), projectsCard()]));
+      h("header", { class: "ar-top" }, h("h1", null, "Research"), h("p", { class: "small muted" }, "Provider, access and every project in the Academic research environment.")),
+      providerCard(), accessCard(), trialsCard(), plansCard(), statsCard(), projectsCard());
   }
   draw();
 }

@@ -40,7 +40,7 @@ export function ensure() {
 export const videosDir = () => resolve(config.dataDir, "videos");
 export const copyFiles = (id) => ["mp4", "mp3", "src"].map((x) => resolve(videosDir(), `${String(id).replace(/[^\w-]/g, "")}.${x}`));
 
-const LANGS = ["English", "Hausa", "Arabic", "Yoruba", "Igbo", "Igala", "Pidgin", "French", "Other"];
+const LANGS = ["English", "Hausa", "Arabic", "Yoruba", "Igbo", "Pidgin", "French", "Other"];
 const str = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 /** What a link points at: { provider, vid, url } or null. */

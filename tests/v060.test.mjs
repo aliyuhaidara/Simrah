@@ -132,7 +132,7 @@ test("a learner offers a finished course, the administrator approves it, another
   assert.deepEqual(copy.questions, p.questions);
   assert.equal(copy.catalogue.from, entryId);
   assert.equal(copy.catalogue.canOffer, false);
-  assert.deepEqual(copy.ai, { enabled: true, waiting: 0, upgrading: false, shared: false });
+  assert.deepEqual(copy.ai, { enabled: true, waiting: 0, upgrading: false });
 
   // Adding again gives back the same course rather than a second copy.
   const again = await bola.call("POST", `/api/catalogue/${entryId}/add`, {});
@@ -241,7 +241,7 @@ test("only complete courses can be shared, copies cannot be re-shared, private c
   const { packId } = (await b.call("POST", `/api/catalogue/${listed.data.id}/add`, {})).data;
   const re = await offer(b, packId);
   assert.equal(re.status, 409);
-  assert.match(re.data.error, /came from the Library/);
+  assert.match(re.data.error, /came from the catalogue/);
 
   // Editing, hiding, featuring and declining.
   const edited = await admin.call("PATCH", `/api/admin/catalogue/${listed.data.id}`, { title: "Contract Law", blurb: "Offer, acceptance, consideration.", category: "law", audience: "student" });

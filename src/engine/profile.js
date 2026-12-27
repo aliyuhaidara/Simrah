@@ -1,5 +1,4 @@
 import { parse } from "../db.js";
-import { normalizePhone } from "../phoneKey.js";
 import { knowBrief } from "./knowbrief.js";
 import { cleanLook } from "../../public/js/look.js";
 import { typeOf as TYPE_OF } from "../institutions.js";
@@ -23,7 +22,6 @@ const GOALS = ["Pass comfortably", "Aim for a good grade", "Aim for the top", "R
  *   professional – working, preparing for a certification, membership or licence
  *   both         – working and studying (e.g. a master's or PhD alongside a job)
  */
-export const RESEARCH_LANGUAGES = ["English", "Arabic", "French", "Hausa", "Yoruba", "Igbo", "Fulfulde", "Igala", "Swahili", "Urdu", "Portuguese"];
 const ROLES = ["secondary", "university", "tertiary", "professional", "both", "self-employed", "researcher"];
 export const learnerType = (p) => (p?.role === "student" ? "university" : ROLES.includes(p?.role) ? p.role : "");
 /** Working learners get the more grown-up workspace. */
@@ -46,7 +44,14 @@ const list = (v, max, n) => (Array.isArray(v) ? v : typeof v === "string" ? v.sp
  * v1.25.1 a phone number the learner chooses to give, kept as +<country><number>. Nigerian numbers may be typed the
  * usual way (0803 123 4567). Returns "" when it isn't a phone number.
  */
-export const cleanPhone = (v) => normalizePhone(v);
+export function cleanPhone(v) {
+  let d = String(v ?? "").trim().replace(/[\s().-]/g, "");
+  if (!d) return "";
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  if (/^0\d{10}$/.test(d)) d = "+234" + d.slice(1);
+  else if (/^234\d{10}$/.test(d)) d = "+" + d;
+  return /^\+[1-9]\d{7,14}$/.test(d) ? d : "";
+}
 export const PHONE_SHARE = ["admin", "circle"]; // who sees it besides the learner: administrators, or also their Nikah and Usrah circles
 
 /** Validates profile input from the client. Returns only known fields. */
@@ -78,8 +83,6 @@ export function cleanProfile(input, previous = {}) {
   if (has("researchMethod")) p.researchMethod = text(input.researchMethod, 80);
   if (has("researchStage")) p.researchStage = text(input.researchStage, 80);
   if (has("researchStyle")) p.researchStyle = text(input.researchStyle, 30);
-  // v2.69 the language a research project is written in (a whole thesis in Arabic, French, Hausa…)
-  if (has("researchLanguage")) p.researchLanguage = RESEARCH_LANGUAGES.includes(input.researchLanguage) ? input.researchLanguage : undefined;
   if (has("researchMode")) p.researchMode = ["guide", "coauthor", "full"].includes(input.researchMode) ? input.researchMode : undefined;
   if (has("researchDeadline")) p.researchDeadline = /^\d{4}-\d{2}-\d{2}$/.test(String(input.researchDeadline || "")) ? input.researchDeadline : undefined;
   if (has("researchInstitution")) p.researchInstitution = text(input.researchInstitution, 140);

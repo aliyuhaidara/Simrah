@@ -31,7 +31,7 @@ export async function adminNext({ main, setTitle }) {
       const b = e.currentTarget; b.disabled = true;
       try {
         const r = await api.post("/api/admin/next/vtpass-check", {});
-        keyOut.replaceChildren(h("small", { class: "muted" }, `Mode: ${r.mode} · ${r.base} · key lengths: API ${r.lengths.apiKey}, public ${r.lengths.publicKey ?? "n/a"}, secret ${r.lengths.secretKey}`),
+        keyOut.replaceChildren(h("small", { class: "muted" }, `Mode: ${r.mode} · ${r.base} · key lengths: API ${r.lengths.apiKey}, public ${r.lengths.publicKey}, secret ${r.lengths.secretKey}`),
           ...Object.entries(r.hints || {}).map(([k, v]) => h("div", { class: "nx-pay refund" }, h("span", null, h("b", null, k), h("small", null, v)))),
           ...r.checks.map((c) => h("div", { class: `nx-pay ${c.ok ? "done" : "refund"}` }, h("span", null, h("b", null, c.name), h("small", null, c.detail)), h("span", { class: "pill" }, c.ok ? "OK" : "Failed"))));
       } catch (err) { toast(err.message); }
@@ -40,7 +40,7 @@ export async function adminNext({ main, setTitle }) {
     const copyAll = h("button", { class: "btn ghost small", type: "button", onclick: async () => { const t = sandboxResults.filter((r) => r.ok).map((r) => `${r.name}: ${r.requestId}`).join("\n"); if (!t) return toast("No successful tests yet."); await navigator.clipboard.writeText(t); toast("All request IDs copied."); } }, icon("copy"), "Copy all");
     run.addEventListener("click", async () => {
       if (d.vend.mode !== "sandbox") return toast("Switch the mode to Sandbox and save first.");
-      if (!d.vend.ready) return toast("Save your sandbox keys first.");
+      if (!d.vend.ready) return toast("Save your VTpass sandbox keys first.");
       run.disabled = true; sandboxResults = [];
       let services = [];
       try { services = (await api.get("/api/admin/next/sandbox")).services; } catch (e) { run.disabled = false; return toast(e.message); }
@@ -54,8 +54,7 @@ export async function adminNext({ main, setTitle }) {
       toast(`${sandboxResults.filter((r) => r.ok).length} of ${services.length} passed.`);
     });
     paint();
-    if (d.vend.provider === "monnify") { run.hidden = true; copyAll.hidden = true; box.querySelector("summary b").textContent = "Check my Monnify keys"; box.open = true; }
-    box.append(h("p", { class: "muted small" }, d.vend.provider === "monnify" ? "Checks that Monnify accepts the keys and lists airtime, data, electricity, cable TV and JAMB on your account. It buys nothing. Then try a small purchase in Sandbox mode." : "VTpass asks for the request ID of one successful sandbox purchase for each service you tick. This buys each one from the VTpass sandbox (no real money, no Paystack) with VTpass's test phone 08011111111 and test meter 1111111111111, then lists the IDs to paste into the form. Runs only in Sandbox mode."), h("div", { class: "row wrap nx-acts" }, run, keys, copyAll), keyOut, list);
+    box.append(h("p", { class: "muted small" }, "VTpass asks for the request ID of one successful sandbox purchase for each service you tick. This buys each one from the VTpass sandbox (no real money, no Paystack) with VTpass's test phone 08011111111 and test meter 1111111111111, then lists the IDs to paste into the form. Runs only in Sandbox mode."), h("div", { class: "row wrap nx-acts" }, run, keys, copyAll), keyOut, list);
     return box;
   }
 
@@ -121,16 +120,14 @@ export async function adminNext({ main, setTitle }) {
 
     // 5. Bill payments: VTpass
     const keyIn = (k, label, set) => h("label", null, h("small", null, `${label}${set ? " (saved)" : ""}`), h("input", { class: "input", type: "password", autocomplete: "off", placeholder: set ? "•••••••• (type to replace)" : "paste the key", "data-k": k }));
-    const prov = h("select", { class: "input" }, [["monnify", "Monnify (recommended)"], ["vtpass", "VTpass"]].map(([v, l]) => h("option", { value: v, selected: d.vend.provider === v }, l)));
-    const vendForm = h("div", { class: "nx-keys" }, keyIn("apiKey", "API key", d.vend.apiKeySet), ...(d.vend.provider === "vtpass" ? [keyIn("publicKey", "Public key", d.vend.publicKeySet)] : []), keyIn("secretKey", "Secret key", d.vend.secretKeySet));
-    prov.addEventListener("change", () => put({ vend: { provider: prov.value } }, "Provider changed. Add that provider's keys."));
+    const vendForm = h("div", { class: "nx-keys" }, keyIn("apiKey", "API key", d.vend.apiKeySet), keyIn("publicKey", "Public key", d.vend.publicKeySet), keyIn("secretKey", "Secret key", d.vend.secretKeySet));
     const mode = h("select", { class: "input" }, [["sandbox", "Sandbox (test, no real airtime)"], ["live", "Live (real money)"]].map(([v, l]) => h("option", { value: v, selected: d.vend.mode === v }, l)));
-    const vend = h("section", { class: "card" }, h("h3", null, `Airtime, data and electricity (${d.vend.providerName})`),
-      h("p", { class: "muted small" }, d.vend.provider === "monnify" ? "Paystack takes the payment; Monnify delivers airtime, data, electricity, cable TV and JAMB and WAEC PINs. Use your Monnify API key and secret key (Monnify dashboard → Developer). Bills Payment must be enabled on your Monnify account (email integration-support@monnify.com if it is not). Keys are stored encrypted on the server. " : "Paystack takes the payment; VTpass delivers the airtime, data or electricity token. Get your keys from your VTpass account (Settings → API keys). Keys are stored encrypted on the server. ", h("b", null, d.vend.ready ? "Ready." : "Not set up yet."), d.paystack ? "" : " Paystack isn't set up either (Keys & services → Paystack)."),
-      h("label", null, h("small", null, "Provider"), prov), h("label", null, h("small", null, "Mode"), mode), vendForm,
+    const vend = h("section", { class: "card" }, h("h3", null, "Airtime, data and electricity (VTpass)"),
+      h("p", { class: "muted small" }, "Paystack takes the payment; VTpass delivers the airtime, data or electricity token. Get your keys from your VTpass account (Settings → API keys). Keys are stored encrypted on the server. ", h("b", null, d.vend.ready ? "Ready." : "Not set up yet."), d.paystack ? "" : " Paystack isn't set up either (Keys & services → Paystack)."),
+      h("label", null, h("small", null, "Mode"), mode), vendForm,
       h("div", { class: "row wrap nx-acts" },
-        h("button", { class: "btn small", type: "button", onclick: () => { const vend = { mode: mode.value, provider: prov.value }; vendForm.querySelectorAll("input").forEach((i) => { if (i.value.trim()) vend[i.dataset.k] = i.value.trim(); }); put({ vend }, "Bill payment settings saved."); } }, "Save"),
-        d.vend.apiKeySet ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await confirmDialog("Remove the bill-payment keys?", "Bill payments stop until new keys are added.", "Remove", true)) put({ vend: { apiKey: "", publicKey: "", secretKey: "" } }, "Keys removed."); } }, "Remove keys") : null),
+        h("button", { class: "btn small", type: "button", onclick: () => { const vend = { mode: mode.value }; vendForm.querySelectorAll("input").forEach((i) => { if (i.value.trim()) vend[i.dataset.k] = i.value.trim(); }); put({ vend }, "Bill payment settings saved."); } }, "Save"),
+        d.vend.apiKeySet ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await confirmDialog("Remove the VTpass keys?", "Bill payments stop until new keys are added.", "Remove", true)) put({ vend: { apiKey: "", publicKey: "", secretKey: "" } }, "Keys removed."); } }, "Remove keys") : null),
       sandboxBox(),
       h("p", { class: "muted small" }, "WhatsApp: ", d.whatsapp ? "set up." : "not set up. Add the WhatsApp Cloud API token and phone number ID in Keys & services → WhatsApp, then point the webhook to /whatsapp/webhook."));
 

@@ -15,7 +15,7 @@
 import { api } from "../api.js";
 import { lowData } from "../datameter.js";
 import { isMedia, takeFiles } from "../fileInbox.js";
-import { go, state } from "../main.js";
+import { go } from "../main.js";
 import { h, icon, toast } from "../ui.js";
 
 const LS = {
@@ -425,12 +425,10 @@ export async function player({ main, setTitle, query, onCleanup }) {
   const stage = buildStage();
   const screen = stage.querySelector(".smp-screen");
   screen.prepend(media());
-  const SW = { media: "player", tv: "liveTv", sports: "liveSports", radio: "radio" }, seen = (id) => state.user?.role === "admin" || state.config?.features?.[SW[id]] !== false; // v3.0 each part has its own switch
   let tab = ["media", "tv", "sports", "radio"].includes(query.get("tab")) ? query.get("tab") : S.item?.live ? (S.item.kind === "audio" ? "radio" : S.item.cats?.includes("sports") ? "sports" : "tv") : "media";
-  if (!seen(tab)) tab = Object.keys(SW).find(seen) || "media";
   const tabs = h("div", { class: "smp-tabs", role: "tablist" });
   const body = h("div", { class: "smp-body" });
-  const drawTabs = () => tabs.replaceChildren(...[["media", "My media", "folder"], ["tv", "Live TV", "tv"], ["sports", "Sports", "trophy"], ["radio", "Radio", "radio"]].filter(([id]) => seen(id)).map(([id, label, ic]) => {
+  const drawTabs = () => tabs.replaceChildren(...[["media", "My media", "folder"], ["tv", "Live TV", "tv"], ["sports", "Sports", "trophy"], ["radio", "Radio", "radio"]].map(([id, label, ic]) => {
     const b = h("button", { type: "button", role: "tab", "aria-selected": tab === id ? "true" : "false", class: "smp-tab" + (tab === id ? " on" : "") }, icon(ic), label);
     b.addEventListener("click", () => { tab = id; history.replaceState(null, "", `/player?tab=${id}`); drawTabs(); drawBody(); });
     return b;

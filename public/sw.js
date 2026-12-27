@@ -19,9 +19,7 @@ const DATA = "lwm-data-v1"; // also written by the page (public/js/offline.js) w
 const AUDIO = "lwm-audio-v1"; // recitations and voice clips saved for offline (public/js/deenOffline.js)
 const FONTS = "lwm-fonts-v1"; // v2.22 the Qur'an typefaces (served by /api/deen/font/…), kept across releases
 const VENDOR = "lwm-vendor-v1"; // v2.42.2 the PDF libraries Docs needs offline (2.3 MB), kept across releases
-const SUITE = "lwm-suite-v1"; // v3.0 Insight Studio and Audit House, saved whole the first time each is opened (views/suites.js)
 const SLOW = 4000; // on a slow line, show the saved copy after this long rather than a blank screen
-try { importScripts("/js/outboxSend.js?v=" + VERSION); } catch { /* v3.4 the page still sends what was done offline */ }
 const HEADERS = 350; // about what the request and response headers cost, on top of the body
 
 /* ---------- the data meter ---------- */
@@ -43,7 +41,7 @@ async function note(clientId, kind, net, saved) {
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=4"];
+    let files = ["/", "/css/app.css", "/js/main.js", "/js/ui.js", "/js/api.js", "/js/offline.js", "/brand/mark.svg?v=3"];
     let hashes = {};
     try {
       const res = await fetch("/asset-manifest.json", { cache: "no-store" });
@@ -132,10 +130,9 @@ async function appFile(request, key, clientId) {
   const cache = await caches.open(SHELL);
   const saved = await cache.match(key);
   try { knownHashes ||= await cache.match("/__asset-hashes").then((r) => (r ? r.json() : {})); } catch { knownHashes = {}; }
-  // v2.71 a file asked for with ?v=… has the fingerprint of its path; a file with no fingerprint at all is never answered
-  // from an old saved copy while online (it was: chat.css stayed old after updates)
-  const hash = knownHashes?.[key] || knownHashes?.[key.split("?")[0]], savedHash = saved?.headers.get("x-asset-hash");
-  if (saved && savedHash && hash && savedHash === hash) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
+  const hash = knownHashes?.[key], savedHash = saved?.headers.get("x-asset-hash");
+  // v2.42.4 a saved copy is used only when it is this release's file (its fingerprint matches, where one is known)
+  if (saved && savedHash && (!hash || savedHash === hash)) { note(clientId, "app", 0, wire(saved) + HEADERS); return saved; }
   // v2.42.3 a file of this release that wasn't saved at install (v2.42.4: or was saved from an old copy, like the
   // administration screens): fetch it by its fingerprint, past every cache, so it can't come back old
   try {
@@ -193,7 +190,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/api/")) {
     // The learner's own data: keep a copy so courses open offline. Admin pages, downloads and one-off calls are never kept.
-    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket|calls|suite)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
+    if (/^\/api\/(admin|cron|record\.csv|push|notify|version|growth|pocket)(\/|$)/.test(url.pathname) || req.headers.get("range") || /^\/api\/videos\/[^/]+\/file\//.test(url.pathname)) return; // v1.54 videos: the player counts its own data
     const kind = kindOf(url);
     // JSON and pictures; and (v1.28) the administrator's My Deen recordings, so azkar play offline.
     const ok = (res) => /json|image\//.test(res.headers.get("content-type") || "") || (/^\/api\/deen\/audio\//.test(url.pathname) && /audio\//.test(res.headers.get("content-type") || ""));
@@ -228,34 +225,12 @@ self.addEventListener("fetch", (e) => {
       return get();
     }));
   }
-  // v3.0 the pages of Insight Studio and Audit House are pages of their own, not the app's shell. Their scripts carry a
-  // fingerprint in the address, so a saved one is always the right one.
-  if (url.pathname.startsWith("/suite/")) {
-    if (url.pathname === "/suite/files.json") return;
-    if (url.pathname.endsWith(".html")) return e.respondWith(networkFirst(req, SUITE, url.pathname, { clientId, kind: "app" }));
-    return e.respondWith(caches.open(SUITE).then(async (c) => {
-      const key = url.pathname + url.search, hit = await c.match(key);
-      if (hit) { note(clientId, "app", 0, wire(hit) + HEADERS); return hit; }
-      const res = await fetch(req); note(clientId, "app", wire(res) + HEADERS, 0);
-      if (res.ok) c.put(key, res.clone()).catch(() => {});
-      return res;
-    }));
-  }
-  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/media/") || url.pathname === "/sw.js" || url.pathname === "/asset-manifest.json" || url.pathname === "/healthz" || url.pathname === "/meeting") return; // v3.4 a meeting is a page of its own and needs the internet anyway
+  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/media/") || url.pathname === "/sw.js" || url.pathname === "/asset-manifest.json" || url.pathname === "/healthz") return;
   // Every page of the app is the same shell; code, styles, fonts and pictures are kept as they are fetched.
   // v2.48 the public pages for search engines are their own pages, not the app: never saved as the app's shell.
   if (/^\/(features|courses|passport)(\/|$)|^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname)) return;
   if (req.mode === "navigate") return e.respondWith(networkFirst(req, SHELL, "/", { clientId, kind: "app" }));
   if (/\.(m?js|css|svg|png|jpg|jpeg|webp|webmanifest|woff2|ttf)$/.test(url.pathname)) e.respondWith(appFile(req, url.pathname + url.search, clientId));
-});
-
-// v3.4 the internet is back: what was changed offline is sent now, even with Simrah closed (public/js/outboxSend.js).
-self.addEventListener("sync", (e) => {
-  if (e.tag !== "simrah-outbox" || !self.SimrahOutbox) return;
-  e.waitUntil(self.SimrahOutbox.send().then(async (r) => {
-    for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "outbox", sent: r.sent, left: r.left });
-    if (r.stop === "offline" || r.stop === "server") throw new Error("not yet"); // the browser tries again later
-  }));
 });
 
 // The page asks for this when someone signs out, so nothing of theirs stays on a shared phone.
@@ -275,77 +250,34 @@ self.addEventListener("push", (e) => {
   if (typeof d.sound === "string" && /^[a-z]{2,12}$/.test(d.sound)) {
     e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: "deen-sound", sound: d.sound }))).catch(() => {}));
   }
-  // v2.65 the made-over notification (src/notify/pushStyle.js): a round icon in the kind's colour, a monochrome badge,
-  // a short title, buttons, a timestamp, and notifications of one kind stacked under one tag group.
-  const kind = /^[a-z]{3,10}$/.test(d.kind || "") ? d.kind : "news";
-  // v2.90.4 a message for the conversation that is open and on screen right now needs no notification
-  const skipIfOpen = async () => {
-    if (d.silent || !/^\/messages\/[^/?]+/.test(d.url || "")) return false;
-    try {
-      const path = new URL(d.url, self.location.origin).pathname, list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      return list.some((c) => c.visibilityState === "visible" && new URL(c.url).pathname === path);
-    } catch { return false; }
-  };
-  e.waitUntil(skipIfOpen().then((skip) => skip ? null : self.registration.showNotification(d.title || "Simrah", {
-    body: d.body || "",
-    icon: typeof d.icon === "string" && d.icon.startsWith("/notify/") ? d.icon : `/notify/simrah-${kind}.png`,
-    badge: "/notify/badge.png",
-    tag: d.tag || `simrah-${kind}`,
+  e.waitUntil(self.registration.showNotification(d.title || "Time to study", {
+    body: d.body || "Your study session is starting.",
+    icon: "/brand/companion-256.jpg?v=6",
+    badge: "/icons/icon-192.png?v=3",
+    tag: d.tag || "study-reminder",
     renotify: true,
-    timestamp: Number(d.timestamp) || Date.now(),
     requireInteraction: !!d.requireInteraction,
     actions,
-    // v2.89 a call keeps alerting (sound and vibration) each time it is re-sent; "Call ended / answered" notices are silent
-    ...(d.silent ? { silent: true, renotify: false } : {}),
     // v1.25 prayer alarms buzz like an alarm.
     ...(Array.isArray(d.vibrate) ? { vibrate: d.vibrate.slice(0, 16).map((n) => Math.max(0, Math.min(2000, Number(n) || 0))), silent: false } : {}),
-    data: { url: d.url || "/", kind, tag: d.tag || "", decline: typeof d.decline === "string" && d.decline.startsWith("/api/calls/") ? d.decline : null, done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
-  }).then(() => (d.closeAfter > 0 ? new Promise((r) => setTimeout(async () => { try { for (const n of await self.registration.getNotifications({ tag: d.tag })) n.close(); } catch { /* gone */ } r(); }, Math.min(10, d.closeAfter) * 1000)) : null))));
+    data: { url: d.url || "/", tag: d.tag || "", done: typeof d.done === "string" && d.done.startsWith("/api/") ? d.done : null, doneMsg: d.doneMsg && typeof d.doneMsg === "object" ? { title: String(d.doneMsg.title || "").slice(0, 80), body: String(d.doneMsg.body || "").slice(0, 200) } : null },
+  }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const done = e.notification.data?.done;
-  if (e.action === "decline" && e.notification.data?.decline) {
-    e.waitUntil(fetch(e.notification.data.decline, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {}));
-    return;
-  }
   if (e.action === "done" && done) {
     e.waitUntil(fetch(done, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then((r) => { const m = e.notification.data?.doneMsg; return self.registration.showNotification(r.ok ? m?.title || "JazakAllahu khayran 🤍" : "Open the app to confirm", {
         body: r.ok ? m?.body || "Noted. A light between the two Fridays, in sha' Allah." : "We couldn't reach the app just now. Tap to open it and confirm there.",
-        icon: "/notify/simrah-quran.png", badge: "/notify/badge.png", tag: e.notification.data?.tag || "deen-kahf", timestamp: Date.now(), data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
+        icon: "/brand/companion-256.jpg?v=6", badge: "/icons/icon-192.png?v=3", tag: e.notification.data?.tag || "deen-kahf", data: { url: r.ok ? "/deen" : e.notification.data?.url || "/deen" },
       }); })
       .catch(() => {}));
     return;
   }
-  if (e.action === "dismiss") return; // v2.65 "Not now"
-  let to = e.notification.data?.url || "/";
-  if (e.action === "answer" && /[?&]call=/.test(to)) to += "&answer=1"; // v2.90.4 "Answer" on a call notification answers it when the app opens
-  if (e.action === "listen" && /^\/deen\/quran\/\d+/.test(to)) to += `${to.includes("?") ? "&" : "?"}play=1`; // v2.65 "Listen"
-  const url = new URL(to, self.location.origin).href;
+  const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate?.(url); return c.focus(); }
     return self.clients.openWindow(url);
   }));
-});
-
-// v2.90.4 Pocket Simrah's model downloads in the background (public/js/pocket/background.js): the browser fetches it with the
-// page closed; when it is done the file is kept here until the app is opened (or is already open) and saves it for the engine.
-self.addEventListener("backgroundfetchsuccess", (e) => {
-  const bgf = e.registration;
-  if (!/^simrah-pocket-/.test(bgf.id)) return;
-  e.waitUntil((async () => {
-    try {
-      const cache = await caches.open("simrah-pocket-bg");
-      for (const rec of await bgf.matchAll()) { const res = await rec.responseReady; if (res && res.ok) await cache.put(rec.request.url, res); }
-      e.updateUI?.({ title: "Pocket Simrah is on its way to your phone: open Simrah to finish" });
-      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      list.forEach((c) => c.postMessage({ type: "pocket-bg", state: "done" }));
-    } catch (err) { e.updateUI?.({ title: "Pocket Simrah couldn't be saved. Open Simrah and try again." }); }
-  })());
-});
-self.addEventListener("backgroundfetchfail", (e) => { if (/^simrah-pocket-/.test(e.registration.id)) e.updateUI?.({ title: "Pocket Simrah didn't finish downloading. Open Simrah to try again." }); });
-self.addEventListener("backgroundfetchclick", (e) => {
-  if (!/^simrah-pocket-/.test(e.registration.id)) return;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => { for (const c of list) if ("focus" in c) return c.focus(); return self.clients.openWindow("/chat"); }));
 });

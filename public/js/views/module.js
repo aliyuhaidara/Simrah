@@ -1,6 +1,6 @@
 // v1.34 a module an administrator built (Administration → Modules), as a learner sees it at /m/<slug>.
 import { api } from "../api.js";
-import { h, icon, scene, mdEl, toast } from "../ui.js";
+import { h, icon, mdEl, toast } from "../ui.js";
 import { MODULE_TONES } from "../dock.js";
 import { state } from "../main.js";
 
@@ -162,5 +162,5 @@ export async function modulePage({ main, params, setTitle, onCleanup }) {
     m.draft ? h("p", { class: "notice warn small" }, icon("eye"), " A draft: only administrators can see this. ", state.user?.role === "admin" ? h("a", { href: "/admin/modules", "data-link": "" }, "Open Modules") : null) : null,
     moduleHero(m),
     h("div", { class: "mod-blocks" }, m.blocks.map((b) => drawBlock(b, { slug: m.slug, entries: m.entries, onCleanup: (f) => cleanups.push(f) }))),
-    m.blocks.length ? null : h("div", { class: "empty" }, scene("empty"), h("p", { class: "muted" }, "Nothing here yet.")));
+    m.blocks.length ? null : h("div", { class: "empty" }, icon("sparkle"), h("p", { class: "muted" }, "Nothing here yet.")));
 }

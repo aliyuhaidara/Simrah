@@ -1,5 +1,4 @@
 // v2.50 Poster as a JPG: Simrah's poster text is laid out on a canvas (A-series proportions) in three columns and saved as a picture.
-import { CAPTION } from "../poweredBy.js";
 const plain = (s) => String(s || "").replace(/\*\*|__|`/g, "").replace(/^#{1,6}\s*/, "").trim();
 /** [{ head, lines: [] }] from poster text: headings and bold labels start a block. */
 export function parsePoster(md) {
@@ -39,6 +38,6 @@ export function posterJpg({ title = "Poster", byline = "", text = "" }, W = 2480
     ctx.fillStyle = "#1f2937"; ctx.font = `400 ${bs}px ${fam}`; body.forEach((l, i) => ctx.fillText(l, x, y[c] + i * bs * 1.45));
     y[c] += body.length * bs * 1.45 + bs; void need;
   }
-  ctx.fillStyle = "#64748b"; ctx.font = `400 ${Math.round(W * 0.011)}px ${fam}`; ctx.fillText(`Made with Simrah  ·  ${CAPTION}`, pad, H - pad * 0.6);
+  ctx.fillStyle = "#64748b"; ctx.font = `400 ${Math.round(W * 0.011)}px ${fam}`; ctx.fillText("Made with Simrah", pad, H - pad * 0.6);
   return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error("Couldn't make the picture on this device."))), "image/jpeg", 0.92));
 }

@@ -71,8 +71,9 @@ html.dialog-open, html.dialog-open body { overflow: hidden; overscroll-behavior:
   :root .tabbar.nav.side-v3 .side-brand { position: static !important; display: flex; flex: none; margin: 0 !important; padding: 18px 20px 12px !important; height: auto !important; }
   .tabbar.side-v3 .sn-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 12px; display: grid; align-content: start; gap: 2px; }
   .tabbar.side-v3 .sn-foot { flex: none; padding: 10px 12px 14px; border-top: 1px solid var(--mo-hair); display: grid; gap: 8px; }
-  :root .tabbar.nav.side-v3 .sn-foot .side-product { --po: 124px; position: static !important; display: grid; width: auto; height: auto !important; margin: 4px auto 0 !important; padding: 0; transform: none !important; } /* v3.1 the moving badge */
-  @media (max-height: 820px) { :root .tabbar.nav.side-v3 .sn-foot .side-product { display: none; } }
+  :root .tabbar.nav.side-v3 .sn-foot .side-product { position: static !important; display: block; width: 64px; height: auto; margin: 0 auto !important; opacity: .9; transform: none !important; }
+  :root .tabbar.nav.side-v3 .sn-foot .side-product img { width: 64px !important; height: 64px !important; }
+  @media (max-height: 760px) { :root .tabbar.nav.side-v3 .sn-foot .side-product { display: none; } }
   .tabbar.side-v3 .sn-group { margin-top: 10px; }
   .tabbar.side-v3 .sn-head { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px; border-radius: 10px; cursor: pointer; user-select: none;
     font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

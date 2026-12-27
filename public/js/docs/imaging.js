@@ -3,18 +3,11 @@
 // splits book spreads, lays out ID cards at true size, and burns in signatures, text, watermarks, page numbers and
 // redactions. Nothing here needs the network.
 
-import { detectPage, refineQuad } from "./detect.js";
-import { BADGE_RATIO, drawPortrait, drawBadge, logoImage, LOGO_RATIO, SLOGAN } from "./brand.js";
-import { CAPTION, slogan } from "../poweredBy.js";
+import { detectPage } from "./detect.js";
 export { detectPage };
 export const FILTERS =[["auto", "Auto"], ["colour", "Vivid colour"], ["gray", "Grey"], ["bw", "Black & white"], ["original", "Original"]];
 
-// v2.91 everything here also runs in a background worker (docs/page-worker.js), where canvases are OffscreenCanvas.
-export function canvasOf(w, hgt) {
-  const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(hgt));
-  if (typeof document === "undefined") return new OffscreenCanvas(W, H);
-  const c = document.createElement("canvas"); c.width = W; c.height = H; return c;
-}
+export function canvasOf(w, hgt) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hgt)); return c; }
 const ctx2d = (c) => c.getContext("2d", { willReadFrequently: true });
 export const sizeOf = (s) => ({ w: s.videoWidth || s.naturalWidth || s.width, h: s.videoHeight || s.naturalHeight || s.height });
 
@@ -33,7 +26,7 @@ export function toCanvas(src, maxSide = 3000) {
   const c = canvasOf(w * s, h * s), x = ctx2d(c); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, c.width, c.height); return c;
 }
 
-export const toBlob = (canvas, type = "image/jpeg", q = 0.88) => canvas.convertToBlob ? canvas.convertToBlob({ type, quality: q }) : new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("The page couldn't be saved. The phone may be low on memory."))), type, q));
+export const toBlob = (canvas, type = "image/jpeg", q = 0.88) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("The page couldn't be saved. The phone may be low on memory."))), type, q));
 export async function toJpegBytes(canvas, q = 0.88) { return new Uint8Array(await (await toBlob(canvas, "image/jpeg", q)).arrayBuffer()); }
 export async function thumbOf(canvas, side = 320) { return toBlob(toCanvas(canvas, side), "image/jpeg", 0.75); }
 
@@ -56,19 +49,14 @@ function boxBlur(src, w, h, r) {
  * Finds the four corners of the page in a picture: [[x,y] top-left, top-right, bottom-right, bottom-left] in the
  * source's pixels, or null when no clear page stands out from the background.
  */
-export const detectQuad = (src) => findPage(src).quad;
-/** v2.91 The same, with how sharp the picture is: { quad, sharp }. The page is found on a tiny copy, then each edge is
- * followed on a bigger one, so the corners land on the paper's own corners (they were up to 40 pixels out). */
-export function findPage(src) {
-  const { w: W, h: H } = sizeOf(src); if (!W || !H) return { quad: null, sharp: 0 };
-  const big = toCanvas(src, 1000), kb = big.width / W;
-  const small = toCanvas(big, 256), k = small.width / W;
-  const r = detectPage(ctx2d(small).getImageData(0, 0, small.width, small.height).data, small.width, small.height);
-  let quad = r.quad ? r.quad.map(([x, y]) => [x / k, y / k]) : legacyQuad(small)?.map(([x, y]) => [x / k, y / k]);
-  if (!quad) return { quad: null, sharp: r.sharp };
-  const g = grayOf(ctx2d(big).getImageData(0, 0, big.width, big.height).data, big.width * big.height);
-  const fine = refineQuad(g, big.width, big.height, quad.map(([x, y]) => [x * kb, y * kb]));
-  return { quad: Object.assign(fine.map(([x, y]) => [x / kb, y / kb]), { sure: !!fine.sure }), sharp: r.sharp };
+export function detectQuad(src) {
+  const { w: W, h: H } = sizeOf(src); if (!W || !H) return null;
+  // v2.35 the stronger detector (three ways to find the page, scored against real edges); the old one is the fallback.
+  const k = Math.min(1, 256 / Math.max(W, H)), w0 = Math.max(16, Math.round(W * k)), h0 = Math.max(16, Math.round(H * k));
+  const c0 = canvasOf(w0, h0), x0 = ctx2d(c0); x0.drawImage(src, 0, 0, w0, h0);
+  const r = detectPage(x0.getImageData(0, 0, w0, h0).data, w0, h0);
+  if (r.quad) return r.quad.map(([x, y]) => [x / k, y / k]);
+  return legacyQuad(src);
 }
 function legacyQuad(src) {
   const { w: W, h: H } = sizeOf(src); if (!W || !H) return null;
@@ -141,24 +129,18 @@ export function warp(src, quad, maxSide = 2000) {
   const isRect = Math.abs(quad[0][1] - quad[1][1]) < 1 && Math.abs(quad[3][1] - quad[2][1]) < 1 && Math.abs(quad[0][0] - quad[3][0]) < 1 && Math.abs(quad[1][0] - quad[2][0]) < 1;
   const out = canvasOf(W, H), ox = ctx2d(out);
   if (isRect) { ox.imageSmoothingQuality = "high"; ox.drawImage(src, quad[0][0], quad[0][1], quad[1][0] - quad[0][0], quad[3][1] - quad[0][1], 0, 0, W, H); return out; }
-  // v2.91 only the part of the picture the page covers is read, already reduced to about the size needed: several times
-  // less work, and small print is averaged down instead of skipped over.
-  const pad = 2, bx = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[0]))) - pad), by = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[1]))) - pad);
-  const bw = Math.min(SW, Math.ceil(Math.max(...quad.map((p) => p[0]))) + pad) - bx, bh = Math.min(SH, Math.ceil(Math.max(...quad.map((p) => p[1]))) + pad) - by;
-  const near = Math.min(1, k * 1.15), sc = canvasOf(Math.max(2, bw * near), Math.max(2, bh * near)), sx = ctx2d(sc), CW = sc.width, CH = sc.height, kx = CW / bw, ky = CH / bh;
-  sx.imageSmoothingQuality = "high"; sx.drawImage(src, bx, by, bw, bh, 0, 0, CW, CH);
-  const sd = sx.getImageData(0, 0, CW, CH).data, od = ox.createImageData(W, H), o = od.data;
-  const [a, b, c, e, f, g, hh, ii] = homography(W, H, quad.map(([x, y]) => [(x - bx) * kx, (y - by) * ky]));
-  const mx = CW - 1.001, my = CH - 1.001, row = CW * 4;
-  for (let v = 0, t = 0; v < H; v++) {
-    let nx = b * v + c, ny = f * v + g, den = ii * v + 1;
-    for (let u = 0; u < W; u++, t += 4, nx += a, ny += e, den += hh) {
-      let X = nx / den, Y = ny / den; X = X < 0 ? 0 : X > mx ? mx : X; Y = Y < 0 ? 0 : Y > my ? my : Y;
-      const x0 = X | 0, y0 = Y | 0, fx = ((X - x0) * 256) | 0, fy = ((Y - y0) * 256) | 0, p = y0 * row + x0 * 4, q = p + row;
-      const w11 = fx * fy, w10 = (fy << 8) - w11, w01 = (fx << 8) - w11, w00 = 65536 - w11 - w10 - w01;
-      o[t] = (sd[p] * w00 + sd[p + 4] * w01 + sd[q] * w10 + sd[q + 4] * w11) >> 16;
-      o[t + 1] = (sd[p + 1] * w00 + sd[p + 5] * w01 + sd[q + 1] * w10 + sd[q + 5] * w11) >> 16;
-      o[t + 2] = (sd[p + 2] * w00 + sd[p + 6] * w01 + sd[q + 2] * w10 + sd[q + 6] * w11) >> 16;
+  const sc = canvasOf(SW, SH), sx = ctx2d(sc); sx.drawImage(src, 0, 0);
+  const sd = sx.getImageData(0, 0, SW, SH).data, od = ox.createImageData(W, H), o = od.data;
+  const [a, b, c, e, f, g, hh, ii] = homography(W, H, quad);
+  for (let v = 0; v < H; v++) {
+    for (let u = 0; u < W; u++) {
+      const den = hh * u + ii * v + 1, X = (a * u + b * v + c) / den, Y = (e * u + f * v + g) / den;
+      const x0 = Math.max(0, Math.min(SW - 2, X | 0)), y0 = Math.max(0, Math.min(SH - 2, Y | 0)), fx = Math.min(1, Math.max(0, X - x0)), fy = Math.min(1, Math.max(0, Y - y0));
+      const p = (y0 * SW + x0) * 4, q = p + SW * 4, t = (v * W + u) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = sd[p + ch] + (sd[p + 4 + ch] - sd[p + ch]) * fx, bot = sd[q + ch] + (sd[q + 4 + ch] - sd[q + ch]) * fx;
+        o[t + ch] = top + (bot - top) * fy;
+      }
       o[t + 3] = 255;
     }
   }
@@ -183,65 +165,61 @@ export function rotate(canvas, deg) {
  */
 export function applyFilter(canvas, kind = "auto") {
   if (kind === "original") return canvas;
-  const W = canvas.width, H = canvas.height, n = W * H;
+  const W = canvas.width, H = canvas.height;
   const out = canvasOf(W, H), x = ctx2d(out); x.drawImage(canvas, 0, 0);
-  const img = x.getImageData(0, 0, W, H), d = img.data;
+  const img = x.getImageData(0, 0, W, H), d = img.data, n = W * H;
   const bg = paperLight(canvas, W, H);
-  // v2.91 the same steps with whole numbers and tables in place of divisions and powers, and the paper's white (most of
-  // a page) passed over quickly: about three times faster.
-  // 1. divide by the paper's light, per colour, keeping each pixel's brightness
-  const inv = new Uint32Array(256); for (let v = 1; v < 256; v++) inv[v] = Math.round((255 * 65536) / Math.max(30, v)); inv[0] = inv[30];
-  const L = new Uint8ClampedArray(n), hist = new Uint32Array(256);
-  for (let p = 0, i = 0; p < n; p++, i += 4) {
-    let R = (d[i] * inv[bg[i]]) / 65536, G = (d[i + 1] * inv[bg[i + 1]]) / 65536, B = (d[i + 2] * inv[bg[i + 2]]) / 65536;
-    if (R > 255) R = 255; if (G > 255) G = 255; if (B > 255) B = 255;
-    d[i] = R; d[i + 1] = G; d[i + 2] = B;
-    const l = (77 * R + 150 * G + 29 * B) >> 8; L[p] = l; if (!(p & 3)) hist[l]++;
+  // 1. divide by the paper's light, per colour
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = Math.min(255, (d[i] * 255) / bg[i]); d[i + 1] = Math.min(255, (d[i + 1] * 255) / bg[i + 1]); d[i + 2] = Math.min(255, (d[i + 2] * 255) / bg[i + 2]);
   }
   // 2. the ink curve, worked out from this page's own darkest ink
-  let total = 0; for (const v of hist) total += v; let black = 0, acc = 0; while (black < 120 && (acc += hist[black]) < total * 0.004) black++;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 16) hist[(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) | 0]++;
+  const total = hist.reduce((a, b) => a + b, 0); let black = 0, acc = 0; while (black < 120 && (acc += hist[black]) < total * 0.004) black++;
   const white = kind === "colour" ? 236 : kind === "bw" ? 222 : 228, gamma = kind === "colour" ? 1.25 : kind === "bw" ? 1.2 : 1.55;
-  const curve = new Uint8ClampedArray(256), sat = kind === "colour" ? 1.4 : kind === "auto" ? 1.12 : 0, satOf = new Float32Array(256);
-  for (let v = 0; v < 256; v++) { const t = Math.max(0, Math.min(1, (v - black) / Math.max(30, white - black))); curve[v] = Math.round(255 * Math.pow(t, gamma)); satOf[v] = sat * (curve[v] / Math.max(1, v) < 1.6 ? 1 : 0.6); }
-  if (sat) for (let p = 0, i = 0; p < n; p++, i += 4) { // keep the hue, take the new brightness, then a touch more colour
-    const l = L[p], nl = curve[l], k = satOf[l]; L[p] = nl;
-    d[i] = nl + (d[i] - l) * k; d[i + 1] = nl + (d[i + 1] - l) * k; d[i + 2] = nl + (d[i + 2] - l) * k;
-  } else for (let p = 0; p < n; p++) L[p] = curve[L[p]];
-  // 3. sharpen the brightness (3×3 unsharp mask), then write it out
-  const amt = (kind === "bw" ? 0.9 : 0.6) / 9, fine = kind === "bw" ? new Uint8ClampedArray(n) : null;
-  for (let y = 0; y < H; y++) {
-    const up = y > 0 ? -W : 0, dn = y < H - 1 ? W : 0;
-    for (let xx = 0, p = y * W, i = p * 4; xx < W; xx++, p++, i += 4) {
-      const v = L[p];
-      if (v === 255 && L[p + up] === 255 && L[p + dn] === 255) { if (fine) fine[p] = 255; else if (!sat || (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245)) d[i] = d[i + 1] = d[i + 2] = 255; continue; }
-      const lf = xx > 0 ? -1 : 0, rt = xx < W - 1 ? 1 : 0;
-      const delta = (8 * v - L[p + up + lf] - L[p + up] - L[p + up + rt] - L[p + lf] - L[p + rt] - L[p + dn + lf] - L[p + dn] - L[p + dn + rt]) * amt;
-      if (sat) { d[i] += delta; d[i + 1] += delta; d[i + 2] += delta; }
-      else if (fine) fine[p] = v + delta;
-      else d[i] = d[i + 1] = d[i + 2] = v + delta;
+  const curve = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) { const t = Math.max(0, Math.min(1, (v - black) / Math.max(30, white - black))); curve[v] = Math.round(255 * Math.pow(t, gamma)); }
+  const L = new Uint8ClampedArray(n), sat = kind === "colour" ? 1.4 : kind === "auto" ? 1.12 : 0;
+  for (let p = 0, i = 0; p < n; p++, i += 4) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], nl = curve[l | 0];
+    L[p] = nl;
+    if (sat) { // keep the hue, take the new brightness, then a touch more colour
+      for (let c = 0; c < 3; c++) { const v = nl + (d[i + c] - l) * sat * (nl / Math.max(1, l) < 1.6 ? 1 : 0.6); d[i + c] = v < 0 ? 0 : v > 255 ? 255 : v; }
     }
   }
-  if (fine) {
-    const some = new Uint8Array(n >> 3); for (let k = 0; k < some.length; k++) some[k] = fine[k << 3];
-    // v2.91 a soft step of a few shades at the edge of each stroke: letters stay smooth instead of jagged
-    const t = Math.max(110, Math.min(205, otsu(some) + 8)), step = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) step[v] = 128 + (v - t) * 7;
-    for (let p = 0, i = 0; p < n; p++, i += 4) d[i] = d[i + 1] = d[i + 2] = step[fine[p]];
+  // 3. sharpen the brightness (3×3 unsharp mask), then write it out
+  const amt = kind === "bw" ? 0.9 : 0.6;
+  for (let y = 0; y < H; y++) {
+    const up = y > 0 ? -W : 0, dn = y < H - 1 ? W : 0;
+    for (let xx = 0; xx < W; xx++) {
+      const p = y * W + xx, lf = xx > 0 ? -1 : 0, rt = xx < W - 1 ? 1 : 0, v = L[p];
+      if (v === 255 && L[p + up] === 255 && L[p + dn] === 255) { const i = p * 4; if (sat) { if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) d[i] = d[i + 1] = d[i + 2] = 255; } else d[i] = d[i + 1] = d[i + 2] = 255; continue; }
+      const avg = (L[p + up + lf] + L[p + up] + L[p + up + rt] + L[p + lf] + v + L[p + rt] + L[p + dn + lf] + L[p + dn] + L[p + dn + rt]) / 9;
+      const delta = (v - avg) * amt, i = p * 4;
+      if (sat) { d[i] += delta; d[i + 1] += delta; d[i + 2] += delta; }
+      else { const g = v + delta; d[i] = d[i + 1] = d[i + 2] = g; }
+    }
+  }
+  if (kind === "bw") {
+    const g = new Uint8ClampedArray(n); for (let p = 0, i = 0; p < n; p++, i += 4) g[p] = d[i];
+    const t = Math.max(110, Math.min(205, otsu(g.filter((_, k) => (k & 7) === 0)) + 8));
+    for (let p = 0, i = 0; p < n; p++, i += 4) d[i] = d[i + 1] = d[i + 2] = g[p] > t ? 255 : 0;
   }
   x.putImageData(img, 0, 0); return out;
 }
-/** The paper's light at every pixel (RGBA), from the brightest of each small tile, closed and smoothed. */
+/** The paper's light at every pixel (RGBA, values ≥ 30), from the brightest of each small tile, closed and smoothed. */
 function paperLight(canvas, W, H) {
   const q = Math.max(1, Math.round(Math.max(W, H) / 640)), w4 = Math.max(8, Math.round(W / q)), h4 = Math.max(8, Math.round(H / q));
   const c4 = canvasOf(w4, h4), x4 = ctx2d(c4); x4.imageSmoothingQuality = "high"; x4.drawImage(canvas, 0, 0, w4, h4); // averaging removes sensor noise
   const s = x4.getImageData(0, 0, w4, h4).data, tile = Math.max(6, Math.round(Math.max(w4, h4) / 56)), tw = Math.ceil(w4 / tile), th = Math.ceil(h4 / tile);
   const ch = [new Float32Array(tw * th), new Float32Array(tw * th), new Float32Array(tw * th)];
-  const tally = new Uint16Array(256), at = new Int32Array(256);
   for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
     // the brightest pixels of the tile by brightness (the 92nd percentile, so one glare spot doesn't count)
-    const x1 = Math.min(w4, tx * tile + tile), y1 = Math.min(h4, ty * tile + tile); tally.fill(0); let count = 0;
-    for (let y = ty * tile; y < y1; y++) for (let xx = tx * tile; xx < x1; xx++) { const i = (y * w4 + xx) * 4, l = (77 * s[i] + 150 * s[i + 1] + 29 * s[i + 2]) >> 8; tally[l]++; at[l] = i; count++; }
-    let need = count - Math.min(count - 1, Math.floor(count * 0.92)), l = 255; while (l > 0 && (need -= tally[l]) > 0) l--;
-    for (let c = 0; c < 3; c++) ch[c][ty * tw + tx] = s[at[l] + c];
+    const vals = [];
+    for (let y = ty * tile; y < Math.min(h4, ty * tile + tile); y++) for (let xx = tx * tile; xx < Math.min(w4, tx * tile + tile); xx++) { const i = (y * w4 + xx) * 4; vals.push([0.299 * s[i] + 0.587 * s[i + 1] + 0.114 * s[i + 2], i]); }
+    vals.sort((a, b) => a[0] - b[0]); const [, i] = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.92))];
+    for (let c = 0; c < 3; c++) ch[c][ty * tw + tx] = s[i + c];
   }
   const grow = (g, fn) => { const o = new Float32Array(g.length); for (let y = 0; y < th; y++) for (let xx = 0; xx < tw; xx++) { let m = g[y * tw + xx]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, X = xx + dx; if (yy >= 0 && yy < th && X >= 0 && X < tw) m = fn(m, g[yy * tw + X]); } o[y * tw + xx] = m; } return o; };
   const small = canvasOf(tw, th), sx = ctx2d(small), id = sx.createImageData(tw, th);
@@ -255,11 +233,12 @@ function paperLight(canvas, W, H) {
   for (let p = 0; p < tw * th; p++) id.data[p * 4 + 3] = 255;
   sx.putImageData(id, 0, 0);
   const big = canvasOf(W, H), bx = ctx2d(big); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high"; bx.drawImage(small, 0, 0, W, H);
-  return bx.getImageData(0, 0, W, H).data;
+  const bg = bx.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < bg.length; i += 4) { if (bg[i] < 30) bg[i] = 30; if (bg[i + 1] < 30) bg[i + 1] = 30; if (bg[i + 2] < 30) bg[i + 2] = 30; }
+  return bg;
 }
-/** A detected page outline pushed out a little (pct of the diagonal), so the page's own edge is never cut off.
- * v2.91 When all four edges were followed exactly, a hair inside them instead: no dark rim of the table shows. */
-export function growQuad(quad, W, H, pct = quad?.sure ? -0.0015 : 0.012) {
+/** A detected page outline pushed out a little (pct of the diagonal), so the page's own edge is never cut off. */
+export function growQuad(quad, W, H, pct = 0.012) {
   if (!quad) return quad;
   const cx = quad.reduce((a, p) => a + p[0], 0) / 4, cy = quad.reduce((a, p) => a + p[1], 0) / 4, m = Math.hypot(W, H) * pct;
   return quad.map(([px, py]) => { const dx = px - cx, dy = py - cy, len = Math.hypot(dx, dy) || 1; return [Math.max(0, Math.min(W, px + (dx / len) * m)), Math.max(0, Math.min(H, py + (dy / len) * m))]; });
@@ -311,12 +290,10 @@ export function drawMarks(canvas, marks = []) {
 
 /** Text → A4 page pictures (150 dpi), wrapping words, with headings, lists, tables and right-to-left scripts.
  *  Returns [{ canvas, words: [{ s, x, y, h }] }] where words are whole lines (for the PDF's invisible text layer). */
-export function typeset(md, { title = "", brand = false, portrait = null, badge = null, forWhom = "" } = {}) {
+export function typeset(md, { title = "", brand = false } = {}) {
   const W = 1240, H = 1754, M = 110, pages = []; let c, x, y, words;
-  // v2.81 with the template, the navy header band and the footer band take the page's top and foot
-  const TOP = brand ? 190 : M, BOT = brand ? H - 150 : H - M;
   const FONT = '"Segoe UI", Roboto, "Noto Sans", "Noto Naskh Arabic", Arial, sans-serif';
-  const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = TOP; words = []; pages.push({ canvas: c, words }); };
+  const newPage = () => { c = canvasOf(W, H); x = ctx2d(c); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#111"; x.textBaseline = "top"; y = M; words = []; pages.push({ canvas: c, words }); };
   const rtl = (s) => /[֐-ࣿ]/.test(s);
   const wrap = (text, size, weight, maxW) => {
     x.font = `${weight} ${size}px ${FONT}`; const out = []; let line = "";
@@ -330,7 +307,7 @@ export function typeset(md, { title = "", brand = false, portrait = null, badge 
   const write = (text, { size = 25, weight = 400, indent = 0, colour = "#111", gap = 0.45 } = {}) => {
     const lh = Math.round(size * 1.45);
     for (const l of wrap(text, size, weight, W - 2 * M - indent)) {
-      if (y + lh > BOT) newPage();
+      if (y + lh > H - M) newPage();
       x.font = `${weight} ${size}px ${FONT}`; x.fillStyle = colour;
       const r = rtl(l); x.direction = r ? "rtl" : "ltr"; x.textAlign = r ? "right" : "left";
       x.fillText(l, r ? W - M : M + indent, y); words.push({ s: l, x: M + indent, y, h: size }); y += lh;
@@ -338,16 +315,9 @@ export function typeset(md, { title = "", brand = false, portrait = null, badge 
     y += Math.round(size * gap);
   };
   newPage();
-  // v2.73 the Simrah cover: a soft teal wash, her portrait in a gold ring, the word "Simrah", a short gold rule,
-  // the title in a serif, and "Prepared for … · date". Later pages get a slim header with a small portrait.
-  const SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
-  if (brand) { // v2.81 the body opens with the title, a short gold rule and who it is for; the branding is in the bands
-    if (title) { for (const l of wrap(title, 50, 700, W - 2 * M)) { x.font = `700 50px ${SERIF}`; x.fillStyle = "#0b2a45"; x.textAlign = "left"; x.direction = "ltr"; x.fillText(l, M, y); words.push({ s: l, x: M, y, h: 50 }); y += 64; } }
-    x.fillStyle = "#c9a24a"; x.fillRect(M, y + 4, 120, 4); y += 30;
-    const who = [forWhom ? `Prepared for ${forWhom}` : "", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join("   ·   ");
-    x.font = `22px ${FONT}`; x.fillStyle = "#5b6b80"; x.textAlign = "left"; x.fillText(who, M, y); y += 46;
-    x.fillStyle = "#d7e6ea"; x.fillRect(M, y, W - 2 * M, 2); y += 40;
-  } else if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: "#111" });
+  if (brand) { x.fillStyle = "#0b7a8f"; x.fillRect(0, 0, W, 70); x.fillStyle = "#fff"; x.font = `700 26px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; x.fillText("SIMRAH", M, 22); y = M + 40; }
+  if (title) write(title, { size: 46, weight: 700, gap: 0.8, colour: brand ? "#0b2a45" : "#111" });
+  if (brand && title) { x.fillStyle = "#0b7a8f"; x.fillRect(M, y - 8, W - 2 * M, 4); y += 24; }
   const lines = String(md || "").replace(/\r/g, "").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -358,37 +328,21 @@ export function typeset(md, { title = "", brand = false, portrait = null, badge 
         x.font = `${ri ? 400 : 700} ${size}px ${FONT}`;
         const cells = Array.from({ length: cols }, (_, k) => wrap(r[k] || "", size, ri ? 400 : 700, cw - 14).slice(0, 6));
         const rh = Math.max(1, ...cells.map((cl) => cl.length)) * lh + 12;
-        if (y + rh > BOT) newPage();
-        if (!ri) { x.fillStyle = brand ? "#0b2a45" : "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); } else if (brand && ri % 2 === 0) { x.fillStyle = "#f3f9fa"; x.fillRect(M, y, W - 2 * M, rh); }
-        x.strokeStyle = brand ? "#d7e6ea" : "#9aa7b8"; x.lineWidth = 1;
-        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = brand && !ri ? "#fff" : "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
+        if (y + rh > H - M) newPage();
+        if (!ri) { x.fillStyle = "#eef2f7"; x.fillRect(M, y, W - 2 * M, rh); }
+        x.strokeStyle = "#9aa7b8"; x.lineWidth = 1;
+        cells.forEach((cl, k) => { x.strokeRect(M + k * cw, y, cw, rh); x.fillStyle = "#111"; x.font = `${ri ? 400 : 700} ${size}px ${FONT}`; x.textAlign = "left"; x.direction = "ltr"; cl.forEach((t, n) => x.fillText(t, M + k * cw + 7, y + 6 + n * lh)); });
         words.push({ s: r.join("  "), x: M, y: y + 6, h: size }); y += rh;
       });
       y += 20; continue;
     }
     const hd = /^(#{1,6})\s+(.*)/.exec(l);
-    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? (lvl === 1 ? "#0b2a45" : "#0b7a8f") : "#0b2a45", gap: brand && lvl < 3 ? 0.2 : 0.35 }); if (brand && lvl < 3) { x.fillStyle = "#c9a24a"; x.fillRect(M, y - 4, 56, 3); y += 18; } continue; }
+    if (hd) { const lvl = hd[1].length; if (y > M + 10) y += 10; write(hd[2], { size: lvl === 1 ? 38 : lvl === 2 ? 32 : 28, weight: 700, colour: brand ? "#0b7a8f" : "#0b2a45", gap: 0.35 }); continue; }
     const bl = /^\s*[-*•]\s+(.*)/.exec(l); if (bl) { write("•  " + bl[1], { indent: 24, gap: 0.15 }); continue; }
     const nl = /^\s*(\d+[.)])\s+(.*)/.exec(l); if (nl) { write(`${nl[1]}  ${nl[2]}`, { indent: 24, gap: 0.15 }); continue; }
     if (!l.trim()) { y += 10; continue; }
     write(l.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"));
   }
-  pages.forEach((p, i) => {
-    const px = ctx2d(p.canvas); px.direction = "ltr";
-    if (brand) {
-      // header band: navy, her portrait in its gold ring, "Simrah", the Haidar IT Solutions logo and badge, a gold strip
-      px.fillStyle = "#0b2a45"; px.fillRect(0, 0, W, 120); px.fillStyle = "#c9a24a"; px.fillRect(0, 120, W, 6);
-      drawPortrait(px, portrait, M + 36, 60, 38);
-      px.textBaseline = "middle"; px.textAlign = "left"; px.fillStyle = "#ffffff"; px.font = `700 36px ${SERIF}`; px.fillText("Simrah", M + 92, 62);
-      if (badge) { drawBadge(px, badge, W - M - 88, Math.round(60 - 88 * BADGE_RATIO / 2), 88); const lw = 220, lg = logoImage(); if (lg) px.drawImage(lg, W - M - 100 - lw, Math.round(60 - lw * LOGO_RATIO / 2), lw, Math.round(lw * LOGO_RATIO)); } else { px.textAlign = "right"; px.fillStyle = "#c9a24a"; px.font = `20px ${SERIF}`; px.fillText("Haidar IT Solutions", W - M, 62); }
-      // footer band: teal hairline, "Simrah · Powered by Haidar IT Solutions" and its slogan, "Ask. Create. Done.", "Page n of N", a navy strip
-      px.fillStyle = "#e6f3f6"; px.fillRect(0, H - 104, W, 76); px.fillStyle = "#0b7a8f"; px.fillRect(0, H - 106, W, 3); px.fillStyle = "#0b2a45"; px.fillRect(0, H - 28, W, 28);
-      px.textAlign = "left"; px.fillStyle = "#0b7a8f"; px.font = `700 22px ${SERIF}`; px.fillText("Simrah", M, H - 66); const fw = px.measureText("Simrah").width;
-      px.fillStyle = "#5b6b80"; px.font = `18px ${FONT}`; px.fillText(`·  ${CAPTION}`, M + fw + 12, H - 74); px.font = `italic 15px ${FONT}`; px.fillText(slogan(), M + fw + 32, H - 50);
-      px.textAlign = "center"; px.fillStyle = "#c9a24a"; px.font = `italic 700 19px ${SERIF}`; px.fillText(SLOGAN, W * 0.62, H - 65);
-      px.textAlign = "right"; px.font = `18px ${FONT}`; px.fillStyle = "#0b2a45"; px.fillText(`Page ${i + 1} of ${pages.length}`, W - M, H - 65);
-      px.textBaseline = "top";
-    } else if (pages.length > 1) { px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "center"; px.fillText(`${i + 1} / ${pages.length}`, W / 2, H - 70); }
-  });
+  pages.forEach((p, i) => { if (brand) { const px = ctx2d(p.canvas); if (i) { px.fillStyle = "#0b7a8f"; px.fillRect(0, 0, W, 14); } px.fillStyle = "#0b7a8f"; px.fillRect(M, H - 100, W - 2 * M, 2); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = "left"; px.direction = "ltr"; px.fillText("Prepared with Simrah", M, H - 84); } if (pages.length > 1) { const px = ctx2d(p.canvas); px.font = `20px ${FONT}`; px.fillStyle = "#667085"; px.textAlign = brand ? "right" : "center"; px.direction = "ltr"; px.fillText(`${i + 1} / ${pages.length}`, brand ? W - M : W / 2, brand ? H - 84 : H - 70); } });
   return pages;
 }

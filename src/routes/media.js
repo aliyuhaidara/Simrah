@@ -8,17 +8,17 @@ import { guide } from "../media/guide.js";
 import { TV_CATEGORIES, loadTv, mediaSettings, saveMediaSettings, searchRadio, searchTv } from "../media/channels.js";
 
 export function registerMedia(router, { requireUser, requireAdmin, adminLog }) {
-  const open = (ctx, ...parts) => { const u = requireUser(ctx); if (!parts.some((k) => featureOn(k, u))) throw new HttpError(403, "The player is switched off at the moment."); return u; };
+  const open = (ctx) => { const u = requireUser(ctx); if (!featureOn("player", u)) throw new HttpError(403, "The player is switched off at the moment."); return u; };
   router.get("/api/media/tv", async (ctx) => {
-    open(ctx, ...(ctx.url.searchParams.get("cat") === "sports" ? ["liveSports", "liveTv"] : ctx.url.searchParams.get("hausa") === "1" ? ["hausaTv"] : ["liveTv", "hausaTv", "liveSports"]));
+    open(ctx);
     const p = ctx.url.searchParams;
     const tv = await loadTv();
     const r = searchTv(tv.list, { q: String(p.get("q") || "").slice(0, 60), cat: p.get("cat") || "", sport: String(p.get("sport") || "").slice(0, 20), hausa: p.get("hausa") === "1", country: String(p.get("country") || "").toUpperCase().slice(0, 2), page: Math.max(0, Math.min(200, Number(p.get("page")) || 0)) });
     return { ...r, categories: TV_CATEGORIES.map(([id, label]) => ({ id, label, n: r.counts[id] || 0 })), updated: tv.at ? new Date(tv.at).toISOString() : null, unavailable: !tv.list.length && !mediaSettings().featured.length ? (tv.error || "The channel list couldn't be loaded.") : "" };
   });
-  router.get("/api/media/guide", (ctx) => { open(ctx, "liveTv", "liveSports"); return guide(); });
+  router.get("/api/media/guide", (ctx) => { open(ctx); return guide(); });
   router.get("/api/media/radio", async (ctx) => {
-    open(ctx, "radio");
+    open(ctx);
     const p = ctx.url.searchParams;
     try { return { items: await searchRadio({ q: String(p.get("q") || "").slice(0, 60), country: String(p.get("country") || "").toUpperCase().slice(0, 2), tag: String(p.get("tag") || "").slice(0, 30) }) }; }
     catch (e) { throw new HttpError(502, "The radio directory can't be reached right now. Try again in a moment."); }

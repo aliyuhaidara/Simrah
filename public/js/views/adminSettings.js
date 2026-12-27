@@ -1,10 +1,9 @@
 // Administration → App settings: the administrator's control room. Whether learners pay, plans and prices (with
 // what the AI is likely to cost on each), Paystack, which features are on, who can sign up, an announcement for
 // everyone, study nudges, a message to all learners, and the company shown as "A product of …".
-import { setSlogan } from "../poweredBy.js";
 import { api } from "../api.js";
 import { refreshUser, state } from "../main.js";
-import { confirmDialog, h, icon, modal, productOf, toast, skeleton } from "../ui.js";
+import { confirmDialog, h, icon, productOf, toast } from "../ui.js";
 import { SKINS, STYLES, WALLS } from "../look.js";
 
 const naira = (n) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
@@ -27,10 +26,8 @@ function costOf(p) {
 /** Paystack's local card fee: 1.5% + ₦100 (the ₦100 waived under ₦2,500), at most ₦2,000. */
 const paystackFee = (n) => (n ? Math.min(2000, n * 0.015 + (n >= 2500 ? 100 : 0)) : 0);
 
-// v2.71 "only" draws part of the screen: Plans & prices shows the plans ("learner") or the business prices ("business");
-// App settings shows everything else.
-export async function adminSettings({ main, setTitle, only = "" }) {
-  setTitle(only === "learner" ? "Learner plans" : only === "business" ? "Business" : "App settings", "/admin");
+export async function adminSettings({ main, setTitle }) {
+  setTitle("App settings", "/admin");
   let d = await api.get("/api/admin/control");
   if (d.unitCosts) UNIT = Object.fromEntries(Object.entries(d.unitCosts).map(([k, v]) => [k, v.ngn]));
   const save = async (body, msg = "Saved") => {
@@ -162,26 +159,6 @@ export async function adminSettings({ main, setTitle, only = "" }) {
       h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "flex-end" } }, reset, saveBtn));
   }
 
-  // v2.71 invitations moved here from the Admin home: they matter only while sign-up needs one.
-  function inviteRow() {
-    const make = h("button", { class: "btn soft small", type: "button" }, icon("plus"), "Create an invitation");
-    make.addEventListener("click", async () => {
-      const note = h("input", { class: "input", placeholder: "Who is it for? (optional)", maxlength: 120 });
-      const uses = h("select", { class: "input" }, [1, 5, 20].map((n) => h("option", { value: n }, n === 1 ? "1 person" : `${n} people`)));
-      const ok = await modal("New invitation", h("div", null, h("label", { class: "field" }, h("span", null, "Note"), note), h("label", { class: "field" }, h("span", null, "Can be used by"), uses)),
-        [{ label: "Cancel", class: "ghost", value: false }, { label: "Create", value: true }]);
-      if (!ok) return;
-      try {
-        const r = await api.post("/api/admin/invites", { note: note.value, maxUses: Number(uses.value), days: 30 });
-        const link = `${location.origin}/join?code=${r.code}`;
-        await modal("Invitation ready", h("div", null, h("p", { class: "muted" }, "Share this code or link. It's shown only once and expires in 30 days."), h("p", { class: "code center" }, r.code),
-          h("input", { class: "input", readonly: true, value: link, onclick: (e) => e.target.select() })), [{ label: "Copy link", value: "copy" }, { label: "Done", class: "ghost", value: true }])
-          .then(async (v) => { if (v === "copy") { try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch { toast("Select the link and copy it"); } } });
-      } catch (e) { toast(e.message); }
-    });
-    return h("div", { class: "row between wrap", style: { gap: "8px" } }, h("span", { class: "small muted" }, "New people need an invitation code. Each one is shown once and lasts 30 days."), make);
-  }
-
   function features() {
     const seg = h("div", { class: "seg" }, [["open", "Anyone"], ["invite", "With an invitation"], ["closed", "Closed"]].map(([v, l]) => {
       const b = h("button", { type: "button", class: d.signup === v ? "on" : "" }, l);
@@ -195,7 +172,6 @@ export async function adminSettings({ main, setTitle, only = "" }) {
       h("div", { class: "rows-tight" }, d.featureList.filter((f) => !!f.aiRequired === aiRequired).map((f) => switchRow(d.features[f.id], f.label, f.note, (on) => save({ features: { [f.id]: on } }, `${f.label}: ${on ? "on" : "off"}`))))));
     return section("features", "sliders", "Features", "Switch parts of the app on or off for everyone. Administrators keep everything so you can try things out.",
       h("div", { class: "field" }, h("span", null, "Who can create an account?"), seg),
-      d.signup === "invite" ? inviteRow() : null,
       ...grouped);
   }
 
@@ -211,7 +187,7 @@ export async function adminSettings({ main, setTitle, only = "" }) {
     const on = h("input", { type: "checkbox", checked: a.on });
     const go = h("button", { class: "btn", type: "button" }, icon("send"), "Save announcement");
     go.addEventListener("click", () => save({ announcement: { text: text.value, link: link.value, label: label.value, tone, on: on.checked } }, on.checked && text.value.trim() ? "Announcement is showing on Today" : "Announcement saved (not showing)"));
-    return section("announce", "mail", "Announcement", "A message at the top of every learner's Home until they close it. Changing the text shows it again to everyone.",
+    return section("announce", "mail", "Announcement", "A message at the top of every learner's Dashboard until they close it. Changing the text shows it again to everyone.",
       h("label", { class: "field" }, h("span", null, "Message"), text),
       h("div", { class: "pe-grid" }, h("label", { class: "field" }, h("span", null, "Link"), link), h("label", { class: "field" }, h("span", null, "Link text"), label)),
       h("div", { class: "field" }, h("span", null, "Style"), tones),
@@ -265,20 +241,19 @@ export async function adminSettings({ main, setTitle, only = "" }) {
 
   function brandCard() {
     const company = h("input", { class: "input", value: d.company, maxlength: 80 });
-    const words = h("input", { class: "input", value: d.slogan, maxlength: 90 });
     const preview = h("div", { class: "brand-preview" }, productOf(d.company));
-    words.addEventListener("input", () => { setSlogan(words.value || d.slogan); preview.replaceChildren(productOf(d.company)); });
+    company.addEventListener("input", () => preview.replaceChildren(productOf(company.value || d.company)));
     const saveB = h("button", { class: "btn soft", type: "button" }, icon("check"), "Save");
-    saveB.addEventListener("click", () => save({ company: company.value, slogan: words.value }, "Company saved"));
-    return section("brand", "shield", "Company", "Used on certificates and in Simrah’s answers. The badge, the logo and the slogan are shown across the app, in emails, in documents and on share pictures.",
-      h("label", { class: "field" }, h("span", null, "Company name"), company), h("label", { class: "field" }, h("span", null, "Slogan, shown under the logo"), words), preview,
+    saveB.addEventListener("click", () => save({ company: company.value }, "Company name saved"));
+    return section("brand", "shield", "Company", "Used on certificates and in Simrah’s answers. The Haidar IT Solutions sticker is shown across the app, in emails and on share pictures.",
+      h("label", { class: "field" }, h("span", null, "Company name"), company), preview,
       h("div", { class: "row", style: { justifyContent: "flex-end" } }, saveB));
   }
 
 
   /** v1.11: the weekly parent report's branding and wording, with a live preview of a made-up week. */
   function parentReportCard() {
-    const box = h("div", { class: "stack" }, skeleton());
+    const box = h("div", { class: "stack" }, h("p", { class: "small muted" }, "Loading…"));
     const card = section("parent-report", "mail", "Parent report", "The weekly report parents and guardians get by email (and the text of the WhatsApp version). The preview shows a made-up week. You can write {child}, {parent}, {app}, {assistant} and {week} and they're filled in for each family.", box);
     api.get("/api/admin/parent-report").then(({ brand, email }) => {
       const input = (k, max, rows = 0) => (rows ? h("textarea", { class: "input", rows, maxlength: max }, brand[k] || "") : h("input", { class: "input", value: brand[k] || "", maxlength: max }));
@@ -335,17 +310,15 @@ export async function adminSettings({ main, setTitle, only = "" }) {
     return card;
   }
   const reportCard = parentReportCard();
-  const nav = h("nav", { class: "ctl-nav" }, [["features", "Features"], ["announce", "Announcement"], ["nudges", "Nudges"], ["look", "Starting look"], ["parent-report", "Parent report"], ["brand", "Company"]].map(([id, l]) => h("a", { href: `#${id}`, onclick: (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, l)));
+  const nav = h("nav", { class: "ctl-nav" }, [["charging", "Charging"], ["plans", "Plans"], ["features", "Features"], ["announce", "Announcement"], ["nudges", "Nudges"], ["look", "Starting look"], ["parent-report", "Parent report"], ["brand", "Company"]].map(([id, l]) => h("a", { href: `#${id}`, onclick: (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, l)));
   function draw() {
     main.className = "main wide admin-settings";
     main.replaceChildren(
-      ...(only === "learner" ? [h("p", { class: "lead" }, "Whether learners pay, and what each plan costs and gives. Business and Research plans are in the other tabs."), h("a", { class: "btn soft", href: "/admin/live?tab=apps", "data-link": "" }, icon("grid"), "Which apps and daily AI calls each plan includes"), charging(), plansCard()]
-        : only === "business" ? [h("p", { class: "lead" }, "Business prices, subscriptions and Outcome Passes. To give one business a subscription, open Business accounts."), h("a", { class: "btn soft", href: "/admin/business", "data-link": "" }, icon("briefcase"), "Business accounts and subscriptions")]
-          : [h("h2", { class: "page-title" }, "App settings"), h("p", { class: "lead" }, "Everything you control, in one place. Changes apply straight away — no restart. Plans and prices are under Plans & prices."),
-            h("a", { class: "btn soft", href: "/admin/plans", "data-link": "" }, icon("star"), "Plans & prices"), nav, features(), announcement(), nudges(), lookCard(), reportCard, brandCard()]),
-      only !== "business" ? null : section("business-premium-controls", "briefcase", "Business and premium controls", "Prices, business subscriptions, Outcome Passes and ledger corrections.", h("div", { class: "stack", "data-integrated-v2-admin": "", "data-simrah-v2": "" }, h("p", { class: "muted small" }, "Loading controls…"))));
+      h("h2", { class: "page-title" }, "App settings"),
+      h("p", { class: "lead" }, "Everything you control, in one place. Changes apply straight away — no restart."),
+      nav, charging(), plansCard(), features(), announcement(), nudges(), lookCard(), reportCard, brandCard(),
+      section("business-premium-controls", "briefcase", "Business and premium controls", "Prices, business subscriptions, Outcome Passes and ledger corrections.", h("div", { class: "stack", "data-integrated-v2-admin": "", "data-simrah-v2": "" }, h("p", { class: "muted small" }, "Loading controls…"))));
     const host = main.querySelector("[data-integrated-v2-admin]");
-    if (!host) return;
     import("/v2/assets/api.mjs").then(async ({ loadSession }) => {
       const session = await loadSession();
       const { renderAdmin } = await import("/v2/assets/admin.mjs");

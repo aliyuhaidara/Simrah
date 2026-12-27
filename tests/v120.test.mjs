@@ -162,7 +162,7 @@ test("AI spending is shown and capped in naira, using an editable exchange rate"
   delete process.env.AI_PRICE_INPUT; delete process.env.AI_PRICE_OUTPUT;
 });
 
-test("earlier spending from another provider is settled, not deleted, while the current provider's is kept", async () => {
+test("earlier spending from another provider can be cleared while the current provider's is kept", async () => {
   const a = await user(true);
   const t = new Date().toISOString();
   db.run("INSERT INTO ai_usage (provider, model, purpose, input_tokens, output_tokens, ok, created_at) VALUES ('openai','old','topic',10,10,1,?)", t);
@@ -174,8 +174,8 @@ test("earlier spending from another provider is settled, not deleted, while the 
   assert.equal((await learner.call("POST", "/api/admin/ai-usage/clear-others", {})).status, 403);
   const r = await a.call("POST", "/api/admin/ai-usage/clear-others", {});
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal(r.data.other, 0, "nothing from another provider is still counted as owed");
-  assert.ok(db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE provider='openai'").n >= 1, "the other provider's records are kept, not deleted");
+  assert.equal(r.data.other, 0);
+  assert.equal(db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE provider='openai'").n, 0);
   assert.ok(db.get("SELECT COUNT(*) AS n FROM ai_usage WHERE provider='gemini'").n >= 1, "the current provider's records stay");
 });
 

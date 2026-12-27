@@ -9,7 +9,6 @@ import { commonsImages, commonsVideos, LESSON_SYSTEM } from "../visualLab.js";
 import { addLessonVideo, listLessonVideos, matchLessonVideos, removeLessonVideo } from "../lessonVideos.js";
 import { jobInfo, saveVideoSettings, startVideo, videoEnabled, videoFile, videoKeyPresent, videoLeft, videoSettings } from "../aiVideo.js";
 import { googleImage, googleImageModel, googleImagesEnabled, googleSpeech, googleVoiceEnabled, speechAllowance } from "../googleAi.js";
-import { ownImage, ownImageBusy, ownImageModel, ownImagesEnabled } from "../ownImage.js";
 
 const IMAGE_MODEL = "muse-image-1.0";
 const IMAGE_DATA_LIMIT = 5 * 1024 * 1024;
@@ -26,16 +25,6 @@ function imageInput(value) {
 }
 
 async function metaImage({ prompt, image, userId, walletHoldId }) {
-  // v2.68 the own image server comes first; if it fails and a paid image service is set up, that one answers instead.
-  if (ownImagesEnabled()) {
-    const fallback = googleImagesEnabled() || (config.ai.provider === "meta" && !!config.ai.apiKey);
-    if (ownImageBusy() && !fallback) throw new HttpError(429, "Simrah is drawing another picture right now. Try again in a minute.");
-    if (!ownImageBusy()) try { const out = await ownImage({ prompt, image }); logImageUsage({ userId, provider: "own", model: ownImageModel(), ok: true, images: 1, walletHoldId }); return out; }
-    catch (error) {
-      logImageUsage({ userId, provider: "own", model: ownImageModel(), ok: false, error: error.message, walletHoldId: fallback ? null : walletHoldId });
-      if (!fallback) throw new HttpError(502, `Image Studio could not create the image: ${String(error.message || error).slice(0, 220)}`);
-    }
-  }
   if (googleImagesEnabled()) {
     try { const out = await googleImage({ prompt, image }); logImageUsage({ userId, ok: true, images: 1, walletHoldId }); return out; }
     catch (error) { logImageUsage({ userId, ok: false, error: error.message, walletHoldId }); throw new HttpError(502, `Image Studio could not create the image: ${String(error.message || error).slice(0, 220)}`); }
@@ -77,7 +66,7 @@ export function registerAiStudio(router, { requireUser, requireAdmin, adminLog, 
   });
   router.post("/api/ai-video", async (ctx) => {
     const user = requireUser(ctx);
-    if (!featureOn("videoStudio", user)) throw new HttpError(404, "AI video is turned off for this account.");
+    if (!featureOn("images", user)) throw new HttpError(404, "AI video is turned off for this account.");
     if (!videoEnabled()) throw new HttpError(409, "AI video has not been switched on by the administrator.");
     const b = await readJson(ctx.req, 6_000); const prompt = cleanPrompt(b.prompt);
     if (prompt.length < 8) throw new HttpError(400, "Describe the video you want in a sentence or two.");
@@ -119,7 +108,7 @@ export function registerAiStudio(router, { requireUser, requireAdmin, adminLog, 
     const user = requireUser(ctx);
     if (!featureOn("coding", user) && !featureOn("images", user)) throw new HttpError(404, "AI Studio is turned off for this account.");
     const wallet = billingOn() ? walletPayload(ctx.user.id) : null;
-    return { ai: aiEnabled(), provider: config.ai.provider || "", model: config.ai.model || "", image: ownImagesEnabled() || googleImagesEnabled() || (config.ai.provider === "meta" && !!config.ai.apiKey), imageModel: ownImagesEnabled() ? ownImageModel() : googleImagesEnabled() ? googleImageModel() : IMAGE_MODEL, imageNgn: imageNgn(), imageCreditNgn: wallet ? imageUsageCreditNgn() : null, wallet };
+    return { ai: aiEnabled(), provider: config.ai.provider || "", model: config.ai.model || "", image: googleImagesEnabled() || (config.ai.provider === "meta" && !!config.ai.apiKey), imageModel: googleImagesEnabled() ? googleImageModel() : IMAGE_MODEL, imageNgn: imageNgn(), imageCreditNgn: wallet ? imageUsageCreditNgn() : null, wallet };
   });
 
   // The Coding Studio preview runs inside this page (sandboxed, opaque origin). It has its own CSP because the app's strict one
@@ -289,7 +278,7 @@ parent.postMessage({sandboxReady:true},"*");
   router.post("/api/image-studio/create", async (ctx) => {
     const user = requireUser(ctx);
     if (!featureOn("images", user)) throw new HttpError(404, "Image Studio is turned off for this account.");
-    if (!aiEnabled() && !ownImagesEnabled()) throw new HttpError(409, "Image Studio needs an AI provider or your own image server to be switched on.");
+    if (!aiEnabled()) throw new HttpError(409, "Image Studio needs an AI provider to be switched on.");
     const b = await readJson(ctx.req, 7 * 1024 * 1024);
     const mode = ["generate", "edit", "enhance"].includes(b.mode) ? b.mode : "generate";
     const prompt = cleanPrompt(b.prompt);
@@ -307,6 +296,6 @@ parent.postMessage({sandboxReady:true},"*");
     const imageDataUrl = await metaImage({ prompt: direction, image, userId: user.id, walletHoldId });
     noteAsk(user.id);
     const wallet = billingOn() ? walletPayload(user.id) : null;
-    return { imageDataUrl, model: ownImagesEnabled() ? ownImageModel() : IMAGE_MODEL, chargedImages: 1, imageNgn: imageNgn(), imageCreditNgn: wallet ? imageUsageCreditNgn() : null };
+    return { imageDataUrl, model: IMAGE_MODEL, chargedImages: 1, imageNgn: imageNgn(), imageCreditNgn: wallet ? imageUsageCreditNgn() : null };
   });
 }

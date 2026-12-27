@@ -42,12 +42,8 @@ function reader(sock) {
   };
   const onData = (d) => { buf += d.toString("utf8"); flush(); };
   sock.on("data", onData);
-  // v2.90.14: a dropped or silent connection used to leave the send waiting forever; now it fails with a clear reason.
-  let closed = false;
-  const onEnd = () => { closed = true; while (waiting.length) waiting.shift()({ code: 0, text: "the mail server closed the connection or stopped answering" }); };
-  sock.on("close", onEnd); sock.on("error", onEnd);
   return {
-    next: () => new Promise((ok) => (closed ? ok({ code: 0, text: "the mail server closed the connection" }) : waiting.push(ok))),
+    next: () => new Promise((ok) => waiting.push(ok)),
     detach: () => sock.off("data", onData),
   };
 }
@@ -55,22 +51,18 @@ function reader(sock) {
 const encodeHeader = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=`);
 const wrap76 = (b64) => b64.match(/.{1,76}/g).join("\r\n");
 
-export const ADDRESS = /^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]{2,}$/;
-export function buildMessage({ from, to, subject, text, html, attachments = [], replyTo = "", unsubscribe = "" }) {
+export function buildMessage({ from, to, subject, text, html, attachments = [] }) {
   const boundary = "b_" + randomUUID();
   const mixed = attachments.length ? "m_" + randomUUID() : null;
   const domain = (from.match(/@([^>\s]+)/) || [])[1] || "localhost";
   const headers = [
     `From: ${from.replace(/^([^<]+)</, (_, n) => encodeHeader(n.trim()) + " <")}`,
-    `To: ${String(to).replace(/[\r\n]+/g, " ")}`,
-    `Subject: ${encodeHeader(String(subject).replace(/[\r\n]+/g, " "))}`,
+    `To: ${to}`,
+    `Subject: ${encodeHeader(subject)}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${randomUUID()}@${domain}>`,
     "MIME-Version: 1.0",
     "Auto-Submitted: auto-generated",
-    // v2.98 where replies go, and the mail app's own "Unsubscribe" button (one tap, no page to open).
-    ...(ADDRESS.test(replyTo) ? [`Reply-To: ${replyTo}`] : []),
-    ...(/^https:\/\/[^\s<>]+$/.test(unsubscribe) ? [`List-Unsubscribe: <${unsubscribe}>`, "List-Unsubscribe-Post: List-Unsubscribe=One-Click"] : []),
     mixed ? `Content-Type: multipart/mixed; boundary="${mixed}"` : `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
   const part = (type, body) => [`--${boundary}`, `Content-Type: ${type}; charset=utf-8`, "Content-Transfer-Encoding: base64", "", wrap76(Buffer.from(body).toString("base64"))].join("\r\n");
@@ -84,23 +76,13 @@ export function buildMessage({ from, to, subject, text, html, attachments = [], 
   return [...headers, "", `--${mixed}`, `Content-Type: multipart/alternative; boundary="${boundary}"`, "", ...alt, ...attachments.map(file), `--${mixed}--`, ""].join("\r\n");
 }
 
-/**
- * Sends one email now. Throws with the server's reply if something is refused. v2.98: every attempt is noted (who, what,
- * whether it went), so the administrator can see it and is told when email stops working. See outbox.js.
- */
-let noted = null;
-export const onMail = (fn) => { noted = fn; };
-export async function sendMail(mail) {
-  try { await sendNow(mail); } catch (e) { try { if (mailEnabled()) noted?.(mail, e); } catch { /* the note is a courtesy */ } throw e; }
-  try { noted?.(mail, null); } catch { /* the note is a courtesy */ }
-}
-async function sendNow({ to, subject, text, html, attachments, replyTo, unsubscribe }) {
+/** Sends one email. Throws with the server's reply if something is refused. */
+export async function sendMail({ to, subject, text, html, attachments }) {
   if (!mailEnabled()) throw new Error("Email is not set up (SMTP_HOST / MAIL_FROM).");
   // v1.12.2: plain-text emails get the same look as the rest (Simrah at the top, the sticker at the foot).
   html ||= letter({ title: subject, lines: String(text || "").split(/\n{2,}/).filter(Boolean), label: "" });
   const { host, user, pass, from, secure } = config.mail;
   let sock = await connect();
-  const hardStop = setTimeout(() => sock.destroy(new Error("SMTP took too long")), 60000); hardStop.unref?.();
   let rd = reader(sock);
   const expect = async (codes, step) => {
     const r = await rd.next();
@@ -131,12 +113,11 @@ async function sendNow({ to, subject, text, html, attachments, replyTo, unsubscr
     await cmd(`MAIL FROM:<${fromAddr}>`, [250]);
     await cmd(`RCPT TO:<${to}>`, [250, 251]);
     await cmd("DATA", [354]);
-    const body = buildMessage({ from, to, subject, text, html, attachments, replyTo, unsubscribe }).replace(/\r\n\./g, "\r\n..");
+    const body = buildMessage({ from, to, subject, text, html, attachments }).replace(/\r\n\./g, "\r\n..");
     sock.write(body + "\r\n.\r\n");
     await expect([250], "message");
     sock.write("QUIT\r\n");
   } finally {
-    clearTimeout(hardStop);
     setTimeout(() => sock.destroy(), 500).unref?.();
   }
 }

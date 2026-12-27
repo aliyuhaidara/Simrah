@@ -75,7 +75,7 @@ test("every lesson is written by the AI, with written questions as well as multi
   assert.equal(p.status, "ready", p.error);
   assert.ok(p.topics.length >= 2);
   assert.ok(p.topics.every((t) => t.engine === "ai"));
-  assert.deepEqual(p.ai, { enabled: true, waiting: 0, upgrading: false, shared: false });
+  assert.deepEqual(p.ai, { enabled: true, waiting: 0, upgrading: false });
   assert.ok(p.questions.objective > 0 && p.questions.fill > 0 && p.questions.written >= 3, JSON.stringify(p.questions));
   for (const type of ["short", "scenario", "essay"]) assert.ok(questionOf(p.id, type), `has a ${type} question`);
   // The model is told to teach properly even when the material is only a list of outcomes.
@@ -310,8 +310,7 @@ test("the service worker is stamped with the version and the app's files are lis
   const sw = await c.call("GET", "/sw.js");
   assert.equal(sw.status, 200);
   assert.match(sw.headers.get("content-type"), /javascript/);
-  assert.match(sw.data, new RegExp(`const VERSION = .*: "${VERSION.replaceAll(".", "\\.")}";`));
-  assert.ok(!sw.data.includes("__VERSION__"));
+  assert.ok(sw.data.includes(`const VERSION = "${VERSION}"`) && !sw.data.includes("__VERSION__"));
   const m = (await c.call("GET", "/asset-manifest.json")).data;
   assert.equal(m.version, VERSION);
   for (const f of ["/", "/js/main.js", "/js/offline.js", "/js/views/solve.js", "/js/views/quiz.js", "/css/app.css", "/brand/mark.svg?v=3"]) assert.ok(m.files.includes(f), f);

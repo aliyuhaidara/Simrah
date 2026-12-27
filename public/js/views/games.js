@@ -3,7 +3,7 @@
 // sent to someone, compare scores) and live sessions with a code (Ayo turn by turn, the same questions for the rest). Everything is played on the phone and works offline; plays are sent when there's a connection.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { h, icon, scene, sheet, toast } from "../ui.js";
+import { h, icon, sheet, toast } from "../ui.js";
 import { GAMES, TABLE_IDS, gameById } from "../games/list.js";
 import { artFor } from "../games/art.js";
 import { startScreen } from "../games/table.js";
@@ -144,8 +144,6 @@ async function challengeSheet(g, { seed, level, score }) {
     try {
       const r = await api.post("/api/games/challenges", { game: g.id, seed, level, score, to });
       const link = appUrl(`/games/challenge/${r.code}`);
-      // v2.90.4 a challenge started from Simchat goes straight into that conversation
-      try { const { pendingChallenge, sendPendingChallenge } = await import("../chatApps.js"); if (pendingChallenge()) { const th = await sendPendingChallenge(r.code); if (th) { go(`/messages/${th}`); return { code: r.code, link }; } } } catch { /* the code can still be shared */ }
       if (to) toast("Challenge sent. They'll get a notification.");
       return { code: r.code, link };
     } catch (e) { toast(e.message); btn && (btn.disabled = false); return null; }
@@ -172,7 +170,7 @@ export async function gamesPlay({ main, setTitle, params, query, onCleanup }) {
   gamesCss();
   setTitle(g.name, "/games");
   main.className = "main bg-main bg-play gx-main";
-  if (!allowed(g.id)) return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, `${g.name} is switched off`), h("p", { class: "muted" }, "An administrator has switched this game off for now."), h("a", { class: "btn soft", href: "/games", "data-link": "" }, "Brain training")));
+  if (!allowed(g.id)) return main.replaceChildren(h("div", { class: "empty" }, icon("lock"), h("h3", null, `${g.name} is switched off`), h("p", { class: "muted" }, "An administrator has switched this game off for now."), h("a", { class: "btn soft", href: "/games", "data-link": "" }, "Brain training")));
   const p0 = loadProfile();
   const challenge = query.get("challenge") || "";
   const sending = query.has("send") && !!g.fairDiffers; // v1.62 a challenge round: the questions the other player will get
@@ -231,8 +229,7 @@ export async function gamesChallenge({ main, setTitle, params }) {
   const g = gameById(c.game);
   const box = h("section", { class: "card stack bg-result" }, markOf(g, true));
   if (c.mine) box.append(h("h2", null, `Your ${g.name} challenge`), h("div", { class: "bg-code" }, c.code), c.played ? h("p", null, `${c.playedBy} scored ${c.toScore} against your ${c.fromScore}.`) : h("p", { class: "muted" }, "Not taken yet. Send the code to someone."),
-    h("button", { class: "btn soft", type: "button", onclick: () => share(`I scored ${c.fromScore} in ${g.name} on Simrah. Can you do better? ${appUrl(`/games/challenge/${c.code}`)} (code ${c.code})`) }, icon("whatsapp"), "Send on WhatsApp"),
-    h("button", { class: "btn", type: "button", onclick: async () => { const m = await import("../chatApps.js"); m.sendInSimchat({ label: `Beat my ${c.fromScore} in ${g.name}`, path: `/games/challenge/${c.code}`, text: `I scored ${c.fromScore} in ${g.name}. Can you do better?`, icon: "trophy" }); } }, icon("chat"), "Send in Simchat"));
+    h("button", { class: "btn soft", type: "button", onclick: () => share(`I scored ${c.fromScore} in ${g.name} on Simrah. Can you do better? ${appUrl(`/games/challenge/${c.code}`)} (code ${c.code})`) }, icon("whatsapp"), "Send on WhatsApp"));
   else if (c.played) box.append(h("h2", null, c.iPlayed ? "You've taken this one" : "Already taken"), h("p", null, `${c.from} ${c.fromScore} · ${c.playedBy} ${c.toScore}`));
   else if (!c.toMe) box.append(h("h2", null, "This challenge is for someone else"));
   else box.append(h("h2", null, `${c.from} challenged you`), h("p", { class: "lead" }, `${c.from} scored ${c.fromScore} in ${g.name}. You get exactly the same exercise.`),
@@ -338,8 +335,7 @@ export async function gamesRoom({ main, setTitle, params, onCleanup }) {
   };
   const waiting = () => h("section", { class: "card stack bg-result" }, markOf(g, true), h("h2", null, `${g.name}: waiting for the other person`), h("div", { class: "bg-code" }, room.code),
     h("p", { class: "muted" }, "They open Brain training → Live session → Join, and type this code."),
-    h("button", { class: "btn soft", type: "button", onclick: () => share(`Join me for a live ${g.name} session on Simrah. Code ${room.code}: ${appUrl(`/games/live/${room.code}`)}`) }, icon("whatsapp"), "Send on WhatsApp"),
-    h("button", { class: "btn", type: "button", onclick: async () => { const m = await import("../chatApps.js"); m.sendInSimchat({ label: `Join my ${g.name} session`, path: `/games/live/${room.code}`, text: `Join me for a live ${g.name} session.` }); } }, icon("chat"), "Send in Simchat"));
+    h("button", { class: "btn soft", type: "button", onclick: () => share(`Join me for a live ${g.name} session on Simrah. Code ${room.code}: ${appUrl(`/games/live/${room.code}`)}`) }, icon("whatsapp"), "Send on WhatsApp"));
   const tick = async () => {
     try { room = await api.get(`/api/games/rooms/${room.code}`); } catch { return; }
     drawBar();

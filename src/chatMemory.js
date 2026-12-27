@@ -9,27 +9,18 @@
 // Compression is structural: labels overwrite, notes are de-duplicated and capped, counts keep only the top few and
 // fade. Reading and writing is one indexed row per message, so it costs shared hosting next to nothing.
 // People see and delete every item (Simrah Chat → settings → What Simrah remembers, or Profile), or all of it.
-// v2.95 the profile is compressed and encrypted with the person's own key (src/chatVault.js); older plain rows are locked
-// the first time the server starts with this version. Notes are chosen by what the message is about, not sent every time.
 import { db, now } from "./db.js";
-import { lock, unlock, wordsOf } from "./chatVault.js";
 
-const KEYS = { name: "Likes to be called", work: "Work", business: "Business", location: "Lives in", language: "Language", style: "Prefers", education: "Studies", goal: "Goal", family: "Family", faith: "Faith", health: "Health note", people: "People in their life", exam: "Exam or deadline", device: "Phone or computer" };
-const NOTE_MAX = 80, TOP = 8, SECRET = /password|passcode|\bpin\b|card number|cvv|account number|\bbvn\b|\bnin\b|\botp\b|seed phrase|private key/i;
+const KEYS = { name: "Likes to be called", work: "Work", business: "Business", location: "Lives in", language: "Language", style: "Prefers", education: "Studies", goal: "Goal", family: "Family", faith: "Faith", health: "Health note" };
+const NOTE_MAX = 30, TOP = 8, SECRET = /password|passcode|\bpin\b|card number|cvv|account number|\bbvn\b|\bnin\b|\botp\b|seed phrase|private key/i;
 let ready = false;
-const seal = (uid, p) => `b1:${lock(uid, "memory", p).toString("base64")}`;
-const open = (uid, data) => (String(data).startsWith("b1:") ? unlock(uid, "memory", Buffer.from(String(data).slice(3), "base64")) : JSON.parse(data || "null"));
-const table = () => {
-  if (ready) return; db.run("CREATE TABLE IF NOT EXISTS chat_profile (user_id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL)"); ready = true;
-  for (const r of db.all("SELECT user_id, data FROM chat_profile WHERE data NOT LIKE 'b1:%'")) { try { db.run("UPDATE chat_profile SET data=? WHERE user_id=?", seal(r.user_id, JSON.parse(r.data)), r.user_id); } catch { /* a broken row starts afresh when it is next used */ } }
-};
-export const lockMemories = () => table();
+const table = () => { if (!ready) { db.run("CREATE TABLE IF NOT EXISTS chat_profile (user_id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL)"); ready = true; } };
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const norm = (s) => clip(s, 300).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ");
 
 function load(userId) {
   table();
-  let p = null; try { const row = db.get("SELECT data FROM chat_profile WHERE user_id=?", userId); p = row ? open(userId, row.data) : null; } catch (e) { console.warn("[chat memory] a profile couldn't be opened:", e.message); p = null; }
+  let p = null; try { p = JSON.parse(db.get("SELECT data FROM chat_profile WHERE user_id=?", userId)?.data || "null"); } catch { p = null; }
   p ||= { facts: {}, notes: [], tools: {}, topics: {}, v: 1 };
   // the notes kept before 2.42 (one row each) move into the profile once
   if (!p.migrated) {
@@ -41,7 +32,7 @@ function load(userId) {
   }
   return p;
 }
-function save(userId, p) { table(); db.run("INSERT INTO chat_profile (user_id, data, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at", userId, seal(userId, p), now()); }
+function save(userId, p) { table(); db.run("INSERT INTO chat_profile (user_id, data, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at", userId, JSON.stringify(p), now()); }
 function addNote(p, text, at = now()) {
   const t = clip(text, 200); if (t.length < 4 || SECRET.test(t)) return false;
   const n = norm(t);
@@ -83,17 +74,12 @@ export function noteUse(userId, { tool = "", topic = "" } = {}) {
   bump(p.topics, clip(topic, 40).toLowerCase().replace(/^(how to|what is|about)\s+/, ""));
   save(userId, p);
 }
-/**
- * The few lines that go to the AI with each message. Who they are always goes (it is short); of the notes, those about
- * this message and the newest three. A person with 80 notes costs no more than one with eight.
- */
-const ALWAYS = ["name", "work", "business", "education", "style", "language", "location", "goal", "exam"];
-export function memoryBrief(userId, about = "") {
-  const p = load(userId), lines = [], want = new Set(wordsOf(about)), hits = (t) => wordsOf(t).filter((w) => want.has(w)).length;
-  for (const [k, f] of Object.entries(p.facts)) if (KEYS[k] && (!about || ALWAYS.includes(k) || hits(`${KEYS[k]} ${f.v}`))) lines.push(`${KEYS[k]}: ${f.v.replace(new RegExp(`^${KEYS[k]}\\s*:?\\s*`, "i"), "")}`);
-  const pick = p.notes.map((n, i) => ({ n, i, h: hits(n.t) })), chosen = about ? [...pick.filter((x) => x.h).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, 6), ...pick.filter((x) => !x.h).slice(0, 3)] : pick.slice(0, 15);
-  for (const x of chosen) lines.push(x.n.t);
-  const tools = Object.keys(p.tools).slice(0, 3), topics = Object.keys(p.topics).slice(0, 5);
+/** The few lines that go to the AI with each message (short: a profile, not a list). */
+export function memoryBrief(userId) {
+  const p = load(userId), lines = [];
+  for (const [k, f] of Object.entries(p.facts)) lines.push(`${KEYS[k]}: ${f.v.replace(new RegExp(`^${KEYS[k]}\\s*:?\\s*`, "i"), "")}`);
+  for (const n of p.notes.slice(0, 15)) lines.push(n.t);
+  const tools = Object.keys(p.tools).slice(0, 5), topics = Object.keys(p.topics).slice(0, 6);
   if (tools.length) lines.push(`Often uses: ${tools.join(", ")}`);
   if (topics.length) lines.push(`Often asks about: ${topics.join(", ")}`);
   return lines;

@@ -7,7 +7,6 @@ import { localMonthStart } from "./study.js";
 import { unlimited, readAccess } from "./access.js";
 import { hasUsageWallet, walletPayload } from "./usageWallet.js";
 import { trialDays } from "./trials.js";
-import { livePass, passSettings, timed } from "./passes.js";
 import { activeResearchSub, researchPlans, researchTrial } from "./researchPlans.js";
 
 /*
@@ -30,7 +29,7 @@ export const ALLOW_KEYS = {
   school: { label: "School subjects a month (secondary)", max: 500 },
   promo: { label: "Promotion exam papers a month (working learners)", max: 500 },
   assistantDay: { label: `Questions to the companion a day`, max: 2000 },
-  deenDay: { label: "My Deen or My Faith questions a day", max: 500 },
+  deenDay: { label: "My Deen questions a day", max: 500 },
   // v1.47 the two that used to have no plan limit: university courses written by the AI (Find my courses), and new web
   // searches (Find my courses and Jobs & gigs). A course or search someone else already made is free and not counted.
   uni: { label: "University courses built a month (Find my courses)", max: 500 },
@@ -46,8 +45,8 @@ export const ALLOW_KEYS = {
   aiGameDay: { label: "AI brain-training turns a day (Twenty Questions, Explain It)", max: 500 },
   // v2.38 Simrah Chat by plan: AI messages a day, web searches a day, and the tool level (1 everyday tools, 2 adds
   // documents: PDF, Word and Docs, 3 adds everything: presentations written by Simrah and every background tool).
-  chatDay: { label: "Simrah AI messages a day", max: 5000 },
-  chatWebDay: { label: "Web searches in Simrah AI a day", max: 500 },
+  chatDay: { label: "Simrah Chat messages a day", max: 5000 },
+  chatWebDay: { label: "Web searches in Simrah Chat a day", max: 500 },
   chatTools: { label: "Chat tool level (1 everyday, 2 + documents, 3 everything)", max: 3 },
 };
 // v1.24: My Deen is on every plan. What costs AI money in it is limited by plan: questions to Simrah about the deen
@@ -57,7 +56,7 @@ const DEFAULTS = {
   free: {
     id: "free", name: "Starter", price: 0, yearly: 0, tagline: "Try it out. No card needed.", visible: true, highlight: false,
     allow: { courses: 2, solves: 8, past: 1, assistantDay: 5, school: 1, promo: 2, deenDay: 3, uni: 1, webDay: 1, idDay: 2, trDay: 5, chalDay: 3, aiGameDay: 10, chatDay: 15, chatWebDay: 0, chatTools: 1, chatFiles: false, photos: true, recordings: false, deenNote: false },
-    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 100+ reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
+    extras: ["Every course in the Library, free", "Lessons with labelled diagrams, flashcards, quizzes and mock exams", "My Deen: the Qur'an with 44 reciters and the hadith library", "Simrah Reads and the public-domain book collection"],
   },
   plus: {
     id: "plus", name: "Plus", price: 3500, yearly: 35000, tagline: "For students in exam season.", visible: true, highlight: true,
@@ -192,7 +191,7 @@ export function featuresOf(p) {
     p.id === "school" ? school : null,
     `${n(a.courses, "course upload", "course uploads")} a month, turned into lessons`,
     `${n(a.solves, "Quick Solve question", "Quick Solve questions")} a month`,
-    a.chatDay ? `${n(a.chatDay, "Simrah AI message", "Simrah AI messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
+    a.chatDay ? `${n(a.chatDay, "Simrah Chat message", "Simrah Chat messages")} a day${a.chatWebDay ? `, with ${n(a.chatWebDay, "web search", "web searches")}` : ""}` : null, // v2.38
     a.chatTools ? ["", "Chat tools: calculations, photo compress and convert, scan, budgets and new files", "Chat tools plus documents: PDF, Word and Simrah Docs from the chat", "Every chat tool, including presentations written by Simrah"][a.chatTools] : null,
     a.chatFiles ? "Simrah reads your files and photos in chat" : null,
     `${n(a.assistantDay, "question", "questions")} to ${config.assistantName} a day`,
@@ -203,8 +202,6 @@ export function featuresOf(p) {
     a.uni ? `${n(a.uni, "university course", "university courses")} a month built from your department's list` : null,
     a.webDay ? `${n(a.webDay, "new web search", "new web searches")} a day for jobs, gigs and courses` : null,
     a.trDay ? `${n(a.trDay, "new translation", "new translations")} a day (type, speak or snap)` : null,
-    featureOn("insight") || featureOn("audit") ? `${[featureOn("insight") ? "Insight Studio for data analysis" : "", featureOn("audit") ? "Audit House for accounts and audit" : ""].filter(Boolean).join(", and ")}, with or without a connection` : null, // v3.0
-    featureOn("office") ? "Office Desk for letters, approvals, tasks, messages, and video and audio meetings" : null, // v3.4
     featureOn("games") ? "Brain training: 20+ games and puzzles, a daily workout and the weekly league" : null,
     featureOn("games") && a.chalDay ? `${n(a.chalDay, "challenge or live session", "challenges or live sessions")} to start a day (accepting is free)` : null,
     featureOn("games") && featureOn("aiGames") && a.aiGameDay ? `${n(a.aiGameDay, "AI brain-training turn", "AI brain-training turns")} a day (Twenty Questions, Explain It)` : null,
@@ -221,12 +218,10 @@ export function featuresOf(p) {
 const INCLUDED = [
   ["Study", [["", "Lessons, flashcards, quizzes and mock exams from every course"], ["watch", "Animated lessons you can watch, with Up next"], ["summary", "Course summaries"], ["tutor", "The course tutor and Simrah chat"], ["askNotes", "Ask my notes"], ["links", "Link to lesson"], ["marking", "Examiner marking of written answers"], ["viva", "Oral exams (viva)"], ["mistakes", "Why did I get it wrong?"], ["examKit", "Exam Day Kit"], ["focus", "Focus sessions"], ["", "Study timetable, reminders and study record"], ["myLanguage", "Lessons in Hausa, Yoruba, Igbo and Pidgin"], ["challenges", "Quiz challenges with friends"], ["circles", "Study Circles"], ["certificates", "Digital certificates"]]],
   ["Courses", [["", "Every course in the Library, free to add"], ["school", "Secondary school: JSS, SS, BECE, WAEC, NECO and JAMB"], ["school", "IJMB A-Level: a dedicated section with subjects, combinations and exam preparation"], ["school", "Labelled diagrams in every lesson: biology, physics, chemistry, geography, maths and economics"], ["school", "Practical Hub: a split-screen lab workbench on computers and a phone lab bench, with real diagrams and an observation log"], ["uniCourses", "Find my university courses"], ["promotion", "Promotion exam prep with CBT mocks"], ["pastQuestions", "Past questions"]]],
-  ["Professional Center", [["proCentre", "Certification, licence and membership courses built from the body's own syllabus, with past questions and timed mocks"], ["proCentre", "How ready you are, topic by topic, and a plan to your exam date"], ["proCentre", "Career skills courses, a career map, and licence and CPD reminders"]]],
-  ["Grow", [["futureReady", "Future-ready: skills, jobs and gigs, career kit"], ["career", "Career tools, certifications and a My Path matched to your goal"], ["law", "Simrah Law, the legal assistant"], ["helpers", "Simrah Helpers"], ["", "Build Lab: goals, ideas, sprints, habits and a portfolio"], ["coding", "Studio · Coding Studio with a code tutor"], ["images", "Studio · Image Studio and Video Studio (generation uses AI credit)"], ["talk", "Talk to Simrah"], ["knowMe", "Get to know me"], ["checkIn", "How are you feeling? check-ins"]]],
+  ["Grow", [["futureReady", "Future-ready: skills, jobs and gigs, career kit"], ["career", "Certification suggestions and a My Path matched to your goal"], ["law", "Simrah Law, the legal assistant"], ["helpers", "Simrah Helpers"], ["", "Build Lab: goals, ideas, sprints, habits and a portfolio"], ["coding", "Studio · Coding Studio with a code tutor"], ["images", "Studio · Image Studio and Video Studio (generation uses AI credit)"], ["talk", "Talk to Simrah"], ["knowMe", "Get to know me"], ["checkIn", "How are you feeling? check-ins"]]],
   ["Read and reference", [["encyclopedia", "Simrah Encyclopedia: simple, detailed explanations you can save as PDF"], ["", "Simrah Reads, including public-domain books from Project Gutenberg"], ["", "Save supported materials as PDF, Word or image"], ["", "Reading settings, bookmarks and saved reading progress"]]],
   ["Brain training and tools", [["games", "20+ games, with clear rules and an accessible game start screen"], ["games", "Offline puzzles and exercises including Odd One Out, Pattern Pulse, Picture Words, Code Breaker, Nonogram, Sudoku and more"], ["games", "Challenges and live sessions with colleagues, and a weekly table"], ["aiGames", "AI brain training: Twenty Questions, Explain It, Reasoning Puzzles"], ["translate", "Simrah Translate: type, speak or snap, 24 languages"], ["identify", "Identify with Simrah: plants, insects and fish"]]],
-  ["My Faith", [["myFaith", "The whole Bible in the King James and World English versions, with highlights, notes, audio and search, offline too"], ["myFaith", "Daily devotion, guided prayer, prayer journal, reading plans, the School of Faith and fellowship groups"]]],
-  ["My Deen", [["myDeen", "Prayer times, alarms, azkar and duas"], ["myDeen", "The Qur'an in Uthmani or IndoPak script, Mushaf and verse modes, 100+ world-renowned reciters"], ["myDeen", "Hadith library: Bukhari, Muslim, the four Sunan, Muwatta Malik, Riyad as-Salihin, the Forty and more"], ["myDeen", "Deen Academy, Knowledge Library and certificates"], ["myDeen", "Ramadan, Nikah and Usrah circles"], ["islamicBooks", "Islamic books explained by Simrah"]]],
+  ["My Deen", [["myDeen", "Prayer times, alarms, azkar and duas"], ["myDeen", "The Qur'an in Uthmani or IndoPak script, Mushaf and verse modes, 44 world-renowned reciters"], ["myDeen", "Hadith library: Bukhari, Muslim, the four Sunan, Muwatta Malik, Riyad as-Salihin, the Forty and more"], ["myDeen", "Deen Academy, Knowledge Library and certificates"], ["myDeen", "Ramadan, Nikah and Usrah circles"], ["islamicBooks", "Islamic books explained by Simrah"]]],
   ["Also", [["whatsapp", "Simrah on WhatsApp"], ["parentReports", "Weekly reports for parents"], ["share", "Share pictures of your progress"], ["", "Works offline, with a data saver"]]],
 ];
 export function includedFeatures(user = null) {
@@ -240,18 +235,7 @@ const ADMIN = { id: "admin", name: "Administrator", price: 0, yearly: 0, unlimit
 /** The plan in force for a user. An expired paid plan falls back to Starter. Administrators are never limited. */
 export function planOf(user) {
   const base = basePlanOf(user);
-  return bonusOverlay(user, passOverlay(user, researchOverlay(user, base) || base));
-}
-
-/** v2.97 what an AI pass opens. AI is then measured in tokens, so these counts are only there to stop a runaway script. */
-const PASS_ALLOW = { courses: 60, solves: 3000, past: 200, assistantDay: 1000, school: 60, promo: 60, deenDay: 200, uni: 60, webDay: 60, idDay: 100, trDay: 300, chalDay: 200, aiGameDay: 300, chatDay: 1000, chatWebDay: 100, chatTools: 3 };
-function passOverlay(user, base) {
-  if (!user || base.unlimited || base.organizationWallet) return base;
-  const pass = livePass(user);
-  if (!pass) return base;
-  const allow = { ...base.allow, photos: true, recordings: true, deenNote: true, chatFiles: true };
-  for (const [k, v] of Object.entries(PASS_ALLOW)) allow[k] = Math.max(base.allow?.[k] || 0, v);
-  return { ...base, name: `${{ learn: "Learn", research: "Research", business: "Business" }[pass.env]} pass`, pass, allow };
+  return bonusOverlay(user, researchOverlay(user, base) || base);
 }
 
 /** v2.50 an administrator can add AI questions a day for one person (Administration → Live → People), for a few days or until removed. */
@@ -319,12 +303,10 @@ export function aiLessonsLeft(user) {
 }
 
 /** School subjects started this month (built or added from the catalogue). The pilot is limited per day instead. */
-const roleOf = (user) => parse(db.get("SELECT profile FROM users WHERE id=?", user?.id)?.profile, {})?.role;
-export const lessonsTimed = (user) => timed(user, planOf(user));
 export function schoolSubjectsLeft(user) {
   const p = planOf(user);
   if (p.unlimited || p.pilot || p.organizationWallet) return Infinity;
-  const used = db.get(`SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL AND ${NOT_PROMO}${roleOf(user) === "secondary" ? " AND catalogue_id IS NULL" : ""} AND created_at>=?`, user.id, monthStart()).n;
+  const used = db.get(`SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL AND ${NOT_PROMO} AND created_at>=?`, user.id, monthStart()).n;
   return Math.max(0, (p.allow.school ?? 0) - used);
 }
 
@@ -341,16 +323,14 @@ export function assertPromoAllowance(user) {
   const p = planOf(user);
   const pro = getPlans().pro;
   const n = p.allow.promo ?? 0;
-  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} promotion paper${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `Promotion exam papers aren't part of your ${p.name} plan.`}${!passSettings().sellPlans ? " A Simrah pass opens more now." : p.id !== "pro" && pro.visible ? ` The ${pro.name} plan (₦${pro.price.toLocaleString("en-NG")} a month) covers ${pro.allow.promo} papers a month.` : " More open up next month."}`, { upgrade: billingOn() });
+  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} promotion paper${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `Promotion exam papers aren't part of your ${p.name} plan.`}${p.id !== "pro" && pro.visible ? ` The ${pro.name} plan (₦${pro.price.toLocaleString("en-NG")} a month) covers ${pro.allow.promo} papers a month.` : " More open up next month."}`, { upgrade: billingOn() });
 }
-/** v2.97 `ready`: the lessons are already written. Those are free for secondary students (their lesson time is what counts). */
-export function assertSchoolAllowance(user, { ready = false } = {}) {
-  if (ready && roleOf(user) === "secondary") return;
+export function assertSchoolAllowance(user) {
   if (schoolSubjectsLeft(user) > 0) return;
   const p = planOf(user);
   const school = getPlans().school;
   const n = p.allow.school ?? 0;
-  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} school subject${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `School subjects aren't part of your ${p.name} plan.`}${!passSettings().sellPlans ? " A Learn pass opens more now." : p.id !== "school" && school.visible ? ` The ${school.name} plan (₦${school.price.toLocaleString("en-NG")} a month) covers ${school.allow.school} subjects a month.` : " More open up next month."}`, { upgrade: billingOn() });
+  throw new HttpError(402, `${n ? `Your ${p.name} plan includes ${n} school subject${n === 1 ? "" : "s"} a month, and you've started ${n === 1 ? "it" : "them all"}.` : `School subjects aren't part of your ${p.name} plan.`}${p.id !== "school" && school.visible ? ` The ${school.name} plan (₦${school.price.toLocaleString("en-NG")} a month) covers ${school.allow.school} subjects a month.` : " More open up next month."}`, { upgrade: billingOn() });
 }
 
 /* v1.47 university courses the AI builds for a learner (Find my courses), counted a month. A course already in the
@@ -408,7 +388,7 @@ export function assertIdentify(user, used) {
 
 export const asksToday = (user) => db.get("SELECT COUNT(*) AS n FROM quota_events WHERE user_id=? AND kind='ask' AND created_at>=?", user.id, dayStart()).n;
 
-const upgradeHint = () => (billingOn() ? passSettings().sellPlans ? " See Plans for more." : " A Simrah pass gives you more now." : "");
+const upgradeHint = () => (billingOn() ? " See Plans for more." : "");
 export function assertCanAsk(user) {
   const p = planOf(user);
   if (p.unlimited || p.organizationWallet) return;
@@ -416,14 +396,13 @@ export function assertCanAsk(user) {
   if (asksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
 }
 /** v1.24: questions to Simrah about the deen in the last 24 hours (kept in the My Deen history). */
-export const deenAsksToday = (user) => db.get("SELECT COUNT(*) AS n FROM tutor_messages WHERE user_id=? AND pack_id IN ('_deen','_faith') AND role='user' AND created_at>=?", user.id, dayStart()).n;
-/** v2.92 the same allowance covers My Deen and My Faith (a person has one or the other). */
-export function assertCanAskDeen(user, faith = "") {
-  const p = planOf(user), place = faith ? "My Faith" : "My Deen";
+export const deenAsksToday = (user) => db.get("SELECT COUNT(*) AS n FROM tutor_messages WHERE user_id=? AND pack_id='_deen' AND role='user' AND created_at>=?", user.id, dayStart()).n;
+export function assertCanAskDeen(user) {
+  const p = planOf(user);
   if (p.unlimited || p.organizationWallet) return;
   const limit = p.allow.deenDay ?? 0;
-  if (!limit) throw new HttpError(402, `Questions about ${faith ? "the Bible" : "Islam"} to Simrah aren't part of your ${p.name} plan. Everything else in ${place} is yours.${upgradeHint()}`, { upgrade: billingOn() });
-  if (deenAsksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} about ${faith ? "your faith" : "Islam"} today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
+  if (!limit) throw new HttpError(402, `Questions about Islam to Simrah aren't part of your ${p.name} plan. Everything else in My Deen is yours.${upgradeHint()}`, { upgrade: billingOn() });
+  if (deenAsksToday(user) >= limit) throw new HttpError(402, `You've asked ${limit} question${limit === 1 ? "" : "s"} about Islam today, which is the limit for 24 hours${p.pilot ? "" : ` on ${p.name}`}. More open up as the day goes on.${upgradeHint()}`, { upgrade: billingOn() });
 }
 export const deenLeft = (user) => { const p = planOf(user); return p.unlimited || p.organizationWallet ? null : Math.max(0, (p.allow.deenDay ?? 0) - deenAsksToday(user)); };
 export const canDeenNote = (user) => !!planOf(user).allow.deenNote;
@@ -458,14 +437,12 @@ export function publicPlans(user, { checkout = false } = {}) {
     // Paystack checkout in the app; otherwise links to payment pages set in the environment.
     checkout,
     wallet: user && billingOn() ? walletPayload(user.id) : null,
-    passes: Object.fromEntries(Object.entries(passSettings().packs).map(([env, l]) => [env, l.filter((x) => x.on).map(({ id, name, price, tokens, days, best }) => ({ id, name, price, tokens, days, best }))])), free: { research: passSettings().researchFree, business: passSettings().businessFree, school: passSettings().school },
-    sellPlans: passSettings().sellPlans, // v2.97 the older monthly plans: off unless an administrator sells them too
     links: Object.fromEntries(Object.entries(config.billing.links).filter(([, v]) => v)),
     included: includedFeatures(user),
     plans: PLAN_IDS.map((id) => plans[id]).filter((p) => p.visible).map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, price: p.price, yearly: p.yearly, highlight: p.highlight, contact: !!p.contact, allow: p.allow, features: featuresOf(p) })),
     current: current && {
       id: current.id, name: current.name, until: current.pilot || current.unlimited ? null : row?.plan_until || null,
-      organizationWallet: !!current.organizationWallet, pass: !!current.pass,
+      organizationWallet: !!current.organizationWallet,
       subscription: row?.paystack_sub ? { status: row.paystack_sub_status || "active" } : null,
       allow: current.allow,
     },
@@ -478,6 +455,5 @@ setPlanResolver((user) => {
   if (!user || user.role === "admin" || !billingOn()) return null;
   const p = basePlanOf(user);
   if (p.unlimited || p.organizationWallet || p.pilot) return null;
-  if (p.id === "free" && livePass(user)) return roleOf(user) === "secondary" ? "school" : "pro"; // v2.97 a pass opens what the paid plans opened
   return p.trial ? "plus" : p.id;
 });

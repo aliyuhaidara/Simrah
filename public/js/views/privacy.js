@@ -20,7 +20,6 @@ export async function privacy({ main, setTitle }) {
         "Your account: name, email address, a scrambled form of your password (never the password itself), and a phone number if you add one.",
         "Your profile: the kind of learner you are, your school or work, your goals and preferences, so lessons and advice fit you.",
         "What you upload and make: course material, photos of questions, notes, answers, marks, progress, certificates, and My Deen records such as prayers you tick.",
-        "Your chats with Simrah AI and what she remembers about you: compressed and encrypted with a key of your own, so they come back if you clear your browser. Nobody sees them in the app but you. When you ask something, the parts that help answer it go to the AI service with your question. Delete one chat, all chats or the whole memory in Simrah AI → Chat settings, or keep chats only on your phone.",
         "Payments, if you buy a plan on the website: Paystack handles your card or bank details. We keep the plan, the amount and the date, not your card.",
         "Basic records of use, such as when you were last active, to keep the service working and safe.")),
     sec("What stays on your phone",
@@ -40,5 +39,5 @@ export async function privacy({ main, setTitle }) {
       `Delete your whole account at any time from Profile → Personal details → Delete my account, in the app or on the website. This removes your account, uploads, progress and records for good, and cancels a paid plan first. Payment records are kept for accounting, without your name or email.${email ? ` You can also ask us at ${email}.` : ""}`),
     sec("Contact",
       `${company}${email ? ` · ${email}` : ""}${c.support?.phone ? ` · ${c.support.phone}` : ""}${c.support?.website ? ` · ${c.support.website}` : ""}`),
-    h("p", { class: "tiny muted" }, "Last updated 23 December 2026.")));
+    h("p", { class: "tiny muted" }, "Last updated 28 October 2026.")));
 }

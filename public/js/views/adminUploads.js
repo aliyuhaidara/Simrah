@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { confirmDialog, fmtBytes, h, icon, modal, toast, skeleton } from "../ui.js";
+import { confirmDialog, fmtBytes, h, icon, modal, toast } from "../ui.js";
 
 const KIND = { pdf: "PDF", docx: "DOC", pptx: "PPT", text: "TXT", image: "IMG", audio: "AUD", legacy: "OLD" };
 
@@ -17,7 +17,7 @@ export async function adminUploads({ main, setTitle, query }) {
   const list = h("div", { class: "up-list" });
 
   const load = async () => {
-    list.replaceChildren(skeleton());
+    list.replaceChildren(h("p", { class: "muted small" }, "Loading…"));
     data = await api.get(`/api/admin/uploads?${new URLSearchParams({ ...(userId ? { user: userId } : {}), ...(search ? { q: search } : {}) })}`);
     draw();
   };
@@ -31,11 +31,11 @@ export async function adminUploads({ main, setTitle, query }) {
     } catch (e) { toast(e.message); }
   };
   const delFile = async (u) => {
-    if (!(await confirmDialog(`Delete “${u.filename}”?`, `This removes the file, its text${u.lessons ? ` and the ${u.lessons} lesson${u.lessons === 1 ? "" : "s"} made from it` : ""} from ${u.name}'s course “${u.course}”. Their other courses are not affected. This can't be undone.`, "Delete file", "hold"))) return;
+    if (!(await confirmDialog(`Delete “${u.filename}”?`, `This removes the file, its text${u.lessons ? ` and the ${u.lessons} lesson${u.lessons === 1 ? "" : "s"} made from it` : ""} from ${u.name}'s course “${u.course}”. Their other courses are not affected. This can't be undone.`, "Delete file", true))) return;
     try { const r = await api.del(`/api/admin/sources/${u.id}`); toast(`Deleted${r.lessonsRemoved ? ` with ${r.lessonsRemoved} lessons` : ""}`); load(); } catch (e) { toast(e.message); }
   };
   const delCourse = async (c) => {
-    if (!(await confirmDialog(`Delete the course “${c.title}”?`, `All of ${c.name}'s lessons, flashcards, quiz history and files for this course will be removed. This can't be undone.`, "Delete course", "hold"))) return;
+    if (!(await confirmDialog(`Delete the course “${c.title}”?`, `All of ${c.name}'s lessons, flashcards, quiz history and files for this course will be removed. This can't be undone.`, "Delete course", true))) return;
     try { await api.del(`/api/admin/packs/${c.id}`); toast("Course deleted"); load(); } catch (e) { toast(e.message); }
   };
 

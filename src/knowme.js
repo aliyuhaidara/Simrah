@@ -28,7 +28,7 @@ export const QUESTIONS = [
   { id: "exams", short: "Feels about exams", q: "Be honest: how do you feel about exams and tests?", kind: "choice", options: ["Confident", "A little nervous", "Very anxious", "I try not to think about them"] },
   { id: "correct", short: "Correct me", q: "When you get something wrong, how should I tell you?", kind: "choice", options: ["Straight to the point", "Gently, with encouragement", "Ask me questions so I find it myself"] },
   { id: "length", short: "Answers", q: "Do you like short answers or full explanations?", kind: "choice", options: ["Short and quick", "Somewhere in between", "Full detail, every step"] },
-  { id: "language", short: "Most comfortable in", q: "Which language are you most comfortable in?", kind: "choice", options: ["English", "Hausa", "Yoruba", "Igbo", "Igala", "Nigerian Pidgin", "Another language"] },
+  { id: "language", short: "Most comfortable in", q: "Which language are you most comfortable in?", kind: "choice", options: ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Another language"] },
   { id: "data", short: "Uses Simrah on", q: "How do you mostly use me?", kind: "choice", options: ["A phone, with little data", "A phone, with good data", "A laptop or computer", "A shared or family phone"] },
   { id: "keepgoing", short: "Keeps going because", q: "What keeps you going when studying gets hard?", kind: "text" },
   { id: "life", short: "Life to keep in mind", q: "Is there anything about your life I should keep in mind? Work shifts, family duties, health, faith, a long journey to school… Only if you want to share.", kind: "text", optional: true },

@@ -75,5 +75,5 @@ test("server, worker and landing are wired", () => {
   assert.match(app, /seoRoute\(path, url/);
   assert.match(app, /seoShell\(withPreview/);
   assert.match(read("public/sw.js"), /features\|courses\|passport/);
-  assert.match(read("public/js/views/landing.js"), /\["\/features", "All features"/);
+  assert.match(read("public/js/views/landing.js"), /href: "\/features" \}, "All features"/);
 });

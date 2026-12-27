@@ -1,9 +1,9 @@
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { avatar, confirmDialog, h, icon, modal, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, modal, sheet, toast } from "../ui.js";
+import { editLearner } from "./adminQuota.js";
 import { learnerPanel } from "./adminLearner.js";
 import { TASK, taskName, areaOf } from "../aiTasks.js";
-import { adminLevel, canSeeAdmin } from "../adminAccess.js";
 
 export async function admin({ main, setTitle, query }) {
   setTitle("Administration", "/me");
@@ -11,13 +11,44 @@ export async function admin({ main, setTitle, query }) {
   // while sending account management to its dedicated page.
   const learnerId = query?.get("learner");
   if (learnerId) { go(`/admin/learners?learner=${encodeURIComponent(learnerId)}`, { replace: true }); return; }
-  if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.66.0" }));
-  // v2.65 an administrator limited to chosen areas gets just their areas (the money overview isn't theirs to see).
-  if (adminLevel() === "areas") return areaHub({ main });
-  const d = await api.get("/api/admin/overview");
+  const [d, settings] = await Promise.all([api.get("/api/admin/overview"), api.get("/api/admin/settings")]);
   const reload = () => admin({ main, setTitle });
-  // v2.71 the Invitations panel, the link-card chooser and "Clear earlier provider records" are retired (ADMIN_AUDIT.md):
-  // sign-up isn't by invitation any more, the share card stays as chosen, and earlier providers' records stay counted.
+  const invite = h("button", { class: "btn" }, "Create invitation");
+  invite.addEventListener("click", async () => {
+    const note = h("input", { class: "input", placeholder: "Who is it for? (optional)", maxlength: 120 });
+    const uses = h("select", { class: "input" }, [1, 5, 20].map((n) => h("option", { value: n }, n === 1 ? "1 person" : `${n} people`)));
+    const ok = await modal("New invitation", h("div", null, h("label", { class: "field" }, h("span", null, "Note"), note), h("label", { class: "field" }, h("span", null, "Can be used by"), uses)),
+      [{ label: "Cancel", class: "ghost", value: false }, { label: "Create", value: true }]);
+    if (!ok) return;
+    const r = await api.post("/api/admin/invites", { note: note.value, maxUses: Number(uses.value), days: 30 });
+    const link = `${location.origin}/join?code=${r.code}`;
+    const copy = h("button", { class: "btn soft" }, "Copy link");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch { toast("Copy failed — select the link instead"); }
+    });
+    await modal("Invitation ready", h("div", null,
+      h("p", { class: "muted" }, "Share this code or link. It's shown only once and expires in 30 days."),
+      h("p", { class: "code center" }, r.code),
+      h("p", { class: "small", style: { wordBreak: "break-all" } }, link), copy));
+    admin({ main, setTitle });
+  });
+
+  /* The picture shown when the site's link is shared (WhatsApp, Facebook, LinkedIn…): two shapes, switchable. */
+  const site = settings.origin || location.origin;
+  const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast("Link copied"); } catch { toast("Copy failed — select the link instead"); } };
+  const cardLabel = { wide: ["Every app, wide", "1200 × 630 · the standard size"], square: ["Every app, square", "1200 × 1200"], best: ["Best apps, wide", "1200 × 630 · Simrah's best apps and features"], bestSquare: ["Best apps, square", "1200 × 1200"] };
+  const shareCards = h("div", { class: "og-picks" }, settings.shareCards.map((c) => {
+    const on = c.id === settings.shareCard;
+    const use = h("button", { class: "btn small " + (on ? "soft" : ""), type: "button", disabled: on }, on ? "In use" : "Use this one");
+    use.addEventListener("click", async () => {
+      use.disabled = true;
+      try { await api.put("/api/admin/settings", { shareCard: c.id }); toast("Saved. New shares use this card."); admin({ main, setTitle }); } catch (e) { use.disabled = false; toast(e.message); }
+    });
+    return h("div", { class: "og-pick" + (on ? " on" : "") },
+      h("img", { src: `${c.path}?v=${state.config.version}`, alt: `${cardLabel[c.id][0]} preview`, width: c.width, height: c.height, loading: "lazy" }),
+      h("div", { class: "row between", style: { gap: "8px", marginTop: "8px" } }, h("span", null, h("b", null, cardLabel[c.id][0]), h("small", { class: "muted", style: { display: "block" } }, cardLabel[c.id][1])), use),
+      h("button", { class: "btn small ghost block", type: "button", style: { marginTop: "8px" }, onclick: () => copy(`${site}/?card=${c.id}`) }, "Copy test link"));
+  }));
 
   const ai = d.ai;
   /* The unpaid provider cycle (estimated from token counts), and the cap that pauses AI until paid or raised. */
@@ -43,6 +74,12 @@ export async function admin({ main, setTitle, query }) {
     saveGroundingRate.disabled = true;
     try { await api.put("/api/admin/budget", { groundingUsdPer1000: Number(groundingRate.value) }); toast("Meta search grounding rate saved"); reload(); }
     catch (e) { saveGroundingRate.disabled = false; toast(e.message); }
+  });
+  const clearOthers = h("button", { class: "btn small ghost", type: "button" }, icon("trash"), "Clear them, keep " + (sp.provider || "current"));
+  clearOthers.addEventListener("click", async () => {
+    if (!(await confirmDialog("Clear the earlier spending?", `This removes the ${sp.other.toLocaleString("en-NG")} AI call records from other providers (for example the free Gemini period). ${sp.provider} records stay. It can't be undone.`, "Clear them"))) return;
+    clearOthers.disabled = true;
+    try { await api.post("/api/admin/ai-usage/clear-others", {}); toast("Cleared. Only " + sp.provider + " is counted now."); reload(); } catch (e) { clearOthers.disabled = false; toast(e.message); }
   });
   // v1.44 "I've paid the provider" starts the count again (the records are kept), with the payments listed and the last
   // one undoable; and the saved AI answers, which answer a repeated request for free.
@@ -183,6 +220,7 @@ export async function admin({ main, setTitle, query }) {
     h("div", { class: "notice small", style: { marginTop: "12px" } }, `Estimated components: model tokens ${moneyExact(sp.tokenNgn)} · search grounding ${moneyExact(sp.groundingNgn)} at $${Number(sp.groundingRateUsdPer1000 || 0).toFixed(2)} per 1,000 · tax ${moneyExact(sp.taxNgn)}${sp.taxRateKnown ? ` at ${(sp.taxRate * 100).toFixed(2)}%, learned from the latest confirmed receipt` : " (not included until calibrated by confirming a receipt with subtotal and tax)"}. The components use the current exchange rate.`),
     h("p", { class: "tiny muted", style: { margin: "4px 0" } }, "Search-query and cached-input metering begins with this update. Older AI call records did not keep these counts and cannot be reconstructed precisely."),
     h("div", { class: "row wrap", style: { gap: "8px", alignItems: "flex-end", marginTop: "8px" } }, h("label", { class: "field budget-field" }, h("span", null, "Meta search grounding (US$ per 1,000 queries)"), groundingRate, h("small", { class: "tiny muted" }, "Default follows Meta's published $2.50 rate. Adjust it if Meta changes its price.")), saveGroundingRate),
+    sp.other ? h("div", { class: "notice small row between wrap", style: { marginTop: "12px", gap: "10px" } }, h("span", null, `${sp.other.toLocaleString("en-NG")} earlier AI call${sp.other === 1 ? "" : "s"} were made with another provider, not ${sp.provider}.`), clearOthers) : null,
     h("div", { class: "row wrap", style: { gap: "8px", marginTop: "12px" } }, paidBtn, undoPaid),
     payList,
     sp.over ? h("p", { class: "notice small", style: { marginTop: "12px" } }, icon("shield"), " The cap has been reached. New course builds, Quick Solve and AI answers are paused for everyone until you mark the provider invoice as paid or raise the cap.") : null,
@@ -194,15 +232,15 @@ export async function admin({ main, setTitle, query }) {
 
   // v2.37 the admin areas, grouped and searchable (the long single list was hard to scan on a phone).
   const GROUPS = [
-    ["monitor", "Monitor & reports", "Live numbers, health, usage and cost per person", ["/admin/reports", "/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/agent", "/admin/work", "/admin/ai-live"]],
-    ["people", "People & support", "Accounts, plans, help and messages", ["/admin/learners", "/admin/requests", "/admin/business", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/recovery"]],
-    ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/next", "/admin/simrah", "/admin/mind", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
-    ["content", "Content & learning", "Library, courses, Deen and certificates", ["/admin/library", "/admin/library/school-papers", "/admin/training-programs", "/admin/certificates", "/admin/deen", "/admin/faith", "/admin/pro", "/admin/games", "/admin/modules"]],
-    ["app", "App & sign-in", "Settings, look, sign-in options, apps and links", ["/admin/settings", "/admin/plans", "/admin/signin", "/admin/home", "/admin/customize", "/admin/apps", "/admin/integrations"]],
-    ["dev", "Developer & access", "Updates, logs, SQL, code, keys and who can do what (super admin)", ["/admin/access", "/admin/dev", "/admin/code", "/admin/services", "/admin/integrations"]],
+    ["monitor", "Monitor", "Live numbers, health and what people use", ["/admin/live", "/admin/control", "/admin/who", "/admin/activity", "/admin/builds", "/admin/chat", "/admin/work", "/admin/ai-live"]],
+    ["people", "People & support", "Accounts, plans, help and messages", ["/admin/learners", "/admin/business", "/admin/support", "/admin/community", "/admin/occasions", "/admin/allowances", "/admin/learner-paths", "/admin/uploads", "/admin/recovery"]],
+    ["ai", "Simrah & AI", "Her voice, chat rules, knowledge and engines", ["/admin/next", "/admin/simrah", "/admin/companion", "/admin/services", "/admin/research", "/admin/features"]],
+    ["content", "Content & learning", "Library, courses, Deen and certificates", ["/admin/library", "/admin/library/school-papers", "/admin/training-programs", "/admin/certificates", "/admin/deen", "/admin/games", "/admin/modules"]],
+    ["app", "App & sign-in", "Settings, look, sign-in options, apps and links", ["/admin/settings", "/admin/signin", "/admin/home", "/admin/customize", "/admin/apps", "/admin/integrations"]],
+    ["dev", "Developer", "Updates, logs, SQL, code and files (super admin)", ["/admin/dev", "/admin/code"]],
   ];
   const adminHub = (...cards) => {
-    const byHref = new Map(cards.filter((c) => c && canSeeAdmin(c.getAttribute("href"))).map((c) => [c.getAttribute("href"), c]));
+    const byHref = new Map(cards.filter(Boolean).map((c) => [c.getAttribute("href"), c]));
     const q = h("input", { class: "input adm-search", type: "search", placeholder: "Find an admin tool: users, AI keys, library, updates…", "aria-label": "Find an admin tool" });
     const attention = cards.filter((c) => c?.querySelector(".pill") && !/accounts?$/.test(c.querySelector(".pill").textContent)).map((c) => h("a", { class: "adm-att", href: c.getAttribute("href"), "data-link": "" }, h("b", null, c.querySelector(".pill").textContent), h("small", null, c.querySelector("b").firstChild.textContent)));
     const sections = GROUPS.map(([id, title, sub, hrefs]) => { const list = hrefs.map((x) => byHref.get(x)).filter(Boolean); hrefs.forEach((x) => byHref.delete(x)); return list.length ? h("section", { class: "adm-group", "data-g": id }, h("div", { class: "adm-gh" }, h("h3", null, title), h("small", null, sub)), h("div", { class: "adm-grid" }, ...list)) : null; });
@@ -231,7 +269,7 @@ export async function admin({ main, setTitle, query }) {
       linkCard("/admin/modules", "puzzle", "Modules", "Build new parts of the app yourself, no code: pages with quizzes, forms, checklists, countdowns, videos and an Ask Simrah box. Choose where they show and who sees them."),
       linkCard("/admin/learners", "group", "Users", "Every account by category (school, university, professional, business, research), with the plan that fits each, subscriptions, access, sign-in and AI costs.", `${d.users.length} accounts`),
       linkCard('/admin/business','chart','Business accounts','Review feature requests, set business tools and assign subscriptions to business accounts.'),
-      linkCard("/admin/requests", "mail", "Requests", "Everything people are waiting on in one list: more allowance, Reset & Rise access and call-backs, support messages.", d.quota.pending ? `${d.quota.pending} waiting` : null),
+      linkCard("/admin/learner-paths", "compass", "Learner pathways", "Review each learner's study choices and preview the Simrah Grow experience for every professional goal."),
       linkCard("/admin/library", "library", "The Library", `Manage books and reading, Islamic books, school and university courses, subjects, laws, and shared course approvals.${d.catalogue.mode === "off" ? " The shared catalogue is switched off." : ` ${d.catalogue.listed} shared courses listed.`}`, d.catalogue.pending ? `${d.catalogue.pending} to review` : null),
       linkCard("/admin/library/school-papers", "paper", "Build past papers ahead", "Prepare question sets for school, IJMB, certifications, promotion exams and any Library course."),
       linkCard("/admin/training-programs", "cap", "Custom training programmes", "Build a university or employer programme from Simrah modules and Library subjects, add an organization logo, and configure the completion certificate."),
@@ -247,24 +285,18 @@ export async function admin({ main, setTitle, query }) {
       linkCard("/admin/live", "activity", "Live control", "Everything live from your phone: who is online, AI health, errors, one-tap switches, which plans include each app, any person's plan, and search engines (Google, Bing)."),
       linkCard("/admin/control", "chart", "Command centre", "Live numbers, system health, what needs attention, and switches for maintenance, AI, sign-ups and messages.", d.attention?.length || null),
       linkCard("/admin/occasions", "mail", "Messages & announcements", "Email or notify chosen learners, greet everyone on special days, or announce news. Send now or schedule."),
-      linkCard("/admin/settings", "sliders", "App settings", `${d.billing ? "Learners pay for plans" : "Free pilot"} · Paystack, features, sign-up, announcement, nudges, company.`),
-      linkCard("/admin/agent", "sparkle", "AI & agent control", "How the AI and the Research agent answer in each environment, and a higher agent tier for chosen people."),
-      linkCard("/admin/chat", "chat", "Simrah AI Chat & portrait", "Chat usage, rules (tone, instructions, blocked topics, web, memory, daily limit) and Simrah's header portrait."),
+      linkCard("/admin/settings", "sliders", "App settings", `${d.billing ? "Learners pay for plans" : "Free pilot"} · plans and prices, Paystack, features, sign-up, announcement, nudges, company.`),
+      linkCard("/admin/chat", "chat", "Simrah Chat & portrait", "Chat usage, rules (tone, instructions, blocked topics, web, memory, daily limit) and Simrah's header portrait."),
       linkCard("/admin/ai-live", "activity", "Live AI usage", "Watch the AI being used right now: who is using it, for which task, what each person and each task has cost, failures, and a live feed."),
       linkCard("/admin/next", "sparkle", "Simrah Next", "Voice chat in Nigerian languages, WhatsApp, local knowledge, the trader's book, routines, bills, family accounts, passes and the new chat screen. Built in, not live: one switch makes them live."),
       linkCard("/admin/work", "layers", "Simrah Work & unrestricted chat", "Switch Work and Unrestricted chat on for everyone or for chosen people (off by default), set limits, install plugins from GitHub, and see how much AI it saved."),
-      linkCard("/admin/features", "grid", "Apps and features", "Every app and feature with its own switch, on or off for everyone."),
+      linkCard("/admin/features", "grid", "Simrah features & services", "Super admin controls for every app module, feature and service."),
       linkCard("/admin/allowances", "target", "Allowances", d.quota.limited ? `Everyone gets ${d.quota.defaults.courses} course uploads and ${d.quota.defaults.solves} Quick Solves a week. Answer requests for more.` : "Weekly allowances are not used while paid plans are on.", d.quota.pending ? `${d.quota.pending} waiting` : null),
       linkCard("/admin/certificates", "award", "Certificates", "Preview and edit the BECE, WAEC NECO and JAMB, Deen Academy, Nikah and Usrah certificates, and see, withdraw or restore the ones issued."),
-      linkCard("/admin/pro", "award", "Professional Center", "Build certification and licence courses from the body's syllabus and marking scheme, add past questions and videos, and see how ready learners are."),
-      linkCard("/admin/faith", "cross", "My Faith", "For Christians: write a devotion for any day, add videos to the School of Faith, and see how it is used."),
       linkCard("/admin/deen", "crescent", "My Deen", "Recordings in Arabic and Hausa, the Hijri date, prices for Zakat, Zakat al-Fitr and fidya, Simrah's hadith notes, previewing Ramadan, and how learners use it."),
-      linkCard("/admin/plans", "star", "Plans & prices", "Every price in one place: learner plans, Business subscriptions and Outcome Passes, and Research plans and trials."),
-      linkCard("/admin/mind", "brain", "Her mind", "What she answers by herself, what she has learned, and what she could not answer."),
+      linkCard("/admin/uploads", "file", "Learners' uploads", "See the text of any upload, download originals, delete files or courses."),
       linkCard("/admin/companion", "chat", `${state.config.assistantName}'s knowledge`, "Contact details she gives out, and your own questions and answers."),
       linkCard("/admin/community", "group", "Community", "Study Circle reports, bans, and institutions learners asked to add to the list.", d.community ? `${d.community} to check` : null),
-      linkCard("/admin/reports", "chart", "Usage & cost reports", "What each person did with the AI and what it cost: any dates, by task, day by day, with a spreadsheet download."),
-      linkCard("/admin/access", "lock", "Admin access", "Who is super admin, full admin, or limited to chosen areas (People, Content, Research…). Super admin only."),
       linkCard("/admin/support", "lifebuoy", "Support requests", "Problems and ideas learners send from Help and support. Reply and it reaches them in the app.", d.support ? `${d.support} open` : null)),
     fold("trend", "AI spending", sp.priced || sp.ngn ? `${money(sp.ngn)} ${periodLabel}${sp.budget ? ` of ₦${sp.budget.toLocaleString("en-NG")}` : ""}${sp.over ? " · cap reached" : ""}` : "No price known yet", spendCard),
     savingsCard ? fold("trend", "Ways to spend less", svg.fastFor.length || svg.webDepth === "light" ? [svg.fastFor.length ? `${svg.fastFor.length} task${svg.fastFor.length === 1 ? "" : "s"} on the fast model` : null, svg.webDepth === "light" ? "light web searches" : null].filter(Boolean).join(" · ") : "Nothing switched on", savingsCard) : null,
@@ -279,9 +311,17 @@ export async function admin({ main, setTitle, query }) {
       ai.recentErrors.length ? h("details", null, h("summary", null, "Recent AI errors"), ai.recentErrors.map((e) => h("p", { class: "tiny" }, `${e.created_at.slice(0, 16)} ${e.purpose}: ${e.error}`))) : null,
       lessonCheck(),
       aiTest()),
+    fold("key", "Invitations", `${d.invites.length} active · sign-up is by invitation`, h("div", { class: "row between" }, h("span", { class: "small muted" }, "Sign-up is invitation-only during the pilot."), invite),
+      h("p", { class: "small muted" }, "Sign-up is invitation-only during the pilot."),
+      d.invites.length ? h("table", { class: "table" }, h("tr", null, h("th", null, "Note"), h("th", null, "Used"), h("th", null, "Expires")),
+        d.invites.map((i) => h("tr", null, h("td", null, i.note || "—"), h("td", null, `${i.uses}/${i.max_uses}`), h("td", null, i.expires_at ? i.expires_at.slice(0, 10) : "never")))) : null),
     fold("saved", "Storage", `${(d.storage.uploadsBytes / 1048576).toFixed(1)} MB held`,
       h("p", { class: "small" }, `${(d.storage.uploadsBytes / 1048576).toFixed(1)} MB of uploaded files held · ${d.storage.originalsRemoved} originals removed after processing`),
       h("p", { class: "tiny muted" }, d.storage.keepOriginals ? "Originals are kept (compressed where possible)." : `Originals are deleted once lessons are built; the extracted text is kept. Per-learner limit ${d.storage.quotaMb} MB.`)),
+    fold("image", "Link preview card", `${cardLabel[settings.shareCard][0]} in use`,
+      h("p", { class: "small muted" }, "The picture WhatsApp, Facebook, LinkedIn and others show when someone shares the site's link. Each app decides for itself whether to draw it big or as a small thumbnail, so there are two shapes. To see which your WhatsApp shows big, copy each test link and send it to yourself from your phone."),
+      shareCards,
+      h("p", { class: "tiny muted", style: { marginTop: "10px" } }, "WhatsApp remembers a link's preview for a while. After switching, share the link with something new on the end (for example ", h("code", null, `${site.replace(/^https?:\/\//, "")}/?s=2`), ") to see the change.")),
   );
   (async () => {
     try {
@@ -314,7 +354,7 @@ export async function admin({ main, setTitle, query }) {
 export async function manageAccount(u, d, { quota = null, defaults = null } = {}) {
   let changed = false;
   await sheet(u.name, (done) => {
-    const out = h("div", { class: "acct us" });
+    const out = h("div", { class: "acct" });
     // v2.31 two more roles (Business, Researcher), and every plan in one list: learning, Research and Business.
     const curRole = u.role === "admin" ? "admin" : u.learnerType === "self-employed" ? "business" : u.learnerType === "researcher" ? "researcher" : "learner";
     const role = h("select", { class: "input" }, [["learner", "Learner"], ["business", "Business"], ["researcher", "Researcher"], ["admin", "Administrator (full control)"]].map(([v, l]) => h("option", { value: v, selected: curRole === v }, l)));
@@ -330,7 +370,7 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
     months.addEventListener("change", () => { untilDate.hidden = months.value !== "date"; if (!untilDate.hidden) untilDate.focus(); });
     const act = async (fn, msg) => { try { await fn(); changed = true; toast(msg); return true; } catch (e) { toast(e.message); return false; } };
     const saveRole = h("button", { class: "btn soft small", type: "button" }, "Save role");
-    saveRole.addEventListener("click", () => act(() => api.patch(`/api/admin/users/${u.id}`, { role: role.value }), `${u.name} is now ${({ admin: "an administrator", business: "a Business account", researcher: "a Researcher", learner: "a learner" })[role.value]}`).then((ok) => ok && drawState()));
+    saveRole.addEventListener("click", () => act(() => api.patch(`/api/admin/users/${u.id}`, { role: role.value }), `${u.name} is now ${({ admin: "an administrator", business: "a Business account", researcher: "a Researcher", learner: "a learner" })[role.value]}`));
     const planNote = h("small", { class: "muted" }, u.plan_until ? `Current plan expires ${u.plan_until.slice(0, 10)}` : "");
     const savePlan = h("button", { class: "btn soft small", type: "button" }, "Set plan");
     savePlan.addEventListener("click", async () => {
@@ -340,16 +380,18 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
         if (kind === "research") { const r = await api.post(`/api/admin/users/${u.id}/research-plan`, months.value === "date" ? { plan: pid, until: untilDate.value } : { plan: pid, months: Number(months.value) }); changed = true; planNote.textContent = `Research plan until ${r.sub.ends_at.slice(0, 10)}`; return toast(`${u.name}: ${plan.selectedOptions[0].textContent} until ${r.sub.ends_at.slice(0, 10)}. We've emailed them.`); }
         if (kind === "business") { const days = months.value === "date" ? Math.max(1, Math.ceil((Date.parse(untilDate.value) - Date.now()) / 864e5)) : Math.round(Number(months.value) * 30.44); const r = await api.post(`/api/admin/users/${u.id}/business-plan`, { plan: pid, days: Math.min(366, days) }); changed = true; planNote.textContent = `Business ${r.tier} until ${new Date(r.expiresAt).toISOString().slice(0, 10)}`; return toast(`${u.name}: ${plan.selectedOptions[0].textContent} until ${new Date(r.expiresAt).toLocaleDateString()}. We've emailed them.`); }
         const r = await api.post(`/api/admin/users/${u.id}/plan`, months.value === "date" ? { plan: pid, until: untilDate.value } : { plan: pid, months: Number(months.value) });
-        u.plan = pid; u.plan_until = r.until; changed = true; drawState();
+        u.plan = pid; u.plan_until = r.until; changed = true;
         planNote.textContent = r.until ? `Current plan expires ${r.until.slice(0, 10)}` : "";
         // v1.17: an upgrade is emailed to the learner.
         toast(`${u.name}: ${plan.selectedOptions[0].textContent}${r.until ? ` until ${new Date(r.until).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : ""}${r.emailed ? ". We've emailed them." : ""}`);
       } catch (e) { toast(e.message); }
     });
-    const pauseThem = async () => {
+    const allowance = quota ? h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await editLearner(quota, defaults)) { changed = true; toast("Allowance saved"); } } }, icon("target"), "Change allowance") : null;
+    const pause = h("button", { class: "btn ghost small", type: "button" }, icon(u.suspended ? "check" : "lock"), u.suspended ? "Let them sign in again" : "Pause this account");
+    pause.addEventListener("click", async () => {
       if (!u.suspended && !(await confirmDialog("Pause this account?", `${u.name} is signed out and can't sign in until you allow it again. Nothing is deleted.`, "Pause"))) return;
       if (await act(() => api.patch(`/api/admin/users/${u.id}`, { suspended: !u.suspended }), u.suspended ? "Account active again" : "Account paused")) done(true);
-    };
+    });
     const temp = h("button", { class: "btn ghost small", type: "button" }, icon("key"), "Give a temporary password");
     temp.addEventListener("click", async () => {
       if (!(await confirmDialog("Make a temporary password?", `${u.name}'s current password stops working and they are signed out everywhere. Give them the new one privately; they can change it from Me.`, "Make one"))) return;
@@ -376,42 +418,25 @@ export async function manageAccount(u, d, { quota = null, defaults = null } = {}
       if (confirmBox.value.trim().toLowerCase() !== u.email.toLowerCase()) return toast("Type their email address exactly to confirm.");
       if (await act(() => api.del(`/api/admin/users/${u.id}`, { confirm: confirmBox.value.trim() }), "Account deleted")) done(true);
     });
-    // v3.4 who they are, four things done most, then everything else sorted behind tabs (adminLearner.js).
-    const state0 = h("div", { class: "us-state" });
-    const drawState = () => state0.replaceChildren(...[
-      [u.suspended ? "Paused" : "Active", u.suspended ? "stop" : "ok"], [role.selectedOptions[0].textContent.replace(/ \(.*/, "")], u.plan && u.plan !== "free" ? [`${d.plans.find((p) => p.id === u.plan)?.name || u.plan} plan`] : null,
-    ].filter(Boolean).map(([t, c]) => h("span", { class: c || "" }, t)));
-    drawState();
-    const id = h("button", { class: "pf-id", type: "button", "aria-label": `User ID ${u.userId}. Copy it` }, h("span", null, u.userId || u.email), icon("copy"));
-    id.addEventListener("click", async () => { try { await navigator.clipboard.writeText(u.userId || u.email); toast("User ID copied"); } catch { toast(u.userId || u.email); } });
-    const joined = u.created_at ? new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-    const quick = (ic, label, onclick) => h("button", { type: "button", onclick }, icon(ic), h("span", null, label));
-    const signInAs = async () => {
-      if (!(await confirmDialog(`Sign in as ${u.name}?`, "For up to two hours you see exactly what they see. Their password, email and payments stay locked. A banner takes you back.", "Sign in as them"))) return;
-      try { await api.post("/api/admin/dev/act", { user: u.id }); location.href = "/"; } catch (e) { toast(e.message); }
-    };
-    const part = (title, about, ...kids) => h("section", { class: "us-box" }, h("h4", null, title), about ? h("p", null, about) : null, ...kids);
     out.append(
-      h("div", { class: "us-head" }, avatar(u, 56), h("div", null, id, h("p", null, emailNote), h("p", null, [joined ? `Joined ${joined}` : "", u.last_active ? `last active ${new Date(u.last_active + (u.last_active.length === 10 ? "T12:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""].filter(Boolean).join(", ")))),
-      state0,
-      h("div", { class: "us-do" },
-        quick("chat", "Message", () => { done(false); go(`/admin/occasions?to=${encodeURIComponent(u.id)}`); }),
-        quick("mail", "Email", () => { done(false); go(`/admin/emails?to=${encodeURIComponent(u.id)}`); }),
-        u.role === "admin" || u.suspended ? null : quick("eye", "Sign in as", signInAs),
-        quick(u.suspended ? "check" : "lock", u.suspended ? "Allow again" : "Pause", pauseThem)),
-      learnerPanel(u, { onChange: () => (changed = true), slots: {
-        account: [
-          part("Email address", "Typed wrongly at sign-up? Correct it here. Their password and everything else stay the same.", h("div", { class: "us-line" }, email, saveEmail)),
-          part("Role", "What kind of account this is. An administrator controls everything.", h("div", { class: "us-line" }, role, saveRole)),
-          h("details", { class: "danger-zone" }, h("summary", null, "Delete this account"),
-            h("p", { class: "small muted" }, "Removes their courses, uploads, progress and history. Payment records stay, without their name. This can't be undone."),
-            h("label", { class: "field" }, h("span", null, "Type their email to confirm"), confirmBox), del),
-        ],
-        plan: [part("Plan", d.billing ? "" : "Used when charging is on.", h("div", { class: "us-line three" }, plan, months, untilDate, savePlan), planNote)],
-        signin: [temp],
-      } }));
+      // v2.31 Business and Research accounts are identified by their email address.
+      h("p", { class: "small", style: { marginTop: 0 } }, h("b", null, "User ID: "), ["business", "researcher"].includes(curRole) ? u.email : u.id),
+      h("p", { class: "small muted", style: { marginTop: 0 } }, emailNote, " · joined ", (u.created_at || "").slice(0, 10), u.last_active ? ` · last active ${u.last_active}` : ""),
+      h("div", { class: "field" }, h("span", null, "Email address"), h("div", { class: "row", style: { gap: "8px" } }, email, saveEmail),
+        h("small", { class: "muted" }, "Typed it wrongly when signing up? Correct it here. Their password and everything else stay the same.")),
+      h("div", { class: "field" }, h("span", null, "Role"), h("div", { class: "row", style: { gap: "8px" } }, role, saveRole)),
+      h("div", { class: "field" }, h("span", null, d.billing ? "Plan" : "Plan (used when charging is on)"), h("div", { class: "row wrap", style: { gap: "8px" } }, plan, months, untilDate, savePlan), planNote),
+      h("div", { class: "row wrap", style: { gap: "8px", margin: "10px 0" } }, h("button", { class: "btn soft small", type: "button", onclick: () => { done(false); go(`/admin/occasions?to=${encodeURIComponent(u.id)}`); } }, icon("mail"), "Send a message"), allowance, pause, temp),
+      // v1.29: numbers, unlimited use, giving or removing each feature, reset link, password, sign-out, note.
+      learnerPanel(u, { onChange: () => (changed = true), signInAs: u.role === "admin" || u.suspended ? null : h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+        if (!(await confirmDialog(`Sign in as ${u.name}?`, "For up to two hours you see exactly what they see. Their password, email and payments stay locked. A banner takes you back.", "Sign in as them"))) return;
+        try { await api.post("/api/admin/dev/act", { user: u.id }); location.href = "/"; } catch (e) { toast(e.message); }
+      } }, icon("eye"), "Sign in as them") }),
+      h("details", { class: "danger-zone" }, h("summary", null, "Delete this account"),
+        h("p", { class: "small muted" }, "Removes their courses, uploads, progress and history. Payment records stay, without their name. This can't be undone."),
+        h("label", { class: "field" }, h("span", null, "Type their email to confirm"), confirmBox), del));
     return out;
-  }, { cls: "us-sheet" });
+  });
   return changed;
 }
 
@@ -471,53 +496,4 @@ function ledgerByArea(tasks, priced, money) {
       h("b", null, priced ? money(v.ngn) : "—"))))));
   q.addEventListener("input", () => { const t = q.value.trim().toLowerCase(); box.querySelectorAll(".ledger-row").forEach((r) => { r.hidden = !!t && !r.dataset.k.includes(t); }); box.querySelectorAll(".ledger-area").forEach((d) => { d.hidden = ![...d.querySelectorAll(".ledger-row")].some((r) => !r.hidden); }); });
   return h("div", { class: "stack", style: { marginTop: "12px" } }, h("b", null, "Where the AI spend went"), q, box);
-}
-
-/* v2.65 The Administration home for an administrator limited to chosen areas: their areas' screens only. */
-const AREA_LINKS = [
-  ["/admin/reports", "chart", "Usage & cost reports", "What each person did with the AI and what it cost."],
-  ["/admin/live", "activity", "Live control", "Who is online, AI health and one-tap switches."],
-  ["/admin/control", "chart", "Command centre", "Live numbers, system health and what needs attention."],
-  ["/admin/who", "group", "Who uses what", "Every part of the app and who uses it."],
-  ["/admin/ai-live", "activity", "Live AI usage", "The AI being used right now."],
-  ["/admin/activity", "history", "Activity log", "Administrator actions and support work."],
-  ["/admin/learners", "group", "Users", "Every account, plan, access and sign-in."],
-  ["/admin/support", "lifebuoy", "Support requests", "Problems and ideas learners send."],
-  ["/admin/occasions", "mail", "Messages & announcements", "Email or notify learners, now or scheduled."],
-  ["/admin/community", "group", "Community", "Study Circle reports and bans."],
-  ["/admin/allowances", "target", "Allowances", "Weekly allowances and requests for more."],
-  ["/admin/requests", "mail", "Requests", "Everything people are waiting on."],
-  ["/admin/recovery", "heart", "Reset & Rise", "Access and call requests."],
-  ["/admin/library", "library", "The Library", "Books, courses, subjects, laws and shared courses."],
-  ["/admin/library/school-papers", "paper", "Build past papers ahead", "Question sets for exams."],
-  ["/admin/training-programs", "cap", "Training programmes", "University and employer programmes."],
-  ["/admin/certificates", "award", "Certificates", "Templates, issued certificates."],
-  ["/admin/games", "puzzle", "Brain training games", "Games on or off, and play counts."],
-  ["/admin/modules", "puzzle", "Modules", "Build new parts of the app without code."],
-  ["/admin/pro", "award", "Professional Center", "Professional courses and past questions."],
-  ["/admin/faith", "cross", "My Faith", "Devotions, videos, use."],
-  ["/admin/deen", "crescent", "My Deen", "Recordings, Hijri date, Zakat prices, hadith notes."],
-  ["/admin/simrah", "sparkle", "Simrah", "Her voice, house rules and features."],
-  ["/admin/chat", "chat", "Simrah AI Chat", "Chat rules, limits and portrait."],
-  ["/admin/agent", "sparkle", "AI & agent control", "Agent tiers, answers per environment, higher agent for people."],
-  ["/admin/next", "sparkle", "Simrah Next", "Voice, WhatsApp, local knowledge and more."],
-  ["/admin/work", "layers", "Simrah Work", "Work and unrestricted chat."],
-  ["/admin/mind", "brain", "Her mind", "Teach her, approve what she learns, see what she couldn't answer."],
-  ["/admin/companion", "chat", "Simrah's knowledge", "Contact details and your own Q&A."],
-  ["/admin/research", "flask", "Research", "The research environment, model, limits and projects."],
-  ["/admin/business", "chart", "Business accounts", "Feature requests, tools and subscriptions."],
-  ["/admin/plans", "star", "Plans & prices", "Learner, Business and Research plans."],
-  ["/admin/settings", "sliders", "App settings", "Features, sign-up and look."],
-  ["/admin/home", "home", "Home screen", "What learners see on Home."],
-  ["/admin/customize", "palette", "Customise", "Styles, renaming and roll-outs."],
-  ["/admin/apps", "phone", "Phone apps", "Store links and plans in the apps."],
-  ["/admin/signin", "lock", "Sign-in & security", "Google and Microsoft sign-in, who can sign up."],
-];
-function areaHub({ main }) {
-  main.className = "main wide admin-page";
-  const a = state.user.adminAccess;
-  const cards = AREA_LINKS.filter(([href]) => canSeeAdmin(href)).map(([href, ic, title, sub]) => h("a", { class: "card flat row-link", href, "data-link": "" }, h("span", { class: "tt-ico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, sub)), icon("next")));
-  main.replaceChildren(h("h2", { class: "page-title" }, "Administration"),
-    h("p", { class: "muted small" }, `Your access: ${a.areas.map((x) => a.names?.[x] || x).join(", ") || "no areas yet"}. A super admin can change it in Admin access.`),
-    h("nav", { class: "admin-links", "aria-label": "Admin areas" }, h("div", { class: "adm-grid" }, ...cards)));
 }

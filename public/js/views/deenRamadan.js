@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast, skeleton } from "../ui.js";
+import { h, icon, toast } from "../ui.js";
 import { countdown } from "../deen/prayer.js";
 import { JUZ, SURAHS } from "../deen/quran.js";
 import { EID, JUZ_PLAN_NOTE, LAST_TEN, PREPARE, RAMADAN_DUAS, REFLECTIONS, RULES, TARAWEEH_RAKAHS, VIRTUES, reflectionFor } from "../deen/ramadan.js";
@@ -20,7 +20,7 @@ const PARTS = [["today", "Today"], ["nights", "Last ten"], ["duas", "Duas"], ["r
 export async function deenRamadan({ main, setTitle, params, onCleanup }) {
   setTitle("Ramadan", "/deen");
   main.className = "main deen-main narrow";
-  main.replaceChildren(skeleton("page", { height: 260 }));
+  main.replaceChildren(h("div", { class: "skeleton", style: { height: "260px", borderRadius: "28px" } }));
   onCleanup(stopAll);
   const [d, r] = await Promise.all([deenData(), api.get("/api/deen/ramadan")]);
   const t = now(d);

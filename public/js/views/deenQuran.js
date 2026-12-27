@@ -20,15 +20,6 @@ const setPref = (k, v) => { try { localStorage.setItem("quran-" + k, String(v));
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 const AR_NUM = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]);
 
-const svgEl = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-/** A thin progress ring (drawn once, no animation to run). */
-const ring = (pct, size = 62, stroke = 6) => {
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, m = size / 2;
-  return svgEl(`<svg class="qh-ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="${stroke}"/><circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="#e0b44c" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * Math.min(100, Math.max(pct, pct > 0 ? 2 : 0))) / 100} ${c}" transform="rotate(-90 ${m} ${m})"/></svg>`);
-};
-const PICKS = [[18, "Fridays"], [36, "Heart of the Qur'an"], [67, "Every night"], [56, "Evening"], [55, "Mercy"], [2, "The longest"], [112, "A third of the Qur'an"], [1, "The Opening"]];
-const hello = () => { const h24 = new Date().getHours(); return h24 < 12 ? "Good morning" : h24 < 17 ? "Good afternoon" : "Good evening"; };
-
 export async function deenQuran({ main, setTitle }) {
   setTitle("Qur'an", "/deen");
   main.className = "main deen-main";
@@ -36,80 +27,39 @@ export async function deenQuran({ main, setTitle }) {
   const q = d?.settings?.quran || { furthest: 0, khatmas: 0, goal: 20 };
   const last = q.last ? SURAHS[q.last.s - 1] : null;
   const pct = Math.round(((q.furthest || 0) / TOTAL_AYAHS) * 1000) / 10;
-  const today = d?.today?.ayahs || 0, goal = q.goal || 20, goalPct = Math.min(100, Math.round((today / goal) * 100));
-  const who = String(state.user?.name || "").trim().split(/\s+/)[0];
-  const recId = () => localStorage.getItem("quran-reciter") || state.config?.reciter;
-
-  // ---- the hero: a night-green panel with the title in gold, and where you left off ----
-  const resumeHref = last ? `/deen/quran/${q.last.s}?a=${q.last.a}` : "/deen/quran/1";
-  const hero = h("section", { class: "qh-hero" },
-    h("div", { class: "qh-pat", "aria-hidden": "true" }),
-    h("div", { class: "qh-glow", "aria-hidden": "true" }),
-    h("p", { class: "qh-hi" }, who ? `${hello()}, ${who}` : "As-salamu alaykum"),
-    h("h2", { class: "qh-title", dir: "rtl", lang: "ar" }, "القرآن الكريم"),
-    h("p", { class: "qh-sub" }, "Read · Listen · Understand · Memorise"),
-    h("div", { class: "qh-resume" },
-      h("a", { class: "qh-resume-main", href: resumeHref, "data-link": "" },
-        h("span", { class: "qh-ringwrap" }, ring(pct), h("b", null, `${Math.round(pct)}%`)),
-        h("span", { class: "qh-resume-tx" },
-          h("small", null, last ? "Continue reading" : "Begin your reading"),
-          h("b", { class: "qh-resume-ar", dir: "rtl", lang: "ar" }, last ? last.ar : "الفاتحة"),
-          h("span", null, last ? `${last.name} · ayah ${q.last.a}` : "Al-Fatihah · The Opening"))),
-      h("a", { class: "qh-play", href: `${resumeHref}${resumeHref.includes("?") ? "&" : "?"}play=1`, "data-link": "", "aria-label": last ? `Listen from ${last.name}, ayah ${q.last.a}` : "Listen to Al-Fatihah" }, icon("play"))),
-    h("div", { class: "qh-stats" },
-      h("div", { class: "qh-stat" }, h("small", null, "Today"), h("b", null, `${today}`, h("i", null, ` / ${goal} ayahs`)), h("span", { class: "qh-bar" }, h("i", { style: { width: `${goalPct}%` } }))),
-      h("div", { class: "qh-stat" }, h("small", null, "Khatm"), h("b", null, `${pct}%`, h("i", null, q.khatmas ? ` · ${q.khatmas} done` : " read")), h("span", { class: "qh-bar" }, h("i", { style: { width: `${Math.min(100, pct)}%` } })))));
-
-  // ---- your reciter ----
-  const recName = h("b", null, reciterById(recId()).name);
-  const recNote = h("small", null, reciterById(recId()).note || "");
-  const recAv = h("span", { class: "qp-avatar" }, reciterById(recId()).name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase());
-  const recBtn = h("button", { class: "qh-rec", type: "button", "aria-label": "Choose a reciter" }, recAv, h("span", { class: "grow" }, h("small", null, "Your reciter"), recName, recNote), h("span", { class: "qh-rec-go" }, icon("speaker"), "Change"));
-  recBtn.addEventListener("click", async () => {
-    const { reciterSheet } = await import("./quranReader.js");
-    const id = await reciterSheet(recId());
-    if (!id) return;
-    try { localStorage.setItem("quran-reciter", id); } catch { /* private */ }
-    const r = reciterById(id); recName.textContent = r.name; recNote.textContent = r.note || ""; recAv.textContent = r.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-    toast(`Reciter: ${r.name}`);
-  });
-
-  // ---- popular surahs, a row you swipe through ----
-  const picks = h("section", { class: "qh-sec" },
-    h("h3", { class: "qh-h" }, "Popular today"),
-    h("div", { class: "qh-picks" }, PICKS.map(([n, why]) => { const x = SURAHS[n - 1]; return h("a", { class: "qh-pick", href: `/deen/quran/${n}`, "data-link": "" }, h("span", { class: "qh-pick-ar", dir: "rtl", lang: "ar" }, x.ar), h("b", null, x.name), h("small", null, why)); })));
-
-  // ---- browse: surahs or juz, search, Makki / Madani ----
-  let tab = "surahs", kind = "all";
-  const search = h("input", { class: "qh-search", type: "search", enterkeyhint: "search", autocomplete: "off", placeholder: "Search a surah by name or number", "aria-label": "Search surahs" });
-  const tabs = h("div", { class: "qh-tabs", role: "tablist" }, [["surahs", "Surahs"], ["juz", "Juz"]].map(([v, l]) => h("button", { type: "button", role: "tab", "data-v": v, "aria-selected": String(v === tab), onclick: () => { tab = v; draw(); } }, l)));
-  const kinds = h("div", { class: "qh-kinds" }, [["all", "All"], ["Makki", "Makki"], ["Madani", "Madani"]].map(([v, l]) => h("button", { type: "button", "data-v": v, class: "qh-kind", "aria-pressed": String(v === kind), onclick: () => { kind = v; draw(); } }, l)));
-  const list = h("div", { class: "qh-list" });
-  const norm = (t) => String(t).toLowerCase().replace(/['’\-\s]/g, "");
-  function draw() {
-    for (const b of tabs.children) b.setAttribute("aria-selected", String(b.dataset.v === tab));
-    for (const b of kinds.children) b.setAttribute("aria-pressed", String(b.dataset.v === kind));
-    kinds.hidden = tab !== "surahs"; search.hidden = tab !== "surahs"; if (search.parentElement?.classList.contains("qh-searchbox")) search.parentElement.hidden = tab !== "surahs";
-    if (tab === "juz") {
-      list.className = "qh-list juz";
-      list.replaceChildren(...JUZ.map(([surah, ayah], i) => h("a", { class: "qh-juz", href: `/deen/quran/${surah}?a=${ayah}`, "data-link": "" }, h("small", null, `Juz ${i + 1}`), h("b", { dir: "rtl", lang: "ar" }, SURAHS[surah - 1].ar), h("span", null, `${SURAHS[surah - 1].name} · ${ayah}`))));
-      return;
-    }
-    list.className = "qh-list";
-    const v = norm(search.value), raw = search.value.trim();
-    const rows = SURAHS.filter((x) => (kind === "all" || x.type === kind) && (!v || String(x.n) === v || norm(`${x.name}${x.en}`).includes(v) || (raw && x.ar.includes(raw))));
-    list.replaceChildren(...(rows.length ? rows.map((x) => {
-      const juzStart = JUZ.findIndex(([js, ja]) => js === x.n && ja === 1), here = q.last?.s === x.n;
-      return h("a", { class: "qh-row" + (here ? " here" : ""), href: `/deen/quran/${x.n}`, "data-link": "" },
-        h("span", { class: "qh-medal", "aria-hidden": "true" }, h("b", null, String(x.n))),
-        h("span", { class: "qh-row-tx" }, h("b", null, x.name, here ? h("em", null, "Last read") : null), h("small", null, h("i", { class: "qh-dot " + (x.type === "Makki" ? "mk" : "md") }), `${x.en} · ${x.ayahs} ayahs${juzStart >= 0 ? ` · Juz ${juzStart + 1}` : ""}`)),
-        h("span", { class: "qh-row-ar", dir: "rtl", lang: "ar" }, x.ar));
-    }) : [h("p", { class: "muted", style: { padding: "18px 4px", textAlign: "center" } }, "No surah matches that.")]));
-  }
+  const search = h("input", { class: "input", type: "search", placeholder: "Search a surah by name or number", "aria-label": "Search surahs" });
+  const juzSelect = h("select", { class: "input", "aria-label": "Jump to Juz" }, [h("option", { value: "" }, "Jump to Juz"), ...JUZ.map((entry, i) => h("option", { value: i + 1 }, `Juz ${i + 1}`))]);
+  const juzJump = h("button", { class: "btn soft", type: "button", onclick: () => { const n = Number(juzSelect.value); if (n) { const [surah, ayah] = JUZ[n - 1]; go(`/deen/quran/${surah}?a=${ayah}`); } } }, icon("next"), "Go");
+  const list = h("div", { class: "dn-surahs" });
+  const draw = () => {
+    const s = search.value.trim().toLowerCase().replace(/['’\-\s]/g, "");
+    list.replaceChildren(SURAHS.filter((x) => !s || String(x.n) === s || `${x.name}${x.en}`.toLowerCase().replace(/['’\-\s]/g, "").includes(s) || x.ar.includes(search.value.trim())).map((x) => {
+      const juzStart = JUZ.findIndex(([js, ja]) => js === x.n && ja === 1);
+      return h("a", { class: "dn-surah", href: `/deen/quran/${x.n}`, "data-link": "" },
+        h("span", { class: "dn-surah-n" }, String(x.n)),
+        h("span", { class: "grow" }, h("b", null, x.name), h("small", null, `${x.en} · ${x.ayahs} ayahs · ${x.type}${juzStart >= 0 ? ` · Juz ${juzStart + 1}` : ""}`)),
+        h("span", { class: "dn-surah-ar", dir: "rtl", lang: "ar" }, x.ar));
+    }));
+  };
   search.addEventListener("input", draw);
-  main.className = "main deen-main qh";
-  main.replaceChildren(hero, recBtn, picks,
-    h("section", { class: "qh-sec qh-browse" }, h("div", { class: "qh-find" }, tabs, h("label", { class: "qh-searchbox" }, icon("search"), search), kinds), list));
+  const today = d?.today?.ayahs || 0;
+  main.replaceChildren(
+    deenHead("The Noble Qur'an", "Read, listen, understand and memorise.", "quran"),
+    h("section", { class: "card dn-quran-top" },
+      last ? h("a", { class: "dn-continue", href: `/deen/quran/${q.last.s}?a=${q.last.a}`, "data-link": "" }, icon("play"), h("span", { class: "grow" }, h("small", null, "Continue reading"), h("b", null, `${last.name}, ayah ${q.last.a}`)), icon("next"))
+        : h("a", { class: "dn-continue", href: "/deen/quran/1", "data-link": "" }, icon("play"), h("span", { class: "grow" }, h("small", null, "Start reading"), h("b", null, "Al-Fatihah")), icon("next")),
+      h("div", { class: "dn-khatm" }, h("div", { class: "row between" }, h("small", null, `Khatm: ${pct}% read${q.khatmas ? ` · ${q.khatmas} completed` : ""}`), h("small", null, `Today ${today} / ${q.goal} ayahs`)),
+        h("span", { class: "db-course-meter" }, h("i", { style: { width: `${Math.min(100, pct)}%` } })),
+        h("span", { class: "db-course-meter goal" }, h("i", { style: { width: `${Math.min(100, (today / q.goal) * 100)}%` } })))),
+    // v2.22 the learner's own reciter, from 44 voices (the reader remembers it on this phone).
+    (() => {
+      const name = h("b", null, reciterById(localStorage.getItem("quran-reciter") || state.config?.reciter).name);
+      const change = h("button", { class: "btn soft small", type: "button" }, icon("speaker"), "Change");
+      change.addEventListener("click", async () => { const { reciterSheet } = await import("./quranReader.js"); const id = await reciterSheet(localStorage.getItem("quran-reciter") || state.config?.reciter); if (id) { try { localStorage.setItem("quran-reciter", id); } catch { /* private */ } name.textContent = reciterById(id).name; toast(`Reciter: ${reciterById(id).name}`); } });
+      return h("section", { class: "card qr-reciter-card" }, h("span", { class: "dn-library-ico" }, icon("speaker")), h("span", { class: "grow" }, h("small", { class: "muted" }, "Your reciter · 44 world-renowned Qaris"), name), change);
+    })(),
+    h("div", { class: "dn-chips wrap" }, [["18", "Al-Kahf (Fridays)"], ["36", "Ya-Sin"], ["67", "Al-Mulk (every night)"], ["56", "Al-Waqi'ah"], ["55", "Ar-Rahman"], ["2", "Al-Baqarah"]].map(([n, l]) => h("a", { class: "chip", href: `/deen/quran/${n}`, "data-link": "" }, l))),
+    h("div", { class: "row wrap dn-quran-jump" }, juzSelect, juzJump), search, list);
   draw();
 }
 

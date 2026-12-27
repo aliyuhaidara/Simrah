@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { confirmDialog, h, icon, scene, toast } from "../ui.js";
+import { confirmDialog, h, icon, toast } from "../ui.js";
 import { FACULTIES, STAGES, facultyById } from "../deen/faculties.js";
 import { deenData, deenHead } from "./deen.js";
 import { mediaPlayer } from "../mediaPlayer.js";
@@ -39,7 +39,7 @@ export async function deenVideos({ main, setTitle, query }) {
     chips.replaceChildren(
       h("button", { type: "button", class: "chip" + (!f.subject ? " on" : ""), onclick: () => { f.subject = ""; load(); } }, `All ${d.total}`),
       ...d.subjects.map((s) => h("button", { type: "button", class: "chip" + (f.subject === s.id ? " on" : ""), onclick: () => { f.subject = f.subject === s.id ? "" : s.id; load(); } }, icon(s.ic), `${s.title.split(":")[0]} ${s.count}`)));
-    if (!d.total) return grid.replaceChildren(h("div", { class: "empty" }, scene("empty"), h("h3", null, "No videos yet"), h("p", { class: "muted" }, state.user?.role === "admin" ? "Add YouTube links in Administration → My Deen → Islamic videos." : "Videos of lectures and lessons will appear here soon, in sha Allah.")));
+    if (!d.total) return grid.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "No videos yet"), h("p", { class: "muted" }, state.user?.role === "admin" ? "Add YouTube links in Administration → My Deen → Islamic videos." : "Videos of lectures and lessons will appear here soon, in sha Allah.")));
     if (!d.videos.length) return grid.replaceChildren(h("p", { class: "muted center" }, "No videos match. Try another word or subject."));
     // All subjects: a shelf per subject; one subject or a search: one grid.
     if (!f.subject && !f.q) {
@@ -121,7 +121,7 @@ export async function deenVideo({ main, setTitle, params }) {
   setTitle("Video", "/deen/videos");
   main.className = "main deen-main narrow";
   const r = await api.get(`/api/deen/videos/${encodeURIComponent(params.id)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/videos", "data-link": "" }, "Islamic videos")));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("play"), h("h3", null, "That video isn't there"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/videos", "data-link": "" }, "Islamic videos")));
   const v = r.video;
   const f = facultyById(v.subject);
   setTitle(v.title, "/deen/videos");

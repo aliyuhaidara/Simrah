@@ -9,11 +9,10 @@ import { portrait } from "./portrait.js";
 let el = null;
 const inChat = () => /^\/(?:research\/|business\/)?chat(?:\/|$)/.test(location.pathname) || document.body.classList.contains("ch-on");
 export function placeChatFab() {
-  // v2.81 not inside a Messages conversation either: its send button sits where the portrait floats
-  const on = !!state.user && state.config?.features?.chat !== false && isPhone() && !inChat() && !/^\/messages\/./.test(location.pathname);
+  const on = !!state.user && state.config?.features?.chat !== false && isPhone() && !inChat();
   if (!on) { el?.remove(); el = null; return; }
   if (!el) {
-    el = h("button", { class: "chat-fab", type: "button", "aria-label": "Back to Simrah AI Chat", title: "Chat with Simrah" }, h("span", { class: "cf-glow", "aria-hidden": "true" }), portrait({ size: 58, cls: "cf-face" }));
+    el = h("button", { class: "chat-fab", type: "button", "aria-label": "Back to Simrah Chat", title: "Chat with Simrah" }, h("span", { class: "cf-glow", "aria-hidden": "true" }), portrait({ size: 58, cls: "cf-face" }));
     el.addEventListener("click", () => { const env = currentEnv() || "main"; setWsMode(env, "chat"); go(chatPath(env)); });
   }
   if (!el.isConnected) document.body.append(el);

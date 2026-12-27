@@ -11,7 +11,7 @@ import { vapidKeys } from "../notify/webpush.js";
 import { sendPush } from "../notify/webpush.js";
 import { reminderWords } from "../../public/js/deen/azkar.js";
 import {
-  markPrayed, markAzkarDone, DEEN_HISTORY, askDeen, confirmKahf, deenAnswerText, deenStats, getDeenAdmin, typedDeenAdmin, hadithNote, hadithToday, verseOfDay, hub, kahfState, logDay,
+  markPrayed, DEEN_HISTORY, askDeen, confirmKahf, deenAnswerText, deenStats, getDeenAdmin, typedDeenAdmin, hadithNote, hadithToday, verseOfDay, hub, kahfState, logDay,
   previewDay, quranSaveState, readDeen, quranSaved, ramadanState, readTo, saveDeen, saveDeenAdmin, saveLesson, saveWholeQuran, setPreviewDay, surahText,
 } from "../deen.js";
 import { arabicClip, arabicVoice, speechClip } from "../voice.js";
@@ -175,11 +175,6 @@ export function registerDeen(router, { requireUser, requireAdmin, adminLog, asse
     return { preview: setPreviewDay(user, Number(b.day) || 0) };
   });
   // v1.25 "I've prayed" from a prayer alarm or a missed-prayer notification.
-  // v2.89 "I've done it" on an azkar reminder: ticks that session for today.
-  router.post("/api/deen/azkar/:id/done", (ctx) => {
-    const user = deenUser(ctx);
-    try { return { log: markAzkarDone(user, ctx.params.id) }; } catch (e) { return fail(e); }
-  });
   router.post("/api/deen/prayed/:id/:day", (ctx) => {
     const user = deenUser(ctx);
     try { return { log: markPrayed(user, ctx.params.id, ctx.params.day) }; } catch (e) { return fail(e); }

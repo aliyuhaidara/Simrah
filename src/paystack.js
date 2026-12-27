@@ -9,7 +9,6 @@ import { billingOn } from "./control.js";
 import { getPlans } from "./plans.js";
 import { notifyUser } from "./inbox.js";
 import { alertAdmins, notifyAdmin, whoFacts } from "./notify/alerts.js";
-import { addPass, passPage, takeTokens, ENVS } from "./passes.js";
 import { creditWalletTx, LEGACY_SEAT_PRICE_NGN, SEAT_PRICE_NGN } from "./usageWallet.js";
 import { cleanPhone } from "./engine/profile.js";
 import { researchPlans, grantResearchPlan } from "./researchPlans.js";
@@ -162,35 +161,6 @@ export async function verifyResearchPayment(user, reference) {
   const r = applyResearchCharge(reference, Math.round((t.amount || 0) / 100), t.paid_at || t.paidAt);
   if (!r) throw new HttpError(409, "The confirmed amount doesn't match this plan. Contact Simrah support.");
   return { status: "success", plan: r.plan, until: r.until };
-}
-
-/** v2.97 an AI pass (src/passes.js). What was bought is written with the payment, so a later price change can't alter it. */
-export async function startPassCheckout(user, x, origin) {
-  if (!paystackReady()) throw new HttpError(503, "Online payment isn't set up yet. Contact Simrah support and we'll add your pass.");
-  if (!user.email) throw new HttpError(400, "Add an email address to your account first (Paystack sends the receipt there).");
-  const reference = `lws_pass_${Date.now().toString(36)}_${randomUUID().slice(0, 8)}`;
-  const out = await call("POST", "/transaction/initialize", { email: user.email, amount: x.price * 100, reference, callback_url: `${config.origin || origin}${passPage(x.env)}`,
-    metadata: { userId: user.id, kind: "ai-pass", env: x.env, pack: x.id, custom_fields: [{ display_name: "Simrah pass", variable_name: "simrah_pass", value: `${ENVS[x.env].name}, ${x.name}: ${x.tokens.toLocaleString("en-NG")} tokens for ${x.days} days` }] } });
-  db.run("INSERT INTO payments (reference,user_id,email,plan,interval,amount,currency,status,kind,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", reference, user.id, user.email, `pass:${x.env}:${x.id}`, `tokens:${x.tokens}:${x.days}`, x.price, "NGN", "pending", "ai-pass", now());
-  return { url: out.authorization_url, reference };
-}
-/** Puts a paid pass on the account, once however many times the payment is reported. */
-function applyPass(reference, paidAmount, currency, paidAt) {
-  const rec = db.get("SELECT * FROM payments WHERE reference=? AND kind='ai-pass'", reference);
-  if (!rec || Math.round(paidAmount) < Math.round(rec.amount) || (currency && currency !== "NGN")) return null;
-  const [, env, packId] = rec.plan.split(":"), [, tokens, days] = rec.interval.split(":").map(Number);
-  const r = db.tx(() => {
-    const added = addPass(rec.user_id, env, { tokens, days, naira: rec.amount, ref: `pay:${reference}`, title: `${ENVS[env].name} pass (${packId})` });
-    if (rec.status !== "success") db.run("UPDATE payments SET status='success', paid_at=? WHERE reference=?", paidAt || now(), reference);
-    return added;
-  });
-  const p = db.get("SELECT tokens, expires_at FROM ai_passes WHERE user_id=? AND env=?", rec.user_id, env);
-  if (r) {
-    const who = db.get("SELECT id, name, email, role, profile FROM users WHERE id=?", rec.user_id), amount = `₦${Math.round(rec.amount).toLocaleString("en-NG")}`;
-    notifyUser(rec.user_id, { kind: "billing", title: `Your ${ENVS[env].name} pass is on`, body: `${tokens.toLocaleString("en-NG")} tokens added${r.carried ? `, and ${r.carried.toLocaleString("en-NG")} carried over` : ""}. They last until ${until10(r.until)}.`, url: passPage(env) }).catch(() => {});
-    notifyAdmin("subscription", { title: `${ENVS[env].name} pass: ${amount} from ${who?.name || "someone"}`, lines: [`${tokens.toLocaleString("en-NG")} AI tokens for ${days} days, paid through Paystack.`], facts: whoFacts(who), href: "/admin/plans" });
-  }
-  return { applied: !!r, status: "success", kind: "pass", env, added: tokens, carried: r?.carried || 0, tokens: p?.tokens || 0, until: p?.expires_at };
 }
 
 /** Learners top up Simrah AI credits in Naira. */
@@ -393,7 +363,6 @@ export async function verifyReturn(user, reference) {
   if (!/^[A-Za-z0-9_.=-]{6,100}$/.test(String(reference || ""))) throw new HttpError(400, "That payment reference doesn't look right.");
   const mine = db.get("SELECT * FROM payments WHERE reference=?", reference);
   if (!mine || mine.user_id !== user.id) throw new HttpError(404, "We couldn't find that payment on your account.");
-  if (mine.kind === "ai-pass" && mine.status === "success") return applyPass(reference, mine.amount, "NGN");
   if (mine.kind === "quota-topup" && mine.status === "success")
     return { status: "success", amount: mine.amount, wallet: db.get("SELECT balance_kobo FROM usage_wallets WHERE user_id=?", user.id)?.balance_kobo || 0 };
   if (mine.status === "success") return { status: "success", plan: mine.plan, until: db.get("SELECT plan_until FROM users WHERE id=?", user.id).plan_until };
@@ -401,11 +370,6 @@ export async function verifyReturn(user, reference) {
   if (t.status !== "success") {
     if (["failed", "abandoned", "reversed"].includes(t.status)) db.run("UPDATE payments SET status=? WHERE reference=?", t.status, reference);
     return { status: t.status || "pending" };
-  }
-  if (mine.kind === "ai-pass") {
-    const r = applyPass(reference, Math.round((t.amount || 0) / 100), t.currency, t.paid_at || t.paidAt);
-    if (!r) throw new HttpError(409, "The confirmed amount doesn't match this pass. Contact Simrah support before paying again.");
-    return r;
   }
   if (mine.kind === "quota-topup") {
     const amount = Math.round((t.amount || 0) / 100);
@@ -421,7 +385,7 @@ export async function verifyReturn(user, reference) {
 async function welcome(userId, r) {
   const plan = getPlans()[r.plan];
   sendPlanMail(userId, r.plan, { until: r.until, renewal: r.renewal, by: "payment" }); // v1.17: and by email
-  await notifyUser(userId, { kind: "billing", title: r.renewal ? `${plan.name} renewed` : `Welcome to ${plan.name} 🎉`, body: r.renewal ? `Thank you! Your plan now runs to ${r.until.slice(0, 10)}.` : `Your new allowance is ready: ${plan.allow.courses} course uploads and ${plan.allow.solves} Quick Solve questions a month.`, url: "/plans" }, { email: false }); // planmail.js sends the full one
+  await notifyUser(userId, { kind: "billing", title: r.renewal ? `${plan.name} renewed` : `Welcome to ${plan.name} 🎉`, body: r.renewal ? `Thank you! Your plan now runs to ${r.until.slice(0, 10)}.` : `Your new allowance is ready: ${plan.allow.courses} course uploads and ${plan.allow.solves} Quick Solve questions a month.`, url: "/plans" });
 }
 
 /** Checks a webhook's signature: HMAC-SHA512 of the exact bytes received, with the secret key. */
@@ -439,15 +403,12 @@ export async function handleEvent(event) {
   const d = event?.data || {};
   switch (event?.event) {
     case "charge.success": {
-      if (/^swt_/.test(String(d.reference || ""))) { const { settleTopup } = await import("./wallet.js"); return settleTopup(d.reference).catch((e) => ({ ignored: e.message })); } // v2.81 wallet top-ups
       if (/^snx_/.test(String(d.reference || ""))) { const { settle } = await import("./simrahNext.js"); return settle(d.reference).catch((e) => ({ ignored: e.message })); } // v2.64 Simrah Next
       const meta = typeof d.metadata === "object" && d.metadata ? d.metadata : {};
       const recorded = db.get("SELECT * FROM payments WHERE reference=?", d.reference);
       const paidAmount = Math.round((d.amount || 0) / 100);
       if (recorded?.kind === "research-plan")
         return applyResearchCharge(d.reference, paidAmount, d.paid_at || d.paidAt) || { ignored: "research plan amount did not match" };
-      if (recorded?.kind === "ai-pass")
-        return applyPass(d.reference, paidAmount, d.currency, d.paid_at || d.paidAt) || { ignored: "pass amount did not match" };
       if (recorded?.kind === "quota-topup")
         return applyWalletTopup(d.reference, recorded.user_id, recorded.email, paidAmount, d.paid_at || d.paidAt) || { ignored: "credit amount did not match" };
       if (recorded?.kind === "training-seats")
@@ -466,14 +427,6 @@ export async function handleEvent(event) {
       if (owner && d.customer?.customer_code) db.run("UPDATE users SET paystack_customer=? WHERE id=?", d.customer.customer_code, owner.id);
       if (r?.applied) welcome(r.userId, r).catch(() => {});
       return r || { ignored: "no matching learner" };
-    }
-    case "refund.processed": { // v2.97 money sent back: the tokens it bought go back too
-      const ref = d.transaction_reference || d.transaction?.reference, rec = ref && db.get("SELECT * FROM payments WHERE reference=? AND kind='ai-pass'", ref);
-      if (!rec) return { ignored: "not a pass" };
-      const share = Math.min(1, Math.round((Number(d.amount) || rec.amount * 100) / 100) / rec.amount), env = rec.plan.split(":")[1];
-      const r = takeTokens(rec.user_id, env, Math.round(Number(rec.interval.split(":")[1]) * share), { ref: `refund:${ref}`, title: "Payment refunded" });
-      if (r && share === 1) db.run("UPDATE payments SET status='refunded' WHERE reference=?", ref);
-      return r ? { refunded: true } : { ignored: "already refunded" };
     }
     case "subscription.create": {
       const u = userByCustomer(d.customer);

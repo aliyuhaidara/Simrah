@@ -5,18 +5,15 @@
 import { offerMail, mailBlob } from "../mailOffer.js";
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { hrefOn } from "../appSwitches.js";
 import { h, icon, toast, sheet, confirmDialog } from "../ui.js";
 import { docStore, newId } from "../docs/store.js";
 import * as E from "../docs/engine.js";
-import { pageJob, warmPages } from "../docs/pagework.js";
-import { FILTERS, detectQuad, detectPage, fullQuad, decode, toCanvas, warp, applyFilter, quadMoved, sizeOf, canvasOf, rotate, growQuad } from "../docs/imaging.js";
+import { FILTERS, detectQuad, detectPage, fullQuad, decode, toCanvas, sharpness, splitSpread, composeCard, warp, applyFilter, quadMoved, sizeOf, canvasOf, rotate, growQuad } from "../docs/imaging.js";
 import { ANY_ACCEPT } from "../docs/reader.js";
 import { parseRanges, markdownTables } from "../docs/pdfkit.js";
 import { buildDocx } from "../research/docx.js";
-const partOn = (href) => state.user?.role === "admin" || hrefOn(href, state.config?.features); // v3.0 Writer, Sheets, Slides and PDF have their own switches
 
-const V = "3.0.0";
+const V = "2.52.2";
 const MODES = [
   { id: "document", label: "Document", ic: "file", filter: "auto", hint: "Fit the page inside the frame" },
   { id: "book", label: "Book", ic: "book", filter: "auto", hint: "Both pages of the open book: Simrah splits them" },
@@ -39,7 +36,7 @@ const TOOLS = [
     { id: "merge", t: "Merge", d: "Join files of any type into one PDF", ic: "layers", accept: ANY_ACCEPT, multi: true, do: "pdf" },
     { id: "split", t: "Split", d: "By ranges, every page or every few", ic: "copy", accept: ".pdf,application/pdf", do: "split" },
     { id: "arrange", t: "Arrange pages", d: "Move, rotate, delete, extract", ic: "sliders", accept: ".pdf,application/pdf", do: "arrange" },
-    { id: "compress", t: "Compress files", d: "PDF, photos, Word, PowerPoint, Excel, or under a size", ic: "shrink", href: "/docs/compress" }, // v3.4 any file, not only scans
+    { id: "compress", t: "Compress", d: "Smaller files for WhatsApp and portals", ic: "shrink", accept: ".pdf,application/pdf,image/*", multi: true, do: "compress" },
   ]],
   ["Sign and edit", "Fill, sign and protect what's private", [
     { id: "pdfr", t: "PDF reader & editor", d: "Read, search, highlight, draw, sign, fill", ic: "file", fn: () => go("/docs/pdf") },
@@ -64,7 +61,7 @@ const TOOLS = [
   ["Simrah understands it", "Ask, summarise, translate, learn", [
     { id: "summary", t: "Summarise", d: "The main points in a minute", ic: "sparkle", accept: ANY_ACCEPT, do: "summary", ai: true },
     { id: "explain", t: "Explain simply", d: "Letters, contracts, results in plain words", ic: "bulb", accept: ANY_ACCEPT, do: "explain", ai: true },
-    { id: "translate", t: "Translate", d: "Hausa, Yoruba, Igbo, Igala, Arabic, French and more", ic: "globe", accept: ANY_ACCEPT, do: "translate", ai: true },
+    { id: "translate", t: "Translate", d: "Hausa, Yoruba, Igbo, Arabic, French and more", ic: "globe", accept: ANY_ACCEPT, do: "translate", ai: true },
     { id: "ask", t: "Ask the document", d: "Answers with the page they came from", ic: "chat", accept: ANY_ACCEPT, do: "ask", ai: true },
     { id: "fields", t: "Read receipts and forms", d: "Totals, dates, ID numbers, contacts", ic: "coins", accept: ANY_ACCEPT, do: "fields", ai: true },
     { id: "gizmo", t: "Flashcards from notes", d: "A Simrah Gizmo deck from any document", ic: "bolt", accept: ANY_ACCEPT, do: "gizmo", ai: true },
@@ -75,7 +72,7 @@ let ST = null, STU = "";
 const store = () => { const u = state.user?.id || "guest"; if (!ST || STU !== u) { ST = docStore(u); STU = u; } return ST; };
 let AI = null;
 // v2.38 every language is offered even when the status call fails (it used to fall back to English alone).
-export const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
+export const LANGS = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
 const aiStatus = async () => AI || api.get("/api/docs/status").then((s) => (AI = { ...s, langs: s.langs?.length > 1 ? s.langs : LANGS })).catch((e) => ({ ai: false, offline: e.status === 0 || navigator.onLine === false, langs: LANGS })); // v2.42.2 offline is not "AI off"
 const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const when = (t) => { const d = new Date(t), s = (Date.now() - t) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };
@@ -117,7 +114,6 @@ export async function docs({ main, setTitle, params }) {
   setTitle("Simrah Docs");
   main.className = "main dc-main";
   if (params?.id === "image") { setTitle("Image tools"); const { imageStudio } = await import("../docs/imagetools.js"); return imageStudio(main, { busy, pick, deliver, toDoc: canvasesToDoc }); }
-  if (params?.id === "compress") { const { compressApp } = await import("../docs/compress.js"); return compressApp(main, { setTitle, pick, deliver }); }
   if (params?.id === "pdf") { const { pdfApp } = await import("../docs/pdfreader.js"); return pdfApp(main, { setTitle, pick }); }
   if (["write", "sheet", "slides", "file"].includes(params?.id)) { const { officeApp } = await import("../docs/office.js"); return officeApp(main, { kind: params.id, setTitle, busy, pick, deliver }); }
   if (params?.id) return docPage(main, params.id, new URLSearchParams(location.search).get("do"));
@@ -203,10 +199,10 @@ async function home(main) {
     h("section", { class: "dc-group" },
       h("div", { class: "dc-ghead" }, h("h3", null, "Create"), h("small", null, "Word, Excel, PowerPoint and PDF")),
       h("div", { class: "dc2-create" },
-        ...[["write", "Document", "/docs/write"], ["sheet", "Spreadsheet", "/docs/sheet"], ["slides", "Slides", "/docs/slides"]].filter(([, , href]) => partOn(href)).map(([k, t, href]) => h("a", { class: `dc2-new k-${k}`, href, "data-link": "" }, h("span", null, icon(OFK[k][0])), h("b", null, t))),
-        !partOn("/docs/pdf") ? null : h("a", { class: "dc2-new k-pdf", href: "/docs/pdf", "data-link": "" }, h("span", null, icon("file")), h("b", null, "PDF reader")),
+        ...[["write", "Document", "/docs/write"], ["sheet", "Spreadsheet", "/docs/sheet"], ["slides", "Slides", "/docs/slides"]].map(([k, t, href]) => h("a", { class: `dc2-new k-${k}`, href, "data-link": "" }, h("span", null, icon(OFK[k][0])), h("b", null, t))),
+        h("a", { class: "dc2-new k-pdf", href: "/docs/pdf", "data-link": "" }, h("span", null, icon("file")), h("b", null, "PDF reader")),
         h("a", { class: "dc2-new k-open", href: "/docs/file", "data-link": "" }, h("span", null, icon("upload")), h("b", null, "Edit a file"))),
-      h("div", { class: "row wrap dc-tpl" }, h("small", null, "Templates:"), !partOn("/docs/write") ? null : h("a", { class: "chip", href: "/docs/write?t=letter", "data-link": "" }, "Formal letter"), !partOn("/docs/sheet") ? null : h("a", { class: "chip", href: "/docs/sheet?t=budget", "data-link": "" }, "Monthly budget"))),
+      h("div", { class: "row wrap dc-tpl" }, h("small", null, "Templates:"), h("a", { class: "chip", href: "/docs/write?t=letter", "data-link": "" }, "Formal letter"), h("a", { class: "chip", href: "/docs/sheet?t=budget", "data-link": "" }, "Monthly budget"))),
     h("section", { class: "dc-group" },
       h("div", { class: "dc-ghead" }, h("h3", null, "Recent"), items.length ? h("small", null, `${items.length} file${items.length === 1 ? "" : "s"}`) : null),
       items.length > 5 ? q : null, list),
@@ -223,7 +219,7 @@ function docMenu(d, after) {
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); const t = prompt("New name", d.title); if (t && t.trim()) { d.title = t.trim().slice(0, 120); await store().put(d); after(); } } }, icon("pencil"), h("span", { class: "grow" }, "Rename")),
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); const b = busy("Making the PDF…"); try { const bytes = await E.toPdf(store(), d, { onStatus: (s) => b.set(s) }); b.done(); deliver(new Blob([bytes], { type: "application/pdf" }), `${E.safeName(d.title)}.pdf`, true); } catch (e) { b.done(); toast(e.message); } } }, icon("share"), h("span", { class: "grow" }, "Share as PDF")),
     h("button", { class: "row-link", type: "button", onclick: async () => { close(); await duplicate(d); after(); } }, icon("copy"), h("span", { class: "grow" }, "Make a copy")),
-    h("button", { class: "row-link danger", type: "button", onclick: async () => { close(); if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", "hold")) { await store().remove(d); toast("Deleted."); after(); } } }, icon("trash"), h("span", { class: "grow" }, "Delete"))));
+    h("button", { class: "row-link danger", type: "button", onclick: async () => { close(); if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", true)) { await store().remove(d); toast("Deleted."); after(); } } }, icon("trash"), h("span", { class: "grow" }, "Delete"))));
 }
 async function duplicate(d, title) {
   const S = store(), copy = { ...JSON.parse(JSON.stringify(d)), id: newId("d"), title: title || `${d.title} (copy)`, created: Date.now(), pages: [], pdfKeys: [] };
@@ -268,184 +264,156 @@ async function filesToDoc(files, { crop = false, into = null } = {}) {
 /** v2.38 for Simrah Chat: scan without leaving the chat. Returns cleaned page pictures as files. */
 export async function scanPages(mode = "document") {
   css();
-  const { pages } = await scanner(mode), out = [];
-  for (const [i, p] of pages.entries()) out.push(new File([p.img], `scan-page-${i + 1}.jpg`, { type: "image/jpeg" }));
+  const shots = await scanner(mode); if (!shots?.length) return [];
+  const m = MODES.find((x) => x.id === mode) || MODES[0], out = [];
+  for (const [i, s] of shots.entries()) {
+    const flat = s.quad ? warp(s.canvas, s.quad, 2200) : toCanvas(s.canvas, 2200), clean = applyFilter(flat, m.filter);
+    out.push(new File([await new Promise((r) => clean.toBlob(r, "image/jpeg", 0.9))], `scan-page-${i + 1}.jpg`, { type: "image/jpeg" }));
+  }
   return out;
 }
 async function startScan(mode = "document", into = null) {
-  const { pages, mode: used } = await scanner(mode);
-  if (!pages.length) return;
-  const S = store(), m = MODES.find((x) => x.id === used) || MODES[0];
-  const doc = into || blankDoc(`${m.id === "document" ? "Scan" : m.label} ${stamp()}`, used);
-  try { for (const p of pages) await E.addReady(S, doc, p); await S.put(doc); } catch (e) { toast(e.message); return; }
+  const shots = await scanner(mode);
+  if (!shots?.length) return;
+  const S = store(), m = MODES.find((x) => x.id === mode) || MODES[0];
+  const doc = into || blankDoc(`${m.id === "document" ? "Scan" : m.label} ${stamp()}`, mode);
+  const b = busy("Cleaning up the pages…");
+  try {
+    if (mode === "id") {
+      const parts = shots.slice(0, 2).map((s) => warp(s.canvas, s.quad || fullQuad(s.canvas), 1400));
+      await E.addPage(S, doc, composeCard(applyFilter(parts[0], "auto"), parts[1] ? applyFilter(parts[1], "auto") : null), { filter: "original" });
+    } else for (const [i, s] of shots.entries()) {
+      b.set(`Page ${i + 1} of ${shots.length}…`, i / shots.length);
+      if (mode === "book" && s.canvas.width > s.canvas.height * 1.05) {
+        const flat = warp(s.canvas, s.quad || fullQuad(s.canvas), 2600);
+        for (const half of splitSpread(flat)) await E.addPage(S, doc, half, { filter: m.filter });
+      } else await E.addPage(S, doc, s.canvas, { quad: s.quad, filter: m.filter });
+    }
+    await S.put(doc);
+  } catch (e) { toast(e.message); return; } finally { b.done(); }
   // v2.42 no automatic AI after a scan: receipts and business cards used to be sent to the AI straight away (reading the
   // text, then the details: two AI calls nobody asked for). The page opens with "Read the details" ready to tap.
-  go(`/docs/${doc.id}${used === "card" || used === "receipt" ? "?hint=fields" : ""}`, { replace: !!into });
+  go(`/docs/${doc.id}${mode === "card" || mode === "receipt" ? "?hint=fields" : ""}`, { replace: !!into });
 }
 
-/**
- * Full-screen camera with live page detection and auto-capture. Resolves with { pages, mode }, the pages already
- * straightened and cleaned: v2.91 each one is made in the background worker while the next is being lined up, so there is
- * nothing to wait for at the end and no big picture is held in the phone's memory.
- */
+/** Full-screen camera with live page detection and auto-capture. Resolves with [{ canvas, quad, blurry }]. */
 function scanner(startMode) {
   return new Promise(async (resolve) => {
-    const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private */ } };
-    let mode = startMode, stream = null, auto = get("simrah.docs.auto") !== "0", torch = false, finished = false, raf = 0, timer = 0;
-    const shots = []; // { mode, work: Promise, res: { pages, blurry } | null, el, url }
+    let mode = startMode, stream = null, timer = null, auto = localStorage.getItem("simrah.docs.auto") !== "0", torch = false, finished = false;
+    const shots = [], hist = []; let lastShot = 0, lastQuad = null;
     const video = h("video", { class: "dc-video", playsinline: true, muted: true, autoplay: true });
-    const NS = "http://www.w3.org/2000/svg", ov = document.createElementNS(NS, "svg"), shape = document.createElementNS(NS, "polygon");
-    ov.setAttribute("class", "dc-ov"); ov.setAttribute("preserveAspectRatio", "xMidYMid meet"); ov.append(shape);
-    const hint = h("p", { class: "dc-hint", role: "status" }, "Starting the camera…");
-    const tray = h("div", { class: "dc-tray", "aria-label": "Pages taken" });
+    const overlay = h("canvas", { class: "dc-ov" });
+    const hint = h("p", { class: "dc-hint" }, "Starting the camera…");
+    const count = h("em", null, "0"), thumb = h("button", { class: "dc-shots", type: "button", "aria-label": "Finish scanning" }, h("img", { alt: "" }), count);
     const shutter = h("button", { class: "dc-shutter", type: "button", "aria-label": "Take the picture" }, h("i"));
-    const doneN = h("span", null, "Done"), done = h("button", { class: "dc-done", type: "button" }, icon("check"), doneN);
-    const gallery = h("button", { class: "dc-cbtn dc-gal", type: "button", "aria-label": "Choose photos from the phone" }, icon("image"), "Photos");
+    const done = h("button", { class: "dc-done", type: "button" }, icon("check"), "Done");
     const autoBtn = h("button", { class: "dc-cbtn" + (auto ? " on" : ""), type: "button", "aria-pressed": String(auto) }, icon("bolt"), "Auto");
     const torchBtn = h("button", { class: "dc-cbtn", type: "button", hidden: true }, icon("bulb"), "Light");
-    const chips = h("div", { class: "dc-cmodes" }, MODES.map((m) => h("button", { class: "dc-cmode" + (m.id === mode ? " on" : ""), type: "button", "data-m": m.id, onclick: () => { mode = m.id; chips.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); say(""); } }, m.label)));
+    const chips = h("div", { class: "dc-cmodes" }, MODES.map((m) => h("button", { class: "dc-cmode" + (m.id === mode ? " on" : ""), type: "button", "data-m": m.id, onclick: (e) => { mode = m.id; chips.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); setHint(); } }, m.label)));
     const flash = h("div", { class: "dc-flash" });
     const root = h("div", { class: "dc-cam", role: "dialog", "aria-label": "Scanner" },
-      h("div", { class: "dc-ctop" }, h("button", { class: "dc-cbtn", type: "button", onclick: () => leave() }, icon("close"), "Close"), h("span", { class: "grow" }), torchBtn, autoBtn),
-      h("div", { class: "dc-stage" }, video, ov, flash, hint),
-      h("div", { class: "dc-cmid" }, tray, chips),
-      h("div", { class: "dc-cbot" }, gallery, shutter, done));
-    document.body.append(root); document.body.classList.add("dc-noscroll"); warmPages();
-    const base = () => { const m = MODES.find((x) => x.id === mode); return mode === "id" ? (shots.length ? "Now the back of the card" : "Front of the card") : m.hint; };
-    let said = "", saidAt = 0;
-    const say = (t) => { const v = t || base(), now = Date.now(); if (v === said || (t && now - saidAt < 700)) return; said = v; saidAt = now; hint.textContent = v; };
+      h("div", { class: "dc-ctop" }, h("button", { class: "dc-cbtn", type: "button", onclick: () => finish(true) }, icon("close"), "Close"), h("span", { class: "grow" }), torchBtn, autoBtn),
+      h("div", { class: "dc-stage" }, video, overlay, flash, hint),
+      chips,
+      h("div", { class: "dc-cbot" }, thumb, shutter, done));
+    document.body.append(root); document.body.classList.add("dc-noscroll");
+    const setHint = () => { const m = MODES.find((x) => x.id === mode); hint.textContent = mode === "id" ? (shots.length ? "Now the back of the card" : "Front of the card") : m.hint + (auto ? " · it takes the picture when steady" : ""); };
     const teardown = () => {
       if (finished) return false; finished = true;
-      clearTimeout(timer); cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); try { finder?.terminate(); } catch { /* gone */ }
+      clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); try { worker?.terminate(); } catch { /* gone */ }
       root.remove(); document.body.classList.remove("dc-noscroll"); removeEventListener("keydown", onKey);
       return true;
     };
-    const leave = async () => {
-      if (shots.length && !(await confirmDialog("Leave without saving?", `${shots.length} page${shots.length > 1 ? "s" : ""} you took will be lost.`, "Leave", true))) return;
-      if (teardown()) { shots.forEach((s) => URL.revokeObjectURL(s.url)); resolve({ pages: [], mode }); }
-    };
-    const finish = async () => {
-      if (!shots.length) return leave();
-      if (!teardown()) return;
-      const left = shots.filter((s) => !s.res).length, b = left ? busy(left > 1 ? `Finishing ${left} pages…` : "Finishing the page…") : null;
-      const pages = [], main = shots[0].mode;
-      try {
-        for (const s of shots) await s.work;
-        const cards = shots.filter((s) => s.mode === "id" && s.res).map((s) => s.res.pages[0].img);
-        for (const s of shots) if (s.mode !== "id" && s.res) pages.push(...s.res.pages);
-        for (let i = 0; i < cards.length; i += 2) pages.push(await pageJob("card", { front: cards[i], back: cards[i + 1] || null }));
-      } catch (e) { toast(e.message || "A page couldn't be made."); } finally { b?.done(); shots.forEach((s) => URL.revokeObjectURL(s.url)); }
-      resolve({ pages, mode: main });
-    };
-    const onKey = (e) => { if (document.querySelector("dialog[open]")) return; if (e.key === "Escape") leave(); if (e.key === " " || e.key === "Enter") { e.preventDefault(); capture(); } };
+    const finish = (cancel = false) => { if (teardown()) resolve(cancel && !shots.length ? [] : shots); };
+    const onKey = (e) => { if (e.key === "Escape") finish(true); if (e.key === " " || e.key === "Enter") { e.preventDefault(); capture(); } };
     addEventListener("keydown", onKey);
-    done.addEventListener("click", finish);
-    autoBtn.addEventListener("click", () => { auto = !auto; autoBtn.classList.toggle("on", auto); autoBtn.setAttribute("aria-pressed", String(auto)); keep("simrah.docs.auto", auto ? "1" : "0"); });
+    thumb.addEventListener("click", () => finish()); done.addEventListener("click", () => finish());
+    autoBtn.addEventListener("click", () => { auto = !auto; autoBtn.classList.toggle("on", auto); autoBtn.setAttribute("aria-pressed", String(auto)); try { localStorage.setItem("simrah.docs.auto", auto ? "1" : "0"); } catch { /* private */ } setHint(); });
     torchBtn.addEventListener("click", async () => { torch = !torch; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch }] }); torchBtn.classList.toggle("on", torch); } catch { toast("This phone doesn't allow the light here."); } });
 
-    /* ---- pages taken: shown at once, finished in the background ---- */
-    const paintCount = () => { doneN.textContent = shots.length ? `Done (${shots.length})` : "Done"; root.classList.toggle("has", !!shots.length); };
-    const addShot = (source) => {
-      const img = h("img", { alt: "" }), s = { mode, res: null, url: "" };
-      s.el = h("div", { class: "dc-ti wait" }, img, h("button", { type: "button", "aria-label": "Remove this page", onclick: () => { shots.splice(shots.indexOf(s), 1); s.el.remove(); URL.revokeObjectURL(s.url); paintCount(); say(""); } }, icon("close")));
-      shots.push(s); tray.append(s.el); tray.scrollLeft = tray.scrollWidth; paintCount();
-      s.work = pageJob("shot", { source, mode: s.mode, filter: MODES.find((m) => m.id === s.mode).filter }).then((r) => {
-        s.res = r; source.close?.(); s.url = URL.createObjectURL(r.pages[0].th); img.src = s.url; s.el.classList.remove("wait");
-        if (r.blurry && shots.includes(s) && !finished) { s.el.classList.add("blur"); toast("That page looks blurred. Remove it and take it again, or keep it."); }
-      }).catch(() => { source.close?.(); s.el.remove(); const i = shots.indexOf(s); if (i >= 0) shots.splice(i, 1); paintCount(); toast("That page couldn't be made. Take it again."); });
-      say("");
-      if (s.mode === "id" && shots.filter((x) => x.mode === "id").length === 2) finish();
-      return s.work;
+    // v2.35 Detection runs in a background worker on a ~256 px copy of the frame, so the preview never stutters.
+    let worker = null, busyW = false, reqId = 0; const waiting = new Map();
+    try { worker = new Worker(new URL("../docs/detect-worker.js", import.meta.url), { type: "module" }); worker.onmessage = (e) => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); f?.(e.data); }; worker.onerror = () => { worker = null; }; } catch { worker = null; }
+    const small = canvasOf(8, 8), sx = small.getContext("2d", { willReadFrequently: true });
+    const detectOn = (src, side = 256) => {
+      const { w, h } = sizeOf(src), k = Math.min(1, side / Math.max(w, h)), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k));
+      if (small.width !== W || small.height !== H) { small.width = W; small.height = H; }
+      sx.drawImage(src, 0, 0, W, H); const data = sx.getImageData(0, 0, W, H).data;
+      const scale = (r) => ({ ...r, quad: r.quad ? r.quad.map(([x, y]) => [x / k, y / k]) : null });
+      if (!worker) return Promise.resolve(scale(detectPage(data, W, H)));
+      return new Promise((res) => { const id = ++reqId; waiting.set(id, (r) => res(scale(r))); worker.postMessage({ id, buf: data.buffer, w: W, h: H }, [data.buffer]); setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); res({ quad: null, sharp: 0 }); } }, 1500); });
     };
-
-    /* ---- taking the picture ---- */
-    // The frame on the screen is kept the moment the button is tapped. Where the phone gives a sharper still quickly, that
-    // is used instead; a phone whose stills are slow (many take 2 to 4 seconds, with the preview stuck) is remembered.
-    let capturing = false, cooled = 0, moved = true;
-    const STILL = "simrah.docs.still", grab = async () => { try { return await createImageBitmap(video); } catch { const c = canvasOf(video.videoWidth, video.videoHeight); c.getContext("2d").drawImage(video, 0, 0); return c; } };
+    const addShot = async (canvas) => {
+      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); navigator.vibrate?.(30);
+      const r = mode === "photo" ? { quad: null, sharp: 99 } : await detectOn(canvas, 420);
+      const blurry = r.sharp > 0 && r.sharp < 18;
+      shots.push({ canvas, quad: r.quad ? growQuad(r.quad, canvas.width, canvas.height) : null, blurry });
+      count.textContent = String(shots.length);
+      const t = toCanvas(canvas, 160); thumb.querySelector("img").src = t.toDataURL("image/jpeg", 0.6); thumb.classList.add("has");
+      if (blurry) toast("That one looks blurred. Hold steady and take it again, or keep it.");
+      setHint();
+      if (mode === "id" && shots.length >= 2) finish();
+    };
+    let capturing = false;
     const capture = async () => {
-      if (!video.videoWidth || capturing || finished) return; capturing = true; moved = false; cooled = Date.now() + 1100; steadyAt = 0;
-      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); navigator.vibrate?.(25);
+      if (!video.videoWidth || capturing) return; capturing = true;
+      lastShot = Date.now(); lastQuad = smooth;
       try {
-        let pic = await grab(); const track = stream?.getVideoTracks()[0];
-        if (track && "ImageCapture" in self && get(STILL) !== "slow" && Math.min(video.videoWidth, video.videoHeight) < 1900) {
-          const t0 = performance.now();
-          try {
-            const still = await Promise.race([new ImageCapture(track).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 1300))]);
-            if (still?.size > 60000) { pic.close?.(); pic = still; }
-            if (performance.now() - t0 > 1000) keep(STILL, "slow");
-          } catch { keep(STILL, "slow"); }
+        let c = null; const track = stream?.getVideoTracks()[0];
+        // Full sensor resolution where the phone allows it; the preview frame otherwise.
+        if (track && "ImageCapture" in self && mode !== "photo") {
+          try { const blob = await Promise.race([new ImageCapture(track).takePhoto(), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 3500))]); c = toCanvas(await decode(blob), 3600); } catch { c = null; }
         }
-        if (finished) return; addShot(pic);
-      } finally { capturing = false; cooled = Date.now() + 700; }
+        if (!c) { c = canvasOf(video.videoWidth, video.videoHeight); c.getContext("2d").drawImage(video, 0, 0); }
+        await addShot(c);
+      } finally { capturing = false; }
     };
     shutter.addEventListener("click", capture);
-    const fromPhotos = async () => { const files = await pick("image/*", true); for (const f of files) addShot(f); return files.length; };
-    gallery.addEventListener("click", fromPhotos);
 
-    const fallback = async () => { // no camera in the browser: the phone's own camera app or its photos
+    const fallback = async () => {
+      teardown();
       const files = await pick("image/*", true, "environment");
-      if (!files.length) { if (teardown()) resolve({ pages: [], mode }); return; }
-      for (const f of files) addShot(f);
-      finish();
+      const out = [];
+      for (const f of files) { try { const img = await decode(f); const c = toCanvas(img, 3200); const q = mode === "photo" ? null : detectQuad(c); out.push({ canvas: c, quad: q ? growQuad(q, c.width, c.height) : null }); } catch (e) { toast(e.message); } }
+      resolve(out);
     };
     if (!navigator.mediaDevices?.getUserMedia) return fallback();
-    // A light phone gets a lighter preview (its stills are still full size); an iPhone, which has no stills, a finer one.
-    const weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4, W = !("ImageCapture" in self) ? 3840 : weak ? 1920 : 2560;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: W }, height: { ideal: (W * 9) / 16 }, frameRate: { ideal: 30, max: 30 } } }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 30, max: 30 } } }); }
     catch (e) { toast(e?.name === "NotAllowedError" ? "The camera is blocked for Simrah. Allow it in the browser, or choose photos instead." : "The camera couldn't start. Choose photos instead."); return fallback(); }
     if (finished) { stream.getTracks().forEach((t) => t.stop()); return; }
     video.srcObject = stream; await video.play().catch(() => {});
     const track = stream.getVideoTracks()[0];
     try { const caps = track.getCapabilities?.() || {}; if (caps.torch) torchBtn.hidden = false; if (caps.focusMode?.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {}); } catch { /* not supported */ }
-    track.addEventListener("ended", () => { if (!finished) say("The camera stopped. Close and open the scanner again."); });
-    say("");
-
-    /* ---- finding the page, live ---- */
-    // The worker shrinks and reads the frame itself, so the preview keeps its full speed; it answers with the outline, the
-    // light, and how much the picture moved. The outline glides to each new answer on the screen's own refresh.
-    let finder = null, onFound = null, target = null, shown = null, lost = 0, steadyAt = 0, small = null;
-    try { finder = new Worker(new URL("../docs/detect-worker.js", import.meta.url), { type: "module" }); finder.onmessage = (e) => { onFound?.(e.data); onFound = null; }; finder.onerror = () => { finder = null; onFound?.(null); onFound = null; }; } catch { finder = null; }
-    const look = async () => {
-      const vw = video.videoWidth, vh = video.videoHeight, k = 256 / Math.max(vw, vh), w = Math.round(vw * k), hh = Math.round(vh * k);
-      const back = (r) => (r ? { ...r, quad: r.quad ? r.quad.map(([x, y]) => [x / k, y / k]) : null } : null);
-      const ask = (m, give) => new Promise((ok) => { const t = setTimeout(() => { onFound = null; ok(null); }, 1500); onFound = (r) => { clearTimeout(t); ok(back(r)); }; finder.postMessage(m, give); });
-      if (finder && small !== "canvas") { try { const bmp = await createImageBitmap(video, { resizeWidth: w, resizeHeight: hh, resizeQuality: "low" }); return await ask({ bmp }, [bmp]); } catch { small = "canvas"; } }
-      const c = canvasOf(w, hh), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(video, 0, 0, w, hh); const d = x.getImageData(0, 0, w, hh).data;
-      return finder ? ask({ buf: d.buffer, w, h: hh }, [d.buffer]) : back({ ...detectPage(d, w, hh), lum: 128, motion: 0 });
+    setHint();
+    const ox = overlay.getContext("2d");
+    let smooth = null, lost = 0, ow = 0, oh = 0;
+    const draw = () => {
+      const r = overlay.getBoundingClientRect(), W = Math.round(r.width * devicePixelRatio), H = Math.round(r.height * devicePixelRatio);
+      if (W !== ow || H !== oh) { overlay.width = ow = W; overlay.height = oh = H; }
+      ox.clearRect(0, 0, W, H);
+      if (!smooth || mode === "photo") return;
+      const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(W / vw, H / vh), dx = (W - vw * s) / 2, dy = (H - vh * s) / 2;
+      const steady = hist.length >= 4 && hist.every((q) => q && !quadMoved(q, hist[hist.length - 1], Math.hypot(vw, vh) * 0.02));
+      ox.beginPath(); smooth.forEach(([x, y], i) => (i ? ox.lineTo(dx + x * s, dy + y * s) : ox.moveTo(dx + x * s, dy + y * s))); ox.closePath();
+      ox.fillStyle = steady ? "rgba(16,185,129,.22)" : "rgba(56,189,248,.16)"; ox.fill(); ox.lineWidth = 3 * devicePixelRatio; ox.lineJoin = "round"; ox.strokeStyle = steady ? "#10b981" : "#38bdf8"; ox.stroke();
+      for (const [x, y] of smooth) { ox.beginPath(); ox.arc(dx + x * s, dy + y * s, 7 * devicePixelRatio, 0, Math.PI * 2); ox.fillStyle = steady ? "#10b981" : "#38bdf8"; ox.fill(); }
+      return steady;
     };
-    const paint = () => {
-      if (finished) return; raf = requestAnimationFrame(paint);
-      if (!target) { if (shown) { shown = null; shape.setAttribute("points", ""); } return; }
-      const far = !shown || quadMoved(shown, target, Math.hypot(video.videoWidth, video.videoHeight) * 0.18);
-      if (!far && !quadMoved(shown, target, 0.6)) return;
-      shown = far ? target.map((p) => [...p]) : shown.map((p, i) => [p[0] + (target[i][0] - p[0]) * 0.28, p[1] + (target[i][1] - p[1]) * 0.28]);
-      shape.setAttribute("points", shown.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
-    };
-    let box = "";
     const loop = async () => {
-      if (finished) return; const t0 = performance.now(); let took = 0;
-      if (video.videoWidth && mode !== "photo" && !document.hidden && !capturing) {
-        const vb = `0 0 ${video.videoWidth} ${video.videoHeight}`; if (vb !== box) ov.setAttribute("viewBox", (box = vb));
-        const r = await look(); if (finished) return; took = performance.now() - t0;
-        if (r && !capturing) {
-          const diag = Math.hypot(video.videoWidth, video.videoHeight), now = Date.now(), jump = r.quad && target ? quadMoved(target, r.quad, diag * 0.02) : true;
-          if (r.quad) { lost = 0; target = r.quad; } else if (++lost > 3) target = null;
-          // A new page is due once something moved since the last picture: a page turned, or the phone itself. (Before v2.91
-          // the page also had to lie somewhere else, so turning pages in one place never took the second one.)
-          if (r.motion > 9 || !r.quad || jump) moved = moved || now > cooled;
-          const still = r.quad && !jump && r.motion < 6; steadyAt = still ? steadyAt || now : 0;
-          const ready = steadyAt && now - steadyAt > 450; ov.classList.toggle("ok", !!still); shutter.classList.toggle("ready", !!(auto && still && moved));
-          if (auto && ready && moved && now > cooled && (r.sharp === 0 || r.sharp > 18)) capture();
-          else if (r.lum < 45) say(torchBtn.hidden ? "It's dark here. Move to more light." : "It's dark here. Turn on the light.");
-          else if (auto && still && !moved) say(shots.length ? "Got it. Next page, or tap Done." : "");
-          else if (r.quad && jump && now - saidAt > 1200) say("Hold steady…");
-          else if (now - saidAt > 1200) say("");
-        }
-      } else if (mode === "photo") { target = null; steadyAt = 0; shutter.classList.remove("ready"); }
-      timer = setTimeout(loop, Math.max(70, Math.min(400, took * 0.8))); // a slow phone looks less often and stays smooth
+      if (finished) return;
+      if (!busyW && video.videoWidth && mode !== "photo" && !document.hidden) {
+        busyW = true;
+        const r = await detectOn(video, 256); busyW = false;
+        if (finished) return;
+        hist.push(r.quad); if (hist.length > 5) hist.shift();
+        if (r.quad) { lost = 0; smooth = smooth && !quadMoved(smooth, r.quad, Math.hypot(video.videoWidth, video.videoHeight) * 0.15) ? smooth.map((p, i) => [p[0] * 0.45 + r.quad[i][0] * 0.55, p[1] * 0.45 + r.quad[i][1] * 0.55]) : r.quad; }
+        else if (++lost > 3) smooth = null;
+        const steady = draw();
+        if (auto && steady && !capturing && Date.now() - lastShot > 2200 && (r.sharp === 0 || r.sharp > 18) && quadMoved(lastQuad, smooth, Math.hypot(video.videoWidth, video.videoHeight) * 0.06)) capture();
+      } else draw();
+      timer = setTimeout(loop, 90);
     };
-    paint(); loop();
+    loop();
   });
 }
 
@@ -688,7 +656,7 @@ async function docPage(main, id, todo) {
       t("shrink", "Compress", "A smaller PDF", compressTool),
       t("layers", "Merge another document", "Add one of your documents to this one", () => mergeFromLibrary(doc, drawGrid)),
       t("copy", "Make a copy", "Keep this one as it is", async () => { const c = await duplicate(doc); go(`/docs/${c.id}`); }),
-      t("trash", "Delete document", "Remove it from this phone", async () => { if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", "hold")) { await S.remove(doc); go("/docs", { replace: true }); } }));
+      t("trash", "Delete document", "Remove it from this phone", async () => { if (await confirmDialog("Delete this document?", "It is removed from this phone. This can't be undone.", "Delete", true)) { await S.remove(doc); go("/docs", { replace: true }); } }));
   }, { cls: "dc-sheet" });
 
   const watermarkTool = () => sheet("Watermark", (close) => {
@@ -918,18 +886,16 @@ export async function manageSignatures() { const s = await signaturePicker(); if
 /* ======================= page editor ======================= */
 async function pageEditor(doc, index, onChange) {
   const S = store();
-  let i = index, page, src, quad, filter, rot, tab = "crop", scale = 1, turnN = 0; const seen = new Map(); // finished previews of this page
+  let i = index, page, src, quad, filter, rot, tab = "crop", scale = 1;
   const view = h("canvas", { class: "dc-ecv" }), handles = [0, 1, 2, 3].map((k) => h("span", { class: "dc-hd", "data-k": k }));
-  const NS = "http://www.w3.org/2000/svg", mk = (n, c) => { const e = document.createElementNS(NS, n); e.setAttribute("class", c); return e; }, lines = mk("svg", "dc-eov"), dim = mk("path", "dim"), edge = mk("polygon", "edge"); lines.setAttribute("preserveAspectRatio", "none"); lines.append(dim, edge);
-  const loupe = h("canvas", { class: "dc-loupe", width: 240, height: 240, hidden: true });
-  const stage = h("div", { class: "dc-estage fit" }, h("div", { class: "dc-ebox" }, view, lines, ...handles), loupe);
+  const stage = h("div", { class: "dc-estage fit" }, h("div", { class: "dc-ebox" }, view, ...handles));
   const label = h("span", { class: "grow" });
   const strip = h("div", { class: "dc-estrip" });
   const tabs = h("div", { class: "dc-seg" });
   const load = async () => {
     page = doc.pages[i]; label.textContent = innerWidth < 420 ? `${i + 1} / ${doc.pages.length}` : `Page ${i + 1} of ${doc.pages.length}`; label.title = `Page ${i + 1} of ${doc.pages.length}`;
     const img = await decode(await S.blob(`${page.id}:src`));
-    src = toCanvas(img, 1800); scale = src.width / sizeOf(img).w; img.close?.(); clearSeen();
+    src = toCanvas(img, 1800); scale = src.width / sizeOf(img).w;
     quad = page.quad ? page.quad.map(([x, y]) => [x * scale, y * scale]) : fullQuad(src); filter = page.filter || "original"; rot = page.rot || 0; draw();
   };
   // The whole page always fits the space between the bar and the tabs, on any phone, with room round it for the corners.
@@ -942,33 +908,19 @@ async function pageEditor(doc, index, onChange) {
     view.style.width = `${w}px`; view.style.height = `${hh}px`;
   };
   const ro = "ResizeObserver" in self ? new ResizeObserver(() => fit()) : null; ro?.observe(stage);
-  const clearSeen = () => { for (const b of seen.values()) b.close?.(); seen.clear(); };
-  // v2.91 dragging a corner moves only the outline; the picture is drawn once. A magnifier shows what is under the finger.
-  const outline = () => {
-    const pts = quad.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`);
-    edge.setAttribute("points", pts.join(" ")); dim.setAttribute("d", `M0 0H${src.width}V${src.height}H0ZM${pts.join("L")}Z`);
-    handles.forEach((hd, k) => { hd.style.setProperty("left", `${(quad[k][0] / src.width) * 100}%`); hd.style.setProperty("top", `${(quad[k][1] / src.height) * 100}%`); });
-  };
-  const zoom = (k) => {
-    const x = loupe.getContext("2d"), [px, py] = quad[k], r = src.width / 14; loupe.hidden = false; loupe.classList.toggle("right", px < src.width / 2 && py < src.height / 2);
-    x.fillStyle = "#000"; x.fillRect(0, 0, 240, 240); x.drawImage(src, px - r, py - r, r * 2, r * 2, 0, 0, 240, 240);
-    x.strokeStyle = "#38bdf8"; x.lineWidth = 3; x.beginPath(); for (const n of [(k + 3) % 4, (k + 1) % 4]) { x.moveTo(120, 120); x.lineTo(120 + ((quad[n][0] - px) * 120) / r, 120 + ((quad[n][1] - py) * 120) / r); } x.stroke();
-  };
-  const preview = async () => {
-    const key = `${filter}|${rot}|${quad.map((p) => p.map(Math.round)).join()}`, mine = ++turnN; let c = seen.get(key);
-    if (!c) {
-      stage.classList.add("wait");
-      try { const r = await pageJob("render", { source: await createImageBitmap(src), quad: quad.map((p) => [...p]), filter, rot, maxSide: 1300, preview: true }); c = await decode(r.img); }
-      catch { c = rotate(applyFilter(warp(src, quad, 1000), filter), rot); }
-      if (seen.size > 7) { const [k, old] = seen.entries().next().value; seen.delete(k); old.close?.(); } seen.set(key, c);
-    }
-    if (mine !== turnN || tab === "crop" || !root.isConnected) return;
-    stage.classList.remove("wait"); view.width = c.width; view.height = c.height; view.getContext("2d").drawImage(c, 0, 0); fit();
-  };
   const draw = () => {
-    const crop = tab === "crop"; handles.forEach((hd) => { hd.hidden = !crop; }); lines.classList.toggle("off", !crop);
-    if (crop) { turnN++; stage.classList.remove("wait"); view.width = src.width; view.height = src.height; view.getContext("2d").drawImage(src, 0, 0); lines.setAttribute("viewBox", `0 0 ${src.width} ${src.height}`); outline(); fit(); }
-    else preview();
+    if (tab === "crop") {
+      const x = view.getContext("2d"); view.width = src.width; view.height = src.height; x.drawImage(src, 0, 0);
+      x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.rect(0, 0, view.width, view.height); quad.forEach(([a, b], k) => (k ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill("evenodd");
+      x.strokeStyle = "#38bdf8"; x.lineWidth = Math.max(3, view.width / 300); x.beginPath(); quad.forEach(([a, b], k) => (k ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke();
+      handles.forEach((hd, k) => { hd.hidden = false; hd.style.setProperty("left", `${(quad[k][0] / view.width) * 100}%`); hd.style.setProperty("top", `${(quad[k][1] / view.height) * 100}%`); });
+      fit();
+    } else {
+      handles.forEach((hd) => { hd.hidden = true; });
+      let c = warp(src, quad, 1400); c = rotate(applyFilter(c, filter), rot);
+      view.width = c.width; view.height = c.height; view.getContext("2d").drawImage(c, 0, 0);
+    }
+    fit();
     strip.replaceChildren(...(tab === "crop" ? [
       h("button", { class: "chip", type: "button", onclick: () => { const q = detectQuad(src); if (q) { quad = growQuad(q, src.width, src.height); draw(); } else toast("No clear page edge found. Drag the corners."); } }, icon("scan"), "Find the page"),
       h("button", { class: "chip", type: "button", onclick: () => { quad = fullQuad(src); draw(); } }, icon("expand"), "Whole picture"),
@@ -980,15 +932,8 @@ async function pageEditor(doc, index, onChange) {
   [["crop", "Crop"], ["filter", "Clean"], ["turn", "Turn"]].forEach(([t, l]) => tabs.append(h("button", { type: "button", "data-t": t, onclick: () => { tab = t; draw(); } }, l)));
   handles.forEach((hd) => {
     hd.addEventListener("pointerdown", (e) => { capture(hd, e); hd.classList.add("drag"); });
-    let due = 0, at = null; const k = Number(hd.dataset.k);
-    hd.addEventListener("pointermove", (e) => {
-      if (!hd.classList.contains("drag")) return; at = e;
-      due ||= requestAnimationFrame(() => {
-        due = 0; if (!hd.classList.contains("drag")) return; const r = view.getBoundingClientRect();
-        quad[k] = [Math.min(src.width, Math.max(0, ((at.clientX - r.left) / r.width) * src.width)), Math.min(src.height, Math.max(0, ((at.clientY - r.top) / r.height) * src.height))]; outline(); zoom(k);
-      });
-    });
-    for (const ev of ["pointerup", "pointercancel"]) hd.addEventListener(ev, () => { hd.classList.remove("drag"); loupe.hidden = true; });
+    hd.addEventListener("pointermove", (e) => { if (!hd.classList.contains("drag")) return; const r = view.getBoundingClientRect(); const k = Number(hd.dataset.k); quad[k] = [Math.min(view.width, Math.max(0, ((e.clientX - r.left) / r.width) * view.width)), Math.min(view.height, Math.max(0, ((e.clientY - r.top) / r.height) * view.height))]; draw(); });
+    hd.addEventListener("pointerup", () => hd.classList.remove("drag"));
   });
   const apply = h("button", { class: "btn", type: "button" }, icon("check"), "Save");
   apply.addEventListener("click", async () => {
@@ -1008,7 +953,7 @@ async function pageEditor(doc, index, onChange) {
   const root = h("div", { class: "dc-ed", role: "dialog", "aria-label": "Edit page" },
     h("div", { class: "dc-etop" }, h("button", { class: "dc-cbtn", type: "button", onclick: () => close(), "aria-label": "Close" }, icon("close"), h("span", { class: "dc-cl-t" }, "Close")), h("button", { class: "icon-btn", type: "button", "aria-label": "Previous page", onclick: () => nav(-1) }, icon("back")), label, h("button", { class: "icon-btn", type: "button", "aria-label": "Next page", onclick: () => nav(1) }, icon("next")), del, apply),
     stage, tabs, strip);
-  const close = () => { ro?.disconnect(); clearSeen(); root.remove(); document.body.classList.remove("dc-noscroll"); removeEventListener("keydown", key); };
+  const close = () => { ro?.disconnect(); root.remove(); document.body.classList.remove("dc-noscroll"); removeEventListener("keydown", key); };
   const key = (e) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") nav(1); if (e.key === "ArrowLeft") nav(-1); };
   addEventListener("keydown", key);
   document.body.append(root); document.body.classList.add("dc-noscroll");

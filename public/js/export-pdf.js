@@ -3,7 +3,6 @@
 // here and written into the file, so copy and search work in any PDF reader.
 // renderPdf() takes everything it needs as arguments, so it also runs under Node for the tests.
 
-import { CAPTION, LOGO, MARK, SITE, slogan } from "./poweredBy.js";
 const FONT_FILES = {
   regular: "/fonts/simrah-inter-regular.ttf",
   bold: "/fonts/simrah-inter-bold.ttf",
@@ -427,14 +426,10 @@ function layoutDoc(meta, assets, base) {
     }
     line(ML, fy, PW - MR, fy, C.rule, 0.6);
     let tx = ML;
-    if (meta.brand !== false && assets.images?.badge) { op(`q 52 0 0 ${num(52 * MARK.ratio)} ${num(ML)} ${num(Y(fy + 6 + 52 * MARK.ratio))} cm /Im_badge Do Q`); tx += 60; }
-    const co = meta.brand !== false && assets.images?.company; // v3.0 the logo (on its white tab when the paper is dark), then the words
-    if (co) { const lw = 92, lh = lw * co.h / co.w; op(`q ${lw} 0 0 ${num(lh)} ${num(tx)} ${num(Y(fy + 24 + lh / 2))} cm /Im_company Do Q`); tx += lw + 10; }
+    if (meta.brand !== false && assets.images?.badge) { op(`q 40 0 0 40 ${num(ML)} ${num(Y(fy + 4 + 40))} cm /Im_badge Do Q`); tx += 48; }
     if (meta.brand !== false) {
-      const room = PW - MR - 64 - tx;
-      drawText(fitText(`Made with ${meta.app}  ·  ${CAPTION}`, { b: true }, 8, room), tx, fy + 17, { b: true }, 8, lightPaper ? theme.dark : C.text);
-      drawText(fitText(slogan(), {}, 7.5, room), tx, fy + 28, {}, 7.5, C.muted);
-      drawText(fitText([meta.site, SITE].filter(Boolean).join("  ·  "), {}, 7.5, room), tx, fy + 39, {}, 7.5, C.muted);
+      drawText(`Made with ${meta.app}`, tx, fy + 20, { b: true }, 8, lightPaper ? theme.dark : C.text);
+      drawText([meta.site, "www.haidar.com.ng"].filter(Boolean).join("  ·  "), tx, fy + 32, {}, 7.5, C.muted);
     }
     const pn = `Page ${i + 1} of ${pages.length}`;
     drawText(pn, PW - MR - textWidth(pn, {}, 8), fy + 26, {}, 8, C.muted);
@@ -610,14 +605,14 @@ function rasterBlock(b, widthPt, base, color) {
 
 export async function build(meta) {
   const keys = Object.keys(FONT_FILES);
-  const [fontList, logo, face, badge, company] = await Promise.all([
+  const [fontList, logo, face, badge] = await Promise.all([
     Promise.all(keys.map(loadFont)),
-    picture("/brand/mark.svg?v=4", 160),
+    picture("/brand/mark.svg?v=3", 160),
     picture("/brand/companion-256.jpg?v=6", 160, { round: true }),
-    picture(MARK.png, 240), picture(LOGO.tab, 480),
+    picture("/brand/haidar-badge-256.png", 160),
   ]);
   const fonts = Object.fromEntries(keys.map((k, i) => [k, fontList[i]]));
-  const images = { logo, face, badge, company };
+  const images = { logo, face, badge };
   // Blocks in a script the fonts don't have become pictures.
   const base = meta.size === "large" ? 12.5 : meta.size === "compact" ? 9.5 : 10.5;
   const has = (ch) => ["regular", "symbols", "mono"].some((k) => fonts[k].gid(ch.codePointAt(0)));

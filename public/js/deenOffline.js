@@ -255,7 +255,7 @@ function markSaved(what) { writeMarks({ ...savedMarks(), [what]: new Date().toIS
 
 /* ---------- v1.64 Deen Academy on the phone ---------- */
 
-const SCHOOL_LANG = () => { try { const v = localStorage.getItem("deen-lang") || ""; return ["ha", "yo", "ff", "igl"].includes(v) ? v : ""; } catch { return ""; } };
+const SCHOOL_LANG = () => { try { const v = localStorage.getItem("deen-lang") || ""; return ["ha", "yo", "ff"].includes(v) ? v : ""; } catch { return ""; } };
 const keepJson = (cache, path, data) => cache.put(path, new Response(JSON.stringify(data), { headers: { "content-type": "application/json; charset=utf-8", "x-saved-at": new Date().toISOString() } }));
 
 /** What saving Deen Academy would take: { items, pages, written, waiting, bytes } from the server. */

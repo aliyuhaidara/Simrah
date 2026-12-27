@@ -1,8 +1,6 @@
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { pipeline } from "node:stream/promises";
-import { createGunzip } from "node:zlib";
 import * as auth from "../auth.js";
 import { aiEnabled, config } from "../config.js";
 import { completeFull } from "../engine/ai.js";
@@ -250,7 +248,7 @@ export function registerDevPlus(router, { requireAdmin, adminLog }) {
   router.get("/api/admin/data/backups", (ctx) => {
     requireAdmin(ctx);
     const dir = resolve(config.dataDir, "backups");
-    const list = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(sqlite|db)(\.gz)?$/.test(f) && !f.startsWith("download-")).map((f) => { const s = statSync(resolve(dir, f)); return { name: f, path: `backups/${f}`, size: s.size, at: s.mtime.toISOString() }; }).sort((a, b) => b.at.localeCompare(a.at)) : [];
+    const list = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(sqlite|db)$/.test(f) && !f.startsWith("download-")).map((f) => { const s = statSync(resolve(dir, f)); return { name: f, path: `backups/${f}`, size: s.size, at: s.mtime.toISOString() }; }).sort((a, b) => b.at.localeCompare(a.at)) : [];
     return { backups: list, pending: existsSync(resolve(config.dataDir, "restore", "pending.sqlite")) };
   });
   router.post("/api/admin/data/restore", async (ctx) => {
@@ -263,10 +261,8 @@ export function registerDevPlus(router, { requireAdmin, adminLog }) {
     const from = ctx.url.searchParams.get("from");
     if (from) {
       const { target, rel } = dataPath(from);
-      if (!/^backups\/[^/]+\.(sqlite|db)(\.gz)?$/.test(rel) || !existsSync(target)) throw new HttpError(404, "Choose a copy from the list.");
-      if (rel.endsWith(".gz")) { // v3.4 a copy the tidy-up compressed
-        try { await pipeline(createReadStream(target), createGunzip(), createWriteStream(tmp)); } catch { rmSync(tmp, { force: true }); throw new HttpError(400, "That copy is damaged and can't be opened."); }
-      } else copyFileSync(target, tmp);
+      if (!/^backups\/[^/]+\.(sqlite|db)$/.test(rel) || !existsSync(target)) throw new HttpError(404, "Choose a copy from the list.");
+      copyFileSync(target, tmp);
     } else writeFileSync(tmp, await body(ctx.req, 2048 * 1048576));
     let users;
     try { users = checkDatabase(tmp); } catch (e) { rmSync(tmp, { force: true }); throw e; }

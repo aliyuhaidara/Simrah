@@ -2,7 +2,6 @@
 // task work: while it runs there is one live panel (a progress bar, and one step per task with a spinner, a tick or a cross),
 // and when it finishes the panel folds into a single quiet line ("Worked for 3s · 3 tasks · no AI used") that opens to show
 // the steps again. The answer and any files made (Excel, Word, PowerPoint) come below it.
-import { keptScene } from "../scenes.js";
 
 export const VIA = { tool: ["bolt", "Tool"], plugin: ["puzzle", "Plugin"], free: ["globe", "Free source"], ai: ["sparkle", "AI"] };
 const STATE = { waiting: "Waiting", running: "Working…", done: "Done", error: "Couldn't do this one" };
@@ -40,7 +39,6 @@ export function workStrip(m, { h, icon }) {
   if (!finished) {
     const bar = h("i", { class: "wk-fill" }); bar.style.width = `${Math.max(6, Math.round((nDone / tasks.length) * 100))}%`;
     return h("div", { class: "wk wk-live", role: "group", "aria-label": "Simrah is working" },
-      keptScene(tasks.some((t) => t.status === "running" && t.file) ? "writing" : tasks.some((t) => t.status === "running" && /data|sheet|chart|analys/i.test(`${t.tool || ""} ${t.via || ""} ${t.label}`)) ? "analysing" : "processing", { cls: "wk-scene", size: 220 }),
       h("div", { class: "wk-head" }, h("i", { class: "wk-spin" }), h("b", null, tasks.length === 1 ? "Working on it" : `Working · ${nDone} of ${tasks.length} done`)),
       h("div", { class: "wk-bar", "aria-hidden": "true" }, bar), list);
   }

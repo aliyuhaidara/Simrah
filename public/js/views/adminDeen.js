@@ -149,30 +149,6 @@ export async function adminDeen({ main, setTitle, onCleanup }) {
   }));
   drawReciters();
   onCleanup(() => sample?.pause());
-  // v2.65 reciters the school adds itself (male or female voices): a folder of 001.mp3 … 114.mp3 on any https server.
-  let extras = Array.isArray(s.extraReciters) ? s.extraReciters.map((x) => ({ ...x })) : [];
-  const extraBox = h("div", { class: "stack" });
-  const drawExtras = () => {
-    const nm = h("input", { class: "input", placeholder: "Name, e.g. Hajjah Maria Ulfah", maxlength: 80 });
-    const arIn = h("input", { class: "input", placeholder: "Name in Arabic (optional)", dir: "rtl", maxlength: 80 });
-    const url = h("input", { class: "input", type: "url", placeholder: "https://…/ (the folder with 001.mp3 to 114.mp3)", maxlength: 300 });
-    const note = h("input", { class: "input", placeholder: "A short note, e.g. Indonesia · tajweed", maxlength: 120 });
-    const gender = h("select", { class: "input" }, h("option", { value: "f" }, "Woman's voice"), h("option", { value: "m" }, "Man's voice"));
-    const tagSel = h("select", { class: "input" }, ["melodious", "emotional", "calm", "teaching", "westafrica"].map((t) => h("option", { value: t }, t)));
-    const test = h("button", { type: "button", class: "btn ghost small" }, icon("play"), "Test al-Fatihah");
-    test.addEventListener("click", () => { sample?.pause(); const u = url.value.trim(); if (!/^https:\/\//.test(u)) return toast("Enter an https link first."); sample = new Audio(`${u.replace(/\/?$/, "/")}001.mp3`); sample.play().catch(() => toast("That folder didn't play 001.mp3. Check the link.")); });
-    const add = h("button", { type: "button", class: "btn soft small" }, icon("plus"), "Add reciter");
-    add.addEventListener("click", () => {
-      if (!nm.value.trim() || !/^https:\/\//.test(url.value.trim())) return toast("A name and an https folder link are needed.");
-      extras.push({ id: `r${Date.now().toString(36)}`, name: nm.value.trim(), ar: arIn.value.trim(), note: note.value.trim(), server: url.value.trim(), gender: gender.value, tags: tagSel.value });
-      drawExtras(); toast("Added. Press Save below to give it to everyone.");
-    });
-    extraBox.replaceChildren(
-      ...extras.map((x) => h("div", { class: "row between", style: { gap: "8px" } }, h("span", { class: "grow" }, h("b", null, x.name), h("small", { class: "muted", style: { display: "block" } }, `${x.gender === "f" ? "Woman's voice" : "Man's voice"} · ${x.note || x.server}`)),
-        h("button", { type: "button", class: "btn ghost small", onclick: () => { extras = extras.filter((y) => y !== x); drawExtras(); } }, icon("trash"), "Remove"))),
-      h("div", { class: "grid two", style: { gap: "8px" } }, nm, arIn, url, note, gender, tagSel), h("div", { class: "row", style: { gap: "8px" } }, test, add));
-  };
-  drawExtras();
   const priceBox = h("div", { class: "dn-price-box" });
   const drawPrices = () => {
     const p = d.prices?.stored;
@@ -198,7 +174,7 @@ export async function adminDeen({ main, setTitle, onCleanup }) {
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
-      await api.put("/api/admin/deen", { hijriAdjust: Number(adj.value), method: method.value, place: place.value, goldPerGram: Number(gold.value), silverPerGram: Number(silver.value), fitrPerPerson: Number(fitr.value), fidyaPerDay: Number(fidya.value), hadithNote: note.checked, hadithSource: hadithSource.value, autoPrices: auto.checked, reciter, extraReciters: extras });
+      await api.put("/api/admin/deen", { hijriAdjust: Number(adj.value), method: method.value, place: place.value, goldPerGram: Number(gold.value), silverPerGram: Number(silver.value), fitrPerPerson: Number(fitr.value), fidyaPerDay: Number(fidya.value), hadithNote: note.checked, hadithSource: hadithSource.value, autoPrices: auto.checked, reciter });
       toast("Saved. Learners see it the next time they open My Deen.");
     } catch (e) { toast(e.message); } finally { save.disabled = false; }
   });
@@ -254,9 +230,6 @@ export async function adminDeen({ main, setTitle, onCleanup }) {
     h("section", { class: "card stack" }, h("h3", null, "Qur'an reciter"),
       h("p", { class: "small muted", style: { margin: 0 } }, "Everyone hears this reciter in the Qur'an, the ayahs of the azkar and saved surahs. Tap Listen, choose, then Save below. (Learners will be able to choose their own later.)"),
       reciterList),
-    h("section", { class: "card stack" }, h("h3", null, "Add reciters (including women's voices)"),
-      h("p", { class: "small muted", style: { margin: 0 } }, "Add any reciter whose recitation is online as one file per surah (001.mp3 to 114.mp3), for example a qari'ah your school trusts. They appear in every learner's reciter list, under their mood and, for women, under Women's voices. Only add audio you are allowed to share."),
-      extraBox),
     h("section", { class: "card stack" }, h("h3", null, "Zakat prices"),
       h("label", { class: "check-row" }, auto, h("span", null, h("b", null, "Let Simrah update the gold and silver prices"), h("small", { class: "muted", style: { display: "block" } }, "Worked out every few hours from the world price of gold and silver and the dollar rate, so the Zakat nisab stays right. Free, and no key needed."))),
       priceBox,

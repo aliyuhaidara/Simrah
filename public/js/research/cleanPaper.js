@@ -18,12 +18,12 @@ const PLACEHOLDER = [
   /^_?\s*present the results in the order of\b/i,
   /^_\s*(write|describe|state|explain|summari[sz]e|outline|discuss|name|group|present)\s+(this|the|your|each|a)\b[^\n]{0,140}_$/i,
   /^_?\s*(draft|section)\s+(pending|coming)\b/i,
-  /^\[(?!S?\d+\b)(?!(?:figure|fig\.?|table|plate|box|appendix|chart|map|photo)\b)(?![^\]]*\b(?:19|20)\d\d\b)[A-Za-z][^\]\n]{3,80}\]$/i,
+  /^\[(?!S?\d+\b)[A-Za-z][^\]\n]{3,80}\]$/,
   /^>\s*from your approved proposal\b/i,
   /^_?\s*(this )?(section|part) (is|has been) (left )?(empty|blank)\b/i,
 ];
 // A note from Simrah to the researcher, rather than text of the paper.
-const NOTE_HEAD = /(supervis(or|ory) notes?|notes? (to|for) (the )?(researcher|student|author|you)|a few (notes|points|things)|before you (take|submit|go)|next steps? (?:for you|to take|before)|what to do next|how to use this|simrah'?s? (note|comment|advice)|my (notes?|comments?|suggestions?)|word count check|things to (check|fix|do)|reviewer'?s? (notes?|comments?)|feedback on (your|this))/i;
+const NOTE_HEAD = /(supervis(or|ory) notes?|notes? (to|for) (the )?(researcher|student|author|you)|a few (notes|points|things)|before you (take|submit|go)|next steps?|what to do next|how to use this|simrah'?s? (note|comment|advice)|my (notes?|comments?|suggestions?)|word count check|things to (check|fix|do)|reviewer'?s? (notes?|comments?)|feedback on (your|this))/i;
 const ADDRESSES_YOU = /^(?:[-*•]\s*)?(?:\*\*)?\s*(you(?:'ve|'re|r|\s+(?:have|are|should|need|may|might|can|could|must|will|chose|chosen|want|did|didn't|haven't))|your\s+(?:chapter|proposal|draft|study|question|supervisor|work|paper|thesis|library|sources?|methodology|introduction|literature|abstract|section|data|sample)|consider\b|make sure\b|remember\b|before you\b|be sure\b|do not forget\b|don't forget\b|i (?:have|suggest|recommend|would|noticed|found|couldn't)|here(?:'s| is| are)\b|below (?:is|are)\b|sure[,!]|certainly[,!]|note that you\b|please\b|feel free\b|let me know\b|if you (?:want|would|need|like)\b|i can\b)/i;
 const SOURCE_NOTE = /^(?:[-*•]\s*)?(?:\*\*)?\[?S\d+\]?\b.{0,200}\b(not usable|unusable|not relevant|irrelevant|cannot be used|can't be used|should be (?:replaced|removed|dropped)|off[- ]topic|drop (?:it|this)|weak source|only an abstract|paywalled)/i;
 const META_LINE = /^(?:[-*•]\s*)?(?:\*\*)?\s*(word count|words|status|confidence|tip|note to self|simrah|ai[- ]generated|draft status|reading time)\s*[:：]/i;
@@ -37,7 +37,7 @@ export const isNote = (p) => {
   if (SOURCE_NOTE.test(t) || META_LINE.test(t)) return true;
   if (ADDRESSES_YOU.test(t)) {
     // "Your" inside a quoted instrument ("Your age?") or a survey item is not a note; those are short and end with a question mark.
-    if ((/[?:]\s*$/.test(t) || /(\[\s*\]|\(\s*\)|☐|_{3,})/.test(t)) && t.length < 140) return false;
+    if (/\?\s*$/.test(t) && t.length < 120) return false;
     return true;
   }
   return false;
@@ -122,13 +122,12 @@ export const chapterOf = (title) => {
   const m = /chapter\s*(\d+|one|two|three|four|five|six|seven|i{1,3}|iv|vi{0,2}|v)\b/i.exec(String(title || ""));
   return m ? (Number(m[1]) || NUM[m[1].toLowerCase()] || null) : null;
 };
-const RANK = { front: -1, abstract: 0, introduction: 1, literature: 2, framework: 2.5, methodology: 3, results: 4, discussion: 5, conclusion: 6, recommendations: 6.2, limitations: 6.5, declarations: 85, references: 90, appendices: 95 };
+const RANK = { abstract: 0, introduction: 1, literature: 2, framework: 2.5, methodology: 3, results: 4, discussion: 5, conclusion: 6, limitations: 6.5 };
 /** A rank for placing a section: its chapter number, else its place in a paper; null when unknown (it then stays beside the section before it). */
 export function rankOf(sec) {
   const t = baseTitle(sec.title);
   if (/^(references?|bibliography|works cited)\b/i.test(t)) return 90;
-  if (/^(appendi(x|ces)|annex)/i.test(t)) return 95;
-  if (/^declarations$/i.test(t)) return 85;
+  if (/^(appendi(x|ces)|annex)/i.test(t)) return 80;
   if (/^(declaration|acknowledg|dedication|certification|table of contents|list of)/i.test(t)) return /list of|table of/i.test(t) ? 0.5 : -1;
   if (/^(title|cover)\b/i.test(t)) return -2;
   const ch = chapterOf(t);
@@ -176,7 +175,6 @@ export function cleanReferences(sources, { project = {}, text = "" } = {}) {
  * sections: [{ id, title, body, slot?, author? }] in the researcher's order.
  * Returns { sections, removed, merged, moved, report } where `sections` is clean, de-duplicated and in paper order.
  */
-const words_ = (t) => String(t || "").split(/\s+/).filter(Boolean);
 export function cleanPaper(sections, { project = {}, sources = [], reorder = true } = {}) {
   const seen = new Set(), removed = [], merged = [];
   // 1. group sections that are the same part of the paper (same title once "(from Simrah)" is dropped)
@@ -197,33 +195,25 @@ export function cleanPaper(sections, { project = {}, sources = [], reorder = tru
       const c = cleanBody(p.body, { seen, title: g.title, learner: p.author === "learner" });
       c.removed.forEach((r) => removed.push({ ...r, section: g.title }));
       if (!c.body) { ids.push(p.id); if (p !== parts[0]) merged.push({ title: g.title, why: "empty copy" }); continue; }
-      // drop a copy only when most of ITS text is already in the section; a longer copy that contains the shorter one replaces it
-      if (body && similarity(c.body, body) > 0.6) {
-        if (parts[0].author !== "learner" && words_(c.body).length > words_(body).length * 1.5 && similarity(body, c.body) > 0.9) { body = c.body; }
-        merged.push({ title: g.title, why: "repeated copy" }); ids.push(p.id); continue;
-      }
+      if (body && similarity(body, c.body) > 0.6) { merged.push({ title: g.title, why: "repeated copy" }); ids.push(p.id); continue; }
       body = body ? `${body}\n\n${c.body}` : c.body; ids.push(p.id);
       if (p !== parts[0] && !merged.some((m) => m.title === g.title)) merged.push({ title: g.title, why: "two copies joined" });
     }
     out.push({ ...g.first, title: g.title, body, ids: ids.length ? ids : [g.first.id], dropped: !body });
   }
   // 2. sections with nothing left are not part of the paper
-  // An empty section is left out of the preview and exports but is NOT clutter: the researcher may be about to write it.
-  const live = out.filter((s) => !!s.body);
-  const emptySections = out.filter((s) => !s.body);
+  const live = out.filter((s) => { if (!s.body) removed.push({ why: "empty", text: s.title, section: s.title }); return !!s.body; });
   // 3. paper order
   const before = live.map((s) => s.title).join("|");
   const sorted = reorder ? sortSections(live) : live;
-  // every section, empty ones included, in paper order: used when the clean-up is applied so no stub is lost
-  const all = reorder ? sortSections(out) : out;
   const moved = sorted.map((s) => s.title).join("|") !== before;
   // 4. references
   const text = sorted.map((s) => s.body).join("\n");
   const refs = cleanReferences(sources, { project, text });
   const count = (w) => removed.filter((r) => r.why === w).length;
-  const report = { placeholders: count("placeholder"), notes: count("note"), duplicates: count("duplicate") + merged.length, empty: count("empty"), emptySections: emptySections.length, reordered: moved, refDupes: refs.dupes.length, refDoubtful: refs.doubtful.length };
+  const report = { placeholders: count("placeholder"), notes: count("note"), duplicates: count("duplicate") + merged.length, empty: count("empty"), reordered: moved, refDupes: refs.dupes.length, refDoubtful: refs.doubtful.length };
   report.total = report.placeholders + report.notes + report.duplicates + report.empty + (moved ? 1 : 0) + report.refDupes;
-  return { sections: sorted, all, removed, merged, moved, refs, report };
+  return { sections: sorted, removed, merged, moved, refs, report };
 }
 
 /** One line for the user: what the engine changed. */

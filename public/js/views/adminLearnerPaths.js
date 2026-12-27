@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, icon, skeleton } from "../ui.js";
+import { h, icon } from "../ui.js";
 import { PRO_PATHWAYS, pathwayForProfile } from "../proPathways.js";
 
 const ROLE_LABELS = { secondary: "Secondary school", university: "University", tertiary: "Polytechnic / college", professional: "Working professional", both: "Working and studying" };
@@ -13,7 +13,7 @@ const LABELS = {
 const valueText = (value) => Array.isArray(value) ? value.join(", ") : String(value ?? "");
 const choiceRows = (profile = {}) => Object.entries(LABELS).filter(([key]) => profile[key] !== undefined && profile[key] !== "" && !(Array.isArray(profile[key]) && !profile[key].length))
   .map(([key, label]) => [label, key === "role" ? (ROLE_LABELS[profile[key]] || profile[key]) : valueText(profile[key])]);
-export const choiceCards = (profile) => {
+const choiceCards = (profile) => {
   const rows = choiceRows(profile);
   return rows.length ? h("div", { class: "grid two admin-choice-grid" }, rows.map(([label, value]) => h("div", { class: "card flat" }, h("small", { class: "muted" }, label), h("b", null, value))))
     : h("p", { class: "small muted" }, "No study profile choices have been saved yet.");
@@ -41,7 +41,7 @@ function exampleProfile(track) {
 export async function adminLearnerPaths({ main, setTitle }) {
   setTitle("Learner pathways", "/admin");
   main.className = "main wide admin-page";
-  main.replaceChildren(skeleton("page", { height: 220 }));
+  main.replaceChildren(h("div", { class: "skeleton", style: { height: "220px" } }));
   let data;
   try { data = await api.get("/api/admin/learner-paths"); }
   catch (error) {
