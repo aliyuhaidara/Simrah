@@ -25,6 +25,7 @@ async function home({ main, onCleanup, setTitle }) {
     h("div", { class: "scx-new" }, big("plus", "New video", "Cut, add music and words, export", () => begin()), big("camera", "Record", "Read your words beside the lens", () => begin({ open: "camera" })), big("sparkle", "Make it for me", "Add clips, Simcut does the rest", () => begin({ open: "forme" })), big("folder", "Open a project", "A .simcut file from another phone", () => file.click())), file,
     h("h2", { hidden: true }, "Your projects"), grid, h("h2", null, "Start from a ready-made video"), h("p", { class: "scx-say" }, "Add your pictures and write your words. Music, movement and colour are already set, and all of it can be changed."), h("div", { class: "scx-roll" }, ...Object.entries(READY).map(([k, r]) => h("button", { type: "button", onclick: () => begin({ ready: k }) }, h("img", { src: `/brand/cut/${k}.webp?v=350`, alt: "", loading: "lazy", width: 112, height: 199 }), h("b", null, r.n)))),
     h("h2", null, "Kept on your own device"), h("p", { class: "scx-say" }, "Your videos are not uploaded. Editing, music, captions from your own words and export work with no internet. There is no watermark and nothing to pay at the end."), room, h("div", { class: "scx-foot" }, productOf())));
+  setTimeout(() => import("../cut/keep.js").then((m) => m.keepSimcut()).catch(() => {}), 4000); // so it opens with no internet the next time
   await draw(); sweep().catch(() => {}); navigator.storage?.persist?.().catch(() => {});
 }
 

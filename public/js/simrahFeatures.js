@@ -32,6 +32,7 @@ export const SIMRAH_APPS = [
   { id: "studio", group: "create", label: "Simrah", sub: "Code, image and video, and every Simrah tool in one place", href: "/simrah", icon: "sparkle", paths: ["/studio", "/simrah"], env: { business: true, research: true } },
   { id: "code", group: "create", label: "Coding Studio", sub: "Multi-file editor, live preview and a code tutor", href: "/code-studio", icon: "code", flag: "coding", paths: ["/code-studio", "/studio/code"], env: { business: true, research: true } },
   { id: "image", group: "create", label: "Image Studio", sub: "Generate, edit and enhance pictures", href: "/image-studio", icon: "image", flag: "images", paths: ["/image-studio", "/studio/image"], env: { business: true, research: true } },
+  { id: "simcut", group: "create", label: "Simcut", sub: "Edit videos on your phone, with no watermark", href: "/simcut", icon: "scissors", flag: "simcut", paths: ["/simcut"], env: { business: true, research: true } }, // v3.5
   { id: "video", group: "create", label: "Video Studio", sub: "Short AI videos from a prompt", href: "/studio/video", icon: "video", flag: "videoStudio", paths: ["/studio/video"], env: { business: true, research: true } },
   { id: "buildlab", group: "create", label: "Build Lab", sub: "Goals, ideas, sprints, habits and a portfolio", href: "/growth", icon: "layers", flag: "buildLab", paths: ["/growth"], env: { business: false, research: true } },
   // Study

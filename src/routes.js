@@ -197,6 +197,7 @@ router.get("/api/config", (ctx) => ({
   reciter: getDeenAdmin().reciter, // v1.30: the Qur'an reciter the administrator chose
   extraReciters: getDeenAdmin().extraReciters || [], // v2.65 reciters the school added (male and female voices)
   voice: { natural: serverVoiceOn(), hear: hearOn() }, // v1.22: lines are spoken by the speech service the administrator chose; v1.56 Hausa is heard on the server
+  simcut: simcutState(ctx.user), // v3.5 which of Simcut's optional AI helps this person has
   greeting: getCharacter().greeting, // v1.21: Simrah's chat greeting, set in Administration → Simrah
   maxUploadMb: config.maxUploadMb,
   maxAudioMb: config.maxAudioMb,
@@ -2378,6 +2379,9 @@ import { registerIdentify } from "./routes/identify.js";
 registerIdentify(router, { requireUser, assertBudget });
 import { registerTranslate } from "./routes/translate.js";
 registerTranslate(router, { requireUser, assertBudget });
+import { registerSimcut } from "./routes/simcut.js"; // v3.5
+import { simcutState } from "./simcut.js";
+registerSimcut(router, { requireUser, assertBudget });
 import { registerGames } from "./routes/games.js";
 registerGames(router, { requireUser, requireAdmin, adminLog, assertBudget });
 import { registerAiGames } from "./routes/aiGames.js";

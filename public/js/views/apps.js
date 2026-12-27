@@ -71,6 +71,7 @@ const CATALOG = [
     ["skillhub", "Skill Hub", "Free courses to learn any skill", "bolt", "/skill-hub", "skillHub", "#c2410c"],
   ]],
   ["Create", "Pictures, video and code", [
+    ["simcut", "Simcut", "Edit videos: cut, music, captions, no watermark", "scissors", "/simcut", "simcut", "#1b1b21"], // v3.5
     ["imagestudio", "Image Studio", "Generate or edit pictures with AI", "wand", "/image-studio", "images", "#6d28d9"],
     ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "videoStudio", "#be123c"],
     ["code", "Coding Studio", "Web code with live preview", "code", "/code-studio", "coding", "#1e3a8a"],
@@ -118,6 +119,7 @@ const CATALOG = [
 ];
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
+  simcut: "video editor edit cut trim join merge split clip reel reels tiktok whatsapp status short shorts youtube capcut inshot kinemaster caption captions subtitle subtitles transition effects music slideshow slow motion reverse speed green screen voice over voiceover record camera teleprompter advert invitation compress video",
   insight: "data analysis analyse excel csv spreadsheet chart graph dashboard statistics regression forecast anova correlation kobo kobotoolbox dhis2 google sheets report powerpoint presentation power bi tableau spss",
   office: "office letter memo letterhead approval approve sign signature stamp document workflow task assign staff leave payroll payslip meeting video call zoom teams conference schedule calendar message chat minutes noticeboard",
   audit: "auditor auditing accounting accountant bookkeeping ledger trial balance reconciliation bank statement cash flow tax firs vat engagement working papers evidence benford sampling fraud financial statements oversight",
@@ -143,7 +145,7 @@ export const FIND_BY = {
   chat: "ask simrah ai assistant assistant question questions chatbot",
   reader: "pdf word excel powerpoint doc docx xls xlsx ppt pptx txt csv rtf odt reader viewer open file files document documents",
 };
-const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", faith: "faith", bible: "faith", imagestudio: "studio", video: "studio", code: "studio", insight: "insight", audit: "audit", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
+const APP_FOR_ENV = { gist: "gist", wallet: "wallet", chat: "chat", docs: "docs", write: "docs", sheet: "docs", slides: "docs", pdf: "docs", image: "docs", cv: "cv", gizmo: "recall", deen: "deen", quran: "quran", faith: "faith", bible: "faith", imagestudio: "studio", video: "studio", simcut: "simcut", code: "studio", insight: "insight", audit: "audit", health: "health", law: "studio", chef: "studio", translate: "studio", identify: "studio", news: "studio", reads: "library", encyclopedia: "library" };
 const key = (k) => `simrah.apps.${k}.${state.user?.id || "guest"}`;
 const read = (k) => { try { return JSON.parse(localStorage.getItem(key(k))) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v.slice(0, 12))); } catch { /* private */ } };

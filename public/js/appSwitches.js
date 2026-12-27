@@ -35,7 +35,7 @@ const PAGES = [
   ["/player", "player"], ["/player?tab=tv", "liveTv"], ["/player?tab=tv&shelf=hausa", "hausaTv"], ["/player?tab=sports", "liveSports"], ["/player?tab=radio", "radio"],
   ["/open", "reader"], ["/translate", "translate"], ["/identify", "identify"], ["/library/news", "news"],
   ["/docs", "docs"], ["/docs/write", "docWriter"], ["/docs/sheet", "docSheets"], ["/docs/slides", "docSlides"], ["/docs/pdf", "docPdf"], ["/docs/compress", "docCompress"], ["/docs/image", "docImage"],
-  ["/cv", "cvStudio"], ["/insight", "insight"], ["/audit", "audit"], ["/office", "office"],
+  ["/cv", "cvStudio"], ["/insight", "insight"], ["/audit", "audit"], ["/office", "office"], ["/simcut", "simcut"],
   ["=/library", "library"], ["/new", "library"], ["/catalogue", "library"], ["/notes", "notes"], ["/exam-kit", "examKit"], ["/ijmb", "ijmb"], ["/mark", "marking"],
   ["/calculator", "calculator"], ["/school", "school"], ["/find-courses", "uniCourses"], ["/solve", "quickSolve"], ["/recall", "recall"], ["/record", "records"],
   ["/cgpa", "cgpa"], ["/certs", "certsPage"], ["/focus", "focus"], ["/library/books", "reads"], ["/library/encyclopedia", "encyclopedia"], ["/skill-hub", "skillHub"],

@@ -14,7 +14,7 @@ const INSIDE = [
   ["Lessons and exams", "Inside courses, School hub and the exam pages", ["tutor", "photos", "recordings", "pastQuestions", "watch", "videos", "summary", "viva", "mistakes", "certificates", "futureReady", "checkIn"]],
   ["Faith and brain training", "Inside My Deen and Games", ["islamicBooks", "deenStories", "aiGames"]],
   ["Messages and sharing", "What Simrah sends, and what people share", ["dailyBriefLearners", "nudges", "welcomeMail", "parentReports", "invites", "challenges", "share"]],
-  ["The app itself", "Profile, support and administrators' tools", ["requiredProfile", "support", "adminFab", "docsImageAi"]],
+  ["The app itself", "Profile, support and administrators' tools", ["requiredProfile", "support", "adminFab", "docsImageAi", "simcutAi"]],
 ];
 /** Switching these off changes what people can do so much that it asks first. */
 const BIG = { chat: "Everyone loses the chat with Simrah. Administrators keep it.", library: "Learners can no longer open their courses or add a new one until you switch it on again.", businessApp: "Business owners can no longer open their sales, stock and money pages until you switch it on again.", research: "Researchers can no longer open their projects until you switch it on again." };
