@@ -4,6 +4,7 @@
 import { toast } from "./ui.js";
 import { shell } from "./native.js";
 import { api } from "./api.js";
+import { HEARD_BY_PHONE, TALK_BY, TALK_LANGS, talkWords } from "./talkLangs.js";
 
 /**
  * v1.41 The iPhone app's web view has no SpeechRecognition, so the app carries its own (SimrahSpeech, Apple's speech
@@ -63,11 +64,13 @@ async function blocked() {
 // v1.55 `lang: "ha"` listens in Hausa (Nigerian, then any Hausa the phone has); if the phone has no Hausa, it says so.
 const HAUSA = ["ha-NG", "ha"];
 // v2.91 the other Nigerian languages too: heard on the server, with the phone's own code for when the server can't.
-const ON_SERVER = { ha: "ha-NG", yo: "yo-NG", ig: "ig-NG", pcm: "", ff: "", kr: "", tiv: "", efi: "", igl: "" };
+const ON_SERVER = Object.fromEntries(TALK_LANGS.filter((l) => l.code !== "en" && !HEARD_BY_PHONE.includes(l.code)).map((l) => [l.code, l.phone || ""]));
 let hausaAt = 0;
 export async function listen({ onText, onStop, alive = () => true, lang = "" }) {
   if (ON_SERVER[lang] !== undefined && canHearHausa()) return hearOnServer({ onText, onStop, alive, lang });
-  if (lang !== "ha" && ON_SERVER[lang]) lang = ON_SERVER[lang]; else if (ON_SERVER[lang] === "") lang = "";
+  const spoken = TALK_BY[lang];
+  if (spoken && ON_SERVER[lang] === "" && lang !== "pcm") { toast(`Listening in ${spoken.name} isn't set up on the server yet, and phones can't write ${spoken.name} down. Type instead, and Simrah answers in ${spoken.name}.`, "error"); return null; }
+  if (lang === "pcm" || lang === "en") lang = ""; else if (lang !== "ha" && spoken?.phone) lang = spoken.phone;
   if (!Recognition) { toast("This browser can't turn speech into text. Try Chrome, or type instead.", "error"); return null; }
   const why = await blocked();
   if (why) { toast(why, "error"); return null; }
@@ -95,6 +98,7 @@ export async function listen({ onText, onStop, alive = () => true, lang = "" }) 
         toast("This phone can't turn Hausa speech into text, and Hausa listening isn't set up on the server yet. Speak in English, or type in Hausa instead.", "error");
         return keep && (keep = false, onStop?.());
       }
+      if (err === "language-not-supported" && spoken?.phone && lang === spoken.phone) { toast(`This phone can't turn ${spoken.name} speech into text. Type instead, and Simrah answers in ${spoken.name}.`, "error"); return keep && (keep = false, onStop?.()); }
       if (err === "language-not-supported" && langAt < LANGS.length - 1) { langAt++; return; }
       if (err === "not-allowed" || err === "service-not-allowed") toast(`Simrah can't hear you yet. ${HOW}`, "error");
       else if (err === "audio-capture") toast("No microphone was found, or another app is using it. Close that app and try again.", "error");
@@ -172,7 +176,7 @@ async function hearOnServer({ onText, onStop, alive, lang }) {
     audio?.close?.().catch?.(() => {});
     const blob = new Blob(chunks, { type: (rec.mimeType || type || "audio/webm").split(";")[0] });
     if (!alive() || blob.size < 1200) { onText("", ""); return onStop?.(); }
-    onText("", lang === "ha" ? "Ina rubuta abin da ka faɗa…" : "Writing down what you said…");
+    onText("", talkWords(lang).down);
     try {
       const r = await api.post("/api/voice/hear", { audio: await toBase64(blob), mime: blob.type, lang });
       onText(r.text || "", "");
@@ -184,6 +188,6 @@ async function hearOnServer({ onText, onStop, alive, lang }) {
     onStop?.();
   };
   rec.start(500);
-  onText("", lang === "ha" ? "Ina saurare… (ina jin Hausa)" : "Listening…");
+  onText("", talkWords(lang).hear);
   return { stop };
 }

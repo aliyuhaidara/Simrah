@@ -11,6 +11,7 @@ import { loadSubjects } from "./deenSubjects.js";
 import { confirmReminderEmail, readNotify, startReminderTimer } from "./reminders.js";
 import { timetableIcs, zoneOf } from "./timetable.js";
 import { prayerIcs } from "./deen.js";
+import { touchSession } from "./devices.js";
 import { HttpError, requestOrigin, sameOrigin, securityHeaders, send, serveStatic } from "./http.js";
 import { currentUser } from "./auth.js";
 import { router } from "./routes.js";
@@ -47,7 +48,7 @@ const publicDir = resolve(config.root, "public");
 const VERSION = JSON.parse(readFileSync(resolve(config.root, "package.json"), "utf8")).version;
 
 /** Files the app needs to open with no connection (the service worker saves them when it installs). */
-const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\//;
+const LAZY_ASSET = /^\/js\/views\/admin[A-Z][A-Za-z]*\.js$|^\/js\/views\/admin\.js$|^\/js\/games\/rules\/words\.js$|^\/js\/v2\/|^\/js\/cut\/(?!(icons|dsp|media|model|caps)\.js$)|^\/js\/player\/(edit|cuts|strip|save|copy)\.js$/; // v3.5 Simcut, and v3.6 the Player's editor, are fetched when first opened, then kept (public/js/cut/keep.js); the Player itself is saved with the app
 let assets;
 /** v3.0 the pages of Insight Studio and Audit House carry their own scripts and are shown in a frame, by Simrah only. They
  *  may talk to this server and nowhere else, so nothing a file or an AI answer carries can send figures away. */
@@ -65,7 +66,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/live/haidar.svg?v=330", "/brand/live/haidar-dark.svg?v=330", "/brand/haidar-mark-400.png?v=330", "/brand/haidar-logo-tab.png?v=330", ...["offline", "loading", "processing", "problem", "searching", "writing"].map((n) => `/brand/scenes/${n}.svg?v=330`), "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/live/haidar.svg?v=360", "/brand/live/haidar-dark.svg?v=360", "/brand/haidar-mark-400.png?v=330", "/brand/haidar-logo-tab.png?v=330", ...["offline", "loading", "processing", "problem", "searching", "writing"].map((n) => `/brand/scenes/${n}.svg?v=330`), "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */
@@ -308,8 +309,9 @@ export async function handle(req, res) {
       // v2.65 each administrator only reaches the admin areas their access includes (src/adminAccess.js).
       if (path.startsWith("/api/admin/")) assertAdminPath(ctx.user, path);
       if (!ctx.user?.acting_admin) touchSeen(ctx.user);
+      if (ctx.user) touchSession(req, res); // v3.6 when this device was last used
       // v1.24: an administrator signed in as a learner can look and try things, but not touch their account or money.
-      if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
+      if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete|sessions|passkeys|twostep)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
         throw new HttpError(403, "You're signed in as this learner to look around. Their password, email, payments and connections stay theirs.");
       // Maintenance mode: everyone but administrators gets a "back soon" answer (sign-in and the app's settings still work, so admins can get in).
       if (ctx.user?.role !== "admin" && !/^\/api\/(config|auth\/|files\/|v1(\/|$))/.test(path)) { const m = maintenance(); if (m.on) throw new HttpError(503, m.message || "We're making a quick improvement. Please check back shortly.", { maintenance: true }); }
@@ -360,7 +362,7 @@ function errorAnswer(error, req, path, user = null) {
       return { status: 402, body: { error: passSettings().sellPlans ? `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.` : `${lock.label} comes with a Simrah pass.`, upgrade: true, pass: "auto", feature: lock.feature } };
     }
   }
-  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
+  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}), ...(error.extra?.wait ? { wait: error.extra.wait } : {}), ...(Number.isInteger(error.extra?.left) ? { left: error.extra.left } : {}), ...(error.extra?.password ? { password: true } : {}) } };
   console.error("[request]", req.method, path, error);
   noteServerError(req.method, path, error);
   alertAdmins("error", { title: "A server error", lines: [`${req.method} ${path} failed: ${String(error?.message || error).slice(0, 300)}`, "The learner was told something went wrong. If it keeps happening, send this email to whoever looks after the app."], href: "/admin/live", key: `err:${path.replace(/[0-9a-f-]{8,}/gi, ":id")}:${String(error?.message).slice(0, 60)}`, every: 6 * 3_600_000 });
@@ -443,6 +445,7 @@ export function start() {
   try { applyServices(); } catch (e) { console.error("[services]", e.message); } // v1.41 keys and services set in the app
   try { applyEngine(); } catch (e) { console.error("[engine]", e.message); } // v1.21: the AI models an administrator chose
   loadSwitches();
+  try { oneChat(); } catch (e) { console.error("[one chat]", e.message); } // v3.6 Chat and Work are one
   try { loadSubjects(); } catch (e) { console.error("[deen subjects]", e.message); } // v1.54 the administrator's own Deen Academy subjects
   const server = createServer({ requestTimeout: 15 * 60_000, headersTimeout: 60_000 }, handle);
   server.listen(config.port, config.host, () => console.log(`[${config.appName}] v${VERSION} listening on http://${config.host}:${config.port}`));

@@ -22,6 +22,7 @@
 .wk-mark svg { width: 13px; height: 13px; }
 .wk-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink, #111) 25%, transparent); }
 .wk-done .wk-mark { background: #16a34a; color: #fff; }
+.wk-later .wk-mark { background: #b45309; color: #fff; }
 .wk-error .wk-mark { background: #dc2626; color: #fff; }
 .wk-spin { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--brand, #0e7490) 28%, transparent); border-top-color: var(--brand, #0e7490); animation: wk-turn 0.8s linear infinite; display: inline-block; }
 @keyframes wk-turn { to { transform: rotate(360deg); } }
@@ -63,3 +64,20 @@
 .aw-3 button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.74rem; font-weight: 600; padding: 6px 10px; cursor: pointer; min-height: 32px; }
 .aw-3 button[aria-pressed="true"] { background: var(--brand, #0e7490); color: #fff; }
 .aw-3 button[aria-pressed="true"].off { background: #b91c1c; }
+
+/* v3.6 one chat: the note over the box when a message holds several jobs, and the list for writing them */
+.ch-modenote { margin: 0 4px 6px; font-size: 0.86rem; line-height: 1.45; color: var(--muted); }
+.ch-jobs { display: flex; align-items: center; gap: 9px; margin: 0 2px 6px; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--primary-soft); color: var(--text); font-size: 0.82rem; line-height: 1.35; animation: jb-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.ch-jobs[hidden] { display: none; } .ch-jobs > svg { width: 17px; height: 17px; flex: none; color: var(--primary); } .ch-jobs > span { flex: 1; min-width: 0; }
+.ch-jobs > button { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: none; color: var(--primary); font: inherit; font-weight: 650; cursor: pointer; } .ch-jobs > button:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+@keyframes jb-in { from { opacity: 0; transform: translateY(8px); } }
+.jb { display: grid; gap: 12px; } .jb > p { margin: 0; font-size: 0.9rem; line-height: 1.45; }
+.jb-list { counter-reset: jb; list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.jb-row { counter-increment: jb; display: grid; grid-template-columns: 26px 1fr 40px; align-items: start; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 2px 2px 2px 10px; animation: jb-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.jb-row::before { content: counter(jb); font-weight: 700; font-size: 0.86rem; line-height: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.jb-row:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.jb-text { width: 100%; min-height: 44px; padding: 11px 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.4; resize: none; overflow: hidden; outline: 0 !important; box-shadow: none !important; }
+.jb-x { width: 40px; height: 44px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; } .jb-x svg { width: 16px; height: 16px; }
+.jb-add { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--primary); font: inherit; font-weight: 650; cursor: pointer; } .jb-add svg { width: 18px; height: 18px; }
+.jb-go { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .ch-jobs, .jb-row { animation: none; } }

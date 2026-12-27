@@ -41,6 +41,24 @@ export async function adminApps({ main, setTitle }) {
       h("div", { class: "row wrap", style: { gap: "8px" } }, btn, fileLink("/.well-known/assetlinks.json")));
   }
 
+  function androidPush() {
+    const s = d.settings;
+    const key = h("textarea", { class: "input", rows: 4, spellcheck: false, placeholder: s.fcmSet ? `A key is saved for the Firebase project ${s.fcmProject}. Paste a new one only to replace it.` : '{ "type": "service_account", "project_id": "…", … }' });
+    const btn = h("button", { class: "btn small", type: "button" }, "Save Android notifications");
+    btn.addEventListener("click", () => key.value.trim() ? save({ fcmServiceAccount: key.value }, btn) : toast("Paste the service-account file first."));
+    const test = h("button", { class: "btn soft small", type: "button", disabled: !s.androidPushReady }, icon("bell"), "Send me a test");
+    test.addEventListener("click", async () => {
+      test.disabled = true;
+      try { const r = await api.post("/api/admin/apps/test", { platform: "android" }); toast(`Sent to ${r.sent} Android phone${r.sent === 1 ? "" : "s"}`); } catch (e) { toast(e.message); } finally { test.disabled = false; }
+    });
+    return h("div", { class: "card stack" },
+      h("div", { class: "row between wrap" }, h("h3", { class: "section-title", style: { margin: 0 } }, icon("bell"), " Android app notifications"), status(s.androidPushReady, "Ready", "Needs the Firebase key")),
+      h("p", { class: "small muted", style: { margin: 0 } }, "The standalone Android app gets prayer alarms, azkar and study reminders through Firebase. In the Firebase console open Project settings → Service accounts → Generate new private key, open the downloaded .json file in Notepad and paste everything here."),
+      field(s.fcmSet ? "Firebase service-account key: saved" : "Firebase service-account key", key, "Kept on the server only. It is never shown again or included in a blueprint."),
+      h("div", { class: "row wrap", style: { gap: "8px" } }, btn, test, s.fcmSet ? h("button", { class: "btn ghost small", type: "button", onclick: () => save({ removeFcm: true }, null, "Firebase key removed") }, icon("trash"), "Remove the key") : null),
+      h("small", { class: "muted" }, `${d.phones.android || 0} learner${d.phones.android === 1 ? " has" : "s have"} notifications on in the Android app.`));
+  }
+
   function iphone() {
     const s = d.settings;
     const bundle = h("input", { class: "input", value: s.iosBundle });
@@ -78,7 +96,7 @@ export async function adminApps({ main, setTitle }) {
     main.replaceChildren(
       h("h2", { class: "page-title" }, icon("phone"), " Phone apps"),
       h("p", { class: "lead" }, "Simrah on Google Play and the App Store. Both apps open this server, so every update you install here reaches them at once, with no new store release."),
-      android(), iphone(), selling());
+      android(), androidPush(), iphone(), selling());
   }
   draw();
 }

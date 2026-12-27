@@ -136,7 +136,7 @@ test("the app wires the engines in", () => {
   assert.match(read("js/docs/ocr.js"), /export async function readFileOnPhone/);
   // the small engines are kept for offline; the big ones are never re-checked
   assert.match(read("js/offline.js"), /TOOL_LIBS = \[[^\]]*mathjs[^\]]*chrono[^\]]*minisearch[^\]]*mammoth/);
-  assert.match(read("sw.js"), /\(tesseract\|mediapipe\)/);
+  assert.match(read("sw.js"), /\(tesseract\|mediapipe(\|[a-z]+)*\)/);
 });
 
 /* ---- the server: the photo engine's files ---- */

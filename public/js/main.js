@@ -20,7 +20,8 @@ import { flushDeen } from "./deenOffline.js";
 import { applyCustom, navLabel } from "./custom.js";
 import { sellsHere, startNative } from "./native.js";
 import { initEffects } from "./effects.js";
-import { initCraft } from "./craft.js";
+import { calm, initCraft } from "./craft.js";
+import { initFine, pullToRefresh } from "./fine.js"; // v3.6
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
 import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
 import { switchFor } from "./appSwitches.js";
@@ -35,14 +36,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=2.69.0").then((m) => m.join), { public: true, noCompanion: true }],
+  ["/login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=3.6.0").then((m) => m.join), { public: true, noCompanion: true }],
   // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
-  ["/research/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/research/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/business/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/business/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/research/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -153,6 +154,8 @@ const routes = [
   ["/insight", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/audit", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/audit/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/simcut", () => import("./views/simcut.js").then((m) => m.simcut), { tab: "apps", noCompanion: true }], // v3.5
+  ["/simcut/edit/:id", () => import("./views/simcut.js").then((m) => m.simcut), { tab: "apps", bare: true, noCompanion: true }],
   ["/office", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }], // v3.4
   ["/office/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
   ["/meeting", async () => () => location.replace(`/suite/meeting.html${location.search}`), { public: true, bare: true, any: true, noCompanion: true }], // v3.4 the server answers /meeting itself; this is for a phone that still holds the page of an older version
@@ -401,6 +404,7 @@ const routes = [
   ["/record", () => import("./views/record.js").then((m) => m.record), { tab: "records", noCompanion: true }],
   ["/timetable", () => import("./views/timetable.js").then((m) => m.timetable), { tab: "records" }],
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
+  ["/me/signin", () => import("./views/signinDevices.js").then((m) => m.signinDevices), { tab: "me", noCompanion: true }], // v3.6
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
   ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
   ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
@@ -650,6 +654,7 @@ async function render() {
   setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
   setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
   { const who = state.user?.id; if (who) setTimeout(() => { if (state.user?.id === who) import("./chat/convos.js").then((m) => m.convos(who).sync()).catch(() => {}); }, 3500); } // v2.95 Simrah AI chats come back after a cleared browser
+  if (window.SimrahAndroid) import("./androidAlarms.js").then((m) => m.keepAlarms()).catch(() => {}); // v3.6 the standalone Android app rings by itself
   import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./reminderRing.js").then((m) => m.initReminderRing()).catch(() => {}); // v2.90.4 reminders you ask Simrah for ring
   import("./pocket/background.js").then((m) => m.bgResume()).catch(() => {}); // v2.90.4 a Pocket Simrah download that finished in the background is saved
@@ -765,7 +770,9 @@ async function signOut() {
     const n = pending() + unsent();
     if (n && !(await confirmDialog("Sign out before these are sent?", `${n} change${n === 1 ? "" : "s"} you made offline ${n === 1 ? "has" : "have"} not been sent. Signing out removes ${n === 1 ? "it" : "them"} from this phone.`, "Sign out anyway", true))) return;
   }
+  if (window.SimrahAndroid) await import("./androidAlarms.js").then((m) => m.clearAlarms()).catch(() => {});
   await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
+  try { localStorage.removeItem("simrah.who"); } catch { /* storage blocked */ } // v3.6 the name on the sign-in page
   // Nothing of this person's stays on the device.
   await clearOffline();
   navigator.serviceWorker?.controller?.postMessage("clear-data");
@@ -1184,9 +1191,21 @@ window.addEventListener("signedout", async () => {
   clearingSignedOut = false;
 });
 initCraft();
+// v3.6 the small designs of fine.js, and pulling a page down to load it again. Not where something is being written, drawn or played.
+initFine({ calm, host: document.getElementById("toast"), numbers: ".stat-tile .st-value, .stat > b, .big-num, .adm-learner-stats b, .hh-stats b" });
+try { if (localStorage.getItem("side-folded") === "1") document.documentElement.classList.add("side-folded"); } catch { /* private window */ }
+const again = async () => { if (navigator.onLine) await syncNow().catch(() => {}); await render(); };
+pullToRefresh({ run: again, can: (t) => { const m = document.getElementById("main"); return !!m && !!state.user && !document.querySelector(".modal-back, .cxs-panel, .sc, .is-full, .immersive") && !document.body.matches(".ch-on, .of-on, .smp-immersed") && !t.closest?.("input, select, canvas, video, iframe, [data-nopull]") && !m.querySelector("textarea, [contenteditable=true], canvas:not([hidden]), video, iframe") && ![...m.querySelectorAll("input")].some((i) => i.value && !/checkbox|radio|range|hidden|color/.test(i.type)); } });
+addEventListener("simrah:again", again);
+const searchButton = () => [".sn-find", ".topbar .cxs-open"].map((s) => document.querySelector(s)).find((x) => x?.getClientRects().length);
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.defaultPrevented || !state.user || document.querySelector(".modal-back, .cxs-panel, .sc")) return; const k = e.key.toLowerCase(), typing = e.target.closest?.("[contenteditable=true], textarea, .od, .dw");
+  if (k === "k" && !typing) { const b = searchButton(); if (b) { e.preventDefault(); import("./searchPop.js").then((m) => m.openSearch(b, { middle: true })); } }
+  if (k === "b" && !typing && document.querySelector(".side-v3")?.getClientRects().length && innerWidth >= 900) { e.preventDefault(); import("./searchPop.js").then((m) => m.foldSide()); }
+});
 document.addEventListener("keydown", (e) => {
   if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".modal-back")) return;
-  const b = document.querySelector(".topbar .cxs-open"); if (b?.getClientRects().length) { e.preventDefault(); b.click(); }
+  const b = searchButton(); if (b) { e.preventDefault(); b.click(); }
 });
 window.addEventListener("scroll", () => { document.querySelector(".topbar")?.classList.toggle("scrolled", scrollY > 4); if (!restoring) keepScroll(); tuckOnScroll(); }, { passive: true });
 // v2.38 the phone's bottom bar gets out of the way: it slides down while you scroll down or type, and comes back when

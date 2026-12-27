@@ -4,7 +4,7 @@ import { state } from "../main.js";
 import { askCompanion, toggle } from "../companion.js";
 import { brand, h, icon, productOf } from "../ui.js";
 import { downloadButtons, installApp, isStandalone, platform } from "../install.js";
-import { COMPANY, SITE } from "../poweredBy.js";
+import { COMPANY, SITE, slogan } from "../poweredBy.js";
 
 /* The board. key: [who, icon, colour, dark icon?, title, text, [button, href], shot, tasks [[text, href, words to find it by]], also [[name, text, href]]] */
 const PLACES = [
@@ -21,13 +21,13 @@ const PLACES = [
     [["Find papers on my topic", "/research/discover", "literature journal article"], ["Get my Chapter Four tables", "/insight", "statistics anova regression spss analysis"], ["Collect answers with a form", "/research", "survey questionnaire field data"], ["Write with correct references", "/research/projects", "citation apa bibliography thesis"], ["Choose a sample size", "/research/lab", "sampling yamane cochran"], ["Turn findings into slides", "/docs/slides", "defence powerpoint"]],
     [["Insight Studio", "Tests, forecasts and charts from your own data.", "/insight"], ["Simrah Translate", "Papers and interviews in 24 languages.", "/features/translate"]]],
   ["shop", "Shop or small business", "store", "#f2b32b", "Simrah Business", "Sell at the till, count stock, keep the debt book and see your profit, with or without internet. Simrah designs your logo, letterhead and flyers.", ["See Simrah Business", "/features/business"],
-    [["Record a sale at the till", "/business/sell", "sell shop pos receipt"], ["See who owes me", "/business/money", "debt credit customers"], ["Send an invoice", "/business/sell", "quote bill payment"], ["Make a logo and letterhead", "/business/grow", "brand stamp design"], ["Write an advert for WhatsApp", "/business/grow", "marketing flyer post caption"], ["Know what to buy next", "/business/sell", "stock inventory restock"]],
+    [["Record a sale at the till", "/business/sell", "sell shop pos receipt"], ["See who owes me", "/business/money", "debt credit customers"], ["Send an invoice", "/business/sell", "quote bill payment"], ["Make a logo and letterhead", "/business/grow", "brand stamp design"], ["Write an advert for WhatsApp", "/business/grow", "marketing flyer post caption"], ["Make a video advert", "/simcut", "video editor edit cut capcut reel tiktok status"], ["Know what to buy next", "/business/sell", "stock inventory restock"]],
     [["Audit House", "Books and bank reconciliation when the business grows.", "/audit"], ["Open a Business account", "Free to start, on your phone or computer.", "/join?type=business"]]],
   ["data", "Accounts, audit and data", "chart", "#0b6b6b", "Insight Studio and Audit House", "Two applications by Haidar IT Solutions, inside Simrah. Their built-in engine reads your files on your own device, so they work with no internet and without AI.", ["Open Insight Studio", "/insight"],
     [["Turn a spreadsheet into a report", "/insight", "excel csv dashboard chart data analysis powerpoint"], ["Forecast the next months", "/insight", "predict trend sales"], ["Reconcile a bank statement", "/audit", "bank reconciliation cashbook"], ["Test a ledger for unusual entries", "/audit", "journal benford fraud audit"], ["Prepare accounts from a trial balance", "/audit", "financial statements ifrs bookkeeping"], ["Work out company tax and VAT", "/audit", "tax vat wht firs"]],
-    [["Simrah Work", "Say what you need from a file, and get the finished paper.", "/features/ai-chat"], ["Sheets", "Open, edit and save Excel files on your phone.", "/features/office"]]],
+    [["Several jobs at once", "Say what you need from a file, and get the finished paper.", "/features/ai-chat"], ["Sheets", "Open, edit and save Excel files on your phone.", "/features/office"]]],
   ["home", "Health, law and home", "heart", "#16c9c2", "Help for the day in front of you", "Understand a symptom, a medicine or a letter from a lawyer. Plan a meal from what is in the kitchen. Watch free television on little data.", ["See the Medical Desk", "/features/medical-desk"],
-    [["Understand a symptom or a lab result", "/health", "sick medicine drug doctor hospital"], ["Know my rights before I sign", "/law", "contract tenancy legal letter lawyer"], ["Cook with what I have", "/chef", "food recipe meal"], ["Watch live TV and football", "/player?tab=tv", "television sports arewa24 radio"], ["Translate by typing, speaking or a photo", "/translate", "hausa yoruba igbo english language"], ["Message and call people", "/messages", "simchat chat call friends"]],
+    [["Understand a symptom or a lab result", "/health", "sick medicine drug doctor hospital"], ["Know my rights before I sign", "/law", "contract tenancy legal letter lawyer"], ["Cook with what I have", "/chef", "food recipe meal"], ["Watch live TV and football", "/player?tab=tv", "television sports arewa24 radio"], ["Translate by typing, speaking or a photo", "/translate", "hausa yoruba igbo english language"], ["Edit a video for my status", "/simcut", "video editor cut join music captions capcut tiktok reels"], ["Message and call people", "/messages", "simchat chat call friends"]],
     [["Image and Video Studio", "Make, edit and improve pictures and clips.", "/features/image-video-studio"], ["Simrah Player", "Your own music and videos, with live radio.", "/player"]]],
   ["faith", "Faith and family", "crescent", "#8a4b12", "My Deen and My Faith", "Prayer times, the Qur'an with more than 100 reciters, hadith and a full academy for Muslims. The Bible, devotions and fellowship for Christians.", ["See My Deen", "/features/deen"],
     [["Read and listen to the Qur'an", "/features/quran", "quran recitation reciter surah"], ["Get prayer times and Qibla", "/deen", "salah adhan azkar"], ["Look up a hadith", "/features/islamic-library", "bukhari muslim fiqh tafsir book"], ["Work out Zakat", "/deen/zakat", "zakah charity gold"], ["Read the Bible with a plan", "/faith", "christian devotion prayer church"], ["Learn together as a family", "/deen/together", "marriage nikah usrah children"]],
@@ -41,6 +41,7 @@ const SHELF = [
   ["Insight Studio", "Bring in your data, ask in your own words, and present the answer.", "#0a6a78", "#063a4c", "insight", "/insight"],
   ["Audit House", "Bookkeeping, bank reconciliation, audit and tax audit in one place.", "#0f4c78", "#062a4a", "audit", "/audit"],
   ["Office Desk", "Letters, approvals, tasks and staff, with messages and video meetings.", "#5a2d7d", "#2f1548", "office", "/office"],
+  ["Simcut", "Edit videos on your phone: cut, music, captions and ready-made designs, with no watermark.", "#2a2410", "#0f0f13", "simcut", "/simcut"],
   ["Simrah School", "WAEC, NECO, JAMB and IJMB, taught and practised topic by topic.", "#1e7a46", "#0c3f24", "school", "/features/waec-neco-jamb"],
   ["Simrah Docs", "Scan, sign, write, count and present. Your files stay on your phone.", "#0a5a9c", "#062f57", "docs", "/features/docs-pdf"],
   ["Simrah Business", "The till, the stock, the debt book and the brand.", "#8a5a00", "#3f2900", "till", "/features/business"],
@@ -123,7 +124,7 @@ export async function landing({ main, onCleanup }) {
   /* the shelf of applications */
   const row = h("ul", { tabindex: "-1" }, shelf.map(([n, t, a, b, pic, href]) => h("li", null, h("a", { ...inside(href), style: { "--a": a, "--b": b } },
     h("span", { class: "fp-pic" }, h("b", null, n), h("em", null, t), h("span", { class: "fp-tilt" }, shot(pic, ""))),
-    h("span", { class: "fp-go" }, /^\/(insight|audit|office|player)$/.test(href) ? `Open ${n}` : `See ${n}`)))));
+    h("span", { class: "fp-go" }, /^\/(insight|audit|office|simcut|player)$/.test(href) ? `Open ${n}` : `See ${n}`)))));
   const step = (d) => row.scrollBy({ left: d * (row.querySelector("li").offsetWidth + 18), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const show = h("section", { class: "fp-show", id: "apps" }, h("div", { class: "fp-top" }, h("div", null, h("h2", null, "The applications"), h("p", null, "Each one does its own work, and they all know each other.")),
     h("div", { class: "fp-mv" }, h("button", { type: "button", "aria-label": "Back", onclick: () => step(-1) }, icon("back")), h("button", { type: "button", "aria-label": "Next", onclick: () => step(1) }, icon("next")))), row);
@@ -153,8 +154,7 @@ export async function landing({ main, onCleanup }) {
   const foot = h("footer", { class: "fp-foot" }, h("div", null,
     h("nav", { "aria-label": "More pages" }, ...[["/features/ai-chat", "AI chat in Hausa"], ["/features/waec-neco-jamb", "WAEC and JAMB prep"], ["/features/university-courses", "Course code lessons"], ["/features/docs-pdf", "PDF tools"], ["/features/cv-studio", "CV maker"], ["/features/research", "Research"], ["/plans", "Plans"], ["/support", "Help"], ["/privacy", "Privacy"], ["/join?org=1", "Join your organisation"]].map(([href, t]) => h("a", inside(href), t)),
       support.phone && h("a", { href: `tel:${support.phone.replace(/[^\d+]/g, "")}` }, support.phone), support.email && h("a", { href: `mailto:${support.email}` }, support.email)),
-    productOf(state.config.company, { cls: "fp-foot-by", size: 128 }),
-    h("small", null, `© ${new Date().getFullYear()} ${state.config.company || COMPANY}. `, h("a", { href: `https://${SITE}`, target: "_blank", rel: "noopener" }, SITE))));
+    h("small", null, `© ${new Date().getFullYear()} ${state.config.company || COMPANY}. ${slogan()} `, h("a", { href: `https://${SITE}`, target: "_blank", rel: "noopener" }, SITE))));
 
   /* the bar under the thumb, and the pill on a wide screen */
   const to = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); if (id === "find") setTimeout(() => input.focus({ preventScroll: true }), 350); };

@@ -9,9 +9,9 @@
 // Sheets built here use only what Simrah Sheets can calculate (SUM, SUMIF, COUNTIF, IF, ROUND, TEXT, RANK …), so every
 // total works the moment the file opens. The templates below need no AI at all.
 import { clip } from "./util.js";
+import { COLS, S, Sheet, ref, sheetFromRows } from "../../public/js/docs/sheetmake.js"; // v3.4 shared with the phone
+export { sheetFromRows };
 
-const COLS = (i) => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-const ref = (c, r) => `${COLS(c)}${r}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** What a request to make a file looks like: "develop a finance workbook for X in Excel", "make a 6 slide deck on …". */
@@ -25,18 +25,6 @@ export function fileKind(text) {
   return null;
 }
 
-/* ---------- a sheet, built cell by cell ---------- */
-const S = {
-  title: { b: 1, sz: 20, tc: "#0f766e" }, sub: { tc: "#64748b", i: 1 }, head: { b: 1, bg: "#0f766e", tc: "#ffffff" },
-  total: { b: 1, bg: "#ecfeff" }, input: { bg: "#fefce8" }, label: { b: 1 }, kpi: { b: 1, sz: 16, tc: "#0f766e" }, note: { tc: "#64748b" },
-};
-class Sheet {
-  constructor(name, widths = []) { this.name = String(name).slice(0, 31); this.cells = {}; this.fmt = {}; this.widths = {}; this.maxR = 0; this.maxC = 0; widths.forEach((w, i) => { this.widths[i] = w; }); }
-  put(c, r, v, f) { const k = ref(c, r); if (v !== undefined && v !== null && v !== "") this.cells[k] = v; if (f) this.fmt[k] = { ...(this.fmt[k] || {}), ...f }; this.maxR = Math.max(this.maxR, r); this.maxC = Math.max(this.maxC, c + 1); return this; }
-  row(r, values, f, c0 = 0) { values.forEach((v, i) => this.put(c0 + i, r, v, f)); return this; }
-  style(c, r, f) { return this.put(c, r, undefined, f); }
-  model() { return { name: this.name, cells: this.cells, fmt: this.fmt, widths: this.widths, rows: Math.max(40, this.maxR + 10), cols: Math.max(8, this.maxC + 1) }; }
-}
 /** A register: title, headers, and rows of input (some columns calculated). opts: money[], percent[], date[], calc{col: (r) => formula}, totals[], sample[][] */
 function register(name, title, headers, { rows = 60, widths = [], money = [], percent = [], date = [], calc = {}, totals = [], sample = [], sub = "", cur = "money", first = 4 } = {}) {
   const s = new Sheet(name, widths.length ? widths : headers.map((h) => Math.max(90, 24 + String(h).length * 9)));
@@ -233,7 +221,7 @@ export function matchTemplate(text, now = new Date()) {
   const kind = KINDS.find(([, re]) => re.test(t))?.[0]; if (!kind) return null;
   // the business, school or person it is for: "… for Haidar IT solutions in Excel"
   let co = ""; const m = /\b(?:for|of|named|called)\s+(?:the\s+|my\s+|our\s+)?([A-Za-z0-9][A-Za-z0-9 &.'’,-]{1,60}?)(?=\s+(?:in|using|as|with|on|to|that|which|please)\b|[.,;:!?]|$)/.exec(t);
-  if (m && !/^(me|us|it|this|that|my|our|a|an|the|school|class|students?|business|home|personal|monthly|weekly|year|week|month)$/i.test(m[1].trim()) && !/^\d/.test(m[1])) co = title(m[1].replace(/[,.]+$/, ""));
+  if (m && !/^(me|us|it|this|that|my|our|a|an|the|school|class|students?|business|home|personal|monthly|weekly|year|week|month)$/i.test(m[1].trim()) && !/^\d/.test(m[1])) co = title(m[1].replace(/[,.]+$/, "").replace(/^(?:an?|the) /i, "").replace(/\s+(?:of|with|worth|at)\s+(?:₦|n|ngn)?\s*\d.*$/i, "")); // v3.4 "a wedding of 2 million naira" is for a wedding
   const o = { cur: /\b(usd|dollars?|\$)\b/i.test(t) ? "usd" : "ngn", year: now.getUTCFullYear() };
   const loan = /(\d[\d,]*(?:\.\d+)?)\s*(?:naira|ngn|₦)?\s*(?:at|@)\s*(\d+(?:\.\d+)?)\s*%.*?(?:for\s+)?(\d+)\s*(month|year)s?/i.exec(t);
   if (loan && (kind === "loan" || kind === "savings")) Object.assign(o, { amount: Number(loan[1].replace(/,/g, "")), rate: Number(loan[2]), months: Number(loan[3]) * (/year/i.test(loan[4]) ? 12 : 1) });
@@ -251,22 +239,6 @@ export function buildTemplate(id, co, o) {
 
 /* ---------- artifacts the AI or a tool describes ---------- */
 const clean = (v, n) => clip(String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ""), n);
-const FORMULA = /^=[A-Za-z0-9_().,:;$+\-*/^%&<>=" !'?₦]*$/;
-/** rows (2-D, first row = headers) → one sheet. A string starting with = is a formula (unsafe ones are dropped to text). */
-export function sheetFromRows(rows, { name = "Sheet1", money: mc = [], percent: pc = [] } = {}) {
-  const s = new Sheet(clean(name, 31).replace(/[\\/?*[\]:']/g, " ").trim() || "Sheet1");
-  const R = (Array.isArray(rows) ? rows : []).slice(0, 500).map((r) => (Array.isArray(r) ? r : [r]).slice(0, 26));
-  const moneyCols = new Set(mc.map((c) => (typeof c === "number" ? c : c.toUpperCase().charCodeAt(0) - 65))), pctCols = new Set(pc.map((c) => (typeof c === "number" ? c : c.toUpperCase().charCodeAt(0) - 65)));
-  R.forEach((row, i) => row.forEach((v, j) => {
-    let val = v; if (val === null || val === undefined) val = "";
-    if (typeof val === "string" && val.startsWith("=") && !FORMULA.test(val)) val = val.replace(/^=+/, "");
-    if (typeof val === "number" && !Number.isFinite(val)) val = "";
-    const f = i === 0 ? S.head : { ...(moneyCols.has(j) ? { f: "money" } : {}), ...(pctCols.has(j) ? { f: "percent" } : {}) };
-    s.put(j, i + 1, typeof val === "string" ? clean(val, 2000) : val, Object.keys(f).length ? f : undefined);
-    s.widths[j] = Math.max(s.widths[j] || 90, Math.min(300, 28 + String(val).length * 8));
-  }));
-  return s.model();
-}
 /** Whatever the AI returned → a safe artifact, or null. */
 export function cleanArtifact(kind, d) {
   if (!d || typeof d !== "object") return null;

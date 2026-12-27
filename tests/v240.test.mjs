@@ -27,7 +27,7 @@ test("advanced Excel functions", () => {
 
 test("writing engine fixes, formalises and restructures without AI", () => {
   const f = fixText("i recieve teh letter yesterday and  i dont know wich one is right");
-  assert.match(f.text, /^I receive the letter yesterday and I don't know which one is right\.$/);
+  assert.match(f.text, /^I received the letter yesterday and I don't know which one is right\.$/);
   assert.match(edit("make it formal", "I can't come, thanks. Hey guys, we gonna start soon!").md, /cannot come.*thank you.*Hello everyone.*going to/i);
   assert.equal(edit("make this a bullet list", "milk\nbread\neggs").md, "- milk\n- bread\n- eggs");
   assert.equal(edit("number the lines", "a\nb").md, "1. a\n2. b");

@@ -1,15 +1,13 @@
+// Sign in and create account. v3.6: the form is there at once (the lamp is only a lamp now, see signin/shell.js), and there
+// are more ways in: email, phone number or user ID with the password; a code by email; fingerprint or face; Google or
+// Microsoft. Two-step sign-in, a wait that counts down, and one tap to use the fingerprint next time.
 import { api } from "../api.js";
 import { go, refreshUser, state } from "../main.js";
-import { brand, h, icon, productOf } from "../ui.js";
+import { h, icon, toast } from "../ui.js";
 import { okPhone } from "../profileRules.js";
 import { phoneInput } from "../phoneInput.js";
-import { lampScene } from "../lamp.js?v=2.16.2";
-
-const POINTS = [
-  ["bulb", "Understand it", "Lessons that explain the why, not just the what."],
-  ["target", "Apply it", "Real-life scenarios and practice that make it stick."],
-  ["share", "Teach it back", "Explain it in your own words and see what you really know."],
-];
+import { againButton, codeBox, emailSlip, errorLine, field, keepWho, lastWho, shell } from "../signin/shell.js";
+import { addPasskey, canPasskey, passkeyError, passkeyName, passkeySignIn, setHere, stopSuggesting } from "../signin/passkey.js";
 
 // v2.69 Research and Business have their own sign-in and sign-up pages: their words, their home, their account type
 let ENV = "";
@@ -18,99 +16,142 @@ const ENVS = {
   business: { heading: ["Sell.", "Track.", "Grow."], sub: "Invoices, stock, sales and branding from your phone.", joinTitle: "Join Simrah Business", joinLead: "Run your shop or company from your phone: invoices in Naira, stock, sales and a coach.", loginTitle: "Welcome back", loginLead: "Sign in to Simrah Business.", trust: [["briefcase", "Built for small business"], ["shield", "Private to you"], ["download", "Works offline"]], role: "self-employed", home: "/business" },
 };
 const envHome = () => ENVS[ENV]?.home || null;
-function shell(main, title, lead, form, foot, mood = "login") {
+const place = (path) => (ENV ? `/${ENV}${path}` : path);
+function page(main, title, lead, body, foot, mood = "login") {
   const E = ENVS[ENV];
-  if (!document.querySelector("#lamp-style")) document.head.append(h("link", { id: "lamp-style", rel: "stylesheet", href: "/css/lamp.css?v=2.16.2" }));
-  if (!document.querySelector("#auth3-style")) document.head.append(h("link", { id: "auth3-style", rel: "stylesheet", href: "/css/auth-v3.css?v=2.69.0" }));
-  main.className = `auth2 lamp${E ? ` env-${ENV}` : ""}`;
-  const focusForm = () => { if (matchMedia("(min-width: 900px)").matches) setTimeout(() => form.querySelector("input")?.focus(), 380); };
-  // An invitation or a payment return goes straight to the form: no need to find the lamp first.
-  const direct = /[?&](invite|ref|code|plan|reference|trxref)=/.test(location.search);
-  main.replaceChildren(
-    h("section", { class: "auth-hero hero3 calm" },
-      h("div", { class: "mesh" }, h("i", { class: "o1" }), h("i", { class: "o2" })),
-      productOf(state.config.company, { cls: "hero-by auth-hero-by", size: 128 }), // v2.43 visible on the hero too (phones see it first)
-      h("div", { class: "hero-in" },
-        lampScene(main, {
-          brandNode: brand(state.config.appName, { cls: "hero-brand" }),
-          heading: (E?.heading || ["Ask.", "Create.", "Done."]).flatMap((w, i) => [i ? " " : null, h("span", { class: `lw lw${i + 1}` }, w)]).filter(Boolean),
-          sub: E?.sub || "One chat. Every tool. Even offline.",
-          onLit: focusForm,
-        }))),
-    h("section", { class: "auth-sheet" },
-      h("div", { class: "auth-form" },
-        h("nav", { class: "auth-tabs", "aria-label": "Sign in or create an account" },
-          h("a", { href: E ? `/${ENV}/login` : "/login", "data-link": "", class: mood === "login" ? "on" : "", ...(mood === "login" ? { "aria-current": "page" } : {}) }, "Sign in"),
-          h("a", { href: E ? `/${ENV}/join` : "/join", "data-link": "", class: mood === "join" ? "on" : "", ...(mood === "join" ? { "aria-current": "page" } : {}) }, "Create account")),
-        h("h2", null, title),
-        h("p", { class: "lead" }, lead),
-        form,
-        foot,
-        h("ul", { class: "auth-trust" }, ...(E?.trust || [["shield", "Private to you"], ["check", "Free to start"], ["download", "Works offline"]]).map(([ic, t]) => h("li", null, icon(ic), t))),
-        productOf(state.config.company, { cls: "auth-by" }),
-      ),
-    ),
-  );
-  document.title = `${title} · ${state.config.appName}`;
-  if (direct) { main.classList.add("is-lit"); main.querySelector(".auth-sheet")?.removeAttribute("inert"); main.querySelector(".lamp-wrapper")?.setAttribute("aria-pressed", "true"); }
+  return shell(main, { title, lead, body, env: ENV, foot: h("div", { class: "si-foot" }, foot), ...(E ? { words: E.heading, sub: E.sub } : {}),
+    tabs: [{ label: "Sign in", href: place("/login"), on: mood === "login" }, { label: "Create account", href: place("/join"), on: mood === "join" }],
+    trust: E?.trust || [["shield", "Private to you"], ["check", "Free to start"], ["download", "Works offline"]] });
 }
+const nextPath = () => { const n = new URLSearchParams(location.search).get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : ""; };
+const digits = (e) => (e?.wait ? e.wait : 0);
 
-function field(label, attrs, ic) {
-  const input = h("input", { class: "input", ...attrs });
-  const wrap = h("span", { class: "in-wrap" }, ic ? h("span", { class: "in-ico" }, icon(ic)) : null, input);
-  if (attrs.type === "password") {
-    const t = h("button", { type: "button", class: "in-eye", "aria-label": "Show password" }, icon("eye"));
-    t.addEventListener("click", () => {
-      const show = input.type === "password";
-      input.type = show ? "text" : "password";
-      t.replaceChildren(icon(show ? "eyeoff" : "eye"));
-      t.setAttribute("aria-label", show ? "Hide password" : "Show password");
-    });
-    wrap.append(t);
-  }
-  return h("label", { class: "field" }, h("span", null, label), wrap);
-}
-
+/** Sends a form, and says what went wrong above its button. */
 async function submit(form, path, body, destination = null, after = null) {
-  const err = form.querySelector(".form-error");
-  const btn = form.querySelector("button[type=submit]");
-  err.textContent = "";
-  btn.disabled = true;
+  const err = form.querySelector(".si-error"), btn = form.querySelector("button[type=submit]");
+  err.show(""); btn.disabled = true;
   try {
     await api.post(path, body);
     if (after) { try { await after(); } catch { /* the account exists; the place can be chosen later */ } }
     await refreshUser();
-    destination ||= envHome();
-    const next = new URLSearchParams(location.search).get("next");
-    go(destination || (next && next.startsWith("/") && !next.startsWith("//") ? next : "/"), { replace: true });
-  } catch (e) {
-    err.textContent = e.message;
-    btn.disabled = false;
-  }
+    go(destination || envHome() || nextPath() || "/", { replace: true });
+  } catch (e) { err.show(e.message); btn.disabled = false; }
 }
+
+const OAUTH_ERRORS = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Please try again.", provider: "We couldn't confirm your account with that service. Try again, or use your email and password.", email: "That account has no verified email address.", paused: "This account is paused. Please contact support.", closed: "New accounts are closed at the moment.", invite: "Sign-ups need an invitation code at the moment. Enter yours below, then you can use Google next time." };
+const oauthNote = () => { const e = OAUTH_ERRORS[new URLSearchParams(location.search).get("error")]; return e ? h("p", { class: "si-say" }, icon("info"), e) : null; };
+const way = (id, ic, label, tap) => h(tap ? "button" : "a", { class: "si-way", "data-way": id, ...(tap ? { type: "button", onclick: tap } : {}) }, typeof ic === "string" ? icon(ic) : ic, h("span", null, label));
+/** Google and Microsoft, shown only when an administrator set them up (v2.37). */
+function services(box) {
+  api.get("/api/auth/providers", { noOffline: true, quiet: true }).then(({ providers }) => {
+    for (const p of providers || []) { const a = way(p.id, h("span", { class: "soc-logo", "aria-hidden": "true" }), `Continue with ${p.label}`); a.href = `/api/auth/${p.id}/start?next=${encodeURIComponent(nextPath() || envHome() || "/")}`; box.append(a); }
+    if (providers?.length) { box.hidden = false; box.previousElementSibling?.classList.contains("si-or") && (box.previousElementSibling.hidden = false); }
+  }).catch(() => {});
+}
+
+/** After signing in: where to, and once on each phone, the offer to use the fingerprint next time. */
+async function enter(view, { offer = true } = {}) {
+  await refreshUser();
+  const to = envHome() && !nextPath() ? envHome() : nextPath() || "/";
+  let asked = true; try { asked = !!localStorage.getItem("simrah.passkey.asked"); } catch { /* storage blocked */ }
+  if (!offer || asked || !state.config.signin?.passkey || setHere() || !(await canPasskey())) return go(to, { replace: true });
+  try { localStorage.setItem("simrah.passkey.asked", "1"); } catch { /* storage blocked */ }
+  const err = errorLine(), name = passkeyName();
+  const yes = h("button", { class: "btn block big", type: "button" }, "Turn it on"), no = h("button", { class: "btn block big soft", type: "button", onclick: () => go(to, { replace: true }) }, "Not now");
+  yes.addEventListener("click", async () => { yes.disabled = true; err.show(""); try { await addPasskey(deviceName()); toast(`${name} is on for this device`); go(to, { replace: true }); } catch (e) { err.show(e?.name === "NotAllowedError" ? "It wasn't turned on. You can do it later in Profile, Sign-in and devices." : passkeyError(e)); yes.disabled = false; } });
+  view.step(h("div", { class: "si-step" }, h("div", { class: "si-done" }, h("i", null, icon("fingerprint")), h("p", null, "It is quicker and safer than a password. Your fingerprint or face never leaves this device, and Simrah never sees it.")), err, yes, no), { title: `Use ${/^F/.test(name) ? name.toLowerCase().replace("face id", "Face ID").replace("touch id", "Touch ID") : name} next time?`, lead: "You're signed in." });
+}
+export const deviceName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? (/Android[^;]*; ([^;)]+?)(?: Build|\))/.exec(u)?.[1]?.replace(/^K$/, "") || "Android phone").slice(0, 40) : /Windows/.test(u) ? "Windows computer" : /Mac/.test(u) ? "Mac" : "This device"; };
 
 export async function login({ main, env = "" }) {
   ENV = ENVS[env] ? env : "";
-  const learnerForm = h("form", { novalidate: true },
-    field("Email", { type: "email", name: "email", autocomplete: "email", inputmode: "email", required: true, placeholder: "you@example.com" }, "mail"),
-    field("Password", { type: "password", name: "password", autocomplete: "current-password", required: true, placeholder: "Your password" }, "lock"),
-    h("p", { class: "forgot-link" }, h("a", { href: "/forgot", "data-link": "" }, "Forgot your password?")),
-    h("p", { class: "form-error", role: "alert" }),
-    h("button", { class: "btn block big", type: "submit" }, "Sign in"),
-  );
-  const organizationForm = h("form", { novalidate: true, hidden: true },
-    field("Organization ID", { name: "organization", autocomplete: "organization", required: true, maxlength: 20, placeholder: "e.g. FUD-IJMB" }, "building"),
-    field("Organization username or email", { name: "username", autocomplete: "username", required: true, placeholder: "Username or your existing email" }, "user"),
-    h("div", { class: "organization-login-brand", hidden: true, "aria-live": "polite" }),
-    field("Password", { type: "password", name: "password", autocomplete: "current-password", required: true, placeholder: "Your password" }, "lock"),
-    h("p", { class: "form-error", role: "alert" }),
-    h("button", { class: "btn block big", type: "submit" }, "Sign in to organization"),
-  );
-  learnerForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const d = new FormData(learnerForm);
-    submit(learnerForm, "/api/auth/login", { email: d.get("email"), password: d.get("password") });
+  if (location.pathname === "/organization-login") return organisation(main);
+  const offers = state.config.signin || {}, known = lastWho();
+  let using = known; // the account this phone remembers, until "Not you?"
+
+  const who = field("Email, phone number or user ID", { type: "text", name: "email", autocomplete: "username webauthn", autocapitalize: "none", spellcheck: "false", inputmode: "email", required: true, placeholder: "you@example.com" }, "user");
+  const pass = field("Password", { type: "password", name: "password", autocomplete: "current-password", required: true, placeholder: "Your password" }, "lock");
+  const keep = h("input", { type: "checkbox", checked: true }), err = errorLine(), ways = h("div", { class: "si-ways", hidden: true }), or = h("div", { class: "si-or", hidden: true }, h("span", null, "or"));
+  const button = h("button", { class: "btn block big", type: "submit" }, "Sign in");
+  const chip = h("div", { class: "si-who", hidden: true });
+  const form = h("form", { novalidate: true }, oauthNote(), chip, who, pass,
+    h("div", { class: "si-row" }, h("label", { class: "si-tick" }, keep, "Keep me signed in"), h("a", { class: "si-link", href: "/forgot", "data-link": "" }, "Forgot password?")),
+    err, button, or, ways);
+  const drawWho = () => {
+    chip.hidden = !using; who.hidden = !!using; who.input.value = using ? using.who : who.input.value;
+    if (using) chip.replaceChildren(h("i", { "aria-hidden": "true" }, using.name.slice(0, 1).toUpperCase()), h("span", null, h("b", null, using.name), h("small", null, using.who)), h("button", { class: "si-link", type: "button", onclick: () => { using = null; keepWho(null); who.input.value = ""; drawWho(); who.input.focus(); } }, "Not you?"));
+  };
+  const slip = () => { const s = emailSlip(who.input.value); if (!s) return; who.say("Did you mean ", "warn"); who.querySelector(".si-note").append(h("button", { class: "si-fix", type: "button", onclick: () => { who.input.value = s; who.say(""); pass.input.focus(); } }, s), "?"); };
+  who.input.addEventListener("change", slip);
+  const typed = () => { if (who.input.value.trim().length < 5) { who.say("Type your email address, phone number or user ID."); who.input.focus(); return ""; } return who.input.value.trim(); };
+  const remember = () => { if (!keep.checked) return keepWho(null); const u = state.user; if (u?.name) keepWho({ name: u.name.split(/\s+/)[0].slice(0, 30), who: using?.who || who.input.value.trim() || u.email }); };
+  const finish = async (o) => { stopSuggesting(); await refreshUser(); remember(); await enter(view, o); };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); err.show(""); const id = typed(); if (!id) return;
+    if (!pass.input.value) { pass.say("Type your password."); return pass.input.focus(); }
+    button.disabled = true;
+    try {
+      const r = await api.post("/api/auth/login", { email: id, who: id, password: pass.input.value, keep: keep.checked }, { noOffline: true });
+      if (r.step === "code") { button.disabled = false; return second(r); }
+      await finish();
+    } catch (x) {
+      button.disabled = false; const w = digits(x.extra);
+      if (w) { button.disabled = true; err.wait(offers.code ? "Too many wrong passwords. Use a code by email instead, or wait" : "Too many wrong passwords. Try again in", w, () => { button.disabled = false; }); return; }
+      err.show(x.status === 0 ? "No connection. Check your data or Wi-Fi, then try again." : x.message); if (x.status === 400) { pass.input.select(); pass.input.focus(); }
+    }
   });
+
+  /* ---------- the code screens ---------- */
+  const codeScreen = ({ ticket, text, trust = null, extra = null, resend, back = "Use your password" }) => {
+    const e1 = errorLine(), box = codeBox(async (code) => {
+      e1.show(""); box.classList.add("busy");
+      try { await api.post("/api/auth/code/finish", { ticket, code, trust: !!trust?.checked }, { noOffline: true }); box.ok(); await finish(); }
+      catch (x) { box.classList.remove("busy"); if (x.extra?.password) { home(true); err.show(x.message); return; } e1.show(x.message); box.wrong(); }
+    });
+    const again = againButton(45, async () => { try { ticket = await resend(); e1.show(""); box.wrong(); box.classList.remove("bad"); toast("A new code is on its way"); again.start(45); } catch (x) { e1.show(x.message); again.start(x.extra?.wait ? 60 : 5); } });
+    return h("div", { class: "si-step" }, h("p", { class: "si-say" }, icon("mail"), h("span", null, text)), box, e1, trust ? h("label", { class: "si-tick" }, trust, "Don't ask again on this device for 30 days") : null,
+      h("div", { class: "si-row" }, again, h("button", { class: "si-link", type: "button", onclick: () => home(true) }, back)), extra);
+  };
+  const home = (back) => { drawWho(); view.step(form, { title: titles[0], lead: titles[1], back }); };
+  async function byCode() {
+    const id = typed(); if (!id) return;
+    err.show(""); let r; try { r = await api.post("/api/auth/code", { who: id, keep: keep.checked }, { noOffline: true }); } catch (x) { return err.show(x.message); }
+    view.step(codeScreen({ ticket: r.ticket, text: "If that account exists, a code was sent to its email address. It works for ten minutes. Look in Spam too.", resend: async () => (await api.post("/api/auth/code", { who: id, keep: keep.checked }, { noOffline: true })).ticket }), { title: "Type the code", lead: "Six digits, from the email we just sent." });
+  }
+  function second(r) {
+    const trust = h("input", { type: "checkbox" }); let ticket = r.ticket;
+    const spare = h("button", { class: "si-link", type: "button", onclick: () => {
+      const f = field("Backup code", { type: "text", name: "backup", autocomplete: "off", autocapitalize: "characters", maxlength: 11, placeholder: "ABCDE-FGHJK" }, "key"), e2 = errorLine();
+      const s = h("form", { class: "si-step", onsubmit: async (e) => { e.preventDefault(); try { await api.post("/api/auth/code/finish", { ticket, code: f.input.value, trust: trust.checked }, { noOffline: true }); await finish(); } catch (x) { e2.show(x.message); } } }, f, e2, h("button", { class: "btn block big", type: "submit" }, "Sign in"), h("button", { class: "si-link", type: "button", onclick: () => home(true) }, "Start again"));
+      view.step(s, { title: "Use a backup code", lead: "One of the eight you saved when you turned on two-step sign-in. Each works once." });
+    } }, "Use a backup code");
+    view.step(codeScreen({ ticket, trust, extra: spare, back: "Start again", text: r.sent ? `Your password is right. We sent a code to ${r.email}.` : `Your password is right, but the email to ${r.email} couldn't be sent. Try sending it again, or use a backup code.`, resend: async () => { ticket = (await api.post("/api/auth/code/again", { ticket }, { noOffline: true })).ticket; return ticket; } }), { title: "One more step", lead: "Two-step sign-in is on for this account." });
+  }
+
+  const titles = [ENVS[ENV]?.loginTitle || "Welcome back", ENVS[ENV]?.loginLead || ""];
+  const view = page(main, titles[0], titles[1], form, h("p", null, "New to Simrah? ", h("a", { href: place("/join"), "data-link": "" }, "Create your account")));
+  drawWho();
+  const show = () => { ways.hidden = or.hidden = !ways.childElementCount; };
+  if (offers.code) ways.append(way("code", "mail", "Email me a code", byCode)); show(); services(ways);
+  if (offers.passkey && await canPasskey() && form.isConnected) {
+    const use = way("passkey", "fingerprint", passkeyName(), async () => { err.show(""); use.disabled = true; try { if (await passkeySignIn({ keep: keep.checked })) await finish({ offer: false }); } catch (x) { err.show(passkeyError(x)); } use.disabled = false; });
+    ways.prepend(use); show();
+    if (setHere()) { use.classList.add("wide"); form.insertBefore(use, chip); } // this phone has one: it comes first
+    // A saved one is also suggested by the keyboard, beside the saved passwords.
+    passkeySignIn({ quiet: true }).then((ok) => ok && form.isConnected && finish({ offer: false })).catch(() => {});
+  }
+  if (matchMedia("(min-width: 980px)").matches) (using ? pass : who).input.focus({ preventScroll: true });
+}
+
+/** For learners and staff of a school or company programme: the organisation's ID, then their own name and password. */
+async function organisation(main) {
+  const organizationForm = h("form", { novalidate: true },
+    field("Organisation ID", { name: "organization", autocomplete: "organization", autocapitalize: "characters", required: true, maxlength: 20, placeholder: "e.g. FUD-IJMB" }, "building"),
+    h("div", { class: "si-org organization-login-brand", hidden: true, "aria-live": "polite" }),
+    field("Username or email", { name: "username", autocomplete: "username", autocapitalize: "none", required: true, placeholder: "The username they gave you, or your email" }, "user"),
+    field("Password", { type: "password", name: "password", autocomplete: "current-password", required: true, placeholder: "Your password" }, "lock"),
+    errorLine(), h("button", { class: "btn block big", type: "submit" }, "Sign in"));
   const organizationId = organizationForm.querySelector('[name="organization"]');
   const organizationBrand = organizationForm.querySelector(".organization-login-brand");
   let organizationBrandTimer = 0, organizationBrandRequest = 0, organizationBrandCode = "";
@@ -141,39 +182,16 @@ export async function login({ main, env = "" }) {
   organizationForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = new FormData(organizationForm), code = String(d.get("organization") || "").trim().toUpperCase();
-    const err = organizationForm.querySelector(".form-error"), button = organizationForm.querySelector('button[type="submit"]');
-    err.textContent = ""; button.disabled = true;
+    const err = organizationForm.querySelector(".si-error"), button = organizationForm.querySelector('button[type="submit"]');
+    err.show(""); button.disabled = true;
     try {
       const result = await api.post("/api/auth/organization-login", { organization: code, username: d.get("username"), password: d.get("password") });
       await refreshUser();
       go(result.portal ? `/o/${encodeURIComponent(code)}` : `/p/${encodeURIComponent(code)}`, { replace: true });
-    } catch (error) { err.textContent = error.message; button.disabled = false; }
+    } catch (error) { err.show(error.message); button.disabled = false; }
   });
-  // v2.37 the sign-in page is for personal accounts only (with Google or Microsoft when set up). Organisation
-  // programmes sign in at /organization-login, linked from the homepage and the organisation's own pages.
-  if (location.pathname === "/organization-login") {
-    learnerForm.hidden = true; organizationForm.hidden = false; loadOrganizationBrand();
-    shell(main, "Organisation sign-in", "For learners and staff of a school or company programme on Simrah. Use the organisation ID they gave you.", h("div", { class: "stack" }, organizationForm),
-      h("p", { class: "auth-switch" }, "Have a personal account? ", h("a", { href: "/login", "data-link": "" }, "Sign in here")));
-    return;
-  }
-  shell(main, ENVS[ENV]?.loginTitle || "Welcome back", ENVS[ENV]?.loginLead || "Sign in to pick up right where you left off.", h("div", { class: "stack" }, socialButtons("Sign in"), learnerForm),
-    h("p", { class: "auth-switch" }, "New to Simrah? ", h("a", { href: ENV ? `/${ENV}/join` : "/join", "data-link": "" }, "Create your account")));
-}
-
-/** v2.37 "Continue with Google / Microsoft" (shown only when an administrator set them up), and their error notes. */
-const OAUTH_ERRORS = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Please try again.", provider: "We couldn't confirm your account with that service. Try again, or use your email and password.", email: "That account has no verified email address.", paused: "This account is paused. Please contact support.", closed: "New accounts are closed at the moment.", invite: "Sign-ups need an invitation code at the moment. Enter yours below, then you can use Google next time." };
-function socialButtons(verb) {
-  const box = h("div", { class: "social-auth", hidden: true });
-  const err = new URLSearchParams(location.search).get("error");
-  const note = err && OAUTH_ERRORS[err] ? h("p", { class: "notice small" }, OAUTH_ERRORS[err]) : null;
-  const next = new URLSearchParams(location.search).get("next") || envHome() || "/";
-  api.get("/api/auth/providers", { noOffline: true }).then(({ providers }) => {
-    if (!providers?.length) return;
-    box.replaceChildren(...providers.map((p) => h("a", { class: `btn block big soc soc-${p.id}`, href: `/api/auth/${p.id}/start?next=${encodeURIComponent(next)}` }, h("span", { class: "soc-logo", "aria-hidden": "true" }), `${verb === "Sign in" ? "Continue" : "Sign up"} with ${p.label}`)), h("div", { class: "soc-or" }, h("span", null, "or with your email")));
-    box.hidden = false;
-  }).catch(() => {});
-  return h("div", null, note, box);
+  loadOrganizationBrand();
+  shell(main, { title: "Organisation sign-in", lead: "For learners and staff of a school or company programme on Simrah. Use the ID they gave you.", body: organizationForm, foot: h("div", { class: "si-foot" }, h("p", null, "Have a personal account? ", h("a", { href: "/login", "data-link": "" }, "Sign in here"))) });
 }
 
 export async function join({ main, query, env = "" }) {
@@ -186,40 +204,39 @@ export async function join({ main, query, env = "" }) {
   try { organizations = (await api.get("/api/organizations", { noOffline: true })).organizations || []; } catch { /* manual organization ID remains available */ }
   const name = field("Your name", { name: "name", autocomplete: "name", required: true, maxlength: 80, placeholder: "Your full name" }, "user");
   const email = field("Email", { type: "email", name: "email", autocomplete: "email", inputmode: "email", required: true, placeholder: "you@example.com" }, "mail");
-  const organizationInput = h("input", { class: "input", name: "organization", list: "org-signup-list", autocomplete: "organization", placeholder: "Choose or type your organization ID" });
+  const organizationInput = h("input", { class: "input", name: "organization", autocapitalize: "characters", list: "org-signup-list", autocomplete: "organization", placeholder: "Choose or type your organization ID" });
   const organizationOptions = h("datalist", { id: "org-signup-list" }, organizations.map((o) => h("option", { value: o.code, label: `${o.organization} · ${o.name}` })));
   const username = h("input", { class: "input", name: "username", autocomplete: "username", minlength: 3, maxlength: 32, placeholder: "Choose a username for this programme" });
   const signupCode = h("input", { class: "input", name: "organizationSignupCode", autocomplete: "off", autocapitalize: "characters", placeholder: "Enter the code your organization gave you" });
-  const organizationFields = h("div", { class: "stack", hidden: true },
-    h("label", { class: "field" }, h("span", null, "Organization (search or enter its ID)"), organizationInput, organizationOptions,
-      h("small", { class: "muted" }, organizations.length ? `${organizations.length} available. You can also type an organization ID.` : "Type the organization ID supplied by your institution.")),
-    h("label", { class: "field" }, h("span", null, "Programme username"), username),
-    h("label", { class: "field" }, h("span", null, "Organization sign-up code (optional)"), signupCode,
-      h("small", { class: "muted" }, "Use a code issued by your organization, or leave it blank and pay ₦3,000 for the full programme.")));
+  const organizationFields = h("div", { class: "si-step", hidden: true },
+    h("label", { class: "si-field" }, h("span", { class: "si-label" }, "Organization (search or enter its ID)"), organizationInput, organizationOptions,
+      h("small", { class: "si-note" }, organizations.length ? `${organizations.length} available. You can also type an organization ID.` : "Type the organization ID supplied by your institution.")),
+    h("label", { class: "si-field" }, h("span", { class: "si-label" }, "Programme username"), username),
+    h("label", { class: "si-field" }, h("span", { class: "si-label" }, "Organization sign-up code (optional)"), signupCode,
+      h("small", { class: "si-note" }, "Use a code issued by your organization, or leave it blank and pay ₦3,000 for the full programme.")));
   const passwordField = field("Choose a password", { type: "password", name: "password", autocomplete: "new-password", minlength: 8, placeholder: "At least 8 characters" }, "lock");
   const confirmField = field("Confirm your password", { type: "password", name: "confirm", autocomplete: "new-password", minlength: 8, placeholder: "Type it again" }, "lock");
   const form = h("form", { novalidate: true },
-    h("div", { class: "field account-type-field" }, h("span", null, "I am joining as"),
+    h("div", { class: "si-field account-type-field" }, h("span", { class: "si-label" }, "I am joining as"),
       h("div", { class: "choice-grid account-type-choices", role: "group", "aria-label": "Choose account type" },
         h("button", { class: "choice on", type: "button", "data-account-type": "personal", "aria-pressed": "true" }, h("span", { class: "choice-ico" }, icon("user")), h("span", { class: "choice-copy" }, h("b", null, "Personal"), h("small", null, "Your own Simrah account"))),
         h("button", { class: "choice", type: "button", "data-account-type": "organization", "aria-pressed": "false" }, h("span", { class: "choice-ico" }, icon("building")), h("span", { class: "choice-copy" }, h("b", null, "Organization"), h("small", null, "I have an organization ID or code")))),
       h("input", { type: "hidden", name: "joinType", value: "personal" })),
     name,
     email,
-    h("label", { class: "field" }, h("span", null, "Phone number"), phone.el, h("small", { class: "muted" }, "Select your country. For an unlisted country, choose Other and enter the number with +country code.")),
+    h("label", { class: "si-field" }, h("span", { class: "si-label" }, "Phone number"), phone.el, h("small", { class: "si-note" }, "Select your country. For an unlisted country, choose Other and enter the number with +country code.")),
     organizationFields,
     passwordField,
     confirmField,
-    h("p", { class: "pw-match", "aria-live": "polite" }),
-    !state.config.openSignup ? field("Invitation code", { name: "invite", value: query.get("code") || "", autocapitalize: "characters", placeholder: "ABCDE-FGHJK" }, "key") : null,
+        !state.config.openSignup ? field("Invitation code", { name: "invite", value: query.get("code") || "", autocapitalize: "characters", placeholder: "ABCDE-FGHJK" }, "key") : null,
     h("p", { class: "org-payment-note notice info small", hidden: true }),
-    h("p", { class: "form-error", role: "alert" }),
+    errorLine(),
     h("button", { class: "btn block big", type: "submit" }, "Create my account"),
     h("button", { class: "btn block big soft org-pay-button", type: "button", hidden: true }, "Pay ₦3,000 and continue"),
   );
   const typeSelect = form.elements.joinType, payButton = form.querySelector(".org-pay-button"), paymentNote = form.querySelector(".org-payment-note");
   const accountTypes = [...form.querySelectorAll("[data-account-type]")];
-  const accountButton = form.querySelector('button[type="submit"]'), err = form.querySelector(".form-error");
+  const accountButton = form.querySelector('button[type="submit"]'), err = form.querySelector(".si-error");
   const password = form.elements.password, confirm = form.elements.confirm;
   const nameInput = form.elements.name, emailInput = form.elements.email, inviteInput = form.elements.invite;
   const setPaidState = (payment) => {
@@ -289,43 +306,37 @@ export async function join({ main, query, env = "" }) {
   if (orgJoin) typeSelect.value = "organization"; else form.querySelector(".account-type-field").hidden = true;
   if (query.get("email") && !emailInput.value) emailInput.value = query.get("email");
   updateJoinMode();
-  // Say whether the two passwords match as they are typed, rather than after the form is sent.
+  // How strong the password is and whether the two match, said as they are typed rather than after the form is sent.
   const [pw, again] = [password, confirm];
-  const hint = form.querySelector(".pw-match");
-  const meter = h("div", { class: "pw-meter", "aria-live": "polite" }, h("span", { class: "bars" }, h("i"), h("i"), h("i"), h("i")), h("small", null, ""));
-  passwordField.append(meter);
-  pw.addEventListener("input", () => {
-    const v = pw.value; let n = 0;
-    if (v.length >= 8) n++; if (v.length >= 12) n++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++; if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) n++;
-    if (!v) n = -1;
-    meter.dataset.level = String(Math.max(0, n)); meter.hidden = !v;
-    meter.querySelector("small").textContent = ["Too short or easy to guess", "Okay. Add more characters", "Good", "Strong", "Very strong"][Math.max(0, n)];
-  });
-  meter.hidden = true;
-  const check = () => {
-    const same = pw.value === again.value;
-    hint.className = "pw-match" + (!again.value ? "" : same ? " ok" : " bad");
-    hint.replaceChildren(...(!again.value ? [] : [icon(same ? "check" : "close"), same ? "Passwords match" : "These don't match yet"]));
-    return same;
+  const meter = h("div", { class: "si-meter", "aria-live": "polite", hidden: true }, h("span", null, h("i"), h("i"), h("i"), h("i")), h("small")); passwordField.append(meter);
+  const strength = () => {
+    const v = pw.value, own = [nameInput.value, emailInput.value.split("@")[0]].join(" ").toLowerCase().split(/\s+/).filter((x) => x.length > 3), kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((k) => k.test(v)).length;
+    if (!v) return [0, ""]; if (v.length < 8) return [1, `${8 - v.length} more character${v.length === 7 ? "" : "s"}`];
+    if (/^(.)\1+$|^(?:0?123456789?0?|password\d*|qwerty\w*|abcd\w*|simrah\d*)$/i.test(v) || own.some((x) => v.toLowerCase().includes(x) && v.length < x.length + 5)) return [1, "Too easy to guess"];
+    return v.length >= 14 || (v.length >= 11 && kinds >= 3) ? [4, "Very strong"] : v.length >= 11 || kinds >= 3 ? [3, "Strong"] : [2, "Good enough. Longer is stronger"];
   };
-  pw.addEventListener("input", check);
+  const check = () => { const same = pw.value === again.value; if (again.value) confirmField.say(same ? "The passwords match" : "These don't match yet", same ? "ok" : again.value.length >= pw.value.length ? "bad" : "warn"); else confirmField.say(""); return same; };
+  pw.addEventListener("input", () => { const [n, t] = strength(); meter.hidden = !n; meter.dataset.n = String(n); meter.querySelector("small").textContent = t; check(); });
   again.addEventListener("input", check);
+  // Each box is checked when it is left, so nothing waits for the button to say it is wrong.
+  nameInput.addEventListener("blur", () => { if (nameInput.value && nameInput.value.trim().length < 2) name.say("Enter your full name."); });
+  emailInput.addEventListener("blur", () => { const v = emailInput.value.trim(); if (!v) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return email.say("This email address isn't complete."); const s = emailSlip(v); if (s) { email.say("Did you mean ", "warn"); email.querySelector(".si-note").append(h("button", { class: "si-fix", type: "button", onclick: () => { emailInput.value = s; email.say(""); } }, s), "?"); } });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const d = new FormData(form);
     phone.sync();
     if (verifiedPayment && paidReference) {
-      if (String(d.get("password")).length < 8) { err.textContent = "Choose a password of at least 8 characters."; return pw.focus(); }
-      if (!check()) { err.textContent = "The two passwords don't match. Type the same password in both boxes."; return again.focus(); }
+      if (String(d.get("password")).length < 8) { err.show("Choose a password of at least 8 characters."); return pw.focus(); }
+      if (!check()) { err.show("The two passwords don't match. Type the same password in both boxes."); return again.focus(); }
       submit(form, "/api/organizations/signup/complete", { reference: paidReference, password: d.get("password"), confirm: d.get("confirm") }, `/p/${encodeURIComponent(verifiedPayment.organizationId)}`);
       return;
     }
     const org = typeSelect.value === "organization", orgCode = String(organizationInput.value || "").trim().toUpperCase();
-    if (!org && !okPhone(phone.value)) { err.textContent = "Enter a valid phone number for the selected country."; return phone.focus(); }
-    if (org && !/^[a-z0-9_.-]{3,32}$/i.test(String(username.value || "").trim())) { err.textContent = "Choose a username with 3–32 letters, numbers, dots, dashes or underscores."; return username.focus(); }
-    if (org && !okPhone(phone.value)) { err.textContent = "Enter a valid phone number for the selected country."; return phone.focus(); }
-    if (String(d.get("password") || "").length < 8) { err.textContent = "Choose a password of at least 8 characters."; return pw.focus(); }
-    if (!check()) { err.textContent = "The two passwords don't match. Type the same password in both boxes."; return again.focus(); }
+    if (!org && !okPhone(phone.value)) { err.show("Enter a valid phone number for the selected country."); return phone.focus(); }
+    if (org && !/^[a-z0-9_.-]{3,32}$/i.test(String(username.value || "").trim())) { err.show("Choose a username with 3–32 letters, numbers, dots, dashes or underscores."); return username.focus(); }
+    if (org && !okPhone(phone.value)) { err.show("Enter a valid phone number for the selected country."); return phone.focus(); }
+    if (String(d.get("password") || "").length < 8) { err.show("Choose a password of at least 8 characters."); return pw.focus(); }
+    if (!check()) { err.show("The two passwords don't match. Type the same password in both boxes."); return again.focus(); }
     const body = { name: d.get("name"), email: d.get("email"), password: d.get("password"), confirm: d.get("confirm"), invite: d.get("invite"), ref, phone: phone.value };
     if (org) Object.assign(body, { organization: orgCode, username: d.get("username"), organizationSignupCode: d.get("organizationSignupCode") });
     // v2.69 from the Research or Business link: the account starts in that place (researcher, or business owner)
@@ -333,20 +344,22 @@ export async function join({ main, query, env = "" }) {
     submit(form, "/api/auth/signup", body, org ? `/p/${encodeURIComponent(orgCode)}` : null, role ? () => api.patch("/api/me", { profile: { role } }) : null);
   });
   payButton.addEventListener("click", async () => {
-    phone.sync(); err.textContent = "";
-    if (nameInput.value.trim().length < 2) { err.textContent = "Enter your full name."; return nameInput.focus(); }
-    if (!emailInput.validity.valid) { err.textContent = "Enter a valid email address."; return emailInput.focus(); }
-    if (!organizationInput.value.trim()) { err.textContent = "Choose or type your organization ID."; return organizationInput.focus(); }
-    if (!/^[a-z0-9_.-]{3,32}$/i.test(String(username.value || "").trim())) { err.textContent = "Choose a username with 3–32 letters, numbers, dots, dashes or underscores."; return username.focus(); }
-    if (!okPhone(phone.value)) { err.textContent = "Enter a valid phone number for the selected country."; return phone.focus(); }
+    phone.sync(); err.show("");
+    if (nameInput.value.trim().length < 2) { err.show("Enter your full name."); return nameInput.focus(); }
+    if (!emailInput.validity.valid) { err.show("Enter a valid email address."); return emailInput.focus(); }
+    if (!organizationInput.value.trim()) { err.show("Choose or type your organization ID."); return organizationInput.focus(); }
+    if (!/^[a-z0-9_.-]{3,32}$/i.test(String(username.value || "").trim())) { err.show("Choose a username with 3–32 letters, numbers, dots, dashes or underscores."); return username.focus(); }
+    if (!okPhone(phone.value)) { err.show("Enter a valid phone number for the selected country."); return phone.focus(); }
     payButton.disabled = true;
     try {
       const checkout = await api.post("/api/organizations/signup/checkout", { organization: organizationInput.value.trim(), name: nameInput.value, email: emailInput.value, username: username.value, phone: phone.value }, { noOffline: true });
       location.href = checkout.url;
-    } catch (e) { err.textContent = e.message; payButton.disabled = false; }
+    } catch (e) { err.show(e.message); payButton.disabled = false; }
   });
-  if (ref) form.prepend(h("p", { class: "notice info small" }, icon("heart"), " A friend invited you. Finish your first lesson and you'll both get an extra course upload."));
+  if (ref) form.prepend(h("p", { class: "si-say" }, icon("heart"), " A friend invited you. Finish your first lesson and you'll both get an extra course upload."));
   if (ENV) form.querySelector(".account-type-field")?.setAttribute("hidden", ""); // a Research or Business account is personal
-  shell(main, orgJoin ? "Join your organisation" : ENVS[ENV]?.joinTitle || "Create your Simrah", orgJoin ? "For a school or company programme on Simrah, with the organisation ID they gave you." : ENVS[ENV]?.joinLead || "Your AI assistant with built-in tools for documents, pictures, work and life. Free to start, no card needed.", orgJoin ? form : h("div", { class: "stack" }, socialButtons("Sign up"), form),
-    h("p", { class: "auth-switch" }, "Already have an account? ", h("a", { href: ENV ? `/${ENV}/login` : "/login", "data-link": "" }, "Sign in")), "join");
+  const note = oauthNote(); if (note) form.prepend(note);
+  if (!orgJoin) { const or = h("div", { class: "si-or", hidden: true }, h("span", null, "or")), ways = h("div", { class: "si-ways", hidden: true }); form.append(or, ways); services(ways); }
+  page(main, orgJoin ? "Join your organisation" : ENVS[ENV]?.joinTitle || "Create your Simrah", orgJoin ? "For a school or company programme on Simrah, with the organisation ID they gave you." : ENVS[ENV]?.joinLead || "Free to start. No card needed.", form,
+    h("p", null, "Already have an account? ", h("a", { href: place("/login"), "data-link": "" }, "Sign in")), "join");
 }

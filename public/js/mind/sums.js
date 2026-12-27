@@ -5,12 +5,14 @@ import { eq, frac, gcd, isRound, near, round, say } from "./num.js";
 
 const NUM = "([₦$£€]?\\s?-?\\d+(?:\\.\\d+)?(?:\\s*[×*]\\s*\\d+(?:\\.\\d+)?)?)";
 export const val = (s) => { const t = String(s).replace(/[₦$£€\s]/g, "").split(/[×*]/).map(Number); return near(t.reduce((a, b) => a * b, 1)); };
+/** An amount of money: whole, or with both decimal places. */
+export const kobo = (v, d) => { const r = round(v, 2); return Number.isInteger(r) ? say(r, d) : r.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 /** What the question holds: its words, its numbers, and whether they are money. */
 export function look(t) {
   const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
   const cur = /[£€$]/.exec(t)?.[0] || (/\bdollars?\b/.test(t) ? "$" : /\bpounds?\b(?! (?:of|weight))/.test(t) && /\b(cost|price|pay|buy|sell|sold)/.test(t) ? "£" : "");
   const money = !!cur || /₦|\bnaira\b|\b(salary|price|priced|costs?|sold|sells?|selling|bought|buys?|pay|paid|pays|discount|profit|loss|interest|loan|sav(?:e|es|ed|ing|ings)|rent|vat|tax|earns?|income|budget|debt|owes?|owing|spen[dt]s?|wages?|fees?|invest(?:ed|s|ment)?|deposit(?:ed)?|money|cash|change)\b/.test(t);
-  return { t, nums, money, cur: cur || (money ? "₦" : ""), $: (v, d) => (money ? `${cur || "₦"}${say(round(v, 2), d)}` : say(v, d)) };
+  return { t, nums, money, cur: cur || (money ? "₦" : ""), $: (v, d) => (money ? `${cur || "₦"}${kobo(v, d)}` : say(v, d)) };
 }
 const re = (s, f = "") => new RegExp(s.replace(/#/g, NUM), f);
 const out = (used, head, steps = [], extra = {}) => ({ used, md: `**${head}**${steps.length ? `\n\n${steps.map((s) => `- ${s}`).join("\n")}` : ""}`, ...extra });

@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "../config.js";
 import { sendApns } from "../nativeApps.js";
+import { sendFcm } from "./fcm.js";
 import { polishPush } from "./pushStyle.js"; // v2.65 every notification, made over
 
 /*
@@ -70,6 +71,10 @@ export async function sendPush(sub, data, { ttl = 3600, urgency = "normal" } = {
   data = polishPush(data);
   // v1.41 the iPhone app registers an Apple push token (kept as "apns:<token>"), since Apple's web view has no web push.
   if (String(sub.endpoint).startsWith("apns:")) return sendApns(sub.endpoint.slice(5), data, { ttl, urgency });
+  // v3.6 the standalone Android app: Firebase Cloud Messaging ("fcm:<token>").
+  if (String(sub.endpoint).startsWith("fcm:")) return sendFcm(sub.endpoint.slice(4), data, { ttl, urgency });
+  // v3.6 the standalone Android app sets its own alarms on the phone; there is nothing to send.
+  if (String(sub.endpoint).startsWith("android:")) return "sent";
   const res = await fetch(sub.endpoint, {
     method: "POST",
     headers: {

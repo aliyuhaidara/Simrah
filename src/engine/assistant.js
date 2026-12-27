@@ -7,6 +7,9 @@ import { billingOn } from "../control.js";
 import { PLAN_IDS, getPlans } from "../plans.js";
 import { MORE_HELP, matchKnowledge } from "./knowledge.js";
 import { logGap } from "./gaps.js";
+import { answerIn, langName } from "../answerLangs.js";
+import { CARE_RULE, careText, inDanger } from "../../public/js/care.js";
+import { tongueOf } from "../../public/js/mind/tongue.js";
 
 const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
 /** The plans in a few lines, from what the administrator has set. */
@@ -147,15 +150,16 @@ How to be with them:
 - Encourage, never judge. Celebrate small wins.
 - If they speak of harming themselves or being in danger, respond with care, encourage them to reach someone they trust right away, and suggest local emergency help.
 - You are an AI: if asked, say so honestly, kindly.`;
-// v1.56 `lang: "ha"`: the learner talks to Simrah in Hausa, and she answers in Hausa.
-const HAUSA_ANSWER = "\n\nThe learner is talking to you in Hausa. Answer in clear, warm, everyday Hausa (standard Kano spelling, with ɓ, ɗ, ƙ and ƴ), in short sentences that sound natural read aloud. Keep a technical term in English when Hausa has no common word for it, and explain it in Hausa.";
+// v1.56 `lang`: the learner talks to Simrah in Hausa (v3.4 or any language of answerLangs.js), and she answers in it.
+const speaks = (lang) => (answerIn(lang) ? `\n\nThe learner is talking to you in ${langName(lang)}. ${answerIn(lang)}` : "");
 export async function assistantAnswer({ question, user, topics = [], history = [], useAi, student = "", today = null, lang = "", companion = false }) {
   const name = String(user?.name || "there").split(" ")[0];
-  const q = question.trim();
+  const q = question.trim(), danger = inDanger(q);
+  if (danger && !useAi) return { content: careText(danger, tongueOf(q) || lang || "en"), citations: [], kind: "care" }; // v3.4
   if (companion && user) {
     if (!useAi) return { content: `I'm here, ${name}. Tell me more: how are you feeling today?`, citations: [], kind: "companion" };
     const content = await complete({
-      system: COMPANION() + (lang === "ha" ? HAUSA_ANSWER : ""),
+      system: COMPANION() + speaks(lang) + (danger ? `\n\n${CARE_RULE}` : ""),
       messages: [...history.slice(-12).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })), { role: "user", content: `${student ? `<about>\n${student}\n</about>\n\n` : ""}${q}` }],
       maxTokens: 700, purpose: "companion", userId: user.id, fast: true,
     });
@@ -199,7 +203,7 @@ export async function assistantAnswer({ question, user, topics = [], history = [
   const knowBlock = know.filter((k) => k.score >= 0.8).slice(0, 3).map((k) => `- ${k.title}: ${k.a}`).join("\n");
   const context = passages.map((p, i) => `[${i + 1}] (${p.topicTitle})\n${clip(p.text, 1200)}`).join("\n\n");
   const content = await complete({
-    system: SYSTEM() + (lang === "ha" ? HAUSA_ANSWER : ""),
+    system: SYSTEM() + speaks(lang) + (danger ? `\n\n${CARE_RULE}` : ""),
     messages: [
       ...history.slice(-8).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
       {

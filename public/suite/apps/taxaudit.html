@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html data-gate lang="en">
-<head><script src="simrah.js?v=f472b309"></script>
-<script src="catalogue.js?v=f472b309"></script><script src="rules-b.js?v=f472b309"></script>
+<head><script src="simrah.js?v=345b0516"></script>
+<script src="catalogue.js?v=345b0516"></script><script src="rules-b.js?v=345b0516"></script>
 <meta charset="utf-8"><script>(()=>{const f=()=>{try{const m=localStorage.getItem('haidar-mode');if(m==='light'||m==='dark')document.documentElement.dataset.mode=m}catch(e){}};addEventListener('pageshow',e=>{if(e.persisted)f()});addEventListener('storage',e=>{if(e.key==='haidar-mode')f()})})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tax audit | Audit House | Haidar</title>
@@ -181,9 +181,9 @@ header.band{position:sticky;top:0;z-index:20;background:var(--bg)}.hx-logo{heigh
 #hx-rep{width:min(1120px,96vw);height:min(820px,94vh);max-width:none;max-height:none;padding:0;border:0;border-radius:18px;background:var(--bg);color:var(--ink);overflow:hidden}#hx-rep::backdrop{background:rgba(3,17,28,.62)}#hx-rep .rp{display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100%}#hx-rep iframe{width:100%;height:100%;border:0;background:#fff}#hx-rep form{padding:22px;display:flex;flex-direction:column;gap:12px;overflow:auto;border-left:1px solid var(--line)}#hx-rep h2{margin:0 0 4px;font-size:22px}#hx-rep label{display:grid;gap:4px;font-weight:600;font-size:14px}#hx-rep label input:not([type=checkbox]){border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}#hx-rep .ck{display:flex;align-items:center;gap:10px}#hx-rep .ck input{width:20px;height:20px;flex:none}#hx-rep button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;padding:0 14px}#hx-rep .m{background:var(--pri,#062a4a);color:var(--prt,#fff);border-color:transparent}#hx-rep .x{margin-top:auto;border-color:transparent;background:none}#hx-rep p{margin:0;font-size:14px;color:var(--mut);min-height:20px}
 @media(max-width:760px){.hx span{display:none}.hx button{margin-left:auto}header.band{position:static}#hx-rep .rp{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1fr) auto}#hx-rep form{border:0;border-top:1px solid var(--line);max-height:62vh;padding:16px}}
 @media print{@page{size:A4;margin:12mm}.hx,header.band,footer.band,button,.chat,.sugg,.composer,.chips,.tabs,input[type=search],input[type=file],.drop,#hx-rep{display:none!important}#hx-lh{display:block;padding:0 0 4mm}#hx-lh .pt{font-size:12px;color:#51606c;margin:8px 0 0}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:#fff;font-size:12px}.band{padding:5mm 0}.hero{padding:6mm;border-radius:4mm}h1{font-size:24px}.card,tr,.result{break-inside:avoid}.scroll,.items,.log{overflow:visible;max-height:none}}</style>
-<script src="bridge-a.js?v=f472b309"></script>
-<script src="haidar-pdf.js?v=f472b309"></script>
-<script src="haidar-read.js?v=f472b309"></script>
+<script src="bridge-a.js?v=345b0516"></script>
+<script src="haidar-pdf.js?v=345b0516"></script>
+<script src="haidar-read.js?v=345b0516"></script>
 <script>
 /* HAIDAR analysis switch. Every tool asks here instead of asking AI directly.
    1. The built-in engine (HAI.engine) answers from the tool's own calculations. No network, no AI.
@@ -278,8 +278,8 @@ return{can:['What is the strongest point in this case?','Which findings could th
 r:[[/deposit/i,(t,q,h)=>dep(t,h)],[/meeting|\bask\b|interview|question/i,(t,q,h)=>meet(t,h)],[/explain|proof|innocent|defen/i,(t,q,h)=>expl(t,h)],[/income tax|\bcit\b/i,async(t,q,h)=>{const i=await t.income_tax();return i.error?{lead:i.error,parts:[]}:{lead:'After the findings, company income tax rises by '+i.extra+'. It is due '+i.dueDate+'.',parts:[['Declared',['Sales '+i.declared.sales+', profit '+i.declared.profit+', to pay '+i.declared.pay+'.']],['Corrected',['Sales '+i.corrected.sales+', profit '+i.corrected.profit+', to pay '+i.corrected.pay+'.']]]}}],[/month|\bvat\b/i,async(t,q,h)=>{const V=await t.vat_months(),B=V.filter(x=>h.money(x.tax)||h.money(x.penalty)||h.money(x.interest));return{lead:B.length+' of '+V.length+' months have something to pay.',parts:[['Months with something to pay',B.map(x=>x.month+': VAT on invoices '+x.vatOnInvoices+', declared '+x.declared+', added '+x.added+', claims removed '+x.claimsRemoved+'. Tax '+x.tax+', penalty '+x.penalty+', interest '+x.interest+'. '+(x.filed==='not filed'?'Not filed':'Filed '+x.filed)+', due '+x.due+'.')],['Months that agree',V.filter(x=>!B.includes(x)).length?[V.filter(x=>!B.includes(x)).map(x=>x.month).join(', ')+'.']:[]]]}}],[/find|search|show/i,async(t,q,h)=>{const a=h.amounts(q)[0],w=(q.match(/(?:find|search|show)(?: me| for)?\s+(.+?)[?.]*$/i)||[])[1],r=await t.find_records(a?{amount:a}:{words:w});return{lead:h.pl(r.invoices.length+r.purchases.length+r.deposits.length,'record')+' found.',parts:[['Invoices',r.invoices],['Purchases',r.purchases],['Bank deposits',r.deposits]]}}],[/strong|important|muhimm|first|main|summar|due|owe|total|case|bincike/i,(t,q,h)=>strong(t,h)]],
 other:async(t,q,h)=>{const m=q.match(/[A-Z][\p{L}&'-]+(?: [A-Z][\p{L}&'-]+)+/u);if(m){const r=await t.find_records({words:m[0]});if(r.invoices.length+r.purchases.length+r.deposits.length)return{found:true,lead:'Records for '+m[0]+'.',parts:[['Invoices',r.invoices],['Purchases',r.purchases],['Bank deposits',r.deposits]]}}return strong(t,h)},tasks:{}}})());
 </script>
-<link rel="stylesheet" href="shell.css?v=f472b309">
-<link rel="stylesheet" href="simrah.css?v=f472b309">
+<link rel="stylesheet" href="shell.css?v=345b0516">
+<link rel="stylesheet" href="simrah.css?v=345b0516">
 </head>
 <body>
 <div class="hx"><div><a href="../">Haidar</a><a href="../workspace.html" id="hx-ws">Sign in</a><span id="hx-note"></span><button type="button" id="hx-print">Print or save as PDF</button></div></div>
@@ -321,10 +321,10 @@ other:async(t,q,h)=>{const m=q.match(/[A-Z][\p{L}&'-]+(?: [A-Z][\p{L}&'-]+)+/u);
 </div></div></section>
 <section data-v="ask" hidden></section>
 </main>
-<style>.hbadge{display:block;flex:none;line-height:0}.hbadge img{display:block;height:auto}@media(hover:hover) and (prefers-reduced-motion:no-preference){.hbadge img{transition:transform .2s}.hbadge:hover img{transform:scale(1.05)}}.ftb{display:flex;align-items:flex-end;gap:18px}.ftb>div{flex:1;min-width:0}.ftb>div>p:first-child{margin-top:0}.ftb>div>p:last-child{margin-bottom:0}@media(max-width:520px){.ftb{gap:14px}}</style><footer class="band" style="padding-block:18px"><div class="wrap ftb"><div><p style="margin:0 0 8px">Made by Haidar IT Solutions. The sample business is made up. This is not a system of any tax authority, and only an authorised officer can issue a notice.</p><details><summary>Law and methods</summary><p>Rates and powers follow the Nigeria Tax Act 2025 and the <a href="https://sabilaw.org/wp-content/uploads/2026/01/NIGERIA-TAX-ADMINISTRATION-ACT-2025-Edied-for-2026t.pmd_.pdf">Nigeria Tax Administration Act 2025</a> (NTAA). Interest follows the <a href="https://nairametrics.com/2026/09/24/tax-defaulters-to-pay-market-linked-interest-rates-under-new-fg-order/">October 2026 order</a>: the central bank rate plus 1%. Withholding tax rates should be checked against the current regulations. The search for circular invoices follows <a href="https://arxiv.org/abs/2106.14005">published research</a> on VAT fraud networks.</p></details></div><a class="hbadge" href="../"><img class="hb-live" src="/brand/live/haidar.svg?v=330" width="132" height="134" alt="Powered by Haidar IT Solutions" loading="lazy" decoding="async"></a></div></footer>
+<style>.hbadge{display:block;flex:none;line-height:0}.hbadge img{display:block;height:auto}@media(hover:hover) and (prefers-reduced-motion:no-preference){.hbadge img{transition:transform .2s}.hbadge:hover img{transform:scale(1.05)}}.ftb{display:flex;align-items:flex-end;gap:18px}.ftb>div{flex:1;min-width:0}.ftb>div>p:first-child{margin-top:0}.ftb>div>p:last-child{margin-bottom:0}@media(max-width:520px){.ftb{gap:14px}}</style><footer class="band" style="padding-block:18px"><div class="wrap ftb"><div><p style="margin:0 0 8px">Made by Haidar IT Solutions. The sample business is made up. This is not a system of any tax authority, and only an authorised officer can issue a notice.</p><details><summary>Law and methods</summary><p>Rates and powers follow the Nigeria Tax Act 2025 and the <a href="https://sabilaw.org/wp-content/uploads/2026/01/NIGERIA-TAX-ADMINISTRATION-ACT-2025-Edied-for-2026t.pmd_.pdf">Nigeria Tax Administration Act 2025</a> (NTAA). Interest follows the <a href="https://nairametrics.com/2026/09/24/tax-defaulters-to-pay-market-linked-interest-rates-under-new-fg-order/">October 2026 order</a>: the central bank rate plus 1%. Withholding tax rates should be checked against the current regulations. The search for circular invoices follows <a href="https://arxiv.org/abs/2106.14005">published research</a> on VAT fraud networks.</p></details></div><a class="hbadge" href="../"><img class="hb-live" src="/brand/live/haidar.svg?v=360" width="132" height="134" alt="Powered by Haidar IT Solutions" loading="lazy" decoding="async"></a></div></footer>
 
-<script src="lists-b.js?v=f472b309"></script>
-<script src="lists.js?v=f472b309"></script>
+<script src="lists-b.js?v=345b0516"></script>
+<script src="lists.js?v=345b0516"></script>
 <script>
 /* HAIDAR tax audit engine. Money is whole kobo. Law: Nigeria Tax Act 2025 (rates) and Nigeria Tax Administration Act 2025 (NTAA).
    It compares what a business declared with what others reported, and never charges a finding the business has explained.
@@ -757,8 +757,8 @@ chatOn(()=>'You are the analyst inside HAIDAR Tax audit, helping a tax officer i
 window.__TX={get R(){return R},get C(){return C},get ANS(){return ANS},TOOLS,LT,calc,go};
 }
 </script>
-<script src="craft.js?v=f472b309"></script><script src="scenes.js?v=f472b309"></script>
-<script src="core.js?v=f472b309"></script>
-<script src="shell.js?v=f472b309"></script>
+<script src="craft.js?v=345b0516"></script><script src="scenes.js?v=345b0516"></script>
+<script src="core.js?v=345b0516"></script>
+<script src="shell.js?v=345b0516"></script>
 </body>
 </html>

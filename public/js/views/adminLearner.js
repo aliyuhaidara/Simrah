@@ -191,7 +191,8 @@ export function learnerPanel(u, { onChange = () => {}, slots = {} } = {}) {
       signin: [
         box("Password", h("p", null, "A reset link is the safest way: they choose the new password themselves."), h("div", { class: "row wrap", style: { gap: "8px" } }, resetLink, ...(slots.signin || [])), h("div", { class: "us-line" }, newPw, setPw)),
         box("Devices", h("p", null, d.sessions ? `Signed in on ${d.sessions} device${d.sessions === 1 ? "" : "s"}.` : "Not signed in anywhere now."), h("div", { class: "row wrap", style: { gap: "8px" } }, signout, unlock)),
-      ],
+        d.twoStep || d.passkeys ? box("Extra protection", h("p", null, [d.twoStep ? "Two-step sign-in is on." : "", d.passkeys ? `Fingerprint or face is set up on ${d.passkeys} device${d.passkeys === 1 ? "" : "s"}.` : ""].filter(Boolean).join(" ")), d.twoStep ? h("div", { class: "row wrap" }, h("button", { class: "btn soft small", type: "button", onclick: async (e) => { const b = e.currentTarget; if (!(await confirmDialog("Turn off two-step sign-in for them?", "Only when they have lost their email or phone, and you are sure it is them.", "Turn it off", true))) return; try { await api.post(`/api/admin/users/${u.id}/twostep-off`, {}); toast("It is off. Their password alone is enough now."); b.closest("div").remove(); } catch (x) { toast(x.message); } } }, "Turn off two-step")) : null) : null,
+      ].filter(Boolean),
     };
     show(tab);
   };

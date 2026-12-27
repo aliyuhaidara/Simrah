@@ -172,7 +172,7 @@ test("profile picture: upload, serve, reject non-JPEG, remove", async () => {
 test("share card: og tags are absolute and image exists", async () => {
   const res = await fetch(base + "/");
   const html = await res.text();
-  assert.match(html, /property="og:image" content="[^"]*\/brand\/og-(card|simrah|simrah-chat)-1200x630(-v\d+)?\.jpg/);
+  assert.match(html, /property="og:image" content="[^"]*\/brand\/cards\/apps-v\d+\.jpg/);
   assert.match(html, /twitter:card" content="summary_large_image"/);
   assert.equal((await fetch(base + "/brand/og-card-1200x630.jpg")).status, 200);
   // Cards that carried the app's previous name are gone.

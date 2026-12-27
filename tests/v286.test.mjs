@@ -183,7 +183,7 @@ test("calls: the screen side is wired in (header buttons, call records, service 
   const v = read("public/js/views/messages.js") + read("public/js/simchat/conversation.js"), c = read("public/js/calls.js");
   assert.match(v, /"Voice call"/); assert.match(v, /"Video call"/); assert.match(v, /f\.kind === "call"/);
   assert.match(c, /RTCPeerConnection/); assert.match(c, /\/api\/calls\/events/);
-  assert.match(read("public/sw.js"), /calls\)/);
+  assert.match(read("public/sw.js"), /pocket\|calls\|suite\)/);
   assert.match(read("public/js/main.js"), /initCalls/);
 });
 

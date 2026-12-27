@@ -205,6 +205,7 @@ export function featuresOf(p) {
     a.trDay ? `${n(a.trDay, "new translation", "new translations")} a day (type, speak or snap)` : null,
     featureOn("insight") || featureOn("audit") ? `${[featureOn("insight") ? "Insight Studio for data analysis" : "", featureOn("audit") ? "Audit House for accounts and audit" : ""].filter(Boolean).join(", and ")}, with or without a connection` : null, // v3.0
     featureOn("office") ? "Office Desk for letters, approvals, tasks, messages, and video and audio meetings" : null, // v3.4
+    featureOn("simcut") ? "Simcut, the video editor: music, captions, ready-made videos and no watermark, on your own phone" : null, // v3.5
     featureOn("games") ? "Brain training: 20+ games and puzzles, a daily workout and the weekly league" : null,
     featureOn("games") && a.chalDay ? `${n(a.chalDay, "challenge or live session", "challenges or live sessions")} to start a day (accepting is free)` : null,
     featureOn("games") && featureOn("aiGames") && a.aiGameDay ? `${n(a.aiGameDay, "AI brain-training turn", "AI brain-training turns")} a day (Twenty Questions, Explain It)` : null,

@@ -69,7 +69,7 @@ export async function editDetails(u) {
   }
 }
 
-async function changePassword() {
+export async function changePassword() {
   const inp = (label, name, ac) => h("label", { class: "field" }, h("span", null, label), h("input", { class: "input", type: "password", name, autocomplete: ac, minlength: 8 }));
   const form = h("form", { class: "stack", onsubmit: (e) => e.preventDefault() },
     inp("Current password", "current", "current-password"), inp("New password", "next", "new-password"), inp("Confirm new password", "confirm", "new-password"),
@@ -81,7 +81,7 @@ async function changePassword() {
     if (d.get("next") !== d.get("confirm")) { err.textContent = "The two new passwords don't match."; continue; }
     try {
       await api.post("/api/me/password", { current: d.get("current"), next: d.get("next"), confirm: d.get("confirm") });
-      return toast("Password changed");
+      toast("Password changed. Your other devices are signed out"); return true;
     } catch (e) { err.textContent = e.message; }
   }
 }
@@ -161,7 +161,7 @@ export async function me({ main, setTitle, query }) {
   const ROWS = [
     ["you", row(editHref(), "pencil", "Edit profile", about.length ? about.join(", ") : "What you do, where and at what level"), "study work school programme employer class level institution change"],
     ["you", act("user", "Personal details", [pr.phone || "Add your phone number", examSub].filter(Boolean).join(", "), async () => { if (await editDetails(u)) go("/me", { replace: true }); }), "name phone number who can see exam date"],
-    ["you", act("lock", "Password", "Change the password you sign in with", changePassword), "sign in security"],
+    ["you", row("/me/signin", "lock", "Sign-in and devices", "Password, fingerprint, two steps, where you're signed in"), "password security passkey fingerprint face id two step 2fa code sessions phones sign out everywhere"],
     isStudentRole() && ["you", progress, "record insights results"],
     isStudentRole() && ["you", row("/guardian", "family", "Guardian", "Link a parent or guardian"), "parent"],
     ["you", fold("heart", "Certificates, circles and connections", "Your certificates, invites, WhatsApp", () => [myCertificates(), circlesCard(), inviteCard({ compact: true }), connectSection()]), "certificate nikah usrah invite whatsapp google connect"],
@@ -203,7 +203,7 @@ export async function me({ main, setTitle, query }) {
   const at = (k) => PF_TABS.findIndex(([x]) => x === k);
   const open = (k, focus) => { const from = Math.sign(at(k) - at(tab)); tab = k; term = find.value = ""; draw(from); history.replaceState(history.state, "", `${location.pathname}?tab=${k}`); if (focus) strip.children[at(k)].focus(); };
   strip.append(...PF_TABS.map(([k, label, ic]) => h("button", { type: "button", role: "tab", "data-tab": k, "aria-controls": "pf-list", onclick: () => open(k) }, icon(ic), h("span", null, label))));
-  strip.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); open(PF_TABS[(at(tab) + d + PF_TABS.length) % PF_TABS.length][0], true); } });
+  strip.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); open(PF_TABS[(at(tab) + d + PF_TABS.length) % PF_TABS.length][0], true); } });
   find.addEventListener("input", () => { term = find.value.trim().toLowerCase(); draw(); });
 
   const logout = h("button", { class: "btn ghost block" }, icon("logout"), "Sign out");

@@ -22,7 +22,7 @@ const { runWork } = await import("../src/work/engine.js");
 const { createPluginManager, parseGithubSpec, detectPlugin, PluginError } = await import("../src/work/plugins.js");
 const { writeTarball } = await import("../src/tarball.js");
 const { setPluginManager } = await import("../src/work/policy.js");
-const { FEATURES, getFeatures } = await import("../src/control.js");
+const { FEATURES, getFeatures, saveFeatures } = await import("../src/control.js");
 
 let server, base;
 before(async () => {
@@ -154,8 +154,8 @@ test("a task that points back gets the answer before it; the daily AI allowance 
   let left = 0;
   const limited = await runWork({ message: "1. calculate 2+2\n2. write a poem\n3. write a haiku", deps: { ai: mockAi(), aiLeft: () => left } });
   assert.deepEqual(limited.tasks.map((t) => t.status), ["done", "error", "error"]);
-  assert.match(limited.tasks[1].error, /allowance/);
-  await assert.rejects(runWork({ message: "write a poem", deps: { ai: mockAi(), aiLeft: () => 0 } }), /allowance/);
+  assert.match(limited.tasks[1].error, /today's AI messages/);
+  await assert.rejects(runWork({ message: "write a poem", deps: { ai: mockAi(), aiLeft: () => 0 } }), /today's AI messages/);
   // no AI configured: the tool tasks still work
   const noAi = await runWork({ message: "1. calculate 2+2\n2. write a poem", deps: {} });
   assert.deepEqual(noAi.tasks.map((t) => t.status), ["done", "error"]);
@@ -241,9 +241,9 @@ test("playbooks steer the AI for a matching task; plugin tools answer a task wit
 });
 
 /* ---------------- who can use it: off by default, switched on for everyone or for chosen people ---------------- */
-test("Work and Unrestricted chat are off by default, switch on for everyone or one person, and administrators always have them", async () => {
-  assert.equal(FEATURES.work.off, true); assert.equal(FEATURES.unrestrictedChat.off, true);
-  assert.equal(getFeatures().work, false); assert.equal(getFeatures().unrestrictedChat, false);
+test("several jobs is on and Unrestricted chat is off by default (v3.6); both switch on or off for everyone or one person, and administrators always have them", async () => {
+  assert.ok(!FEATURES.work.off); assert.equal(FEATURES.unrestrictedChat.off, true);
+  assert.equal(getFeatures().work, true); assert.equal(getFeatures().unrestrictedChat, false); saveFeatures({ work: false });
   const admin = await person({ admin: true }), ann = await person(), bola = await person();
   // off for a learner
   assert.equal((await ann.call("GET", "/api/work/status")).data.work, false);
@@ -278,7 +278,7 @@ test("Work and Unrestricted chat are off by default, switch on for everyone or o
 test("Work in the chat: tool tasks need no AI, the rest share one request, and the counts reach the administrator", async () => {
   const admin = await person({ admin: true });
   const before = mock.calls.length;
-  const r = await work(admin, "1. convert 5 km to miles\n2. calculate 15% of 2400\n3. write a short thank-you note\n4. explain inflation briefly");
+  const r = await work(admin, "1. convert 5 km to miles\n2. calculate 15% of 2400\n3. write a short thank-you note\n4. explain the ethics of autonomous weapons briefly");
   assert.equal(r.status, 200, JSON.stringify(r));
   assert.equal(mock.calls.length - before, 1, "one AI request for the two AI tasks");
   assert.deepEqual(r.events.filter((e) => e.t === "plan")[0].tasks.map((t) => t.via), ["tool", "tool", "ai", "ai"]);
@@ -287,7 +287,7 @@ test("Work in the chat: tool tasks need no AI, the rest share one request, and t
   assert.ok(r.events.some((e) => e.t === "d"), "the answer streams");
   // a single job that needs a sum: the AI calls the exact tool
   const s = await work(admin, "Give me the total with VAT of 120000 and 80000");
-  assert.match(s.end.reply, /215,000/); assert.equal(s.end.work.stats.agentTools, 1);
+  assert.match(s.end.reply, /215,000/); assert.equal(s.end.work.stats.aiCalls, 0, "Simrah works a bill out herself");
   // only tool tasks: not one AI request
   const calls = mock.calls.length;
   const t = await work(admin, "calculate 9*9; days between 2026-01-01 and 2026-01-31");
@@ -304,7 +304,7 @@ test("a person's daily Work AI allowance stops the AI, never the tools", async (
   await admin.call("PUT", "/api/admin/work", { policy: { dailyAiCalls: 1 } });
   const first = await work(ann, "write a haiku about rain"); assert.equal(first.status, 200); assert.match(first.end.reply, /Mock work answer/);
   const second = await work(ann, "1. calculate 2+2\n2. write a haiku about snow");
-  assert.equal(second.end.work.tasks[0].status, "done"); assert.equal(second.end.work.tasks[1].status, "error"); assert.match(second.end.work.tasks[1].error, /allowance/);
+  assert.equal(second.end.work.tasks[0].status, "done"); assert.equal(second.end.work.tasks[1].status, "error"); assert.match(second.end.work.tasks[1].error, /today's AI messages/);
   await admin.call("PUT", "/api/admin/work", { policy: { dailyAiCalls: 80 } });
 });
 
@@ -372,7 +372,7 @@ test("Unrestricted chat still honours the app's monthly AI budget", async () => 
   assert.equal((w.match(/assertBudget\(\);/g) || []).length, 2, "both Work AI calls check the budget");
 });
 
-test("the screens are wired: the chat's Work switch, the administration page and its menu entry", async () => {
+test("the screens are wired: the chat, the administration page and its menu entry", async () => {
   const fs = await import("node:fs"); const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const main = read("public/js/main.js"), admin = read("public/js/views/admin.js"), chat = read("public/js/views/chat.js");
   assert.match(main, /\["\/admin\/work", \(\) => import\("\.\/views\/adminWork\.js"\)/);

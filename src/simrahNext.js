@@ -371,7 +371,7 @@ export const debtReminder = (who, amount, from) => `Hello ${who}, good day. This
 
 /* ------------------------------------------------------------------ routines */
 
-function nextRun(time, days, tz, after = new Date()) {
+export function nextRun(time, days, tz, after = new Date()) {
   const [H, M] = String(time).split(":").map(Number);
   for (let i = 0; i < 9; i++) {
     const probe = new Date(after.getTime() + i * 86_400_000);

@@ -169,7 +169,7 @@ test("cost: greetings, sums, drafts, rewrites and notes-to-slides are answered o
   assert.equal(moreMath("what is vat", now), null);
   assert.equal(draftDoc("write a resignation letter, my name is Aisha, I work at Zenith as a cashier").title, "Resignation letter");
   assert.equal(draftDoc("write an essay about climate change"), null, "content-heavy writing goes to the AI");
-  assert.match(rewrite("fix the grammar: i recieve the letter yesterday and i dont know what to do").md, /I receive the letter yesterday and I don't know/);
+  assert.match(rewrite("fix the grammar: i recieve the letter yesterday and i dont know what to do").md, /I received the letter yesterday and I don't know/);
   assert.equal(rewrite("What do you think: this is a long sentence about something"), null);
   const deck = notesToSlides("make slides from these notes:\n# Water cycle\nWater evaporates from seas and lakes when the sun heats it. The vapour rises and cools.\n\n# Condensation\nVapour cools into clouds made of tiny droplets.\n\n# Precipitation\nRain, snow and hail fall back to the ground.");
   assert.ok(deck.slides.length >= 4 && !deck.slides[0].title.startsWith("#"));
@@ -198,19 +198,19 @@ test("cost: a general question is answered by the AI once, then free for everyon
   const a = await learner(), b = await learner();
   const ask = async (c, content, extra = {}) => lines((await c.call("POST", "/api/chat/stream", { messages: [{ role: "user", content }], ...extra })).data).find((e) => e.t === "end");
   const n0 = db.get("SELECT COUNT(*) n FROM ai_usage WHERE purpose='chat'").n;
-  const first = await ask(a, "Explain how vaccines work");
+  const first = await ask(a, "Explain how a suspension bridge stays up");
   assert.ok(!first.free);
   const sent = mock.calls.filter((x) => /streamGenerateContent/.test(x.url)).pop().body;
   assert.match(sent, /This is a general question/);
   assert.ok(!/Aliyu/.test(sent), "a shared answer is written without the person's name");
   // the opening is the same words every time (cached-input pricing)
   assert.ok(sent.indexOf("You are Simrah") < sent.indexOf("This is a general question"));
-  const second = await ask(b, "explain how vaccines work?");
+  const second = await ask(b, "explain how a suspension bridge stays up?");
   assert.equal(second.free, "saved-answer");
   assert.equal(second.reply, first.reply);
   assert.equal(db.get("SELECT COUNT(*) n FROM ai_usage WHERE purpose='chat'").n, n0 + 1, "the AI answered once");
   // "Ask the AI instead" skips saved answers
-  const fresh = await ask(b, "Explain how vaccines work", { fresh: true });
+  const fresh = await ask(b, "Explain how a suspension bridge stays up", { fresh: true });
   assert.ok(!fresh.free);
   // anything personal goes to the AI with the person's details
   const mine = await ask(a, "Help me plan my wedding budget");
@@ -278,11 +278,11 @@ test("built-in engines answer in the chat first: study notes, translations and r
   const k = await ask("What is the best way to memorise formulas for my exams?");
   assert.equal(k.free, "knowledge"); assert.equal(n(), before, "study notes need no AI");
   // a translation is one small call the first time, then free for everyone
-  const t1 = await ask("Translate into Hausa: good morning");
+  const t1 = await ask("Translate into Hausa: the river is wide today");
   assert.equal(t1.free, "translate"); assert.match(t1.reply, /Ina kwana/);
   assert.equal(db.get("SELECT purpose FROM ai_usage ORDER BY id DESC LIMIT 1").purpose, "translate");
   const other = await learner(); before = n();
-  const t2 = lines((await other.call("POST", "/api/chat/stream", { messages: [{ role: "user", content: "translate good morning to hausa" }] })).data).find((e) => e.t === "end");
+  const t2 = lines((await other.call("POST", "/api/chat/stream", { messages: [{ role: "user", content: "translate the river is wide today to hausa" }] })).data).find((e) => e.t === "end");
   assert.equal(t2.free, "translate-saved"); assert.equal(n(), before);
   // a recipe is written once by Chef Simrah, then free
   const r1 = await ask("How do I cook jollof rice?");
@@ -292,7 +292,7 @@ test("built-in engines answer in the chat first: study notes, translations and r
   const r2 = await ask("jollof rice recipe");
   assert.equal(r2.free, "recipe"); assert.equal(n(), before);
   // not a dish: Simrah's AI answers
-  assert.ok(!(await ask("How to make money online")).free);
+  assert.ok(!(await ask("How to make a bamboo raft")).free);
 });
 
 test("memory: a compact profile on the server, learnt as she goes, labelled facts replace old ones, and people delete it", async () => {
@@ -358,7 +358,7 @@ test("v2.42.1: the new link preview cards are served at the sizes the tags claim
     assert.deepEqual(size, [c.width, c.height]);
   }
   const html = await (await fetch(base + "/")).text();
-  assert.match(html, /og-simrah(-best)?-1200x(630|1200)-v\d+\.jpg/);
+  assert.match(html, /cards\/apps(-square)?-v\d+\.jpg/);
   assert.ok(!/her glasses/.test(html));
 });
 

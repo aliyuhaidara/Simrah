@@ -81,6 +81,21 @@ self.addEventListener("install", (e) => {
         await cache.put(f, new Response(await res.blob(), { status: 200, headers }));
       } catch { /* this file is fetched when first needed */ }
     }));
+    // v3.5 parts that are fetched only when they are first opened (Simcut, the word list): what this phone already had is
+    // brought along, so an update never takes away something that worked with no internet. A changed file is fetched anew.
+    const known = new Set(files);
+    await Promise.all(Object.keys(hashes).filter((f) => !known.has(f)).map(async (f) => {
+      try {
+        const had = await previous(f, hashes[f]);
+        if (had) return void (await cache.put(f, had));
+        let used = false; for (const k of old) if (await (await caches.open(k)).match(f)) { used = true; break; }
+        if (!used) return;
+        const res = await fetch(new Request(`${f}?h=${hashes[f]}`, { cache: "reload" })); if (!res.ok) return;
+        const bytes = wire(res); stash.net += bytes + HEADERS; stash.kinds.updates = (stash.kinds.updates || 0) + bytes + HEADERS;
+        const headers = new Headers(res.headers); headers.delete("content-encoding"); headers.delete("content-length"); headers.set("x-wire-bytes", String(bytes)); headers.set("x-asset-hash", hashes[f]);
+        await cache.put(f, new Response(await res.blob(), { status: 200, headers }));
+      } catch { /* fetched when it is next opened */ }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -221,7 +236,7 @@ self.addEventListener("fetch", (e) => {
       });
       if (hit) { // checked for a newer copy at most once a week, so using Docs online costs no data
         // v2.42.6 the text reader and photo engine (several MB) are never re-checked: a new version gets a new address
-        const big = /^\/vendor\/(tesseract|mediapipe)\//.test(key);
+        const big = /^\/vendor\/(tesseract|mediapipe|mediabunny)\//.test(key);
         if (!big && Date.now() - Number(hit.headers.get("x-saved-at") || 0) > 7 * 864e5) e.waitUntil(get().catch(() => {}));
         note(clientId, "app", 0, wire(hit) + HEADERS); return hit;
       }

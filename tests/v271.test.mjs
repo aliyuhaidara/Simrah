@@ -23,7 +23,7 @@ test("Plans & prices is one tab group, each tab in the area that owns its prices
 
 test("a person's allowance, pathway and uploads are tabs of the person; Requests is one list", () => {
   const panel = read("public/js/views/adminLearner.js");
-  for (const t of ['["allowance", "Allowance"]', '["pathway", "Pathway"]', '["uploads", "Uploads"]']) assert.ok(panel.includes(t), t);
+  for (const t of ['box("Allowance", later("allowance"))', 'box("Pathway", later("pathway"))', 'box("Files they uploaded", later("uploads"))']) assert.ok(panel.includes(t), t);
   assert.match(panel, /\/api\/admin\/uploads\?user=/);
   const tabs = read("public/js/adminTabs.js");
   assert.ok(tabs.includes('["/admin/requests", "Requests"]'));

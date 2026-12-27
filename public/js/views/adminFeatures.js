@@ -14,7 +14,7 @@ const INSIDE = [
   ["Lessons and exams", "Inside courses, School hub and the exam pages", ["tutor", "photos", "recordings", "pastQuestions", "watch", "videos", "summary", "viva", "mistakes", "certificates", "futureReady", "checkIn"]],
   ["Faith and brain training", "Inside My Deen and Games", ["islamicBooks", "deenStories", "aiGames"]],
   ["Messages and sharing", "What Simrah sends, and what people share", ["dailyBriefLearners", "nudges", "welcomeMail", "parentReports", "invites", "challenges", "share"]],
-  ["The app itself", "Profile, support and administrators' tools", ["requiredProfile", "support", "adminFab", "docsImageAi"]],
+  ["The app itself", "Profile, support and administrators' tools", ["requiredProfile", "support", "adminFab", "docsImageAi", "simcutAi"]],
 ];
 /** Switching these off changes what people can do so much that it asks first. */
 const BIG = { chat: "Everyone loses the chat with Simrah. Administrators keep it.", library: "Learners can no longer open their courses or add a new one until you switch it on again.", businessApp: "Business owners can no longer open their sales, stock and money pages until you switch it on again.", research: "Researchers can no longer open their projects until you switch it on again." };
@@ -104,6 +104,6 @@ export async function adminFeatures({ main, setTitle }) {
     h("header", { class: "af-head" }, h("h2", null, "Apps and features"), h("p", null, "Switch any app on or off for everyone. To give an app to one person, or take it away, open that person under Users. Administrators always see everything."), count),
     h("div", { class: "af-find" }, q, chips), list,
     ...[envSection()].filter(Boolean),
-    h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Simrah Work"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
+    h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Jobs and data"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
   draw();
 }

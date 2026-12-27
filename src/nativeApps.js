@@ -1,6 +1,7 @@
 import { connect } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 import { getSetting, putSetting } from "./settings.js";
+import { fcmReady, forgetFcmToken, parseServiceAccount } from "./notify/fcm.js";
 
 /*
  * v1.41 The phone apps (Administration → Phone apps).
@@ -30,6 +31,7 @@ const DEFAULTS = {
   apnsKeyId: "",
   apnsKey: "",
   apnsSandbox: false,
+  fcmServiceAccount: "",
   sellInAndroid: false,
   sellInIos: false,
 };
@@ -42,8 +44,10 @@ export const appSettings = () => ({ ...DEFAULTS, ...getSetting("nativeApps", {})
 /** What the admin page shows: everything but the .p8 key itself. */
 export function publicAppSettings() {
   const s = appSettings();
-  const { apnsKey, ...rest } = s;
-  return { ...rest, apnsKeySet: !!apnsKey, iosPushReady: iosPushReady(s) };
+  const { apnsKey, fcmServiceAccount, ...rest } = s;
+  let fcmProject = "";
+  try { fcmProject = parseServiceAccount(fcmServiceAccount).project_id; } catch { /* none saved */ }
+  return { ...rest, apnsKeySet: !!apnsKey, iosPushReady: iosPushReady(s), fcmSet: !!fcmProject, fcmProject, androidPushReady: fcmReady(s) };
 }
 
 /** A fingerprint as Play Console and keytool print it, in any case, with or without colons. */
@@ -89,6 +93,8 @@ export function saveAppSettings(input = {}) {
     next.apnsKey = pem;
   }
   if (input.removeApnsKey) next.apnsKey = "";
+  if (typeof input.fcmServiceAccount === "string" && input.fcmServiceAccount.trim()) next.fcmServiceAccount = JSON.stringify(parseServiceAccount(input.fcmServiceAccount));
+  if (input.removeFcm) next.fcmServiceAccount = "";
   for (const k of ["androidLink", "iosLink"]) if (input[k] !== undefined) {
     const u = text(input[k], 300);
     if (u && !/^https:\/\//.test(u)) throw new Error("Store links start with https://");
@@ -97,6 +103,7 @@ export function saveAppSettings(input = {}) {
   for (const k of ["apnsSandbox", "sellInAndroid", "sellInIos"]) if (input[k] !== undefined) next[k] = !!input[k];
   putSetting("nativeApps", next);
   apnsToken = null;
+  forgetFcmToken();
   return publicAppSettings();
 }
 

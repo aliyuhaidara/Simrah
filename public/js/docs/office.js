@@ -52,6 +52,8 @@ export async function deckPdf(f) {
   for (const s of flatDeck(f.data).slides) pages.push({ jpeg: new Uint8Array(await (await toBlob(renderSlide({ ...s, _img: null }, T, 1600, 900), "image/jpeg", 0.88)).arrayBuffer()), size: "fit", text: `${s.title || ""}\n${s.body || ""}` });
   return new Blob([makePdf({ pages, title: f.title })], { type: "application/pdf" });
 }
+/** v3.4 a changed file, saved from outside the editor. */
+export async function saveOffice(f) { await save(store(), f); return f; }
 export async function loadOffice(id) { return load(store(), id); }
 export async function removeOffice(id) { const S = store(); await S.dropBlobs([`office:${id}`]); const idx = (await readIndex(S)).filter((x) => x.id !== id); await S.putBlob("office:index", new Blob([JSON.stringify(idx)], { type: "application/json" })); }
 const css = () => { if (!document.getElementById("office-style")) document.head.append(h("link", { id: "office-style", rel: "stylesheet", href: `/css/office.css?v=${V}` })); };
@@ -284,6 +286,7 @@ function writer(ctx) {
       }
     };
     const putHtml = (md, range) => {
+      if (emptyDoc()) { adopt(page, mdToHtml(md)); return; } // v3.4 a blank page takes the new document as it is, not in the style of its starter title
       page.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(range);
       if (/\n|^#|\*\*|^\s*[-*|]\s|^\d+\.\s/m.test(md)) { const tmp = h("div"); adopt(tmp, mdToHtml(md)); document.execCommand("insertHTML", false, tmp.innerHTML); } else document.execCommand("insertText", false, md);
     };
@@ -302,7 +305,10 @@ function writer(ctx) {
       title: "Ask Simrah", hint: emptyDoc() ? "e.g. write a resignation letter" : "e.g. make it formal, or fix the spelling", first: saved ? `Working on your selection: “${selText().slice(0, 100)}${selText().length > 100 ? "…" : ""}”` : emptyDoc() ? "New document. Ask me for a **letter, memo, minutes, notice, report outline, lesson plan, receipt…** and I'll draft it here, free. Say who and what, like *“resignation letter, my name is Aisha, I work at Zenith as a cashier”*." : "I can fix spelling and grammar, make text formal or simple, shorten it, turn it into bullets, a table or a checklist, sort lines, replace words and more. With text selected I work on just that.",
       chips: emptyDoc() ? [["Resignation letter", "write a resignation letter"], ["Cover letter", "write a cover letter"], ["Leave request", "write a leave request"], ["Complaint letter", "write a complaint letter"], ["Meeting minutes", "make meeting minutes"], ["Memo", "write a memo"], ["Receipt", "make a receipt"], ["Notice", "write a notice"], ["Lesson plan", "write a lesson plan"], ["Report outline", "write a report outline"], ["Quotation", "make a quotation"], ["Agreement", "write a simple agreement"]] : [["Fix spelling and grammar", "fix spelling and grammar"], ["Make it formal", "make it formal and professional"], ["Simpler words", "make it simpler to read"], ["Make it shorter", "make it shorter"], ["Bullet points", "make this a bullet list"], ["Numbered list", "make a numbered list"], ["Make a table", "make a table"], ["Checklist", "make a checklist"], ["Key points", "list the key points"], ["Action items", "extract the action items"], ["Word count", "word count"], ["Improve the writing", "Improve the writing"], ["Make it longer", "Make it longer and more detailed"], ["Continue writing", "Continue writing from here"], ...TR],
       snapshot: () => page.innerHTML, restore: (snap) => { adopt(page, snap); page.dispatchEvent(new Event("input")); },
-      local: (t) => { const txt = selText() || page.innerText.trim(), r = writeLocal(t, txt); if (!r) return null; applyLocal(r); return { say: r.say, wrote: r.mode !== "say" }; },
+      local: async (t) => {
+        // v3.4 on an empty page she writes the whole document from the facts given, and only then falls back to a ready outline
+        if (emptyDoc()) { const { ownDocument, writer } = await import("./drafted.js"), a = await ownDocument(t, { user: state.user }).catch(() => null); if (a?.md && (a.kind === "doc" || a.kind === "text")) { applyLocal({ md: a.md, mode: "insert" }); return { say: `Written on this page. ${a.say || ""}`.trim(), wrote: true }; } const { fillIn } = await import("./author.js"), d = writeLocal(t, ""); if (d) { applyLocal({ ...d, md: fillIn(d.md, { who: writer(state.user) }) }); return { say: d.say, wrote: d.mode !== "say" }; } }
+        const txt = selText() || page.innerText.trim(), r = writeLocal(t, txt); if (!r) return null; applyLocal(r); return { say: r.say, wrote: r.mode !== "say" }; },
       ai: state.config?.features?.docs === false ? null : async (t) => {
         const r = await api.post("/api/docs/ai", { task: "edit", instruction: t, title: file.title, text: selText() || page.innerText.trim().slice(-4000), lang: "English" });
         const res = String(r.text || "").trim();

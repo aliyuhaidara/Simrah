@@ -41,6 +41,8 @@ const PARTS = [
     files: (f) => f === "/js/views/games.js" || f.startsWith("/js/games/") },
   { id: "docs", name: "Document tools", icon: "file", href: "/docs", big: true, wifi: true, size: 1100, note: "PDF reader and maker, Word files, spreadsheet formulas, maths and dates",
     has: async () => { const m = await import("./offline.js"); return m.docsReady(); }, run: async () => { const m = await import("./offline.js"); await m.warmDocs(); if (!(await m.docsReady())) throw new Error("The document tools couldn't be saved just now. Try again."); } },
+  { id: "simcut", name: "Simcut", icon: "scissors", href: "/simcut", big: true, size: 800, note: "The whole video editor, its ready-made videos and the editor in Simrah Player",
+    has: async () => (await import("./cut/keep.js")).simcutKept(), run: async (o) => { if (!(await (await import("./cut/keep.js")).keepSimcut(o))) throw new Error("Simcut couldn't be saved in full just now. Try again."); } }, // v3.5
   ...[["office", "Office Desk", "briefcase", 620], ["audit", "Audit House", "clipboard", 700], ["insight", "Insight Studio", "chart", 260]].map(([id, name, icon, size]) => ({
     id, name, icon, href: `/${id}`, big: true, size, note: "Every page of the application",
     has: async () => (await import("./suiteKeep.js")).suiteKept(id), run: async (o) => { if (!(await (await import("./suiteKeep.js")).keepSuite(id, o))) throw new Error(`${name} couldn't be saved in full just now. Try again.`); } })),

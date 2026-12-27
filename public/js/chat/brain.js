@@ -77,7 +77,10 @@ export function summarize(text, n = 5) {
   const tf = new Map(); for (const s of ss) for (const w of new Set(terms(s))) tf.set(w, (tf.get(w) || 0) + 1);
   const scored = ss.map((s, i) => { const ws = terms(s); if (!ws.length) return { s, i, v: 0 }; let v = 0; for (const w of ws) v += Math.log(1 + (tf.get(w) || 0)); v /= Math.pow(ws.length, 0.6); if (i < 3) v *= 1.25; if (/\d/.test(s)) v *= 1.1; if (/\b(conclusion|in summary|overall|therefore|we found|results show|must|deadline|total)\b/i.test(s)) v *= 1.3; return { s, i, v }; });
   const pick = []; for (const c of scored.sort((a, b) => b.v - a.v)) { if (pick.length >= n) break; if (pick.some((p) => overlap(p.s, c.s) > 0.6)) continue; pick.push(c); }
-  return pick.sort((a, b) => a.i - b.i).map((p) => p.s);
+  // v3.4 "It approved the market": a sentence that leans on the one before it keeps the name that "it" stands for
+  const out = pick.sort((a, b) => a.i - b.i), lean = (s) => /^(?:it|they|he|she|this|these|those|its|their|his|her)\b/i.test(s);
+  for (let i = 0; i < out.length; i++) if (lean(out[i].s) && out[i].i > 0 && (!i || out[i - 1].i !== out[i].i - 1)) { const before = ss[out[i].i - 1], last = [...out].filter((x) => x.i > out[i].i).sort((a, b) => a.v - b.v)[0]; if (last && out.length >= n) out.splice(out.indexOf(last), 1); out.splice(i, 0, { s: before, i: out[i].i - 1, v: 0 }); i++; }
+  return out.map((p) => p.s);
 }
 const overlap = (a, b) => { const A = new Set(terms(a)), B = new Set(terms(b)); let k = 0; for (const w of A) if (B.has(w)) k++; return k / Math.max(1, Math.min(A.size, B.size)); };
 

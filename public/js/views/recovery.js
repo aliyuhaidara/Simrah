@@ -9,6 +9,9 @@ import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
 import { DRUGS, GROUPS, RISK, drugById } from "../recovery/drugs.js";
 import { CENTRES, COPING, CRISIS, GUIDES, MOODS, SAFETY, TRIGGERS, guideById } from "../recovery/guides.js";
 import { phoneInput } from "../phoneInput.js";
+import { langPick } from "../langPick.js";
+import { ownReply } from "../recovery/own.js";
+import { talkLang, talkWords } from "../talkLangs.js";
 
 const NAME = "Reset & Rise";
 const LANG_KEY = "nl-lang";
@@ -440,26 +443,34 @@ export async function recoveryTalk({ main, setTitle }) {
   const s = await gate(main);
   if (!s) return;
   const d = await api.get("/api/recovery/chat");
+  // v3.4 the page is in English or Hausa; she answers in any language the person chooses
+  let talkIn = (() => { try { return talkLang(localStorage.getItem("recovery-talk-lang") || lang); } catch { return lang; } })();
+  const pick = langPick({ value: talkIn, long: true, cls: "nl-talk-lang", label: T("Simrah answers in", "Harshen amsa"), onChange: (v) => { talkIn = v; try { localStorage.setItem("recovery-talk-lang", v); } catch { /* private window */ } ta.placeholder = placeholder(); toast(talkWords(v).on("Simrah")); } });
+  const placeholder = () => (talkIn === "en" ? "Write anything. No judgement here." : talkIn === "ha" ? "Rubuta komai. Babu hukunci a nan." : talkWords(talkIn).write("Simrah"));
   const log = h("div", { class: "nl-chat", "aria-live": "polite" });
-  const bubble = (m) => h("div", { class: `nl-msg ${m.role === "user" ? "me" : "her"}` }, h("p", null, m.text));
-  const ta = h("textarea", { class: "input", rows: 2, maxlength: 1200, placeholder: T("Write anything. No judgement here.", "Rubuta komai. Babu hukunci a nan.") });
-  const send = h("button", { class: "btn", type: "submit", disabled: !d.ai }, icon("send"), T("Send", "Aika"));
+  const bubble = (m) => h("div", { class: `nl-msg ${m.role === "user" ? "me" : "her"}` }, h("p", null, String(m.text || "").replace(/\*\*/g, "")));
+  const ta = h("textarea", { class: "input", rows: 2, maxlength: 1200, placeholder: placeholder() });
+  const send = h("button", { class: "btn", type: "submit" }, icon("send"), T("Send", "Aika"));
   const left = h("small", { class: "muted" });
   const showLeft = (n) => { left.textContent = n <= 10 ? T(`${n} messages left today`, `Sakonni ${n} suka rage yau`) : ""; };
   showLeft(d.left);
-  const form = h("form", { class: "nl-compose" }, ta, h("div", { class: "row", style: { gap: "8px", alignItems: "center" } }, left, h("span", { class: "grow" }), send));
+  const form = h("form", { class: "nl-compose" }, ta, h("div", { class: "row", style: { gap: "8px", alignItems: "center" } }, pick, left, h("span", { class: "grow" }), send));
   const ask = async (q) => {
     log.append(bubble({ role: "user", text: q }));
     const wait = h("div", { class: "nl-msg her wait" }, h("p", null, "…"));
     log.append(wait); wait.scrollIntoView({ block: "end", behavior: "smooth" });
     send.disabled = true;
     try {
-      const r = await api.post("/api/recovery/chat", { q, lang, day: today() });
+      const r = await api.post("/api/recovery/chat", { q, lang: talkIn, day: today() });
       wait.remove();
       if (r.crisis) log.append(crisisCard(true));
       if (r.answer) log.append(bubble({ role: "simrah", text: r.answer }));
       showLeft(r.left);
-    } catch (e) { wait.replaceWith(h("div", { class: "nl-msg her" }, h("p", { class: "muted" }, e.message))); }
+    } catch (e) {
+      // no connection: her own guides answer on the phone (this turn is not kept)
+      if (navigator.onLine === false || e?.name === "TypeError") { const r = ownReply(q, talkIn); wait.remove(); if (r.crisis) log.append(crisisCard(true)); log.append(bubble({ role: "simrah", text: r.answer })); }
+      else wait.replaceWith(h("div", { class: "nl-msg her" }, h("p", { class: "muted" }, e.message)));
+    }
     send.disabled = false;
     log.lastChild?.scrollIntoView({ block: "end", behavior: "smooth" });
   };
@@ -471,7 +482,7 @@ export async function recoveryTalk({ main, setTitle }) {
     main.replaceChildren(
       head(T("Talk to Simrah", "Magana da Simrah"), T("A companion, not a doctor. She won't judge you, and she won't give doses or medical plans.", "Aboki, ba likita ba. Ba za ta yi maka hukunci ba, kuma ba za ta ba da adadin magani ba."), draw),
       nav("/new-life/talk"),
-      d.ai ? null : h("p", { class: "notice small" }, T("Simrah's chat isn't switched on yet. The tools, guides and help lines all work.", "Ba a kunna magana da Simrah ba tukuna.")),
+      d.ai ? null : h("p", { class: "notice small" }, T("Simrah is answering from her own guides now, without the AI. The tools and the help lines all work.", "Yanzu Simrah tana amsawa daga jagororinta, ba tare da AI ba. Kayan aiki da layukan taimako duk suna aiki.")),
       log,
       h("div", { class: "nl-chips" }, STARTERS[lang].map((q) => h("button", { type: "button", class: "nl-chip", onclick: () => ask(q) }, q))),
       form,

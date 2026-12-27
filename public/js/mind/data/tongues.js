@@ -4,14 +4,14 @@
 export const TONGUE = { ha: "Hausa", yo: "Yoruba", ig: "Igbo", pcm: "Pidgin", ff: "Fulfulde", kr: "Kanuri", fr: "French", ar: "Arabic", sw: "Swahili", tiv: "Tiv", efi: "Efik", igl: "Igala", edo: "Edo", urh: "Urhobo" };
 /** Small words that show which language a message is in (matched without accents). */
 export const MARKS = {
-  ha: "mene menene mece wane wanene wace ina yaushe yaya ta-yaya nawa me-yasa mai-yasa don-allah ina-kwana ina-wuni sannu nagode na-gode barka shin wannan akwai yake take suke zan zaka kake kuma ko ga cikin tsakanin saboda babban-birnin ma-anar bambanci zazzabi ciwon yadda ake gaya mani tashi",
+  ha: "mene menene mece wane wanene wace ina yaushe yaya ta-yaya nawa me-yasa mai-yasa don-allah ina-kwana ina-wuni sannu nagode na-gode barka shin wannan akwai yake take suke zan zaka kake kuma ko ga cikin tsakanin saboda babban-birnin ma-anar bambanci zazzabi ciwon yadda ake gaya mani tashi na-gaji ba-ya ba-ta rayuwa kaina ki-taimake ka-taimake ina-so ina-son",
   yo: "kini ki-ni tani ta-ni nibo nigba bawo elo ese e-se jowo e-jowo ekaaro e-kaaro ekaasan e-kaasan ekaale e-kaale olu-ilu oruko itumo iyato laarin apeere ni-ede se-o mo-fe bi-o-se ohun-ti kilode ki-lo awon aisan",
-  ig: "gini gi-ni onye ebee kedu ole mgbe biko daalu isi-obodo ihe-kpatara odiiche nke otu-esi olee ka-m maka kpatara ututu-oma nno ndewo",
-  pcm: "wetin abeg dey una wahala sabi pikin how-far oga na-wa wan-sabi no-be e-don i-dey",
-  ff: "ko-woni ko-honno honno noy jam-waali jam-na jam-bandu toye mi-yetti useko a-jaraama min-yi nanngu saare-manngo ndiyam",
+  ig: "gini gi-ni onye ebee kedu ole mgbe biko daalu isi-obodo ihe-kpatara odiiche nke otu-esi olee ka-m maka kpatara ututu-oma nno ndewo achoro-m achoro onwe-m inwu biko-nyere nyere-m",
+  pcm: "wetin abeg dey una wahala sabi pikin how-far oga na-wa wan-sabi no-be e-don i-dey i-wan no-wan e-no no-dey no-gree",
+  ff: "ko-woni ko-honno honno noy jam-waali jam-na jam-bandu toye mi-yetti useko a-jaraama min-yi mi-yidi maayde nanngu saare-manngo ndiyam",
   kr: "wushe nda-wajiya nda-ro askenga askerngena ndaran awo-fi",
-  fr: "quel quelle quels quelles est-ce qu-est-ce c-est comment pourquoi combien bonjour bonsoir merci salut capitale-de la le les des une du difference-entre aide-moi s-il-vous",
-  sw: "habari jambo asante nini nani wapi lini vipi kwa-nini shikamoo mambo mji-mkuu tafadhali karibu",
+  fr: "quel quelle quels quelles est-ce qu-est-ce c-est comment pourquoi combien bonjour bonsoir merci salut capitale-de la le les des une du difference-entre aide-moi s-il-vous je-veux je-suis j-ai mourir",
+  sw: "habari jambo asante nini nani wapi lini vipi kwa-nini shikamoo mambo mji-mkuu tafadhali karibu nataka nisaidie kufa",
 };
 /** [pattern, what it means] in order, for text already in small letters and without accents (Arabic is as written). */
 export const ASK = {

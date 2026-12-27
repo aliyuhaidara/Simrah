@@ -74,7 +74,7 @@ const whenText = (iso) => new Date(iso).toLocaleString([], { weekday: "long", da
 export async function setReminder(api, text) {
   const plan = await reminderPlan(text);
   if (!plan) return null;
-  const r = await api.post("/api/chat/reminders", { ...plan, tz: tz() });
+  const r = await api.post("/api/chat/reminders", { ...plan, tz: tz() }); window.dispatchEvent(new Event("simrah:reminders"));
   keep({ id: r.id, text: plan.text });
   const when = plan.days ? describe(plan) : whenText(r.next_at || plan.at);
   const next = plan.days && r.next_at ? ` First one: **${whenText(r.next_at)}**.` : "";
@@ -88,7 +88,7 @@ export async function setReminder(api, text) {
 export async function moveReminder(api, text) {
   const a = adjustAsk(text), last = lastReminder();
   if (!a || !last) return null;
-  const r = await api.put(`/api/chat/reminders/${encodeURIComponent(last.id)}`, a);
+  const r = await api.put(`/api/chat/reminders/${encodeURIComponent(last.id)}`, a); window.dispatchEvent(new Event("simrah:reminders"));
   keep({ id: r.id, text: r.text });
   return { md: `⏰ **Moved:** ${r.text}\n\nNow **${r.days ? `${a.time} on its days` : whenText(r.next_at)}**. I'll notify you then.` };
 }

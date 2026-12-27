@@ -88,6 +88,8 @@ const OPEN = [
   ["bg", /remove (the )?background/, "/docs/image?tool=bg", "Here's background removal for pictures."],
   ["imgsize", /(compress|reduce|resize|shrink).*(image|photo|picture|pic)|(image|photo|picture).*(kb|smaller|compress|resize)/, "/docs/image?tool=size", "Image tools will make it the size you need."],
   ["image-tools", /image tools?|edit (a |my |this )?(photo|picture|image)|crop (a |my |this )?(photo|picture|image)|watermark/, "/docs/image", "Opening Image tools."],
+  // v3.5 the video editor (a video made from a description belongs to Video Studio, so "make a video about …" is left alone)
+  ["simcut", /\bsim ?cut\b|\bcap ?cut\b|\bvideo (editor|editing)\b|\b(edit|cut|trim|join|merge|combine|split|shorten|crop|rotate|caption|subtitle|compress) (?:(?:a|an|my|this|the|some|these|two|our) )?(?:[a-z]+ )?(videos?|clips?|reels?)\b|\b(add|put) (music|captions?|subtitles?|text|words|a voice ?over) (to|on|in) (?:(?:a|my|this|the|our) )?(?:[a-z]+ )?(video|clip|reel)\b|\b(slow ?motion|reverse|speed up) (?:(?:a|my|this|the) )?(video|clip)\b/, "/simcut", "Opening Simcut, the video editor. Your video stays on your phone."],
   ["letter", /(write|draft|create|make|new) (me )?(a |an )?(formal |official |application )?letter/, null, null],
   ["write", /\b(new|create|open|start) (a |an )?(?:[a-z]+ ){0,2}(word )?(document|doc|docx)\b|\bword processor\b/, "/docs/write", "A new document is ready."],
   ["sheet", /\b(new|create|make|open|start|build) (a |an |my )?(?:[a-z0-9-]+ ){0,3}(spreadsheet|excel|sheet|budget)\b/, null, null],

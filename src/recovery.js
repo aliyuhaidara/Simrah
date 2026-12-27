@@ -22,7 +22,10 @@ import { readAccess, saveAccess } from "./access.js";
 import { getSetting, putSetting } from "./settings.js";
 import { notifyUser } from "./inbox.js";
 import { DRUGS, drugBriefFor } from "../public/js/recovery/drugs.js";
-import { CRISIS, CRISIS_RE, DEFAULT_CONTACTS } from "../public/js/recovery/guides.js";
+import { CRISIS, DEFAULT_CONTACTS } from "../public/js/recovery/guides.js";
+import { answerIn, cleanLang } from "./answerLangs.js";
+import { isCrisis } from "../public/js/care.js";
+import { ownReply } from "../public/js/recovery/own.js";
 
 export const CHAT_PER_DAY = 40;
 const KEEP_CHAT = 200;
@@ -224,7 +227,7 @@ export function deleteEverything(user) {
 
 /* ---------- the chat ---------- */
 
-export const isCrisis = (text) => CRISIS_RE.test(String(text || ""));
+export { isCrisis };
 export const chatToday = (user) => { ensureRecovery(); return db.get("SELECT COUNT(*) AS n FROM recovery_chat WHERE user_id=? AND role='user' AND created_at>=?", user.id, new Date(Date.now() - 86_400_000).toISOString()).n; };
 export function chatHistory(user) {
   ensureRecovery();
@@ -247,7 +250,7 @@ Firm safety rules:
 8. When the person says they are under 18, encourage them to involve a safe trusted adult and a qualified health professional. Never promise secrecy from a caregiver where someone may be in danger.
 Keep answers short (under 180 words), practical, with one clear next step. Ask one question back when it helps them think.`;
 
-export async function chat(user, { q, lang = "en", day = null } = {}) {
+export async function chat(user, { q, lang = "en", day = null, ai = true } = {}) {
   ensureRecovery();
   const question = str(q, 1200);
   if (question.length < 2) throw new HttpError(400, "Write what's on your mind.");
@@ -262,16 +265,17 @@ export async function chat(user, { q, lang = "en", day = null } = {}) {
   const about = wantsPersonalContext && shareProfile
     ? `Learner-selected enrollment context (not a diagnosis): age group ${space.intake.ageBand}; substance categories ${space.intake.substances.map((id) => DRUGS.find((d) => d.id === id)?.name || id).join(", ") || "not shared"}; reported pattern ${space.intake.frequency}; goal ${space.intake.goal}.`.slice(0, 460)
     : "";
-  const system = `${RULES}${drugNote ? `\n\nRelevant substance reference:\n${drugNote}` : ""}${about ? `\n\nPrivate support context (do not repeat unless useful): ${about}` : ""}\n${lang === "ha" ? "Answer in clear, simple Hausa (Kano standard), keeping drug names as people say them." : "Answer in clear, simple English. If they write in Hausa or Pidgin, answer in the same."}${crisis ? "\nTHE LATEST MESSAGE MAY BE A CRISIS. Lead with safety as rule 4 says, then be with them." : ""}`;
+  const system = `${RULES}${drugNote ? `\n\nRelevant substance reference:\n${drugNote}` : ""}${about ? `\n\nPrivate support context (do not repeat unless useful): ${about}` : ""}\n${cleanLang(lang) === "en" ? "Answer in clear, simple English. If they write in another language, answer in that language." : answerIn(lang, { extra: "Keep drug names as people say them." })}${crisis ? "\nTHE LATEST MESSAGE MAY BE A CRISIS. Lead with safety as rule 4 says, then be with them." : ""}`;
   const messages = [...history.map((m) => ({ role: m.role === "user" ? "user" : "assistant", parts: [{ text: m.text }] })), { role: "user", parts: [{ text: question }] }];
   let answer = "";
-  try { answer = String(await complete({ system, messages, maxTokens: 420, purpose: "recovery-chat", userId: user.id, fast: true })).trim().slice(0, 2600); }
-  catch (e) { if (!crisis) throw e; }
+  // v3.4 the AI off, over its budget or not answering: her own checked guides answer, so nobody is met with an error here
+  if (ai) { try { answer = String(await complete({ system, messages, maxTokens: 420, purpose: "recovery-chat", userId: user.id, fast: true })).trim().slice(0, 2600); } catch (e) { console.warn("[recovery]", e.message); } }
+  const own = !answer; if (own) answer = ownReply(question, cleanLang(lang)).answer;
   const t = now();
   db.run("INSERT INTO recovery_chat (id, user_id, role, text, crisis, created_at) VALUES (?,?,?,?,?,?)", "rm_" + randomUUID(), user.id, "user", question, crisis ? 1 : 0, t);
   if (answer) db.run("INSERT INTO recovery_chat (id, user_id, role, text, crisis, created_at) VALUES (?,?,?,?,?,?)", "rm_" + randomUUID(), user.id, "simrah", answer, 0, new Date(Date.parse(t) + 1).toISOString());
   db.run("DELETE FROM recovery_chat WHERE user_id=? AND id NOT IN (SELECT id FROM recovery_chat WHERE user_id=? ORDER BY created_at DESC LIMIT ?)", user.id, user.id, KEEP_CHAT);
-  return { answer, crisis, safety: crisis ? CRISIS[lang === "ha" ? "ha" : "en"] : null, left: Math.max(0, CHAT_PER_DAY - chatToday(user)) };
+  return { answer, own, crisis, safety: crisis ? CRISIS[lang === "ha" ? "ha" : "en"] : null, left: Math.max(0, CHAT_PER_DAY - chatToday(user)) };
 }
 
 /** For the Administration page's badge: requests and call-backs still waiting. */

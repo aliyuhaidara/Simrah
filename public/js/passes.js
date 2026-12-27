@@ -1,6 +1,7 @@
 // v2.97 AI passes on the screen: the balance, the passes to choose from, paying (Paystack or the Simrah wallet), and the
 // sheet that opens by itself when something needs tokens. The rules and prices come from the server (src/passes.js).
 import { api } from "./api.js";
+import { clearNotices } from "./fine.js";
 import { confirmDialog, h, icon, sheet, toast } from "./ui.js";
 
 export const naira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG");
@@ -86,7 +87,7 @@ export async function passSheet(message) {
   open = true;
   try {
     const d = await api.get("/api/passes", { quiet: true, noOffline: true });
-    document.getElementById("toast")?.classList.remove("show");
+    clearNotices();
     await sheet(d.pass?.running && d.pass.tokens ? "You need more tokens" : "Carry on with a pass", (close) => h("div", { class: "stack ap ap-sheet" },
       message ? h("p", { class: "ap-why" }, message) : null, d.pass ? balanceCard(d) : null, cantBuy(d),
       packList(d, () => close(true)),

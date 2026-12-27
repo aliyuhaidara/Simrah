@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
 import { h, icon, toast } from "../ui.js";
+import { CHEF_LANGS, DEEN_LANG_NAMES, TALK_BY } from "../talkLangs.js";
 
 export async function adminBuildAhead({ main, setTitle }) {
   setTitle("Build ahead", location.pathname.startsWith("/admin/library/") ? "/admin/library" : "/admin");
@@ -75,7 +76,7 @@ export async function adminBuildAhead({ main, setTitle }) {
   const deepBox = h("div", { class: "stack" });
   const deepBtn = h("button", { class: "btn", type: "button" }, icon("sparkle"), "Write the chosen subjects in full");
   // v1.54 the same lessons in Hausa, Yoruba or Fulfulde, translated once for everyone.
-  const LANGS = [["", "In English (the full lessons)"], ["ha", "In Hausa"], ["yo", "In Yoruba"], ["ff", "In Fulfulde"], ["igl", "In Igala"]];
+  const LANGS = Object.keys(DEEN_LANG_NAMES).map((c) => (c ? [c, `In ${TALK_BY[c].name}`] : ["", "In English (the full lessons)"]));
   let deepLang = "";
   const deepLangSel = h("select", { class: "input" }, LANGS.map(([v, t]) => h("option", { value: v }, t)));
   deepLangSel.addEventListener("change", () => { deepLang = deepLangSel.value; pickedDeep.clear(); deepBtn.lastChild.textContent = deepLang ? `Translate the chosen subjects` : "Write the chosen subjects in full"; drawDeep(); });
@@ -100,12 +101,12 @@ export async function adminBuildAhead({ main, setTitle }) {
       deepBtn);
   };
 
-  // v1.59 Chef Simrah's recipes, in English or Hausa
+  // v1.59 Chef Simrah's recipes, in any of her languages
   const pickedChef = new Set();
   let chefLang = "";
   const chefBox = h("div", { class: "stack" });
   const chefBtn = h("button", { class: "btn", type: "button" }, icon("sparkle"), "Write the chosen cuisines");
-  const chefLangSel = h("select", { class: "input" }, [["", "In English"], ["ha", "In Hausa"]].map(([v, t]) => h("option", { value: v }, t)));
+  const chefLangSel = h("select", { class: "input" }, CHEF_LANGS.map((c) => (c === "en" ? ["", "In English"] : [c, `In ${TALK_BY[c].name}`])).map(([v, t]) => h("option", { value: v }, t)));
   chefLangSel.addEventListener("change", () => { chefLang = chefLangSel.value; pickedChef.clear(); drawChef(); });
   chefBtn.addEventListener("click", async () => {
     if (!pickedChef.size) return toast("Tick at least one cuisine.");
@@ -114,14 +115,14 @@ export async function adminBuildAhead({ main, setTitle }) {
     chefBtn.disabled = false;
   });
   const drawChef = () => {
-    const done = (c) => (chefLang ? c.ha : c.written);
+    const done = (c) => (chefLang ? c.langs?.[chefLang] || 0 : c.written);
     const left = (d.chef || []).reduce((n, c) => n + c.total - done(c), 0);
     chefBox.replaceChildren(chefLangSel,
       h("div", { class: "ba-list" }, (d.chef || []).map((c) => {
         const full = done(c) >= c.total;
         const box = h("input", { type: "checkbox", checked: pickedChef.has(c.id), disabled: full, "aria-label": c.name });
         box.addEventListener("change", () => { box.checked ? pickedChef.add(c.id) : pickedChef.delete(c.id); });
-        return h("label", { class: "ba-row" }, box, h("span", { class: "grow" }, h("b", null, c.name), h("small", null, `${done(c)} of ${c.total} recipes${chefLang ? " in Hausa" : ""}`)), pill(full ? "ready" : "", full ? "Ready" : done(c) ? "Part written" : "Not yet"));
+        return h("label", { class: "ba-row" }, box, h("span", { class: "grow" }, h("b", null, c.name), h("small", null, `${done(c)} of ${c.total} recipes${chefLang ? ` in ${TALK_BY[chefLang].name}` : ""}`)), pill(full ? "ready" : "", full ? "Ready" : done(c) ? "Part written" : "Not yet"));
       })),
       h("p", { class: "small muted", style: { margin: 0 } }, `${left} recipe${left === 1 ? "" : "s"} still to write. Each is one AI answer, kept for everyone. A recipe nobody has built is written the first time someone opens it.`),
       chefBtn);

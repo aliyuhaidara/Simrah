@@ -9,6 +9,7 @@ import { showNews } from "../quota.js";
 import { superAdmin } from "../navroles.js";
 import { envOf } from "../simrahFeatures.js";
 import { visibleApps, noteAppUse } from "./apps.js";
+import { carryOn, nextPrayer, week } from "../homeToday.js"; // v3.6
 
 const on = (flag) => !flag || superAdmin() || state.config?.features?.[flag] !== false;
 /** Tools that live outside the Apps catalogue: [id, label, sub, icon, path, flag, tone]. */
@@ -50,22 +51,22 @@ const EXTRA = Object.fromEntries([
 const HOMES = {
   secondary: { k: "Secondary school", line: "Your subjects, exam practice and a clear head.", ask: "Ask about a subject, a past question or a career",
     start: ["school", "library", "solve", "gizmo"],
-    groups: [["Study", ["examkit", "records", "focus", "mark", "notes", "ijmb"]], ["Your future", ["paths", "aiskills", "essay", "interview", "skillhub"]], ["Read and make", ["reads", "docs", "write", "translate", "calculator", "encyclopedia"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Faith and life", ["faith", "bible", "deen", "quran", "circles", "games", "chef"]]] },
+    groups: [["Study", ["examkit", "records", "focus", "mark", "notes", "ijmb"]], ["Your future", ["paths", "aiskills", "essay", "interview", "skillhub"]], ["Read and make", ["reads", "docs", "write", "simcut", "translate", "calculator", "encyclopedia"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Faith and life", ["faith", "bible", "deen", "quran", "circles", "games", "chef"]]] },
   university: { k: "University and college", line: "Courses, CGPA, projects and your next step.", ask: "Ask about your course, project or career",
     start: ["library", "unifind", "solve", "cgpa"],
-    groups: [["Study", ["gizmo", "examkit", "records", "focus", "notes", "mark", "circles"]], ["Write and present", ["write", "slides", "sheet", "insight", "docs", "pdf", "reads"]], ["Career", ["pro", "cv", "jobs", "toolkit", "certs", "aiproof", "skillhub", "buildlab"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Everyday", ["translate", "faith", "bible", "deen", "health", "law", "chef"]]] },
+    groups: [["Study", ["gizmo", "examkit", "records", "focus", "notes", "mark", "circles"]], ["Write and present", ["write", "slides", "sheet", "simcut", "insight", "docs", "pdf", "reads"]], ["Career", ["pro", "cv", "jobs", "toolkit", "certs", "aiproof", "skillhub", "buildlab"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Everyday", ["translate", "faith", "bible", "deen", "health", "law", "chef"]]] },
   professional: { k: "Working professional", line: "Promotion exams, certifications and the tools for your work.", ask: "Ask about your work, an exam or your career",
     start: ["pro", "promotion", "cv", "skillhub"],
-    groups: [["At work", ["office", "insight", "audit", "law", "health", "desk", "translate", "toolkit"]], ["Office", ["docs", "write", "sheet", "slides", "pdf", "image"]], ["Career", ["certs", "goal", "jobs", "aiproof", "circles", "reads", "buildlab"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Life", ["faith", "bible", "deen", "chef", "news", "identify"]]] },
+    groups: [["At work", ["office", "insight", "audit", "law", "health", "desk", "translate", "toolkit"]], ["Office", ["docs", "write", "sheet", "slides", "pdf", "image", "simcut"]], ["Career", ["certs", "goal", "jobs", "aiproof", "circles", "reads", "buildlab"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]], ["Life", ["faith", "bible", "deen", "chef", "news", "identify"]]] },
   research: { k: "Researcher", line: "Your projects, papers and writing in one place.", ask: "Ask about a paper, a method or your draft",
     start: ["rhome", "rprojects", "rdiscover", "rlab"],
-    groups: [["Write and present", ["insight", "write", "slides", "sheet", "docs", "pdf"]], ["Read and find", ["reader", "reads", "encyclopedia", "news"]], ["Make", ["translate", "imagestudio", "code", "lab3d"]], ["Watch and listen", ["livetv", "radio", "player"]]] },
+    groups: [["Write and present", ["insight", "write", "slides", "sheet", "docs", "pdf"]], ["Read and find", ["reader", "reads", "encyclopedia", "news"]], ["Make", ["translate", "simcut", "imagestudio", "code", "lab3d"]], ["Watch and listen", ["livetv", "radio", "player"]]] },
   business: { k: "Business", line: "Sell, track your money and grow your brand.", ask: "Ask about pricing, a customer message or your books",
     start: ["bhome", "bsell", "bmoney", "bgrow"],
-    groups: [["Paperwork", ["office", "insight", "audit", "docs", "write", "sheet", "slides", "pdf", "cv"]], ["Make", ["imagestudio", "video", "translate", "code"]], ["Help", ["law", "desk", "health"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]]] },
+    groups: [["Paperwork", ["office", "insight", "audit", "docs", "write", "sheet", "slides", "pdf", "cv"]], ["Make", ["simcut", "imagestudio", "video", "translate", "code"]], ["Help", ["law", "desk", "health"]], ["Watch and listen", ["livetv", "sports", "radio", "player"]]] },
   general: { k: "Simrah", line: "Ask, scan, write, watch and listen.", ask: "Ask Simrah anything, or say what you need done",
     start: ["docs", "write", "translate", "player"],
-    groups: [["Documents", ["sheet", "slides", "insight", "pdf", "image", "cv", "reader"]], ["Watch and listen", ["livetv", "hausatv", "sports", "radio"]], ["Help for life", ["health", "law", "desk", "chef", "news", "identify"]], ["Create", ["imagestudio", "video", "code", "lab3d", "games"]], ["Faith", ["faith", "bible", "deen", "quran"]]] },
+    groups: [["Documents", ["sheet", "slides", "insight", "pdf", "image", "cv", "reader"]], ["Watch and listen", ["livetv", "hausatv", "sports", "radio"]], ["Help for life", ["health", "law", "desk", "chef", "news", "identify"]], ["Create", ["simcut", "imagestudio", "video", "code", "lab3d", "games"]], ["Faith", ["faith", "bible", "deen", "quran"]]] },
   admin: { k: "Administrator", line: "The control room: people, content, the AI and the app itself.", ask: "Ask Simrah about the app, its users or its costs",
     start: ["a-admin", "a-live", "a-support", "a-apps"],
     groups: [["Run the app", ["a-home", "a-custom", "a-modules", "a-library"]], ["Workspaces", ["a-research", "a-business", "a-chat", "a-dev"]], ["Preview as a user", ["library", "docs", "player", "sports"]]] },
@@ -100,7 +101,7 @@ async function studyNext(box) {
   const days = d.exam?.daysLeft;
   box.replaceChildren(...notes, h("section", { class: "hh-next", "aria-label": "Your studies" },
     h("div", null, h("small", null, words ? words[0] : "All caught up"), h("h2", null, words ? words[1] : "Nothing is due today"), h("p", null, words ? words[2] : "Open a course to learn something new."),
-      Number.isFinite(days) && days >= 0 ? h("p", null, `The exam for ${d.exam.pack} is in ${days} day${days === 1 ? "" : "s"}.`) : null),
+      Number.isFinite(days) && days >= 0 ? h("p", null, `The exam for ${d.exam.pack} is in ${days} day${days === 1 ? "" : "s"}.`) : null, week(d)),
     h("div", { class: "hh-acts" }, h("a", { class: "hh-btn", href: words ? planHref(lead) : "/library", "data-link": "" }, words ? words[3] : "Open my courses"), h("a", { class: "hh-more", href: "/study", "data-link": "" }, "Today's study plan"))));
 }
 
@@ -144,12 +145,12 @@ export async function homeHub({ main, setTitle }) {
   if (groups.length) choose(0, true);
 
   const mine = kind === "research" ? ["/research", "Open my research workspace"] : kind === "business" ? ["/business", "Open my business workspace"] : kind === "admin" ? ["/admin", "Open Administration"] : null;
-  const recent = h("div"), study = h("div"), modules = h("div", { class: "hh-mods" }), stats = kind === "admin" ? h("div", { class: "hh-stats" }) : null;
+  const recent = h("section", { class: "hh-carry", "aria-label": "Carry on" }), pray = h("div", { class: "hh-prayer" }), study = h("div"), modules = h("div", { class: "hh-mods" }), stats = kind === "admin" ? h("div", { class: "hh-stats" }) : null;
   main.replaceChildren(
     h("header", { class: "hh-say" }, h("h1", null, hello), h("p", null, H.line),
       h("div", { class: "hh-ask" }, ask, h("button", { class: "hh-btn", type: "button", onclick: sendAsk }, "Ask")),
       mine ? h("a", { class: "hh-more", href: mine[0], "data-link": "" }, mine[1]) : null),
-    ...[stats, study, modules,
+    ...[pray, stats, study, modules,
       start.length ? h("section", { class: "hh-start", "aria-label": "Start here" }, start.map(([id, label, sub, ic, path, , tone]) => h("a", { href: path, "data-link": "", style: { "--c": tone }, onclick: () => noteAppUse(id) }, h("span", { class: "fp-ic" }, icon(ic)), h("b", null, label), h("small", null, sub)))) : null,
       recent,
       h("h2", { class: "hh-h" }, kind === "admin" ? "Control room" : "Your apps"), board,
@@ -166,12 +167,6 @@ export async function homeHub({ main, setTitle }) {
       stats.replaceChildren(...bits.map(([l, v]) => h("div", null, h("b", null, String(v)), h("small", null, l))));
     } catch { /* no overview */ }
   }
-  // what you were working on (this phone only)
-  try {
-    const items = [];
-    const { docStore } = await import("../docs/store.js");
-    for (const d of await docStore(state.user?.id || "guest").list()) items.push({ at: d.updated, t: d.title, s: `${d.pages.length} page${d.pages.length === 1 ? "" : "s"}, ${new Date(d.updated).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`, href: `/docs/${d.id}` });
-    items.sort((a, b) => b.at - a.at);
-    if (items.length) recent.replaceChildren(h("h2", { class: "hh-h" }, "Pick up where you left off"), h("div", { class: "hh-list hh-recent" }, items.slice(0, 3).map((x) => h("a", { class: "hh-row", href: x.href, "data-link": "", style: { "--c": "#0a5a9c" } }, h("span", { class: "fp-ic" }, icon("scan")), h("span", null, h("b", null, x.t), h("small", null, x.s))))));
-  } catch { /* nothing yet */ }
+  // what you were doing, and the next prayer: both from this device, also with no internet
+  carryOn(recent); nextPrayer(pray).catch(() => {});
 }

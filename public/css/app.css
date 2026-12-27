@@ -3229,6 +3229,7 @@ a.ops-attn-row:hover { background: var(--surface-2); }
 @keyframes sceneLate { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 132px; } }
 
 .product-of.badge:hover { transform: translateY(-2px); }
+.shell > .main:has(.product-of) ~ .app-foot { display: none; } @media (min-width: 900px) { .shell .home-by { display: none; } } /* v3.6 the menu at the side carries it on a computer; a page with its own badge does not get a second one */
 .product-of.badge.app-foot { margin: 8px auto 18px; }
 .product-of.badge.hero-by { margin: 0 0 16px; }
 .auth-hero .product-of.badge.hero-by { margin: 16px auto 0; }

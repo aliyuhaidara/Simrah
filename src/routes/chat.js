@@ -34,6 +34,9 @@ import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
 import { personaLine, personaById, PERSONA_ENV } from "../../public/js/chat/personas.js";
 import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
+import { CARE_RULE, careText, inDanger } from "../../public/js/care.js";
+import { tongueOf } from "../../public/js/mind/tongue.js";
+import { cleanLang } from "../answerLangs.js";
 /** v2.64 Simrah Next: the person's personality, answer language and data saver (only the parts that are on for them). */
 // v2.69 how Simrah answers (chosen in the message tray) and the language she replies in
 const STYLE_LINES = { concise: "Keep answers short and to the point.", detailed: "Give thorough, well-structured answers.", simple: "Use very simple words and short sentences.", formal: "Use a formal, professional tone.", friendly: "Be warm and chatty." };
@@ -84,7 +87,7 @@ const TOOLS = [
 ];
 
 const memoryOf = (userId) => memoryItems(userId); // v2.42 the compact profile (src/chatMemory.js)
-function prefsOf(userId) { return db.get("SELECT memory, ui, style FROM chat_prefs WHERE user_id=?", userId) || { memory: 1, ui: "", style: "" }; }
+export function prefsOf(userId) { return db.get("SELECT memory, ui, style FROM chat_prefs WHERE user_id=?", userId) || { memory: 1, ui: "", style: "" }; }
 function bump(userId, field) { db.run(`INSERT INTO chat_daily (day, user_id, ${field}) VALUES (?,?,1) ON CONFLICT(day, user_id) DO UPDATE SET ${field}=${field}+1`, today(), userId); }
 
 /* v2.39 Simrah's portrait design. Older settings (glasses for everyone) are not carried over: no glasses by default. */
@@ -229,7 +232,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const msgs = unr ? raw : raw.map((m, i) => (m.role === "assistant" && i < raw.length - 2 ? { ...m, content: m.content.length > 900 ? `${m.content.slice(0, 900)}…` : m.content } : m));
     while (msgs.length && msgs[0].role !== "user") msgs.shift(); // providers want the conversation to open with the person
     const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Type a message.");
-    const lower = last.content.toLowerCase();
+    const lower = last.content.toLowerCase(), danger = inDanger(last.content); // v3.4
     if (!unr && pol.blocked.some((w) => w && lower.includes(w))) { bump(user.id, "blocked"); return { blocked: { reply: "I can't help with that here. Is there something else I can do for you?", actions: [], blocked: true } }; }
     if (!unr && pol.dailyLimit > 0) { const n = db.get("SELECT asks FROM chat_daily WHERE day=? AND user_id=?", today(), user.id)?.asks || 0; if (n >= pol.dailyLimit) throw new HttpError(429, `You've reached today's ${pol.dailyLimit} chat messages. Tools still work; chat resets tomorrow.`); }
     // v2.38 Simrah Chat follows the person's plan: AI messages a day, web searches a day, and reading files and photos.
@@ -246,7 +249,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
     const persona = personaLine(clip(b.persona, 30)); // v2.73 the tool the person picked: Simrah answers as it
-    const prefs = prefsOf(user.id), generic = !persona && !unr && pol.shareAnswers && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
+    const prefs = prefsOf(user.id), generic = !persona && !unr && pol.shareAnswers && !danger && shareable(b), useMemory = pol.memory && !!prefs.memory && !generic;
     const learned = useMemory ? learn(user.id, localFacts(last.content)) : [];
     const lastTwo = msgs.filter((m) => m.role === "user").slice(-2).map((m) => m.content).join(" ").slice(-1500);
     const mem = useMemory ? memoryBrief(user.id, lastTwo) : []; // v2.95 who they are, and the notes that bear on this message
@@ -261,7 +264,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
-      CORE, UNDERSTAND, FIXED, lite ? BRIEF : "", lite ? LITE : "", unr ? UNRESTRICTED : "", tone, style, langLine, langLine ? "" : "Language: write in clear English by default. Use another language (Pidgin, Hausa, Yoruba, Igbo…) only when the latest message is itself written in it or the person asks for it in this chat; switch straight back to English when they do. Never keep using Pidgin because of earlier replies or notes about them.", quick ? QUICK_RESEARCH : "", persona, ...nextLines(user, b),
+      CORE, UNDERSTAND, FIXED, lite ? BRIEF : "", lite ? LITE : "", unr ? UNRESTRICTED : "", tone, style, langLine, langLine ? "" : "Language: write in clear English by default. Use another language (Pidgin, Hausa, Yoruba, Igbo…) only when the latest message is itself written in it or the person asks for it in this chat; switch straight back to English when they do. Never keep using Pidgin because of earlier replies or notes about them.", quick ? QUICK_RESEARCH : "", persona, ...nextLines(user, b), danger ? CARE_RULE : "",
       pol.instructions ? `Rules from the app's administrators (always follow):\n${pol.instructions}` : "",
       ag.text,
       generic ? `This is a general question: answer it for anyone (don't use a name). Today is ${today()}.` : `The person is ${first ? `${first}, ` : ""}${envName}. Today is ${today()}${b.tz ? ` (their timezone: ${clip(b.tz, 40)})` : ""}.`,
@@ -312,6 +315,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const pol = chatPolicy(), msgs = Array.isArray(b.messages) ? b.messages : [], last = msgs[msgs.length - 1];
     if (!last || last.role === "assistant") return null;
     const text = clip(last.content, 600);
+    { const d = inDanger(text); if (d) { if (aiEnabled()) return null; const l = tongueOf(text) || cleanLang(b.lang); return { reply: careText(d, l), actions: [], followups: [], free: "own", how: "care", title: "" }; } } // v3.4
     if (pol.blocked.some((w) => w && text.toLowerCase().includes(w))) return null;
     let r = null;
     try { r = await freeAnswer(text, { freeSources: pol.freeSources, user, budget: assertBudget, lang: b.lang || "", prev: clip([...msgs].slice(0, -1).reverse().find((m) => m.role !== "assistant")?.content || "", 400) }); } catch { r = null; }

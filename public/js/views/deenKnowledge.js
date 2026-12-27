@@ -11,6 +11,7 @@ import { sourcesIn, termsIn } from "../deen/glossary.js";
 import { deenData, deenHead, first } from "./deen.js";
 import { heading, openExport } from "../export.js";
 import { GOALS, mustEnrol } from "./deenCampus.js";
+import { DEEN_LANG_NAMES } from "../talkLangs.js";
 
 /*
  * v1.30 the Knowledge Library of Deen Academy: 21 subjects covering every area of the deen (from v1.48 each
@@ -125,7 +126,7 @@ export async function deenKnowledgeLesson({ main, setTitle, params, onCleanup })
  * anyone opens it) a short wait, with the short version to read meanwhile; otherwise the short version.
  */
 // v1.54 the language a learner reads Deen Academy in: English, or Hausa, Yoruba or Fulfulde (translated once for everyone).
-const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde", igl: "Igala" };
+const LANG_NAMES = DEEN_LANG_NAMES;
 const langOf = () => { try { const v = localStorage.getItem("deen-lang") || ""; return v in LANG_NAMES ? v : ""; } catch { return ""; } };
 const setLang = (v) => { try { v ? localStorage.setItem("deen-lang", v) : localStorage.removeItem("deen-lang"); } catch { /* private window */ } };
 

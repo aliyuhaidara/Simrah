@@ -104,7 +104,7 @@ test("admin alerts and incidents also arrive in each administrator's bell, even 
   const n = db.get("SELECT * FROM notifications WHERE user_id=? AND kind='admin-error'", a.id);
   assert.ok(n, "the alert is in the bell");
   assert.match(n.title, /Server|error/i);
-  assert.equal(n.url, "/admin/control");
+  assert.match(n.url, /^\/admin\/alerts\/al_/, "the bell opens the full details in the app"); // v3.4
   const bell = await a.call("GET", "/api/notifications");
   assert.ok(JSON.stringify(bell.data).includes("The server hit an error"));
   // a learner gets nothing

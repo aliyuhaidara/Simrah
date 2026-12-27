@@ -197,11 +197,13 @@ router.get("/api/config", (ctx) => ({
   reciter: getDeenAdmin().reciter, // v1.30: the Qur'an reciter the administrator chose
   extraReciters: getDeenAdmin().extraReciters || [], // v2.65 reciters the school added (male and female voices)
   voice: { natural: serverVoiceOn(), hear: hearOn() }, // v1.22: lines are spoken by the speech service the administrator chose; v1.56 Hausa is heard on the server
+  simcut: simcutState(ctx.user), // v3.5 which of Simcut's optional AI helps this person has
   greeting: getCharacter().greeting, // v1.21: Simrah's chat greeting, set in Administration → Simrah
   maxUploadMb: config.maxUploadMb,
   maxAudioMb: config.maxAudioMb,
   profileOptions: { ...PROFILE_OPTIONS, religions: RELIGIONS },
   explainStyles: EXPLAIN_STYLES,
+  signin: signinOffers(), // v3.6 what the sign-in page may offer besides the password
   user: auth.publicUser(ctx.user),
   modules: modulesFor(ctx.user), // v1.34 pages an administrator built (Administration → Modules)
   custom: customForClient(), // v1.34 the administrator's stylesheet and word changes (Administration → Customise)
@@ -209,8 +211,7 @@ router.get("/api/config", (ctx) => ({
 
 router.post("/api/auth/login", async (ctx) => {
   const body = await readJson(ctx.req);
-  await auth.login(ctx.req, ctx.res, body, clientIp(ctx.req));
-  return { ok: true };
+  return auth.login(ctx.req, ctx.res, body, clientIp(ctx.req));
 });
 router.post("/api/auth/organization-login", async (ctx) => {
   const body = await readJson(ctx.req);
@@ -310,8 +311,7 @@ router.delete("/api/me/avatar", (ctx) => {
 });
 router.post("/api/me/password", async (ctx) => {
   const user = requireUser(ctx);
-  await auth.changePassword(user, await readJson(ctx.req));
-  return { ok: true };
+  return { ok: true, ended: await auth.changePassword(user, await readJson(ctx.req), ctx.req) };
 });
 
 /* ---------- packs & uploads ---------- */
@@ -1046,7 +1046,7 @@ router.post("/api/assistant", async (ctx) => {
   try {
     // With the chat switched off, Simrah still answers questions about the app — without the AI.
     const companion = companionOnly(user);
-    answer = await assistantAnswer({ question, user, topics: companion ? [] : assistantTopics(user.id, packId), history: companion ? db.all("SELECT role, content FROM tutor_messages WHERE user_id=? AND pack_id=? ORDER BY id DESC LIMIT 12", user.id, ASSISTANT).reverse() : history, useAi: aiEnabled() && (companion || featureOn("tutor", user)), student: studentBrief(user.id), today: companion ? null : todayContext(user, packId), lang: b.lang === "ha" ? "ha" : "", companion });
+    answer = await assistantAnswer({ question, user, topics: companion ? [] : assistantTopics(user.id, packId), history: companion ? db.all("SELECT role, content FROM tutor_messages WHERE user_id=? AND pack_id=? ORDER BY id DESC LIMIT 12", user.id, ASSISTANT).reverse() : history, useAi: aiEnabled() && (companion || featureOn("tutor", user)), student: studentBrief(user.id), today: companion ? null : todayContext(user, packId), lang: cleanLang(b.lang), companion });
   } catch {
     // AI hiccup: fall back to the offline answer rather than failing.
     answer = await assistantAnswer({ question, user, topics: assistantTopics(user.id, packId), history, useAi: false, today: todayContext(user, packId) });
@@ -2378,6 +2378,9 @@ import { registerIdentify } from "./routes/identify.js";
 registerIdentify(router, { requireUser, assertBudget });
 import { registerTranslate } from "./routes/translate.js";
 registerTranslate(router, { requireUser, assertBudget });
+import { registerSimcut } from "./routes/simcut.js"; // v3.5
+import { simcutState } from "./simcut.js";
+registerSimcut(router, { requireUser, assertBudget });
 import { registerGames } from "./routes/games.js";
 registerGames(router, { requireUser, requireAdmin, adminLog, assertBudget });
 import { registerAiGames } from "./routes/aiGames.js";
@@ -2436,6 +2439,9 @@ import { registerStorage } from "./storage.js"; // v3.4
 import { registerMind } from "./mind.js"; // v3.4
 import { registerGreetings } from "./greetings.js";
 import { registerProfileMigration, assertMayChange } from "./profileMigration.js";
+import { registerSignin } from "./routes/signin.js";
+import { registerUpcoming } from "./upcoming.js";
+import { signinOffers } from "./signin.js";
 import { registerOAuth } from "./routes/oauth.js";
 import { registerTrainingPrograms } from "./routes/trainingPrograms.js";
 import { registerResearchAdmin } from "./routes/researchAdmin.js";
@@ -2463,6 +2469,7 @@ import { registerApps } from "./routes/apps.js";
 import { registerServices } from "./routes/services.js";
 import { appsForPage } from "./nativeApps.js";
 import { registerDevPlus } from "./routes/devPlus.js";
+import { cleanLang } from "./answerLangs.js"; // v3.4
 registerDevPlus(router, { requireAdmin, adminLog }); // v1.42 server settings, code, packages, data folder, database restore
 registerServices(router, { requireAdmin, adminLog }); // v1.41 AI provider, models and keys, voice, Paystack, email and WhatsApp set in the app
 registerApps(router, { requireUser, requireAdmin, adminLog, deletePack }); // v1.41 the Android and iPhone apps, deleting your own account
@@ -2480,7 +2487,7 @@ registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { 
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
-registerOAuth(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
+registerOAuth(router, { requireUser }); registerSignin(router, { requireUser, requireAdmin, adminLog }); registerUpcoming(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
 registerPasses(router, { requireUser, requireAdmin, adminLog }); // v2.97
 registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // coding tutor and metered Muse Image studio
 registerTrainingPrograms(router, { requireUser, requireAdmin, adminLog });

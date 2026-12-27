@@ -18,6 +18,7 @@ import { h, icon, toast, sheet, confirmDialog, layerOpened, mdEl, speak, stopSpe
 import { route, wantsWeb } from "../chat/intents.js";
 import { emergencyAdvice, emergencyReasons } from "./healthSafety.js";
 import { draftDoc, moreMath, notesToSlides, rewrite, smallTalk, whereFiles } from "../chat/local.js";
+import { fillDocument, ownDocument, saveDocument } from "../docs/drafted.js"; // v3.4
 import { aiContext, buildFromPrevious, titleFromAnswer, wantsDetail, looksLikeTask, makeRequest, rowsToSheet, slidesFromMarkdown, tableFromMarkdown } from "../chat/build.js";
 import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
@@ -31,6 +32,9 @@ import { convos } from "../chat/convos.js";
 import * as Mind from "../mind/notes.js"; // v3.4 what Simrah knows and can work out herself
 import * as P from "../chat/personas.js"; // v2.73 "Use a tool": Simrah becomes the tool the person picks
 import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an administrator has made it live, or to administrators) // v2.64 checked facts on the phone; the small model never guesses them // v2.62 a small model on the phone
+import { careText, inDanger, stayText } from "../care.js"; // v3.4
+import { tongueOf } from "../mind/tongue.js";
+import { jobSheet, jobsNote, phoneJobs, severalJobs } from "../chat/jobs.js"; // v3.6 one chat
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
 let thinkAt = 0;
@@ -73,7 +77,7 @@ export function setUiMode(m, { sync = true } = {}) { try { localStorage.setItem(
 
 const css = () => {
   if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${encodeURIComponent(state.config?.version || V)}` }));
-  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=2.59.1" })); // v2.59 Work mode
+  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.6.0" })); // the panel that shows several jobs at work
 };
 const ctxEnv = () => { const e = envOf(state.user?.profile); if (e) return { env: e }; const t = learnerType(); return ["secondary", "university", "tertiary", "both"].includes(t) ? { env: "student", level: t === "secondary" ? "secondary school student" : "university or college student" } : { env: "" }; };
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"; };
@@ -86,7 +90,7 @@ const SUGGEST = {
 
 const FREE_LABEL = { knowledge: "from Simrah's study notes, no AI", "answer-bank": "solved before in Quick Solve, no AI", "translate-saved": "from Simrah Translate's saved translations", translate: "by Simrah Translate (saved for everyone)", recipe: "from Chef Simrah's kitchen, no AI", "recipe-new": "Chef Simrah wrote it once for everyone", "saved-answer": "a saved answer, no AI cost", encyclopedia: "from the encyclopedia (Wikipedia), no AI", "exchange-rate": "today's dollar rate, no AI", news: "from Simrah News, no AI", hadith: "from the hadith library, no AI" };
 
-/* v3.0 what this account may use in Work, kept on the phone so that Work's own tools answer with no connection too */
+/* v3.6 which skills this account has (several jobs at once, data analysis), kept on the phone for when there is no connection */
 const workKey = () => `simrah.chat.work.${uid()}`;
 const workSaved = () => { try { const w = JSON.parse(localStorage.getItem(workKey()) || "null"); return w ? { work: !!w.work, analystInChat: !!w.chat } : {}; } catch { return {}; } };
 const keepWork = (p) => { try { localStorage.setItem(workKey(), JSON.stringify({ work: !!p.work, chat: !!p.analystInChat })); } catch { /* private */ } };
@@ -134,7 +138,7 @@ const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 async function askAi(c, pending) {
   const i = c.messages.indexOf(pending), userMsg = c.messages[i - 1];
   const pf = readPrefs(), quick = c.env === "research" && !!pf.quick; // v2.69 Research "Quick task": the cheaper everyday model
-  const research = c.env === "research" && !quick, work = pending.route === "work" && !research && !quick; // v2.59 Work mode: tasks side by side
+  const research = c.env === "research" && !quick, work = pending.route === "work" && !research && !quick; // several jobs, side by side
   // v2.57 a new subject starts clean: "create slides on AI monetisation" must not inherit an earlier topic (a chat about
   // "Chef Simrah" leaked into the deck's title). Earlier turns and other chats are sent only when the person points back.
   const said = userMsg?.content || "", pointsBack = /\b(it|this|that|these|those|them|same|above|below|previous|earlier|before|again|continue|more|also|then|so|now|next|expand|detail|rewrite|shorter|longer|translate)\b|^(and|but|why|how|what about)\b/i.test(said);
@@ -239,6 +243,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   // v2.41 carry on where you left off: the chat in the address, else the one open last time (still in memory if
   // Simrah is mid-answer), else for Business and Research the latest one from the last 6 hours.
   const wanted = params?.id || getOpen(envOverride);
+  if (new URLSearchParams(location.search).get("new") === "1") { startFresh = true; history.replaceState(history.state, "", location.pathname); } // v3.6 from the command bar
   let gone = false; const own = {}, anew = startFresh; startFresh = false; // v2.97 "New chat" never brings an older one back
   let convo = anew ? fresh() : wanted && desks.get(wanted) ? desks.get(wanted).convo : wanted && current?.id === wanted ? current : wanted ? await C.get(wanted).catch(() => null) : null;
   // v2.95 a chat that isn't on this phone (a cleared browser, a new phone): fetched from the account first
@@ -309,21 +314,19 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const SR = self.SpeechRecognition || self.webkitSpeechRecognition;
   const mic = SR ? h("button", { class: "ch-mic", type: "button", "aria-label": "Speak your message" }, icon("mic")) : null;
   const net = h("span", { class: "ch-net" });
-  // v2.59 Work mode and Unrestricted chat: offered only to people an administrator switched them on for (and to administrators).
-  // v2.59.1 chosen from the header (tap "Simrah"), like picking a model in ChatGPT, not from a row above the message box.
-  const workOn = () => !!(prefs.work && server.work && envOverride !== "research");
+  // v3.6 One chat: Simrah sees for herself when a message holds several jobs. An administrator can switch that off.
+  const canJobs = () => server.work !== false && envOverride !== "research" && !convo.persona;
   const unrOn = () => !!(prefs.unrestricted && server.unrestricted);
   const canPocket = () => !!server.pocket && pocketPossible();
   const canPick = () => true; // v2.65 the data modes are always there to choose
   const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); drawModes(); };
-  const openModes = () => sheet("Simrah mode", (close) => {
+  const openModes = () => sheet("How Simrah works", (close) => {
     const row = (ic, title, desc, on, fn) => h("button", { class: "ch-moderow" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), onclick: () => { fn(); close(); } },
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
-    const canWork = !!server.work && envOverride !== "research";
     return h("div", { class: "ch-modelist" },
-      row("chat", "Chat", "Everyday answers, one thing at a time.", !workOn(), () => setPref("work", false)),
-      canWork ? row("layers", "Work", "Give Simrah several jobs at once. She analyses sheets, reconciles, checks vouchers and builds Excel, Word and PowerPoint files with her own tools, even offline. The AI does only what is left.", workOn(), () => setPref("work", true)) : null,
-      server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Add-on") : null,
+      h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
+      canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
+      server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
       server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null,
       h("p", { class: "ch-modesep" }, "Data"), // v2.65 the person decides how much data and AI Simrah uses
@@ -331,14 +334,14 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   }, { cls: "ch-sheet" });
   drawModes = () => {
     const who = main.querySelector(".ch-who"), pick = canPick();
-    if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "Simrah mode"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
+    if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "How Simrah works"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
     drawNet?.();
   };
   const drawNet = () => {
     const busy = convo.messages.some((m) => lives.has(m));
     const waiting = convo.messages.filter((x) => x.status === "pending").length;
     net.textContent = busy ? "typing…" : navigator.onLine === false ? `Offline · tools still work${waiting ? ` · ${waiting} waiting` : ""}` : waiting ? `Sending ${waiting} saved…` : server.ai === false ? "Tools only" : "Online";
-    if (!busy && navigator.onLine !== false && !waiting && (workOn() || unrOn())) net.textContent += ` · ${[workOn() && "Work", unrOn() && "Unrestricted"].filter(Boolean).join(" + ")}`;
+    if (!busy && navigator.onLine !== false && !waiting && unrOn()) net.textContent += " · Unrestricted";
     if (!busy && navigator.onLine !== false) { const dm = dataMode(); if (dm !== "full") net.textContent += dm === "offline" ? " · Offline first" : " · Data saver"; }
     net.classList.toggle("off", navigator.onLine === false); net.classList.toggle("typing", !!busy);
   };
@@ -346,8 +349,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   drawNet();
   const streaming = () => convo.messages.some((m) => lives.has(m));
   const stopNow = () => convo.messages.forEach((m) => lives.get(m)?.abort());
+  const note = jobsNote({ h, icon, input }), openJobs = () => jobSheet({ h, icon, sheet, start: input.value, send: (t) => { if (!t) return; input.value = ""; send(t); } });
   const fit = () => {
-    if (gone) { if (isShown()) screen.fit(); return; }
+    if (gone) { if (isShown()) screen.fit(); return; } note.draw(canJobs());
     // v2.95 a message longer than a line gets the full width, with the buttons under it; it goes back once the box is nearly empty
     const boxEl = input.closest(".ch-box"); input.style.setProperty("height", "auto"); if (boxEl) { if (input.value.length < 12 && !input.value.includes("\n")) boxEl.classList.remove("tall"); else if (input.scrollHeight > 52) boxEl.classList.add("tall"); }
     input.style.setProperty("height", `${Math.min(innerHeight < 480 ? 76 : 180, input.scrollHeight)}px`);
@@ -360,20 +364,25 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
   sendBtn.addEventListener("click", () => { if (sendBtn.classList.contains("stop") && streaming()) { stopNow(); haptic(14); return; } send(); });
 
-  const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close"))))); chips.hidden = !attach.length; };
+  let reading = [], held = null; // v3.6 files being copied into memory: shown at once, with a ring, so a big one doesn't look ignored
+  const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close")))), ...reading.map((n) => h("span", { class: "ch-chip fn-reading", "aria-busy": "true" }, h("i", { class: "fn-ring" }), h("span", null, n)))); chips.hidden = !attach.length && !reading.length; };
   const kindOf = (f) => (f.type.startsWith("image/") ? "image" : /pdf$/i.test(f.name) || f.type === "application/pdf" ? "pdf" : /\.(docx?|xlsx?|pptx?|odt|ods|odp|csv)$/i.test(f.name) ? "office" : "doc");
   const addFiles = async (files) => {
-    for (let f of files.slice(0, 6 - attach.length)) {
-      if (f.size > 60 * 1048576) { toast(`${f.name} is over 60 MB.`); continue; }
+    const taken = files.slice(0, 6 - attach.length); if (files.length > taken.length) toast("Six files at a time. The rest were left out."); reading = [...reading, ...taken.map((f) => f.name || "file")]; drawChips(); fit();
+    for (let f of taken) {
+      const done = f.name || "file"; try { await addOne(f); } finally { const k = reading.indexOf(done); if (k >= 0) reading.splice(k, 1); drawChips(); }
+    }
+    drawChips(); fit(); input.focus(); if (held && !reading.length) { const [t, o] = held; held = null; send(t, o); }
+  };
+  const addOne = async (f) => {
+      if (f.size > 60 * 1048576) { toast(`${f.name} is over 60 MB.`); return; }
       // v2.89.3 phones hand over a window onto the gallery file that can stop working a moment later (blank thumbnails,
       // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
       try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
-      catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); continue; }
+      catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); return; }
       const a = { name: f.name || "file", file: f, kind: kindOf(f) };
       if (a.kind === "image") { try { const { decode, toCanvas } = await import("../docs/imaging.js"); a.preview = toCanvas(await decode(f), 160).toDataURL("image/jpeg", 0.6); } catch { /* heic etc. */ } }
       attach.push(a);
-    }
-    drawChips(); fit(); input.focus();
   };
   // v2.41 paste a picture or drop files straight into the chat
   input.addEventListener("paste", (e) => { const fl = [...(e.clipboardData?.files || [])]; if (fl.length) { e.preventDefault(); addFiles(fl); } });
@@ -384,6 +393,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
       opt("grid", "Use a tool", "Simrah becomes the tool you pick", async () => pickTool()),
+      ...(canJobs() ? [opt("layers", "Several jobs", "A list, done side by side", async () => openJobs())] : []),
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
@@ -409,10 +419,11 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   /** v2.50.3 a preview of what was made or sent: a picture you can tap to enlarge, or the start of a text file. */
   const isImg = (name, blob) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(name || "") || /^image\//.test(blob?.type || "");
   const isTxt = (name, blob) => /\.(txt|md|csv|json|html?)$/i.test(name || "") || /^text\//.test(blob?.type || "");
-  const zoom = (name, url) => sheet(name, () => h("img", { class: "ch-zoom", src: url, alt: name }));
+  // v3.6 a picture opens over the whole screen, with the other pictures of the chat a swipe away
+  const zoom = (name, url, from) => import("../player/viewer.js").then(({ viewer }) => { const L = [...new Map([...list.querySelectorAll(".ch-prev > img, .ch-pics a > img")].map((i) => { const u = i.parentElement.href || i.src; return [u, { name: i.alt || "Picture", url: u }]; })).values()], at = L.findIndex((x) => x.url === new URL(url, location.href).href); viewer(at < 0 ? [{ name, url }] : L, Math.max(0, at), false, from); }).catch(() => sheet(name, () => h("img", { class: "ch-zoom", src: url, alt: name })));
   const preview = (name, blob, url) => {
     if (!blob) return null;
-    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: () => zoom(name, url) }, h("img", { src: url, alt: name, loading: "lazy", onerror: (e) => { e.target.closest("button")?.replaceWith(h("span", { class: "ch-chip" }, icon("image"), h("span", null, name))); } }));
+    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: (e) => zoom(name, url, e.currentTarget) }, h("img", { src: url, alt: name, loading: "lazy", onerror: (e) => { e.target.closest("button")?.replaceWith(h("span", { class: "ch-chip" }, icon("image"), h("span", null, name))); } }));
     if (isTxt(name, blob) && blob.size < 2_000_000) { const pre = h("pre", { class: "ch-prev-txt" }, "…"); blob.slice(0, 1200).text().then((t) => { pre.textContent = t.trim() + (blob.size > 1200 ? "\n…" : ""); }).catch(() => pre.remove()); return pre; }
     return null;
   };
@@ -456,7 +467,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
     return h("div", { class: "ch-row" + (m.live ? " live" : "") }, h("span", { class: "ch-av" + (m.live || m.status === "thinking" ? " on" : "") }, companionFace(30)),
       h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
-        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112")) : null,
+        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, h("div", { class: "ch-urgent-call" }, m.care === "self" ? h("a", { class: "btn small", href: "tel:08000787746" }, "Call SURPIN, free") : null, h("a", { class: "btn small", href: "tel:112" }, "Call 112")), rich(m.urgent)) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
         m.status === "thinking" && !m.content && !m.work ? keptScene("thinking", { cls: "ch-scene", size: 200 }) : null, // v3.1 opens by itself (chat styles) when the answer takes over 3 seconds
         m.work ? workStrip(m, { h, icon }) : null,
@@ -467,7 +478,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
-        m.pics?.length ? h("div", { class: "ch-pics" }, m.pics.slice(0, 4).map((p) => h("figure", null, h("a", { href: p.full || p.url, target: "_blank", rel: "noopener" }, h("img", { src: p.url, alt: p.title || "", loading: "lazy", decoding: "async" })), h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit) : p.credit)))) : null,
+        m.pics?.length ? h("div", { class: "ch-pics" }, m.pics.slice(0, 4).map((p) => h("figure", null, h("a", { href: p.full || p.url, target: "_blank", rel: "noopener", onclick: (e) => { if (e.ctrlKey || e.metaKey || e.button) return; e.preventDefault(); zoom(p.title || "Picture", p.full || p.url, e.currentTarget); } }, h("img", { src: p.url, alt: p.title || "", loading: "lazy", decoding: "async" })), h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit) : p.credit)))) : null,
         m.note ? h("small", { class: "ch-note-in" }, m.note) : null,
         m.deeper && isLast ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => deeper(m) }, icon("sparkle"), "Deeper review")) : null,
         m.analysis?.names.length && isLast ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: async () => { const f = (convo.files || []).find((x) => m.analysis.names.includes(x.name)); if (!f) return toast("Attach the table again to open it there."); (await import("./suites.js")).openInInsight(f.blob instanceof File ? f.blob : new File([f.blob], f.name, { type: f.blob.type })); } }, icon("chart"), "Open in Insight Studio")) : null,
@@ -561,7 +572,10 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const jump = h("button", { class: "ch-jump", type: "button", "aria-label": "Jump to the latest message", hidden: true, onclick: () => { list.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); } }, icon("arrowDown"));
   let autoUntil = 0; // our own scrolling isn't the reader scrolling away
   list.addEventListener("scroll", () => { const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80; if (Date.now() < autoUntil && !near) return; atBottom = near; jump.hidden = atBottom; }, { passive: true });
-  const toBottom = (force = false) => requestAnimationFrame(() => { if (force) atBottom = true; if (!atBottom) return; autoUntil = Date.now() + 300; list.scrollTo({ top: list.scrollHeight, behavior: "instant" }); jump.hidden = true; });
+  const toBottom = (force = false) => requestAnimationFrame(() => { if (force) atBottom = true; if (!atBottom) return; autoUntil = Date.now() + 300;
+    // v3.4 help for someone in danger is read from its first line, so a long one is shown from the top
+    const last = [...list.querySelectorAll(".ch-msg")].pop(), help = last?.querySelector(".ch-urgent"), top = help && last.offsetHeight > list.clientHeight - 90 ? list.scrollTop + help.getBoundingClientRect().top - list.getBoundingClientRect().top - 56 : list.scrollHeight;
+    list.scrollTo({ top, behavior: "instant" }); jump.hidden = true; });
   const nodes = new Map();
   const draw = () => {
     if (gone) { if (isShown()) screen.draw(); return; }
@@ -597,7 +611,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   // v2.51.1 a message queue: while Simrah is still answering, new messages wait in line (shown above the box, where
   // they can be edited or removed) and go one after another, in order, as soon as she finishes.
   const send = (text = input.value.trim(), opts = {}) => {
-    if (!text && !attach.length) return;
+    if (reading.length) { held = [text, opts]; toast("Your file is still being read. The message goes as soon as it is ready."); return; } // v3.6
+    if (!text && !attach.length) return; if (note.single()) opts = { ...opts, one: true }; note.clear();
     const files = attach; attach = []; input.value = ""; clearTimeout(draftT); keepDraft(envOverride, convo.id, ""); keepDraft(envOverride, "", ""); fit(); drawChips();
     if (desk.working) { desk.queue.push({ id: ++desk.seq, text, files, opts }); haptic(); drawQueue(); return; }
     run({ text, files, opts });
@@ -614,10 +629,10 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const run = (job) => busyWith(() => sendOne(job.text, job.opts, job.files));
   /** v3.0 The analyst (js/work/analyst.js). True when it answered; false leaves the message to the rest of the chat. */
   const analyst = async (text, files, bot, opts) => {
-    if (!workOn() && !server.analystInChat) return false; // its place is Simrah Work; Administration → Simrah Work can allow it in ordinary chat
+    if (server.analystInChat === false) return false; // Administration → Apps and features
     if (opts.ai || (convo.persona && P.personaById(convo.persona))) return false;
     const offline = navigator.onLine === false || server.ai === false, A = await import("../work/analyst.js").catch(() => null); if (!A) return false;
-    let q = text, list = files, want = A.wantsFiles(text), rows = null, again = false;
+    let q = text, list = files, want = A.wantsFiles(text), rows = null, again = false, last0 = "";
     if (files.length) {
       if (!A.forAnalyst(text, files)) return false;
       const r = route(text, { attachments: files, env: env.env }), op = r?.kind === "file" ? r.op : "";
@@ -628,22 +643,21 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       else { // "make the presentation", "now by branch", "forecast the next 6 months": the table worked on a moment ago
         const last = convo.messages.filter((m) => m.role === "assistant" && m !== bot && m.status === "done").slice(-3).reverse().find((m) => m.analysis); if (!last) return false;
         const files2 = (convo.files || []).filter((x) => x.from !== "simrah" && last.analysis.names.includes(x.name)); rows = last.analysis.rows || null; if (!files2.length && !rows) return false;
-        list = files2.map((x) => ({ name: x.name, file: x.blob })); again = true;
+        list = files2.map((x) => ({ name: x.name, file: x.blob })); again = true; last0 = last.analysis.q || "";
         if ((want.slides || want.report || want.sheet) && text.length < 90 && !/\b(by|per|forecast|compare|next|only|for each)\b/i.test(text)) q = last.analysis.q; else if (!A.forAnalyst(text, [{ name: "again.csv" }])) return false;
       }
     }
-    // several jobs in one message, some of them not about the table: Simrah Work sorts them out when there is a connection
-    if (workOn() && !offline && text.split(/\n+/).filter((l) => l.trim().length > 3).some((l) => !rows && !A.forAnalyst(l, list) )) return false;
+    // several jobs in one message, some of them not about the table: the job engine sorts them out when there is a connection
+    if (canJobs() && !opts.one && !offline && severalJobs(text).length && text.split(/\n+/).filter((l) => l.trim().length > 3).some((l) => !rows && !A.forAnalyst(l, list) )) return false;
     const say = (t) => { bot.say = t; paint(bot); };
     try {
-      const R = await A.analyse({ text: q, files: list, rows, sure: !!q && (again || (!offline && !workOn())) && q === text, say, width: Math.min(620, Math.max(360, (main.clientWidth || 420) - 90)) }); if (!R) { bot.say = ""; return false; }
-      const kinds = new Set(R.W.items.map((x) => x.kind)), whole = kinds.has("findings") || kinds.has("trial") || kinds.has("reconcile");
-      if (workOn() && whole && !want.slides && !want.report && !want.sheet) want = { slides: true, report: true, sheet: true };
+      const R = await A.analyse({ text: q, files: list, rows, sure: !!q && (again || !offline) && q === text, before: again ? last0 : "", say, width: Math.min(620, Math.max(360, (main.clientWidth || 420) - 90)) }); if (!R) { bot.say = ""; return false; }
+      const kinds = new Set(R.W.items.map((x) => x.kind));
       let made = { files: [], office: null }; if ((want.slides || want.report || want.sheet) && !allowed("sheet")) made = await A.makeFiles(R, want, { by: String(state.user?.name || ""), say });
       const names = made.files.map((f) => ({ pptx: "PowerPoint presentation", docx: "Word report", xlsx: "Excel workbook" }[f.name.split(".").pop()]));
       Object.assign(bot, { status: "done", say: "", route: "tool", tool: true, engine: true, files: made.files, office: made.office,
         content: `${names.length ? `Your ${names.join(" and ").replace(/ and (?=.* and )/g, ", ")} ${names.length > 1 ? "are" : "is"} ready below.\n\n` : ""}${R.md}`,
-        analysis: { q, names: list.map((f) => f.name), ...(rows ? { rows: rows.slice(0, 2000) } : {}) },
+        analysis: { q: R.q || q, names: list.map((f) => f.name), ...(rows ? { rows: rows.slice(0, 2000) } : {}) },
         actions: ["reconcile", "statement", "trial", "sample", "ageing", "cash"].some((k) => kinds.has(k)) ? [{ label: "Audit House", path: "/audit" }] : [],
         ...(server.ai !== false && navigator.onLine !== false && list.length ? { deeper: { q: text || "Review this document in depth: what it is, the key points, anything unusual or risky, and what I should do next.", names: list.map((f) => f.name) } } : {}),
         followups: [...(want.slides ? [] : ["Make the presentation"]), ...(want.report ? [] : ["Make the Word report"]), ...(want.sheet ? [] : ["Put it in Excel"]), ...(kinds.has("forecast") || !R.W.table.cols.some((c) => c.type === "date") ? [] : ["Forecast the next 6 months"]), ...([...kinds].some((k) => ["repeats", "journal"].includes(k)) ? [] : ["Find anything suspicious"])].slice(0, 4) });
@@ -660,29 +674,37 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     pin();
     if (files.length) remember(files, "you");
     // v2.41.2 urgent health or safety words: what to do right now comes first, from the phone (even offline)
-    const urgent = text ? emergencyReasons(text) : [];
-    const bot = { role: "assistant", content: "", status: "thinking", ts: Date.now(), ...(urgent.length ? { urgent: `**This sounds urgent (${urgent.join(", ")}).**\n\n${emergencyAdvice(urgent).map((x) => `- ${x}`).join("\n")}` } : {}) };
+    const danger = text ? inDanger(text) : "", speech = danger ? tongueOf(text) || readPrefs().lang || "en" : "";
+    const urgent = text && !danger ? emergencyReasons(text) : [];
+    const bot = { role: "assistant", content: "", status: "thinking", ts: Date.now(), ...(danger ? { care: danger, urgent: careText(danger, speech) } : urgent.length ? { urgent: `**This sounds urgent (${urgent.join(", ")}).**\n\n${emergencyAdvice(urgent).map((x) => `- ${x}`).join("\n")}` } : {}) };
     convo.messages.push(bot); atBottom = true; draw();
     const done = async () => { if (bot.files?.length) remember(bot.files, "simrah"); await saveSoon(); draw(); haptic(5); };
     const fail = (e) => Object.assign(bot, { status: "error", content: e.message || "That didn't work.", redo: text, files: [] });
 
+    // v3.4 someone may be in danger now: the help lines are already on the screen; the AI, when it can be used, answers at once and nothing else does
+    if (danger) {
+      if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
+      Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
+
     // v3.0 a table was attached (or typed), or the message is about the one just worked on: the built-in engines of Insight
-    // Studio and Audit House answer it here with no AI and with no connection: in Work mode, and in ordinary chat when allowed.
+    // Studio and Audit House answer it here with no AI and with no connection.
     if (await analyst(text, files, bot, opts)) { api.post("/api/chat/tool", { id: "analyst" }, { noOffline: true }).catch(() => {}); return done(); }
 
-    // v2.59 Work mode: the whole message goes to the Work engine (tools and plugins first, the AI for what is left)
-    // (v2.61 writing on an attached document is done by the phone with Simrah's eyes, in Work mode too)
+    // v3.4 the names, dates or places still missing from the document she has just written
+    if (text && !files.length && !opts.ai) { const filled = await fillDocument(text, convo.messages.slice(0, -2)).catch(() => null); if (filled) { Object.assign(bot, { status: "done", tool: true, ...filled }); return done(); } }
+
+    // v3.6 several jobs in one message (a list, one job a line, or clearly separate jobs in a sentence): done side by side.
+    // Writing on an attached document is one job, done by the phone with Simrah's eyes.
     const writeOnDoc = files.length && route(text, { attachments: files, env: env.env })?.op === "docedit";
-    if (workOn() && navigator.onLine !== false && (text || files.length) && !writeOnDoc) {
-      if (!text) { Object.assign(bot, { status: "done", content: "What would you like me to do with " + (files.length === 1 ? "this file" : "these files") + "? Tell me the jobs, one per line." }); return done(); }
+    const jobs = canJobs() && text && !opts.one && !opts.ai && !writeOnDoc ? severalJobs(text) : [];
+    if (jobs.length && navigator.onLine === false && !files.length) {
+      const r = await phoneJobs(jobs, { user: state.user, pack: loadPack(uid()), show: (w) => { bot.work = w; paint(bot); } });
+      if (r) { Object.assign(bot, { status: "done", tool: true, offline: true, say: "", live: false, ...r }); return done(); } bot.work = null;
+    }
+    if (jobs.length && navigator.onLine !== false) {
       bot.say = files.length ? "Reading your files…" : ""; paint(bot);
-      // v2.61 Work looks at pictures, and at scanned PDFs (no text to read) as page pictures
-      userMsg.aiAttach = await aiAttachments(files);
-      for (const f of files.filter((x) => x.kind === "pdf")) {
-        const got = userMsg.aiAttach.find((a) => a.name === f.name);
-        if (got && String(got.text || "").replace(/\s/g, "").length >= 40) continue;
-        try { userMsg.aiAttach = userMsg.aiAttach.filter((a) => a !== got).concat(await pdfPagePictures(f)); } catch { /* the text, if any, is still there */ }
-      }
+      userMsg.aiAttach = await withScans(files, await aiAttachments(files));
       Object.assign(bot, { route: "work", unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
       await askAi(convo, bot); await buildWorkFiles(bot); draw();
       if (bot.status === "pending") scheduleRetry();
@@ -705,7 +727,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     }
     /** v3.4 her own answer. `loose`: the AI can't be used, so a close match is better than nothing. */
     const mine = async ({ loose = false } = {}) => {
-      if (opts.ai || files.length || convo.persona || unrOn() || /^\s*(remind|set (a|an|my) (alarm|reminder)|translate)\b/i.test(text)) return false;
+      if (opts.ai || files.length || convo.persona || unrOn() || /^\s*(remind|set (a|an|my) (alarm|reminder)|translate)\b/i.test(text) || !loose && /\b(recipe|how (do (i|you)|to|can i) (cook|bake|fry|prepare))\b/i.test(text)) return false; // a recipe: the kitchen has the full one
       const lang = readPrefs().lang, before = [...convo.messages].reverse().find((m) => m.role === "user" && m !== userMsg)?.content || "";
       try {
         const a = await Mind.own(text, { pack: loadPack(uid()), prev: before, relaxed: loose, first, reasonOnly: !loose && (env.env === "research" || (!!lang && lang !== "en")) }); if (!a) return false;
@@ -722,6 +744,18 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       if (st) return done0({ content: st.md, followups: st.followups || [], id: "smalltalk" });
       const wf = whereFiles(text);
       if (wf) return done0({ content: wf.md, actions: [{ label: "Open Simrah Docs", path: "/docs" }], id: "where-files" });
+      const research = env.env === "research";
+      const plain = research || opts.ai || convo.persona || unrOn() || /^\s*(?:remind|set|translate|how|what|why|who|when|where|which|should|is|are|does|explain|define)\b/i.test(text), dd = plain ? null : draftDoc(text);
+      // v3.4 she writes the whole document from the facts given. With the AI at hand she still does what needs only the facts.
+      const alone = navigator.onLine === false || server.ai === false || aiOnTap(), od = plain ? null : await ownDocument(text, { user: state.user, own: !!dd || alone, bills: alone || envOk("business") }).catch(() => null);
+      if (od) {
+        const block = allowed(od.kind === "deck" ? "slides" : od.kind === "sheet" ? "sheet" : "write"); if (block && od.kind !== "text") { Object.assign(bot, { status: "done", content: block }); return done(); }
+        try { return done0({ ...(await saveDocument(od)), askAi: server.ai !== false && navigator.onLine !== false, id: "document" }); } catch (e) { fail(e); return done(); }
+      }
+      if (dd) {
+        const block = allowed("write"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
+        try { const O = await import("../docs/office.js"), { mdToHtml } = await import("../docs/officeio.js"), { fillIn } = await import("../docs/author.js"), { writer } = await import("../docs/drafted.js"); dd.md = fillIn(dd.md, { who: writer(state.user) }); const f = await O.createOfficeFile("write", { title: dd.title, html: mdToHtml(dd.md) }); return done0({ content: `Here's your **${dd.title.toLowerCase()}**. ${dd.say}\n\n${dd.md.length < 1800 ? dd.md : `${dd.md.slice(0, 1200)}…`}`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "draft" }); } catch (e) { fail(e); return done(); }
+      }
       // v3.4 Simrah's own mind: she works sums and problems out step by step, and answers what she knows or was taught
       if (await mine()) return done();
       const mm = moreMath(text);
@@ -753,18 +787,12 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       try { const W = await import("../chat/when.js"); if (W.mayBeWhen(text) && !(await N.claimsRoutine(text))) { const w = await W.whenAnswer(text); if (w) return done0({ content: w.md, id: w.kind === "remind" ? "reminder" : "dates", files: w.ics ? [{ name: w.file, blob: new Blob([w.ics], { type: "text/calendar" }) }] : [] }); } } catch { /* the AI answers */ }
       try { const MS = await import("../chat/mathsolve.js"); if (MS.looksMath(text)) { const ms = await MS.solveMath(text); if (ms) return done0({ content: ms.md, id: "maths", followups: ms.kind === "equation" ? ["Explain each step", "Give me a similar one to practise"] : [] }); } } catch { /* the AI answers */ }
       // Research writing, slides and paper work go to the research agent (it has the research tools and the project).
-      const research = env.env === "research";
       const rw = research ? null : rewrite(text);
       if (rw) return done0({ content: `${rw.say ? `*${rw.say}*\n\n` : ""}${rw.md}`, askAi: true, id: "rewrite" });
       const deck = research ? null : notesToSlides(text);
       if (deck) {
         const block = allowed("slides"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
         try { const O = await import("../docs/office.js"); const f = await O.createOfficeFile("slides", { title: deck.topic, deck: { theme: deck.theme, slides: deck.slides } }); return done0({ content: `Your presentation **${f.title}** is ready: ${deck.slides.length} slides made from your notes, with speaker notes.`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "slides-notes" }); } catch (e) { fail(e); return done(); }
-      }
-      const dd = research ? null : draftDoc(text);
-      if (dd) {
-        const block = allowed("write"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
-        try { const O = await import("../docs/office.js"), { mdToHtml } = await import("../docs/officeio.js"); const f = await O.createOfficeFile("write", { title: dd.title, html: mdToHtml(dd.md) }); return done0({ content: `Here's your **${dd.title.toLowerCase()}**. ${dd.say}\n\n${dd.md.length < 1800 ? dd.md : `${dd.md.slice(0, 1200)}…`}`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "draft" }); } catch (e) { fail(e); return done(); }
       }
     }
     // v2.56 "convert ppt to PDF" on a file Simrah made in this chat: the phone converts it, the AI isn't asked
@@ -886,13 +914,13 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     // 4. the AI: the files' text and pictures go with this one message (and earlier files when the question points back to them)
     if (reused && server.plan && !server.plan.files) { files = []; prepared = null; }
     if (reused && files.length) userMsg.content = `${text}\n\n(About the file from earlier: ${files.map((f) => f.name).join(", ")})`;
-    userMsg.aiAttach = prepared || await aiAttachments(files);
+    userMsg.aiAttach = prepared || await withScans(files, await aiAttachments(files)); // v3.6 scanned pages are looked at, not read as nothing
     // v2.42.1 offline: answer from the phone's saved pack (memory, dollar rate, saved answers, study notes) before waiting
     const fromPack = () => { if (opts.ai || files.length) return false; const o = offlineAnswer(text, loadPack(uid())); if (!o) return false; delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: o.kind, askAi: true, content: o.md, followups: o.followups || [], live: false, say: "" }); return true; };
     // v2.62 Pocket Simrah: the small model on this phone answers when offline, when the AI is off, or (if chosen) for short questions first
     // v2.64 a common fact question is answered from the checked facts on the phone (no AI, never a guess)
     const fromFacts = () => {
-      if (opts.ai || files.length || asked || workOn() || unrOn()) return false;
+      if (opts.ai || files.length || asked || unrOn()) return false;
       const f = localFact(text); if (!f) return false;
       delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, facts: true, askAi: server.ai !== false, content: f.md, followups: [], live: false, say: "" }); return true;
     };
@@ -901,24 +929,24 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const ansScope = (() => { const pf = readPrefs(); return [convo.persona || "", pf.lang || "", pf.style || "", convo.env || ""].join("|"); })();
     // v2.65 Islamic questions from the Encyclopedia of Islam on the phone (no AI, no data), with the article one tap away
     // (in English, so not while a tool persona or another answer language is on)
-    if (!opts.ai && !files.length && !asked && !workOn() && !unrOn() && !convo.persona && !readPrefs().lang && (env.env === "deen" || /\b(islam|islamic|allah|quran|qur'an|hadith|sunnah|prophet|fiqh|halal|haram|zakat|salah|salat|wudu|fast|ramadan|hajj|umrah|tawhid|madhhab|sharia|shariah|caliph|sahabah|imam|dua|dhikr|seerah|aqidah|tajweed|riba|nikah|janazah|eid)\b/i.test(text))) {
+    if (!opts.ai && !files.length && !asked && !unrOn() && !convo.persona && !readPrefs().lang && (env.env === "deen" || /\b(islam|islamic|allah|quran|qur'an|hadith|sunnah|prophet|fiqh|halal|haram|zakat|salah|salat|wudu|fast|ramadan|hajj|umrah|tawhid|madhhab|sharia|shariah|caliph|sahabah|imam|dua|dhikr|seerah|aqidah|tajweed|riba|nikah|janazah|eid)\b/i.test(text))) {
       try {
         const { deenLocalAnswer } = await import("../deen/encyclopedia.js"), a = deenLocalAnswer(text);
         if (a) { delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, enc: true, askAi: server.ai !== false, content: a.md, actions: a.path ? [{ label: "Open in the Encyclopedia", path: a.path }] : [], followups: a.followups || [], live: false, say: "" }); return done(); }
       } catch { /* the encyclopedia didn't load: carry on */ }
     }
     // v2.65 the same question answered before on this phone (Data saver, Offline first, or no connection)
-    if (!opts.ai && !files.length && !asked && !workOn() && !unrOn() && phoneFirst()) {
+    if (!opts.ai && !files.length && !asked && !unrOn() && phoneFirst()) {
       const hit = recallAnswer(uid(), text, ansScope);
       if (hit) { delete userMsg.aiAttach; Object.assign(bot, { status: "done", tool: true, offline: "saved", askAi: server.ai !== false, content: `${hit.md}\n\n*Saved answer from ${new Date(hit.at).toLocaleDateString()} · no data used.*`, followups: [], live: false, say: "" }); return done(); }
     }
     // v2.64 Simrah Next: the trader's book, routines, payments and local information, before any AI
-    if (!opts.ai && !files.length && !asked && !workOn() && N.any()) {
+    if (!opts.ai && !files.length && !asked && N.any()) {
       const a = await N.ask(text);
       if (a) { delete userMsg.aiAttach; N.apply(bot, a); return done(); }
     }
     const fromPocket = async () => {
-      if (opts.ai || files.length || asked || workOn() || unrOn() || !pocketInstalled()) return false;
+      if (opts.ai || files.length || asked || unrOn() || !pocketInstalled()) return false;
       if (needsFacts(text)) return false; // names, dates and numbers wait for the AI (or a connection); the small model invents them
       // v2.81 Pocket Simrah answers only when the phone is offline. Online, the tools and the AI answer (they are better).
       const offline = navigator.onLine === false, aiOff = server.ai === false;
@@ -1298,7 +1326,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
   main.replaceChildren(root); drawStyle();
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).
@@ -1324,7 +1352,16 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
 }
 
 /* ---------- files in and out ---------- */
-/** v2.61 a scanned PDF's first pages as pictures, so Simrah can look at them (Work mode). */
+/** Scanned PDFs have no text to read: their pages go as pictures instead. */
+async function withScans(files, got) {
+  let out = got;
+  for (const f of files.filter((x) => x.kind === "pdf")) {
+    const a = out.find((x) => x.name === f.name); if (a && String(a.text || "").replace(/\s/g, "").length >= 40) continue;
+    try { const pages = await pdfPagePictures(f); if (pages.length) out = out.filter((x) => x !== a).concat(pages); } catch { /* the text, if any, is still there */ }
+  }
+  return out;
+}
+/** v2.61 a scanned PDF's first pages as pictures, so Simrah can look at them. */
 async function pdfPagePictures(f, max = 3) {
   const { pdfjs } = await import("../docs/reader.js"), lib = await pdfjs();
   const pdf = await lib.getDocument({ data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false }).promise, out = [];

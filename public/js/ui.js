@@ -5,6 +5,7 @@ export { keptScene, scene, sceneFor };
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
 import { calm, growFrom, holdToConfirm } from "./craft.js";
+import { clearNotices, notice, pullSheet } from "./fine.js";
 
 // Let views pass arrays and conditional (null/false) children straight to append/replaceChildren.
 for (const proto of [Element.prototype, DocumentFragment.prototype]) {
@@ -40,6 +41,7 @@ function append(el, children) {
 }
 
 const ICONS = {
+  scissors: "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12", // v3.5
   // v2.96
   sign: "M3 17c3 0 4-10 7-10s-2 9 1 9 2-5 5-5 0 4 5 4M3 21h18", siren: "M6 18v-6a6 6 0 0 1 12 0v6M4 18h16v3H4zM12 2v1M4 5l1 1M20 5l-1 1",
   // v2.64
@@ -124,6 +126,7 @@ const ICONS = {
   shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10",
   calendar: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12m10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+  layout: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16",
   refresh: "M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5",
   flag: "M4 22V4m0 0h13l-2 4 2 4H4",
   bookmark: "M6 3h12v18l-6-4-6 4z",
@@ -205,6 +208,7 @@ const ICONS = {
 
 /* aliases and a few extra marks used by the Business screens */
 ICONS.sparkles ??= ICONS.sparkle;
+ICONS.fingerprint ??= "M12 11c0 3.5-.6 6.4-2 9M8.2 18.6c.9-2 1.3-4.6 1.3-7.6a2.5 2.5 0 0 1 5 0c0 1.7-.1 3.4-.4 5M13.6 19.8l-.4 1.2M5.4 16.2c.5-1.500.7-3.200.7-5.200a5.900 5.900 0 0 1 9.300-4.800M17.800 9.600c.1.500.1.900.1 1.400 0 2.800-.2 5.200-.8 7.400M3.200 9.900A9 9 0 0 1 16.300 3.200M20.800 8.800c.2.700.200 1.500.200 2.200 0 1-.050 2-.150 3"; // v3.6
 ICONS.box ??= ICONS.cube;
 ICONS.pen ??= ICONS.pencil;
 ICONS.calculator ??= ICONS.calc;
@@ -373,13 +377,9 @@ export const mdEl = (src, cls = "prose") => h("div", { class: cls, html: md(src)
 export const mdInline = (src) => h("span", { html: inline(escapeHtml(tidyMath(src))).replace(/\n/g, "<br>") });
 
 /* ---------- feedback ---------- */
-let toastTimer;
-export function toast(msg, kind = "") {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.className = "show " + kind;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = kind), 2600);
+/** A short message at the foot of the screen (fine.js). `opts.act`: { label, run } adds a button, for example to undo. */
+export function toast(msg, kind = "", opts) {
+  const el = document.getElementById("toast"); if (el) notice(el, msg, kind, opts);
 }
 export const isPro = () => document.documentElement.dataset.role === "professional";
 /** Points were taken out in 1.5 (they read as a game to university students and professionals). Kept as no-ops. */
@@ -417,6 +417,7 @@ function dialogOpened(back, close) {
   // v2.99 on a computer the dialog grows out of the control that opened it
   if (dialog && !calm() && matchMedia("(min-width: 700px)").matches && growFrom(dialog)) dialog.classList.add("cx-grow");
   if (dialog && !dialog.querySelector(".modal-grip")) dialog.prepend(h("span", { class: "modal-grip", "aria-hidden": "true" }));
+  if (dialog) pullSheet(dialog, ".modal-grip, .modal-head", () => close(null), { veil: back }); // v3.6 on a phone it is pulled down to close
   const trap = (e) => {
     if (dialogStack[dialogStack.length - 1] !== back) return;
     if (e.key === "Escape") { e.stopPropagation(); close(null); return; }
@@ -508,7 +509,7 @@ export function sheet(title, build, { cls = "" } = {}) {
       release();
       resolve(v);
     };
-    document.getElementById("toast")?.classList.remove("show"); // an old message must not cover the sheet
+    clearNotices(); // an old message must not cover the sheet
     let content;
     try { content = build(close); }
     catch (e) { console.error("[sheet]", e); content = h("p", { class: "muted" }, "This couldn't be opened. Please try again."); }
