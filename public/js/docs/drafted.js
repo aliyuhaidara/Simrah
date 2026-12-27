@@ -1,6 +1,6 @@
 // v3.4 The phone's side of the documents Simrah writes herself (author.js): the finished file is saved in Simrah Docs and shown in
 // the chat, with no AI and no data. The writer itself is loaded only when a message looks like a request for a document.
-const LOOKS = /\b(?:memo(?:randum)?|minutes|letter|leave|application|apply|notice|announcement|circular|invit\w+|invoice|receipt|quotation|proforma|quote|budget|proposal|plan|presentation|slides?|power ?point|speech|address|vote of thanks|message|text|wish(?:es)?|greetings?|sms|caption|card|condolence\w*|congratulat\w+|apolog\w+|birthday|summar\w+|programme)\b/i;
+const LOOKS = /\b(?:memo(?:randum)?|minutes|letter|leave|application|apply|notice|announcement|circular|invit\w+|invoice|receipt|quotation|proforma|quote|budget|proposal|plan|presentation|slides?|power ?point|speech|address|vote of thanks|message|text|wish(?:es)?|greetings?|sms|caption|card|condolence\w*|congratulat\w+|apolog\w+|birthday|summar\w+|programme|essay|article|composition|write-?up|talk|assignment|tell (?:him|her|them|my|the))\b/i;
 /** Cheap first look, so an ordinary question costs nothing. */
 export const mayBeDocument = (text) => { const t = String(text || ""); return t.length > 7 && t.length < 6000 && LOOKS.test(t); };
 

@@ -3,7 +3,7 @@
 // server (when the AI is off, over its budget, or doesn't answer). Pure.
 import { COPING, GUIDES } from "./guides.js";
 import { DRUGS, RISK } from "./drugs.js";
-import { careText, inDanger, isCrisis } from "../care.js";
+import { careText, inDanger, isCrisis, stayText } from "../care.js";
 
 const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ɗ/gi, "d").replace(/ƙ/gi, "k").replace(/ɓ/gi, "b").replace(/[’‘`]/g, "'").toLowerCase().replace(/\s+/g, " ");
 const part = (id, lang, n, from = 0) => { const g = GUIDES.find((x) => x.id === id), l = (lang === "ha" && g.body.ha) || g.body.en; return l.slice(from, from + n).map(([t, d]) => `${t.replace(/^\d+\.\s*/, "")}\n${d}`).join("\n\n"); };
@@ -40,7 +40,8 @@ const TEXT = {
 /** { answer, crisis }. `lang` en or ha is used as it is; every other language is answered in English, with the crisis words in the person's own language where we have them. */
 export function ownReply(question, lang = "en") {
   const L = lang === "ha" ? "ha" : "en", W = TEXT[L], t = flat(question), crisis = isCrisis(question);
-  if (crisis) return { crisis, answer: careText(inDanger(question) || (/overdos|too (?:much|many)|breath|wake|unconscious|fitting|seizure|convuls/.test(t) ? "body" : "self"), lang) };
+  // the page shows the help card in English or Hausa with every crisis reply; in another language the words themselves are needed too
+  if (crisis) return { crisis, answer: ["en", "ha"].includes(lang || "en") ? stayText(lang || "en") : careText(inDanger(question) || (/overdos|too (?:much|many)|breath|wake|unconscious|fitting|seizure|convuls/.test(t) ? "body" : "self"), lang) };
   const d = drugIn(t), say = (answer) => ({ crisis: false, answer });
   if (/\b(?:how (?:much|many)|dos(?:e|age)|mix(?:ing)?|taper|reduce (?:it|the|my)|cut(?:ting)? down|where (?:can|do) i (?:get|buy)|who sells|nawa zan sha|ina zan samu)\b/.test(t)) return say(W.dose);
   if (/\bcrav|\burges?\b|sha'?awa|\btempt|feel like (?:using|smoking|drinking|taking)|want to (?:use|smoke|drink|take (?:it|some))|body (?:dey|is) (?:hungry|ask)|need a fix/.test(t)) return say(`${W.craving}\n\n${COPING.filter((c) => ["delay", "breathe", "move"].includes(c.id)).map((c, i) => `${i + 1}. ${c[L].t}: ${c[L].d}`).join("\n\n")}\n\n${W.more}`);

@@ -448,7 +448,7 @@ export async function recoveryTalk({ main, setTitle }) {
   const pick = langPick({ value: talkIn, long: true, cls: "nl-talk-lang", label: T("Simrah answers in", "Harshen amsa"), onChange: (v) => { talkIn = v; try { localStorage.setItem("recovery-talk-lang", v); } catch { /* private window */ } ta.placeholder = placeholder(); toast(talkWords(v).on("Simrah")); } });
   const placeholder = () => (talkIn === "en" ? "Write anything. No judgement here." : talkIn === "ha" ? "Rubuta komai. Babu hukunci a nan." : talkWords(talkIn).write("Simrah"));
   const log = h("div", { class: "nl-chat", "aria-live": "polite" });
-  const bubble = (m) => h("div", { class: `nl-msg ${m.role === "user" ? "me" : "her"}` }, h("p", null, m.text));
+  const bubble = (m) => h("div", { class: `nl-msg ${m.role === "user" ? "me" : "her"}` }, h("p", null, String(m.text || "").replace(/\*\*/g, "")));
   const ta = h("textarea", { class: "input", rows: 2, maxlength: 1200, placeholder: placeholder() });
   const send = h("button", { class: "btn", type: "submit" }, icon("send"), T("Send", "Aika"));
   const left = h("small", { class: "muted" });

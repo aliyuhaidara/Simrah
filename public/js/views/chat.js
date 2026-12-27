@@ -564,7 +564,10 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const jump = h("button", { class: "ch-jump", type: "button", "aria-label": "Jump to the latest message", hidden: true, onclick: () => { list.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); } }, icon("arrowDown"));
   let autoUntil = 0; // our own scrolling isn't the reader scrolling away
   list.addEventListener("scroll", () => { const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80; if (Date.now() < autoUntil && !near) return; atBottom = near; jump.hidden = atBottom; }, { passive: true });
-  const toBottom = (force = false) => requestAnimationFrame(() => { if (force) atBottom = true; if (!atBottom) return; autoUntil = Date.now() + 300; list.scrollTo({ top: list.scrollHeight, behavior: "instant" }); jump.hidden = true; });
+  const toBottom = (force = false) => requestAnimationFrame(() => { if (force) atBottom = true; if (!atBottom) return; autoUntil = Date.now() + 300;
+    // v3.4 help for someone in danger is read from its first line, so a long one is shown from the top
+    const last = [...list.querySelectorAll(".ch-msg")].pop(), help = last?.querySelector(".ch-urgent"), top = help && last.offsetHeight > list.clientHeight - 90 ? list.scrollTop + help.getBoundingClientRect().top - list.getBoundingClientRect().top - 56 : list.scrollHeight;
+    list.scrollTo({ top, behavior: "instant" }); jump.hidden = true; });
   const nodes = new Map();
   const draw = () => {
     if (gone) { if (isShown()) screen.draw(); return; }
