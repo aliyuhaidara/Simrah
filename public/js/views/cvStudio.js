@@ -371,7 +371,7 @@ async function editor(main, id) {
       btn("list", "Plain text for job portals", "Copies the CV in the order applicant-tracking systems read it", async () => { await navigator.clipboard.writeText(cvPlain(cv)); toast("Copied. Paste it into the job portal."); }),
       btn("copy", "Make a copy for another job", "Keep this one; tailor the copy", async () => { const n = await api.post("/api/cv-studio", { from: id, title: `${title} (copy)` }); go(`/cv/${n.id}`); }),
       btn("download", "Backup file", "Everything, to keep or move", async () => { const { download } = await import("../research/export.js"); download(`${(title || "cv").replace(/\W+/g, "-")}.json`, "application/json", JSON.stringify({ app: "simrah-cv", title, cv }, null, 1)); }),
-      btn("trash", "Delete this CV", "Can't be undone", async () => { if (await confirmDialog("Delete this CV?", "It can't be undone.", "Delete", true)) { await api.delete(`/api/cv-studio/${id}`); go("/cv"); } }));
+      btn("trash", "Delete this CV", "Can't be undone", async () => { if (await confirmDialog("Delete this CV?", "It can't be undone.", "Delete", "hold")) { await api.delete(`/api/cv-studio/${id}`); go("/cv"); } }));
   }
   function drawPanel() {
     if (tab === "preview") { panel.replaceChildren(); previewWrap.hidden = false; drawPreview(); return; }

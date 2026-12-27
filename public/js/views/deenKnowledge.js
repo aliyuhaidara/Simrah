@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { saveQuestionButton } from "../savedQuestions.js";
 import { go, state } from "../main.js";
-import { companionFace, confetti, h, icon, toast } from "../ui.js";
+import { companionFace, confetti, h, icon, scene, toast } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { knowledgeById, subjectById } from "../deen/knowledge.js";
 import { facultyOfSubject } from "../deen/faculties.js";
@@ -51,7 +51,7 @@ export async function deenSubject({ main, setTitle, params }) {
   const s = subjectById(params.subject);
   setTitle(s ? s.title : "Knowledge Library", "/deen/knowledge");
   main.className = "main deen-main narrow";
-  if (!s) return main.replaceChildren(h("div", { class: "empty" }, icon("library"), h("h3", null, "That subject isn't in the library"), h("a", { class: "btn soft", href: "/deen/knowledge", "data-link": "" }, "The Knowledge Library")));
+  if (!s) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That subject isn't in the library"), h("a", { class: "btn soft", href: "/deen/knowledge", "data-link": "" }, "The Knowledge Library")));
   const d = await deenData();
   if (mustEnrol(d)) return;
   const r = await api.get("/api/deen/knowledge");
@@ -74,7 +74,7 @@ export async function deenKnowledgeLesson({ main, setTitle, params, onCleanup })
   const s = meta && subjectById(meta.subject);
   setTitle(meta ? meta.title : "Lesson", s ? `/deen/knowledge/${s.id}` : "/deen/knowledge");
   main.className = "main deen-main narrow";
-  if (!meta) return main.replaceChildren(h("div", { class: "empty" }, icon("library"), h("h3", null, "That lesson isn't in the library"), h("a", { class: "btn soft", href: "/deen/knowledge", "data-link": "" }, "The Knowledge Library")));
+  if (!meta) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That lesson isn't in the library"), h("a", { class: "btn soft", href: "/deen/knowledge", "data-link": "" }, "The Knowledge Library")));
   onCleanup(() => stopVoice());
   const d = await deenData().catch(() => ({}));
   if (mustEnrol(d)) return;
@@ -91,7 +91,7 @@ export async function deenKnowledgeLesson({ main, setTitle, params, onCleanup })
       return rewrite ? await api.post(`/api/admin/deen/knowledge/${meta.id}/rewrite`, {}) : await api.get(`/api/deen/knowledge/${meta.id}`);
     } catch (e) {
       if (e.status === 409) { go(`/deen/school/enrol?next=${encodeURIComponent(location.pathname)}`, { replace: true }); return null; }
-      stage.replaceChildren(h("div", { class: "empty" }, icon("library"), h("h3", null, "The lesson isn't ready"), h("p", { class: "muted" }, e.message),
+      stage.replaceChildren(h("div", { class: "empty" }, scene("writing"), h("h3", null, "The lesson isn't ready"), h("p", { class: "muted" }, e.message),
         h("button", { class: "btn soft", type: "button", onclick: () => run() }, icon("refresh"), "Try again")));
       return null;
     }
@@ -125,7 +125,7 @@ export async function deenKnowledgeLesson({ main, setTitle, params, onCleanup })
  * anyone opens it) a short wait, with the short version to read meanwhile; otherwise the short version.
  */
 // v1.54 the language a learner reads Deen Academy in: English, or Hausa, Yoruba or Fulfulde (translated once for everyone).
-const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde" };
+const LANG_NAMES = { "": "English", ha: "Hausa", yo: "Yorùbá", ff: "Fulfulde", igl: "Igala" };
 const langOf = () => { try { const v = localStorage.getItem("deen-lang") || ""; return v in LANG_NAMES ? v : ""; } catch { return ""; } };
 const setLang = (v) => { try { v ? localStorage.setItem("deen-lang", v) : localStorage.removeItem("deen-lang"); } catch { /* private window */ } };
 

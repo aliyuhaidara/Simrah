@@ -1,3 +1,4 @@
+import { getContact } from "./settings.js";
 import { randomBytes } from "node:crypto";
 import { config } from "./config.js";
 import { db, json, now, parse } from "./db.js";
@@ -5,6 +6,7 @@ import { completeJsonFull } from "./engine/ai.js";
 import { isPostgrad, learnerType, readProfile } from "./engine/profile.js";
 import { blocksToText, detectKind, extractDocument } from "./extract/index.js";
 import { persona } from "./future.js";
+import { SCALES, cgpaSummary } from "../public/js/cgpaMath.js";
 
 /*
  * v1.12 career kit, for every learner:
@@ -122,11 +124,6 @@ export async function cvFileText(name, base64) {
 
 /* ---------- CGPA planner ---------- */
 
-const SCALES = { "5": { A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 }, "4": { A: 4, AB: 3.5, B: 3.25, BC: 3, C: 2.75, CD: 2.5, D: 2.25, E: 2, F: 0 } };
-const CLASSES = {
-  "5": [[4.5, "First Class"], [3.5, "Second Class Upper"], [2.4, "Second Class Lower"], [1.5, "Third Class"], [1.0, "Pass"]],
-  "4": [[3.5, "Distinction"], [3.0, "Upper Credit"], [2.5, "Lower Credit"], [2.0, "Pass"]],
-};
 export function cleanCgpa(input = {}) {
   const scale = input.scale === "4" ? "4" : "5";
   const grades = SCALES[scale];
@@ -139,25 +136,6 @@ export function cleanCgpa(input = {}) {
       courses: arr(s?.courses, 20, (c) => (t(c?.code, 20) || Number(c?.units) ? { code: t(c.code, 20), units: Math.max(0, Math.min(12, Math.round(Number(c.units) || 0))), grade: Object.hasOwn(grades, String(c.grade || "").toUpperCase()) ? String(c.grade).toUpperCase() : "" } : null)),
     })),
   };
-}
-/** GPA per semester, the CGPA, the class it falls in, and what's needed for the target. */
-export function cgpaSummary(c) {
-  const grades = SCALES[c.scale];
-  let units = 0, points = 0;
-  const semesters = c.semesters.map((s) => {
-    let u = 0, pts = 0;
-    for (const x of s.courses) if (x.grade && x.units) { u += x.units; pts += x.units * grades[x.grade]; }
-    units += u; points += pts;
-    return { name: s.name, units: u, gpa: u ? Math.round((pts / u) * 100) / 100 : null };
-  });
-  const cgpa = units ? Math.round((points / units) * 100) / 100 : null;
-  const cls = cgpa === null ? null : (CLASSES[c.scale].find(([min]) => cgpa >= min) || [0, "Below a pass"])[1];
-  let needed = null;
-  if (c.target && c.totalUnits && c.totalUnits > units) {
-    const left = c.totalUnits - units;
-    needed = Math.round(((c.target * c.totalUnits - points) / left) * 100) / 100;
-  }
-  return { semesters, units, cgpa, class: cls, needed, reachable: needed === null ? null : needed <= Number(c.scale), classes: CLASSES[c.scale].map(([min, name]) => ({ min, name })), grades: Object.keys(grades) };
 }
 export function getCgpa(user) {
   const c = cleanCgpa(readCareer(user).cgpa || {});
@@ -227,7 +205,7 @@ export function passportHtml(d, origin = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(d.name)} · Skill Passport · ${esc(app)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(d.name)} · Skill Passport"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="profile">
-${origin ? `<meta property="og:image" content="${esc(origin)}/brand/og-passport-1200x630.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
+${origin ? `<meta property="og:image" content="${esc(origin)}/brand/og-passport-1200x630.jpg?v=2750"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/brand/favicon.png?v=3">
 <style>
 :root{--ink:#10202d;--muted:#5d6b78;--line:#e2e8ee;--navy:#062a4a;--teal:#0f9f9a;--gold:#f59e0b}
@@ -245,7 +223,7 @@ h1{margin:0;font-size:26px;line-height:1.15}.hl{margin:4px 0 0;color:#d4e6f3;fon
 .sk{display:flex;flex-wrap:wrap;gap:6px}.sk span{background:#eef6f9;color:#0b4f7a;border-radius:99px;padding:6px 11px;font-size:13px;font-weight:600}
 .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}.row:last-child{border:0}.row a{color:var(--navy);font-weight:700}
 .bar{height:7px;background:#e7edf2;border-radius:6px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
-.foot{text-align:center;margin-top:24px;color:var(--muted);font-size:12.5px}.foot img{width:120px;height:auto;display:block;margin:12px auto 0}
+.foot{text-align:center;margin-top:24px;color:var(--muted);font-size:12.5px}.foot .by{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px auto 0;color:inherit;text-decoration:none;text-align:left}.foot .by span{max-width:200px}.foot .by span img{display:block;margin:4px 0 5px -10px}
 .cta{display:inline-block;margin-top:10px;background:var(--navy);color:#fff;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:12px}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}}
 </style></head><body><div class="wrap">
@@ -260,6 +238,6 @@ ${d.courses.length ? `<div class="card"><h2>Courses</h2>${d.courses.map((c) => `
 ${d.planDays ? `<div class="card"><h2>Future-ready</h2><p style="margin:0">${d.planDays} days of a 30-day AI-ready plan completed, and ${d.futureDone} future-skills lessons.</p></div>` : ""}
 <div class="foot">Records come from ${esc(app)}, where ${esc(d.name.split(" ")[0])} studies. Certificates open their own verification page.<br>
 <a class="cta" href="/">Simrah</a>
-<a href="https://www.haidar.com.ng"><img src="/brand/haidar-badge-256.webp" alt="A product of Haidar IT Solutions"></a></div>
+<a class="by" href="https://www.haidar.com.ng"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/brand/live/haidar-plain-still.svg?v=330"><img src="/brand/live/haidar-plain.svg?v=330" alt="Powered by Haidar IT Solutions" width="190" height="174"></picture><span>${esc(getContact().slogan)}</span></a></div>
 </div></body></html>`;
 }

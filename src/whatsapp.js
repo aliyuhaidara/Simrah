@@ -332,7 +332,7 @@ async function chatFromWhatsApp(user, to, text) {
   const tz = zoneOf(user) || "Africa/Lagos";
   const a = await answerNext(user, text, { tz });
   if (a?.card || a?.md) return sendText(to, waText(a.card?.md || a.md).slice(0, 3500));
-  if (a?.pay) return sendText(to, `💳 To pay safely, open ${config.appName} and say the same thing in Simrah Chat: you'll see the details and confirm before any money moves.${appLink("/chat") ? `\n\n${appLink("/chat")}` : ""}`);
+  if (a?.pay) return sendText(to, `💳 To pay safely, open ${config.appName} and say the same thing in Simrah AI: you'll see the details and confirm before any money moves.${appLink("/chat") ? `\n\n${appLink("/chat")}` : ""}`);
   const { aiEnabled } = await import("./config.js");
   const { overBudget } = await import("./cost.js");
   if (!aiEnabled() || overBudget()) return sendText(to, "I can't answer general questions right now. Try again later, or send a photo of a school question.");

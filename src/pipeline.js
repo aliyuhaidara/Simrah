@@ -217,6 +217,10 @@ export function startWorker() {
     }
     db.run("UPDATE jobs SET status='queued', message='Resuming after restart…' WHERE id=?", job.id);
   }
+  // v2.98.1 files left "done" by an older version when Stop was pressed while they were being read: ready to build again.
+  db.run(`UPDATE sources SET status='uploaded' WHERE status='done' AND original_removed=0 AND stored_path<>''
+    AND EXISTS (SELECT 1 FROM packs p WHERE p.id=sources.pack_id AND p.status='draft') AND NOT EXISTS (SELECT 1 FROM topics t WHERE t.pack_id=sources.pack_id)
+    AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.pack_id=sources.pack_id AND j.status IN ('queued','running','paused'))`);
   db.run("UPDATE past_sets SET status='queued' WHERE status='working'");
   try { const n = resectionAll(); if (n) console.log(`[lessons] ${n} lessons now read section by section`); } catch (e) { console.error("[lessons]", e.message); }
   loop();
@@ -307,6 +311,7 @@ async function runBuild(job) {
   // 1. Read every new file (0–30%).
   const extracted = [];
   for (const [i, src] of pending.entries()) {
+    assertActive(job);
     const base = (i / Math.max(1, pending.length)) * 30;
     update(job.id, base, `Reading ${src.filename}…`);
     db.run("UPDATE sources SET status='processing', job_id=? WHERE id=?", job.id, src.id);
@@ -315,9 +320,14 @@ async function runBuild(job) {
       const blocks = out.blocks || [];
       const text = blocksToText(blocks);
       if (wordCount(text) < 30) throw new Error("We couldn't find enough readable text in this file.");
+      // v2.98.1 stopped while this file was being read: Stop has already put it back to "ready to build". Marking it done
+      // here left a file with no lessons that could neither be built nor removed.
+      assertActive(job);
       db.run("UPDATE sources SET status='done', error=NULL, text=?, structure=NULL WHERE id=?", text, src.id);
       extracted.push({ id: src.id, title: src.filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), blocks, text, filename: src.filename });
     } catch (error) {
+      if (error instanceof Cancelled || error instanceof Paused) throw error;
+      assertActive(job);
       db.run("UPDATE sources SET status='failed', error=? WHERE id=?", String(error.message).slice(0, 300), src.id);
     }
   }

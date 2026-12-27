@@ -12,6 +12,19 @@ import {businessAiSpend,runBusinessAi,runBusinessImage,runGoogleImage,recordBusi
 import {falImage,submitVideo,videoStatus,videoDownload,closeUnconfirmedVideo} from './business-fal.mjs';
 import * as workspace from "./business-workspace.mjs";
 import {availableFeatures,requestFeature,featureRequests,reviewFeature,saveSignature,getSignature,createInvite,listTeam,approvals,createApproval,signApproval,approvalSignatures} from './business-governance.mjs';
+// v2.97 every business AI request goes through here: a pass pays in tokens, or the day's free requests are counted. Before
+// this, only the app-wide spending cap stood in the way. Text on the app's main AI is charged by the main engine itself.
+async function metered(store,user,{media=false,video=false,ngn=0},run){
+  const P=globalThis.__simrahPasses;if(!P)return run();
+  const access=businessAccess(store,user,{startTrial:false}),at=now();let how;
+  try{how=P.businessAi(user,{plan:access.subscription?.active?access.subscription.tier:"",trial:!!access.trial?.active,media,ngn});}
+  catch(e){throw new Fault(e.status||402,e.message,{...(e.extra||{}),upgrade:true,pass:"business"});}
+  const out=await run();
+  if(how==="free")P.noteBusinessFree(user.id,media?5:1);
+  if(how==="pass"&&video)P.videoOnPass(out.id);
+  if(how==="pass"&&!video)for(const c of store.all("SELECT id,purpose,input_tokens,output_tokens,cost_ngn FROM v2_business_ai_calls WHERE user_id=? AND created_at>=? AND status='ok' AND purpose<>'video'",user.id,at))P.chargeOnce(user.id,"business","biz:"+c.id,{ngn:c.cost_ngn,input:c.input_tokens,output:c.output_tokens,purpose:c.purpose});
+  return out;
+}
 export function createHandler({store,auth,payments,config,executeTool,calculatePrayers,getPrayers,getCourses,notifyMember,executeMeta,google}) {
   const work=workService(store),publicRoot=config.publicDir||resolve(new URL("../public/",import.meta.url).pathname),sharedRoot=resolve(new URL("../shared/",import.meta.url).pathname);
   const headers={"Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'","Referrer-Policy":"same-origin","X-Content-Type-Options":"nosniff","Permissions-Policy":"camera=(), microphone=(), geolocation=(self)"};
@@ -85,7 +98,6 @@ export function createHandler({store,auth,payments,config,executeTool,calculateP
       if(membership&&(path.startsWith('/api/v2/business/')||path.startsWith('/api/v2/work/')))user=ownerUser;
       if((path.startsWith("/api/v2/business/")&&path!=="/api/v2/business/access")||user.profile?.role==="self-employed"&&(path.startsWith("/api/v2/work/")||path==="/api/v2/sync")){
         const access=businessAccess(store,user);
-        if(!access.allowed && !(req.method==="GET" && ["/api/v2/business/settings","/api/v2/business/documents"].includes(path)))throw new Fault(402,"Your free business trial has ended. Choose a plan to continue.",{code:"BUSINESS_SUBSCRIPTION_REQUIRED",checkout:{provider:"paystack",initializeUrl:"/api/v2/checkout",method:"POST",products:catalog(store,true).filter(p=>p.features.includes("business_suite")).map(p=>({id:p.id,name:p.name,amountKobo:p.price_kobo,currency:p.currency}))}});
         let feature=null;
         if(path.includes("/business/customers"))feature="customers";
         else if(path.includes("/business/inventory")||path.includes("/business/catalog"))feature="inventory";
@@ -101,6 +113,7 @@ export function createHandler({store,auth,payments,config,executeTool,calculateP
       if(req.method==="POST"&&path==="/api/v2/business/settings")return reply(res,200,workspace.saveSettings(store,user,await readBody(req,5*1024*1024),opId));
       if(req.method==="GET"&&path==="/api/v2/business/catalog")return reply(res,200,{items:workspace.catalog(store,user)});
       if(req.method==="POST"&&path==="/api/v2/business/catalog/item")return reply(res,200,workspace.saveItem(store,user,await readBody(req,1024*1024),opId));
+      if(req.method==="POST"&&path==="/api/v2/business/catalog/sell")return reply(res,200,workspace.sellStock(store,user,await readBody(req,64*1024),opId));
       if(req.method==="POST"&&path==="/api/v2/business/catalog/import")return reply(res,200,workspace.importItems(store,user,await readBody(req,8*1024*1024),opId));
       if(req.method==="GET"&&path==="/api/v2/business/documents")return reply(res,200,{documents:workspace.documents(store,user)});
       if(req.method==="POST"&&path==="/api/v2/business/documents")return reply(res,201,workspace.issueDocument(store,user,await readBody(req,5*1024*1024),opId));
@@ -113,15 +126,15 @@ export function createHandler({store,auth,payments,config,executeTool,calculateP
       if(req.method==="POST"&&path==="/api/v2/business/inventory")return reply(res,201,saveInventoryItem(store,user,await readBody(req),opId));
       if(req.method==="GET"&&path==="/api/v2/business/statements")return reply(res,200,listBankStatements(store,user));
       if(req.method==="POST"&&path==="/api/v2/business/statements")return reply(res,201,importBankStatement(store,user,await readBody(req,8*1024*1024),opId));
-      if(req.method==="POST"&&path==="/api/v2/business/ai/creative")return reply(res,200,await runBusinessAi(store,user,await readBody(req,2600*1024),config.businessAi,executeMeta,google));
-      if(req.method==='POST'&&path==='/api/v2/business/ai/image')return reply(res,200,await (config.businessAi.imageProvider==='fal'?falImage(store,user,await readBody(req,3*1024*1024),config.businessAi):config.businessAi.imageProvider==='google'?runGoogleImage(store,user,await readBody(req,3*1024*1024),config.businessAi,google):runBusinessImage(store,user,await readBody(req,3*1024*1024),config.businessAi)));
-      if(req.method==='POST'&&path==='/api/v2/business/ai/video')return reply(res,202,await submitVideo(store,user,await readBody(req,8*1024),config.businessAi,opId));
+      if(req.method==="POST"&&path==="/api/v2/business/ai/creative")return reply(res,200,await metered(store,user,{},async()=>runBusinessAi(store,user,await readBody(req,2600*1024),config.businessAi,executeMeta,google)));
+      if(req.method==='POST'&&path==='/api/v2/business/ai/image')return reply(res,200,await metered(store,user,{media:true,ngn:Number((config.businessAi.imageProvider==='fal'?Math.max(config.businessAi.falImageUsd||0,config.businessAi.falEditUsd||0):config.businessAi.imageUsd)||0)*Number(config.businessAi.usdNgn||0)},async()=>config.businessAi.imageProvider==='fal'?falImage(store,user,await readBody(req,3*1024*1024),config.businessAi):config.businessAi.imageProvider==='google'?runGoogleImage(store,user,await readBody(req,3*1024*1024),config.businessAi,google):runBusinessImage(store,user,await readBody(req,3*1024*1024),config.businessAi)));
+      if(req.method==='POST'&&path==='/api/v2/business/ai/video')return reply(res,202,await metered(store,user,{media:true,video:true,ngn:5*Number(config.businessAi.falVideoUsdPerSecond||0)*Number(config.businessAi.usdNgn||0)},async()=>submitVideo(store,user,await readBody(req,8*1024),config.businessAi,opId)));
       const videoMatch=/^\/api\/v2\/business\/ai\/video\/([a-f0-9]{32})(\/file)?$/.exec(path);
       if(req.method==='GET'&&videoMatch){if(videoMatch[2]){res.writeHead(302,{'Location':videoDownload(store,user,videoMatch[1]),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});return res.end();}return reply(res,200,await videoStatus(store,user,videoMatch[1],config.businessAi));}
       const statementMatch=/^\/api\/v2\/business\/statements\/([a-f0-9-]{36})$/.exec(path);
       if(req.method==="GET"&&statementMatch)return reply(res,200,bankStatementRows(store,user,statementMatch[1]));
       if(user.profile?.role==="self-employed"&&(path.startsWith("/api/v2/projects/")||path.startsWith("/api/v2/planner")||path.startsWith("/api/v2/tools/")))throw new Fault(403,"This account uses the business workspace. Open the business workspace to manage its tools.");
-      if(req.method==="POST"&&path==="/api/v2/checkout")return reply(res,200,await payments.checkout(user,await readBody(req),opId));
+      if(req.method==="POST"&&path==="/api/v2/checkout"){const b=await readBody(req);if(/^biz-/.test(b?.productId||"")&&globalThis.__simrahPasses&&!globalThis.__simrahPasses.passSettings().sellPlans)throw new Fault(410,"Business plans are now passes. Choose one on the Plans page.",{pass:"business"});return reply(res,200,await payments.checkout(user,b,opId));}
       let m=/^\/api\/v2\/orders\/([A-Za-z0-9_-]{1,100})$/.exec(path);
       if(req.method==="GET"&&m){const order=store.get("SELECT reference,status,amount_kobo,currency FROM v2_orders WHERE reference=? AND user_id=?",m[1],user.id);if(!order)throw new Fault(404,"Order not found.");return reply(res,200,order);}
       m=/^\/api\/v2\/orders\/([A-Za-z0-9_-]{1,100})\/verify$/.exec(path);

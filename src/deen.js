@@ -16,7 +16,7 @@ import { livePrices } from "./deenPrices.js";
 import { profileBrief } from "./engine/profile.js";
 import { SESSIONS, SESSION_ORDER, reminderWords } from "../public/js/deen/azkar.js";
 import { SURAHS, TOTAL_AYAHS, globalAyah } from "../public/js/deen/quran.js";
-import { PLACES, DEFAULT_PLACE, placeById } from "../public/js/deen/places.js";
+import { PLACES, WORLD, COUNTRIES, DEFAULT_PLACE, placeById } from "../public/js/deen/places.js";
 import { DEFAULT_RECITER, RECITERS } from "../public/js/deen/reciters.js";
 import { DEFAULT_SOUNDS, cleanSounds, soundById } from "../public/js/deen/alarmSounds.js";
 import { knowledgeCount, readEnrol } from "./deenCampus.js";
@@ -68,9 +68,22 @@ export function saveDeenAdmin(input = {}) {
     // v1.30 the Qur'an reciter everyone hears.
     reciter: RECITERS.some((r) => r.id === input.reciter && r.mode === "ayah") ? input.reciter : cur.reciter || DEFAULT_RECITER, // v2.22 ayah-by-ayah voices only
     place: placeById(input.place) ? input.place : cur.place,
+    // v2.65 reciters the school added (male or female): a name and an https folder holding 001.mp3 … 114.mp3
+    extraReciters: Array.isArray(input.extraReciters) ? cleanExtraReciters(input.extraReciters) : cur.extraReciters || [],
   };
   putSetting("deen", next);
   return next;
+}
+
+/** v2.65 keeps only well-formed added reciters: https folders, short names, at most 40. */
+export function cleanExtraReciters(list) {
+  const out = [];
+  for (const x of list.slice(0, 40)) {
+    const server = String(x?.server || "").trim(), name = String(x?.name || "").trim();
+    if (!name || !/^https:\/\/[^\s"'<>]+$/.test(server) || server.length > 300) continue;
+    out.push({ id: String(x.id || `r${Date.now().toString(36)}${out.length}`).replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || `r${out.length}`, name: name.replace(/[<>]/g, "").slice(0, 80), ar: String(x.ar || "").slice(0, 80), note: String(x.note || "").slice(0, 120), server, gender: x.gender === "f" ? "f" : "m", tags: String(x.tags || "melodious").replace(/[^a-z ]/gi, "").slice(0, 60) });
+  }
+  return out;
 }
 
 /* ---------- a learner's own settings ---------- */
@@ -111,7 +124,7 @@ export function saveDeen(user, input = {}) {
   if (input.place !== undefined) {
     const p = input.place;
     const known = typeof p === "string" ? placeById(p) : p?.id && placeById(p.id);
-    if (known) d.place = known;
+    if (known) { d.place = known; if (known.method && input.method === undefined && !d.setupAt) d.method = known.method; }
     else if (p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(p.lat) <= 66 && Math.abs(p.lng) <= 180) {
       // A place from the phone's location: rounded to about 1 km, which is plenty for prayer times.
       const zone = typeof p.zone === "string" && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(p.zone) ? p.zone : "Africa/Lagos";
@@ -374,6 +387,15 @@ async function dailyFaithNotices(user, at = new Date()) {
       out.push({ kind: "verse-day", day: key, title: "📖 Verse of the Day", body: `${v.ayah.en} · ${v.reference}`.slice(0, 240), url: `/deen/quran/${v.surah.n}?a=${v.ayah.a}` });
     } catch (error) { console.warn("[deen] daily verse notification", error.message); }
   }
+  // v2.89 a gentle evening nudge to recite, only on a day they have not read any Qur'an yet.
+  const nowMin = local.getUTCHours() * 60 + local.getUTCMinutes();
+  if (nowMin >= 20 * 60 && !db.get("SELECT 1 FROM deen_sent WHERE user_id=? AND day=? AND kind='quran-day'", user.id, key)) {
+    const read = dayLog(user.id, key).ayahs;
+    if (!(Number(read) > 0)) {
+      const first = String(user.name || "").split(" ")[0];
+      out.push({ kind: "quran-day", day: key, title: "\ud83d\udcd6 Time for your Qur'an", body: `Even one page tonight${first ? `, ${first}` : ""}. "The one who recites the Qur'an and is skilled in it will be with the noble angels" (al-Bukhari 4937). Tap to recite.`, url: "/deen/quran" });
+    }
+  }
   return out;
 }
 
@@ -415,6 +437,12 @@ export function markPrayed(user, id, day) {
   const log = dayLog(user.id, day);
   if (log.prayers?.[id] && log.prayers[id] !== "missed") return log;
   return logDay(user, day, { prayers: { [id]: "ontime" } });
+}
+
+/** v2.89 ticks one azkar session for today (from the reminder's "I've done it" button). */
+export function markAzkarDone(user, id) {
+  if (!SESSION_ORDER.includes(id)) throw Object.assign(new Error("Which azkar?"), { status: 400 });
+  return logDay(user, timesFor(user).key, { azkar: { [id]: true } });
 }
 
 /** v1.25 the five prayers for the next weeks as a calendar (.ics) with an alarm at each, for the phone's own calendar. */
@@ -696,7 +724,7 @@ export function hub(user, at = new Date()) {
     kahf: kahfState(user, at), ramadan: (({ mode, day, daysTo, startsOn, lastTen, oddTonight, nightTonight, suhoorEnds, iftar, today, preview }) => ({ mode, day, daysTo, startsOn, lastTen, oddTonight, nightTonight, suhoorEnds, iftar, today, preview }))(ramadanState(user, at, { preview: user.role === "admin" ? previewDay(user) : 0 })),
     hadith: hadithToday(user, at).hadith, school: { ...schoolProgress(s.learned), program: (() => { try { return user.id ? schoolOverview(user) : null; } catch { return null; } })(), enrol: readEnrol(user), knowledge: user.id ? knowledgeCount(user) : null, hadithBooks: (() => { try { if (!user.id || !booksLoaded()) return null; const r = readingProgress(user.id); return { done: r.done, total: r.total }; } catch { return null; } })(), certificate: db.get("SELECT id, score, issued_at AS issuedAt FROM certificates WHERE user_id=? AND kind='deen' AND revoked=0", user.id) || null },
     admin: (({ goldPerGram, silverPerGram, fitrPerPerson, hijriAdjust, pricesAt, pricesAuto }) => ({ goldPerGram, silverPerGram, fitrPerPerson, hijriAdjust, pricesAt: pricesAt || null, pricesAuto }))(getDeenAdmin()),
-    places: PLACES.map(({ id, label }) => ({ id, label })), methods: Object.entries(METHODS).map(([id, m]) => ({ id, name: m.name, note: m.note })), madhhabs: MADHHABS,
+    places: PLACES.map(({ id, label }) => ({ id, label })), countries: COUNTRIES.map(([c, list]) => [c, list.map((p) => [p.id, p.city])]), methods: Object.entries(METHODS).map(([id, m]) => ({ id, name: m.name, note: m.note })), madhhabs: MADHHABS,
   };
 }
 

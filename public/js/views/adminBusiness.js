@@ -1,4 +1,5 @@
 import {h,icon,modal,toast} from '../ui.js';
+import {envLinksCard} from '../envLinks.js';
 import {state} from '../main.js';
 import {client} from '../business/data.js';
 import {api as coreApi} from '../api.js';
@@ -22,5 +23,5 @@ export async function adminBusiness({main,setTitle}){
    h('p',{class:'small'},`Mode: ${sp.mode||'default'} · text: ${sp.provider||'?'} ${sp.model||''} · images: ${sp.imageProvider||'default'} · ${sp.configured?'configured':'NOT configured'}`),h('p',{class:'small'},'Spend since the last provider payment: ',h('b',null,ng(sp.ngn)),sp.cap?[' of a ',h('b',null,ng(sp.cap)),' cap',sp.over?' (cap reached: paused)':'']:' (no cap set)',` · ${sp.calls} calls, ${sp.failures} failed`),
    h('div',{class:'row wrap',style:{gap:'8px'}},h('a',{class:'btn soft','data-link':'',href:'/admin/services'},'Keys & services → Business AI'),button('Test the AI now',async()=>{const r=await coreApi.post('/api/admin/services/test',{group:'business-ai'});toast(r.message||(r.ok?'Business AI answered.':'The test failed.'));})));
  }catch(e){aiCard=card(h('h2',null,'Business AI'),h('p',{class:'small muted'},'Spend figures are not available yet: '+(e.message||'try again later')+'. Open Keys & services to check the settings.'),h('a',{class:'btn soft','data-link':'',href:'/admin/services'},'Keys & services'));}
- main.replaceChildren(h('h1',null,'Business administration'),h('a',{class:'btn soft',href:'/admin','data-link':''},'← Administration'),h('p',{class:'admin-business-intro'},'Manage business subscriptions, feature requests and access to the full Simrah toolkit.'),aiCard,requests,moduleAccess,subscription);
+ main.replaceChildren(h('h1',null,'Business administration'),h('a',{class:'btn soft',href:'/admin','data-link':''},'← Administration'),h('p',{class:'admin-business-intro'},'Manage business subscriptions, feature requests and access to the full Simrah toolkit.'),aiCard,envLinksCard('business',{cls:'card'}),requests,moduleAccess,subscription);
 }

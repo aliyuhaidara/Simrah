@@ -2,7 +2,7 @@
 // polytechnic and college, then what they're studying for and the level. "Can't find yours?" asks an administrator to add it.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const lists = {};
 const loadList = async (type) => (lists[type] ??= api.get(`/api/institutions?type=${encodeURIComponent(type)}`).then((r) => r.institutions).catch(() => { delete lists[type]; return []; }));
@@ -74,7 +74,7 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
 
   const drawLevels = () => {
     const found = awardsOf(type).find(([a]) => a === award.value);
-    const levels = found ? found[1] : [];
+    const levels = found?.[1] || [];
     const keep = level.value || p.level || "";
     const extra = keep && !levels.includes(keep) ? [keep] : [];
     level.replaceChildren(h("option", { value: "" }, "Choose…"), [...levels, ...extra].map((l) => h("option", { value: l, selected: l === keep }, l)));
@@ -83,7 +83,9 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
   const drawAwards = () => {
     const awards = awardsOf(type);
     const keep = award.value || guessAward(p, awards);
-    award.replaceChildren(h("option", { value: "" }, "Choose…"), awards.map(([a]) => h("option", { value: a, selected: a === keep }, a)));
+    // v2.93.3 an award saved in older wording ("LLB") stays chosen instead of being dropped
+    const old = keep && keep === p.award && !awards.some(([a]) => a === keep) ? [[keep]] : [];
+    award.replaceChildren(h("option", { value: "" }, "Choose…"), [...awards, ...old].map(([a]) => h("option", { value: a, selected: a === keep }, a)));
     drawLevels();
   };
   award.addEventListener("change", () => { level.value = ""; drawLevels(); });
@@ -107,7 +109,7 @@ export function studyFields(p = {}, { defaultType = "", only = null, awardLabel 
         h("button", { type: "button", class: "btn ghost small", onclick: () => { chosen = null; drawInst(); } }, "Change")));
     }
     const search = h("input", { class: "input", type: "search", id: "inst-search", placeholder: "Search by name, short name or state", autocomplete: "off", "aria-label": "Search for your institution" });
-    const results = h("div", { class: "inst-results", role: "listbox" }, h("p", { class: "small muted" }, "Loading the list…"));
+    const results = h("div", { class: "inst-results", role: "listbox" }, skeleton());
     const add = h("div");
     instBox.replaceChildren(search, results, add);
     const list = await loadList(type);

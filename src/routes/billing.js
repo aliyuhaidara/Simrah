@@ -1,6 +1,7 @@
 import { HttpError, readJson, requestOrigin } from "../http.js";
 import { publicPlans } from "../plans.js";
 import { billingOn } from "../control.js";
+import { passSettings } from "../passes.js";
 import { canSellIn, shellOf } from "../nativeApps.js";
 import { manageLink, paystackReady, startCheckout, startUsageTopup, verifyReturn } from "../paystack.js";
 
@@ -13,6 +14,7 @@ export function registerBilling(router, { requireUser }) {
   router.post("/api/billing/checkout", async (ctx) => {
     const user = requireUser(ctx);
     if (storeBlocks(ctx)) throw new HttpError(403, "Plans can't be changed in this app.");
+    if (billingOn() && !passSettings().sellPlans) throw new HttpError(410, "Monthly plans are now AI passes. Choose one on the Plans page.", { upgrade: true, pass: "learn" });
     const b = await readJson(ctx.req);
     return startCheckout(user, String(b.plan || ""), b.interval === "year" ? "year" : "month", requestOrigin(ctx.req));
   });

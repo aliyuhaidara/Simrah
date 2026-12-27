@@ -38,7 +38,7 @@ export function registerLife(router, { requireUser, editablePack, assertBudget, 
   const helperUser = (ctx, law = false) => {
     const user = requireUser(ctx);
     if (law) on("law", user, "Simrah Law"); else on("helpers", user, "Simrah Helpers");
-    if (!futureEligible(user)) throw new HttpError(403, "Finish your study profile first (Me → Study profile), so Simrah knows who she's helping.");
+    if (!futureEligible(user)) throw new HttpError(403, "Finish your study profile first (Profile → Edit profile), so Simrah knows who she's helping.");
     return user;
   };
   router.get("/api/helpers", (ctx) => ({ ai: aiEnabled(), areas: helperList(helperUser(ctx)).filter((a) => a.id !== "law") }));

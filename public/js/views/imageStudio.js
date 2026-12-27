@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { h, icon, toast } from "../ui.js";
+import { state } from "../main.js";
 
 function readDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -85,7 +86,7 @@ export async function imageStudio({ main, setTitle }) {
     h("header", { class: "ai-studio-hero" }, h("span", { class: "tt-ico" }, icon("image")), h("div", null,
       h("p", { class: "eyebrow" }, "CREATE · EDIT · ENHANCE"), h("h1", null, "Image Studio"),
       h("p", { class: "muted" }, "Make a new image or refine a photo with Muse Image. Results are yours to download to this device."))),
-    status.image ? cost : h("p", { class: "notice" }, "Image Studio needs an image provider: Google (GOOGLE_IMAGES=1 and GOOGLE_AI_API_KEY) or the Meta Model API with its key. The coding tutor can use Simrah’s configured text provider."),
+    status.image ? cost : h("p", { class: "notice" }, state.user?.role === "admin" ? "Pictures need an image provider. In Administration → Keys & services, add Google (with GOOGLE_IMAGES=1) or the Meta Model API key." : "Making pictures is resting at the moment. You can still resize, crop and clean up your own photos in Image tools."),
     h("section", { class: "card stack" }, modes, uploadField, inputPreview,
       h("label", { class: "field" }, h("span", null, mode === "generate" ? "Image description" : "Changes to make"), prompt), submit, result),
     // v2.24 video generation lives only in Video Studio (it was repeated here).

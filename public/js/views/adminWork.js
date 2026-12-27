@@ -8,7 +8,7 @@ const stat = (n, label) => h("div", { class: "aw-stat" }, h("b", null, Number(n 
 export async function adminWork({ main, setTitle }) {
   setTitle("Simrah Work", "/admin");
   if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=2.59.1" }));
-  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=2.36.0" }));
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/work"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
   const draw = () => main.replaceChildren(view(d));
@@ -24,13 +24,17 @@ export async function adminWork({ main, setTitle }) {
     const everyoneWork = chk(d.everyone.work), everyoneUnr = chk(d.everyone.unrestrictedChat);
     const save = async (body, msg = "Saved.") => { try { const r = await api.put("/api/admin/work", body); d.policy = r.policy; d.everyone = r.everyone; toast(msg); } catch (e) { failed(e); } };
     everyoneWork.addEventListener("change", async () => {
-      if (everyoneWork.checked && !(await confirmDialog("Switch Work on for everyone?", "Every signed-in person will see the Work switch in Simrah Chat. Each AI request they make still counts against your monthly AI budget. You can also give Work to chosen people only.", "Switch on", false))) { everyoneWork.checked = false; return; }
+      if (everyoneWork.checked && !(await confirmDialog("Switch Work on for everyone?", "Every signed-in person will see the Work switch in Simrah AI. Each AI request they make still counts against your monthly AI budget. You can also give Work to chosen people only.", "Switch on", false))) { everyoneWork.checked = false; return; }
       save({ everyone: { work: everyoneWork.checked } }, everyoneWork.checked ? "Work is on for everyone." : "Work is off for everyone (people you gave it to keep it).");
     });
     everyoneUnr.addEventListener("change", async () => {
       if (everyoneUnr.checked && !(await confirmDialog("Switch Unrestricted chat on for everyone?", "Everyone loses the daily message cap, plan limits on files and web search, the blocked-topic list and the short-answer rule in chat, and gets much more context and the main model. That can cost a lot. Your monthly AI budget cap still applies. Consider giving it to chosen people only.", "Switch on for everyone", true))) { everyoneUnr.checked = false; return; }
       save({ everyone: { unrestrictedChat: everyoneUnr.checked } }, everyoneUnr.checked ? "Unrestricted chat is on for everyone." : "Unrestricted chat is off for everyone (people you gave it to keep it).");
     });
+
+    // v3.0 data analysis and audit checks without AI belong to Work; this lets ordinary chat use them as well
+    const inChat = chk(d.everyone.analystInChat);
+    inChat.addEventListener("change", () => save({ everyone: { analystInChat: inChat.checked } }, inChat.checked ? "Ordinary chat can now analyse sheets too." : "Sheets are analysed in Work only (people you gave it to keep it in chat)."));
 
     /* people */
     const peopleBox = h("div"), results = h("div");
@@ -39,15 +43,15 @@ export async function adminWork({ main, setTitle }) {
         try { await api.put(`/api/admin/users/${person.id}/access`, { features: { [key]: v } }); person[key] = v; toast(v === true ? "Given." : v === false ? "Taken away." : "Back to the setting for everyone."); renderPeople(); }
         catch (e) { failed(e); }
       };
-      return h("span", { class: "aw-3", role: "group", "aria-label": key === "work" ? "Work" : "Unrestricted chat" },
+      return h("span", { class: "aw-3", role: "group", "aria-label": ({ work: "Work", unrestrictedChat: "Unrestricted chat", analystInChat: "Data analysis in ordinary chat" })[key] },
         h("button", { type: "button", "aria-pressed": String(cur === null), onclick: () => set(null) }, "Default"),
         h("button", { type: "button", "aria-pressed": String(cur === true), onclick: () => set(true) }, "On"),
         h("button", { type: "button", class: "off", "aria-pressed": String(cur === false), onclick: () => set(false) }, "Off"));
     };
     const personRow = (x) => h("div", { class: "aw-person" }, h("span", null, h("b", null, x.name || x.email), h("small", { class: "muted" }, ` ${x.email}${x.role === "admin" ? " · administrator" : ""}`)),
-      x.role === "admin" ? h("small", { class: "muted" }, "Administrators always have both") : h("span", { class: "row wrap", style: { gap: "10px" } }, h("span", null, h("small", { class: "muted" }, "Work "), three(x, "work")), h("span", null, h("small", { class: "muted" }, "Unrestricted "), three(x, "unrestrictedChat"))));
+      x.role === "admin" ? h("small", { class: "muted" }, "Administrators always have all three") : h("span", { class: "row wrap", style: { gap: "10px" } }, h("span", null, h("small", { class: "muted" }, "Work "), three(x, "work")), h("span", null, h("small", { class: "muted" }, "Unrestricted "), three(x, "unrestrictedChat")), h("span", null, h("small", { class: "muted" }, "Analysis in chat "), three(x, "analystInChat"))));
     let shown = d.grants;
-    const renderPeople = () => { peopleBox.replaceChildren(...(shown.length ? shown.map(personRow) : [h("small", { class: "muted" }, "Nobody has been given or refused either one yet.")])); };
+    const renderPeople = () => { peopleBox.replaceChildren(...(shown.length ? shown.map(personRow) : [h("small", { class: "muted" }, "Nobody has been given or refused any of these yet.")])); };
     const search = h("input", { class: "input", type: "search", placeholder: "Find a person by name or email to give them access", "aria-label": "Find a person" });
     let timer = 0;
     search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(async () => { const q = search.value.trim(); if (q.length < 2) { shown = d.grants; renderPeople(); return; } try { shown = (await api.get(`/api/admin/work/people?q=${encodeURIComponent(q)}`)).people; renderPeople(); } catch (e) { failed(e); } }, 300); });
@@ -148,19 +152,20 @@ export async function adminWork({ main, setTitle }) {
         u.top?.length ? h("details", null, h("summary", null, "Most active"), u.top.map((t) => h("div", { class: "aw-person" }, h("span", null, t.name || t.email), h("small", { class: "muted" }, `${t.tasks} tasks · ${t.ai_calls} AI requests`)))) : null),
       h("section", { class: "card stack" }, h("h3", null, "Who can use them"),
         h("p", { class: "small muted", style: { margin: 0 } }, "Both are off for everyone by default. Administrators always have both. Switch one on for everyone, or give it to chosen people below (or from a person's own page under Access)."),
-        h("div", { class: "aw-warn" }, d.ai ? "Unrestricted chat removes Simrah Chat's everyday limits (daily cap, plan limits, blocked topics, short answers) and gives much more context. Simrah's own safety rules and your monthly AI budget cap still apply." : "The AI is not switched on yet (Administration → Keys & services). Work still runs its built-in tools and plugins without it."),
-        switchRow(everyoneWork, "Work for everyone", "A Work mode in Simrah Chat: several jobs at once, tools and plugins first, the AI only for what is left."),
+        h("div", { class: "aw-warn" }, d.ai ? "Unrestricted chat removes Simrah AI's everyday limits (daily cap, plan limits, blocked topics, short answers) and gives much more context. Simrah's own safety rules and your monthly AI budget cap still apply." : "The AI is not switched on yet (Administration → Keys & services). Work still runs its built-in tools and plugins without it."),
+        switchRow(everyoneWork, "Work for everyone", "A Work mode in Simrah AI: several jobs at once, tools and plugins first, the AI only for what is left."),
+        switchRow(inChat, "Data analysis in ordinary chat too", "Off: sheets are analysed, reconciled and audited in Work only. On: ordinary chat does it as well, with no AI."),
         switchRow(everyoneUnr, "Unrestricted chat for everyone", "Not recommended for everyone: it can use a lot of AI. Give it to chosen people instead."),
         h("h4", { style: { margin: "6px 0 0" } }, "People with their own setting"), search, results, peopleBox),
       h("section", { class: "card stack" }, h("h3", null, "Work settings"),
         h("div", { class: "row wrap" }, h("label", { class: "field" }, h("span", null, "Most tasks in one message"), maxTasks), h("label", { class: "field" }, h("span", null, "Tasks running at once"), maxParallel),
-          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for a single job"), rounds)),
+          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for one Work job (Research uses its tier, in Agent)"), rounds)),
         switchRow(batch, "Put several AI tasks in one request", "Jobs the AI must do are sent together, so the instructions are paid for once. Cheaper than one request each."),
         switchRow(free, "Free sources first", "The encyclopedia, the dollar rate, news and saved answers are tried before the AI."),
         switchRow(plug, "Use plugins", "Off: only the built-in tools are used."),
         switchRow(gh, "Allow installing from GitHub", "Off: no new plugin can be installed (existing ones keep working)."), saveSettings),
       h("section", { class: "card stack" }, h("h3", null, "Plugins from GitHub"),
-        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; each plugin can be used in Simrah Chat, in Work, or both. A project with a simrah-plugin.json adds tools (small Node.js scripts); a project with SKILL.md files or a commands folder adds playbooks (Markdown procedures Simrah follows). Nothing is installed with npm and no install script runs. A new or updated plugin starts switched off: read what it offers, then switch it on."),
+        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; each plugin can be used in Simrah AI, in Work, or both. A project with a simrah-plugin.json adds tools (small Node.js scripts); a project with SKILL.md files or a commands folder adds playbooks (Markdown procedures Simrah follows). Nothing is installed with npm and no install script runs. A new or updated plugin starts switched off: read what it offers, then switch it on."),
         d.sandbox ? null : h("div", { class: "aw-warn" }, `This server runs Node.js ${d.node}, which can't sandbox plugin code (it needs 22.13 or newer). Plugin tools are refused here; playbooks still work.`),
         h("div", { class: "row wrap", style: { gap: "8px" } }, source, install),
         h("div", { class: "row wrap", style: { gap: "8px" } }, find, findBtn), found,

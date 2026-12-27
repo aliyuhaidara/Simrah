@@ -3,7 +3,7 @@
 //   GET /api/admin/ai-live/stream                                NDJSON: { t: "hello" | "start" | "stop" | "call" | "k" } for every call as it starts and finishes
 // Costs are estimates made the same way as the spending lists (tokens, search, images, estimated tax).
 import { db } from "../db.js";
-import { callCost, budgetStatus } from "../cost.js";
+import { callCost, budgetStatus, FROZEN_GROUP, FROZEN_ROW, FROZEN_SELECT } from "../cost.js";
 import { aiEnabled, config } from "../config.js";
 import { aiPaused } from "../engine/ai.js";
 import { liveSnapshot, subscribeLive } from "../aiLive.js";
@@ -34,7 +34,7 @@ function budgetNow() {
 
 export function aiLiveReport({ window = "1h", user = "" } = {}) {
   const span = WINDOWS[window] || WINDOWS["1h"], since = new Date(Date.now() - span).toISOString();
-  const groups = db.all("SELECT user_id, purpose, model, COUNT(*) AS calls, COALESCE(SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END),0) AS failed, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, COALESCE(SUM(duration_ms),0) AS ms, COUNT(duration_ms) AS timed, MAX(created_at) AS lastAt FROM ai_usage WHERE created_at >= ? GROUP BY user_id, purpose, model", since);
+  const groups = db.all(`SELECT user_id, purpose, model, COUNT(*) AS calls, COALESCE(SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END),0) AS failed, COALESCE(SUM(input_tokens),0) AS input, COALESCE(SUM(cached_input_tokens),0) AS cachedInput, COALESCE(SUM(output_tokens),0) AS output, COALESCE(SUM(search_requests),0) AS searchRequests, COALESCE(SUM(image_count),0) AS imageCount, COALESCE(SUM(duration_ms),0) AS ms, COUNT(duration_ms) AS timed, MAX(created_at) AS lastAt, ${FROZEN_SELECT} FROM ai_usage WHERE created_at >= ? GROUP BY user_id, purpose, model, ${FROZEN_GROUP}`, since);
   const byUser = new Map(), byTask = new Map(), tot = { calls: 0, failed: 0, input: 0, output: 0, ngn: 0, priced: true };
   for (const g of groups) {
     const c = callCost(g); if (!c.priced) tot.priced = false;
@@ -46,7 +46,7 @@ export function aiLiveReport({ window = "1h", user = "" } = {}) {
     const t = byTask.get(g.purpose) || { task: g.purpose, calls: 0, failed: 0, input: 0, output: 0, ngn: 0, ms: 0, timed: 0, people: new Set(), lastAt: "" };
     t.calls += g.calls; t.failed += g.failed; t.input += g.input; t.output += g.output; t.ngn += c.ngn; t.ms += g.ms; t.timed += g.timed; t.people.add(key); if (g.lastAt > t.lastAt) t.lastAt = g.lastAt; byTask.set(g.purpose, t);
   }
-  const recentRows = db.all(`SELECT user_id, purpose, model, ok, error, duration_ms AS ms, input_tokens AS input, cached_input_tokens AS cachedInput, output_tokens AS output, search_requests AS searchRequests, image_count AS imageCount, created_at AS at FROM ai_usage ${user ? "WHERE user_id = ?" : ""} ORDER BY id DESC LIMIT 60`, ...(user ? [user] : []));
+  const recentRows = db.all(`SELECT user_id, purpose, model, ok, error, duration_ms AS ms, input_tokens AS input, cached_input_tokens AS cachedInput, output_tokens AS output, search_requests AS searchRequests, image_count AS imageCount, created_at AS at, ${FROZEN_ROW} FROM ai_usage ${user ? "WHERE user_id = ?" : ""} ORDER BY id DESC LIMIT 60`, ...(user ? [user] : []));
   const inflight = liveSnapshot();
   const names = people([...byUser.keys(), ...recentRows.map((r) => r.user_id), ...inflight.map((c) => c.userId)]);
   const shape = (r) => ({ at: r.at, userId: r.user_id || null, user: who(names, r.user_id), task: r.purpose, ...taskParts(r.purpose), model: r.model, ok: !!r.ok, ms: r.ms, input: r.input, output: r.output, error: r.ok ? "" : String(r.error || "").slice(0, 160), ngn: callCost(r).ngn });

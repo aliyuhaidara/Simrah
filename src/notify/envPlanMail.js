@@ -1,6 +1,7 @@
 // v2.30 The email (and inbox note) a Research or Business user gets when they subscribe, renew or are given a plan:
 // the plan, how long it runs, and every benefit it includes. Also used by the separate v2 business layer, through
 // globalThis.__simrahEnvMail (set below), when a business payment is verified or an administrator assigns a plan.
+import { sendOrQueue } from "./outbox.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { letter } from "./letter.js";
@@ -68,9 +69,9 @@ export async function sendEnvPlanMail({ userId, env, planId, until = null, by = 
     if (!user) return false;
     const m = envPlanMail(user, env, planId, { until, by, renewal, amount });
     if (!m) return false;
-    notifyUser(user.id, { kind: "billing", title: m.subject, body: until ? `Active until ${day(until)}. Tap to see everything your plan includes.` : "Tap to see everything your plan includes.", url: planBenefits(env, planId).link }).catch(() => {});
+    notifyUser(user.id, { kind: "billing", title: m.subject, body: until ? `Active until ${day(until)}. Tap to see everything your plan includes.` : "Tap to see everything your plan includes.", url: planBenefits(env, planId).link }, { email: false }).catch(() => {});
     if (!mailEnabled() || !user.email) return false;
-    await sendMail(m);
+    await sendOrQueue(m, { userId: user.id, category: "account", priority: 2, expiresIn: 172_800_000 }); // v2.98 kept and tried again if the mail server is busy
     return true;
   } catch (e) { console.error("[env-plan-mail]", e.message); return false; }
 }

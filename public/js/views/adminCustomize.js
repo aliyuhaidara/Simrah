@@ -128,7 +128,7 @@ export async function adminCustomize({ main, setTitle, onCleanup }) {
   resetTheme.addEventListener("click", async () => { await save(resetTheme, { theme: {} }, "Look reset."); location.reload(); });
 
   const nav = c.nav || { hide: [], rename: {}, order: [] };
-  const NAMES = { home: "Dashboard", library: "My courses", reads: "Simrah Reads", encyclopedia: "Encyclopedia", school: "School hub", ijmb: "IJMB", career: "Career tools", helpers: "Desk", law: "Simrah Law", games: "Brain training", translate: "Translate", identify: "Identify", chef: "Chef Simrah", newlife: "Reset & Rise", buildlab: "Build Lab", news: "News", records: "Study records", focus: "Focus", deen: "My Deen" };
+  const NAMES = { home: "Home", library: "My courses", reads: "Simrah Reads", encyclopedia: "Encyclopedia", school: "School hub", ijmb: "IJMB", career: "Career tools", helpers: "Desk", law: "Simrah Law", games: "Brain training", translate: "Translate", identify: "Identify", chef: "Chef Simrah", newlife: "Reset & Rise", buildlab: "Build Lab", news: "News", records: "Study records", focus: "Focus", deen: "My Deen" };
   const order = [...nav.order, ...opts.nav.filter((x) => !nav.order.includes(x))];
   const navBox = h("div", { class: "stack" });
   const drawNav = () => navBox.replaceChildren(...order.map((id, i) => {

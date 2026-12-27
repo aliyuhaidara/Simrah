@@ -1,3 +1,749 @@
+## 3.3.0 — The caricature, animated, in the badge and every scene
+
+- **Haidar's own caricature is now the man in the badge and in all twenty scenes.** He was cut into parts and rigged, so he breathes, blinks, looks at what he is doing, smiles or frowns, and uses natural arms, in the same ink and colours as the original drawing.
+- **Every scene is redrawn in that style:** welcome, loading, processing, uploading, downloading, searching, no connection, saving, analysing, writing, thinking, checking, scanning, sending, payment, securing, updating, done, problem and empty.
+- **The badge** shows him mending the three lights of the H with a screwdriver, then giving a thumbs-up as "Powered by", the name and the slogan light up. It has one version for light pages and one for dark, a still one, and a moving picture for emails.
+- **Insight Studio and Audit House show him too:** on their front pages, while a longer job runs, when it is finished or did not work, and where a list is empty.
+- **Size.** With his picture inside, each scene is now 60 to 73 KB. It is still fetched only when it is shown, and kept on the phone after that.
+- **The link preview cards stay as they were,** without him.
+- **Fixed.** In Audit House the button on a coloured band could have dark words on a dark button.
+
+## 3.2.1 — A larger link preview card
+
+- **The link preview cards show Simrah herself, large,** beside three of her best screens. The cartoon and the row of coloured spines are gone. Simrah, Simrah Research and Simrah Business each have their own.
+
+## 3.2.0 — Insight Studio for very large data, a new likeness, a new Apps page and link cards
+
+- **Insight Studio opens about a million rows.** The old engine stopped at about 150,000. The new one opened a file of 1,000,040 rows in about 5 seconds on a computer, and 300,040 rows in about 2 seconds at the speed of a mid-range phone. Finding, sorting, charts, 3D, forecasts and statistics answer in under a second or two, with progress shown for the longer jobs.
+- **It reads untidy files.** Several tables on one sheet, titles above the headings, closing totals, naira amounts, Nigerian dates, percentages, other separators and old encodings, in Excel, OpenDocument, CSV, JSON, zip, a PDF table or a clear photo of a table.
+- **It explains more.** Percentages stay percentages everywhere. A few wrong amounts no longer spoil a regression or hide what drives a figure. "Prepare it for me" builds the dashboard and the slides from the data, and the last slide says what to check.
+- **Find and sort in every table,** over all the rows, and the unusual rows are shown when Insight mentions them.
+- **A front page with movement and a clear description:** data analysis, dashboards and presentations. On a phone the answer comes first, with one row of tabs.
+- **The cartoon in the badge and the twenty scenes looks like Haidar,** with natural proportions, arms and posture.
+- **New link preview cards** for Simrah, Simrah Research and Simrah Business, with the same man.
+- **A new Apps page.** A rail of groups follows as you scroll and takes you to any group; choose icons or details; search opens out of its icon; press and hold an app for its menu.
+- **Fixed.** A presentation saved as a web page from Insight Studio had lost its design inside Simrah. Audit House's front page is shorter on a phone.
+
+## 3.1.0 — The badge that mends its own lights, and twenty moving scenes
+
+- **A new Haidar IT Solutions badge.** The man in the badge mends the three lights of the H one after another; the light runs back into the letter, then "Powered by", the name and the slogan light up under it. It plays over and over, in one version for light pages and one for dark, and it takes the place of the old badge everywhere: the front page, sign-in, Home, Profile, the side menu, the opening screen, Insight Studio, Audit House, emails, documents, slides, certificates and link preview cards.
+- **A new slogan: "Solve it right. Live it well."** It can be changed under Administration, App settings, Company. A slogan of your own is set under the badge in the same place.
+- **Twenty moving scenes with the same man.** Welcome, loading, processing, uploading, downloading, searching, no connection, saving, analysing, writing, thinking, checking, scanning, sending, payment, securing, updating, done, problem and empty. Simrah's waiting screen shows the one that suits the job, and so do slow pages, a long answer in the chat, Simrah Work, payments, updates, courses saved for offline, switched-off pages and lists with nothing in them.
+- **Light and considerate.** Each scene is a drawing of 11 to 18 KB, fetched only when it is shown and kept for offline use. With reduced motion on the phone, or Smooth mode switched on, the still version is shown.
+
+## 3.0.0 — Insight Studio, Audit House and a new front page
+
+- **Insight Studio and Audit House are Simrah applications.** Both open inside Simrah with every tool they have on the Haidar IT Solutions portal, fitted to the phone, signed in as the same person, in light and dark, and with or without a connection. Audit House keeps shared practice work, partners and sealed packs. A sheet in Simrah Docs opens in Insight Studio from its download menu.
+- **Simrah Work analyses data by itself.** Send it a sheet, a trial balance or a table and it cleans it, tests it, charts it, forecasts, checks it as an auditor would, answers the next question, and writes the Word report, the PowerPoint and the Excel file. None of this needs AI or a connection. An administrator can allow the same in ordinary chat, for everyone or for one person.
+- **A switch for every app.** Administration, Simrah, Apps and features lists all 69 apps, each with its own switch, and the features inside them. A person's own page lets you give or remove any of them for that person, even when it is off for everyone.
+- **A new front page and Home.** Both follow the Haidar IT Solutions portal. The four squares in the chat now open this Home; the old dashboard is a page called Study plan.
+- **Powered by Haidar IT Solutions.** The new badge, the logo and the slogan are on key pages, documents, slides, certificates, emails and share pictures. The slogan can be changed under Administration, App settings, Company. CVs, letters and a shop's own invoices stay free of it.
+- **New link preview cards** for Simrah, Simrah Research and Simrah Business.
+- **Movement where people spend their time.** An app opens out of its own icon from Apps, Home, Profile and Docs. A message leaves from the box it was typed in, in the chat and in Simchat. A person's picture travels to the top of the conversation. The small player grows into the big one and shrinks back. Tabs in the player, Medical Desk and the spreadsheet bring their page in from their side. Nothing moves with reduced motion or Smooth mode.
+- **Fixed.** The spreadsheet editor was wider than the phone, which cut off its download button. The research top bar cut off the profile picture on small phones.
+
+## 2.99.0 — Seven small movements
+
+- **Switches.** The colour washes across a switch from its knob, and the knob stretches as it travels.
+- **Hold to confirm.** Deleting a course, a CV, a document, all your chats and other things that can't be brought back now needs the button held until it fills. So does sending money or paying from the wallet, drawing an ajo, signing everyone out, and restoring a database. A quick tap does nothing. It works with a keyboard and with screen readers. An SOS is still one tap and a yes.
+- **Tabs.** The marker slides to the tab you tapped, also on the bottom bar and the side menu.
+- **Loading.** Pages show the shape of what is coming in place of an empty screen or the word Loading, and the shape dissolves into the real page.
+- **Buttons.** A button whose work takes a moment shows it on the button itself. Uploads, the app update included, fill it by how much has gone.
+- **Search from every page.** A search icon at the top opens out into a search box: apps, your own things, or ask Simrah. On a keyboard, press /. Menus, and dialogs on a computer, grow out of what opened them.
+- **Shelves lean.** Rows of cards that slide sideways lean with the speed of the swipe, then settle.
+- **Still when it should be.** With reduced motion on the phone, or Smooth mode in Make it yours (Auto turns it on for slower phones), nothing moves; holding and progress still work.
+
+## 2.98.1 — Two faults the old tests had been pointing at
+
+- **A stopped course can be built again.** Pressing Stop while Simrah was still reading the file could leave it stuck: it could not be built or removed. That no longer happens, and files already stuck are freed when the server starts.
+- **More of the questions Simrah can't answer reach you.** One word in common with a help note counted as an answer, so the question never showed in the list for administrators. It does now.
+- **Tests.** Every old test that was failing now passes. One whole file had not been running because of a typing mistake.
+
+## 2.98.0 — Nobody misses what matters
+
+- **Administrators hear about everything that goes wrong.** An email when something starts, a reminder every 12 hours while it lasts, and another when it's over: AI failing, payments failing, support waiting over a day, email not going out, the app stopping by accident, a new version running. A summary comes every morning at 7. Up to five other addresses can get them too.
+- **People hear from Simrah by email.** Unread messages (at most one email every 4 hours), a daily round-up of circles, agreements and ajo, and money, plan and support news at once. Nobody is emailed about something they are looking at. Reset & Rise is never emailed.
+- **Each person chooses.** Profile → Emails and notifications, or the link at the foot of the email, without signing in. Receipts, support replies and password emails always come.
+- **Write to one person.** Administration → Emails, or a person's account: eight ready starts, a preview, the answer address you choose, and a record of what was sent.
+- **Friday and Sunday.** Muslims get a Qur'an verse and a hadith on Friday at 9 am and Jumu'at Mubarak at 12. Christians get a message and a Bible reading on Sunday at 7 am. In the app and by email, in each person's own time, new every week. Times, words and each greeting can be changed or switched off.
+- **New email design.** One look for the emails Simrah sends, with pictures for Friday and Sunday, made for phones and for dark mode.
+- **Emails are not lost.** One that can't go is tried again, and past the mail server's hourly limit (200 until you change it) they wait their turn. Administration → Emails → Sent shows what went and what didn't, and why.
+- **Tokens per AI credit.** Administration → AI passes: set how many tokens one credit (₦1) gives for Learn, Research and Business. New buyers get the new size; tokens people already have stay.
+
+## 2.97.0 — Pay only for the AI you use, and a steadier chat
+
+- **AI passes instead of subscriptions.** Buy tokens when they are needed: a week from ₦1,000 for 500,000 tokens. Nothing renews by itself. Buying again before a pass ends, or within 48 hours, carries the rest over. Learn, Research and Business each have their own tokens and prices, and tokens work only where they were bought.
+- **Free without a pass.** Every tool that uses no AI, a daily allowance of questions, and 3 research and 3 business requests a day. Research and business pages no longer close when the trial ends.
+- **Secondary school students** read every lesson already written, in all subjects, free: 90 minutes a day and 7 hours a week. The time left is shown on the lesson.
+- **Your profit is protected.** When an answer costs more to make, it takes more tokens, so at least 65% of the price is left after the AI's cost. An answer that fails takes nothing. Business AI and Simrah Next had no limit for each person; they do now.
+- **Administration → AI passes.** Change prices, sizes, limits and lesson time, give or take back tokens, and see income, cost and tokens used. People who already pay for a monthly plan keep it; a switch sells those plans again.
+- **Chat: nothing gets lost.** Opening another chat while Simrah was answering could save the answer in the wrong chat, or lose it. Each chat now finishes on its own, its waiting messages go on, and you are told when it is ready.
+- **Chat: getting around.** Back closes an open menu or sheet first, then returns to the chat before. Chats can be renamed and pinned. A half-written message is kept. A chat that no longer exists says so.
+- **Chat: weak network.** An answer cut off half way is kept, with a Continue button. A connection that dies silently is noticed instead of waiting for ever.
+- **Dark mode.** The list of waiting messages in the chat can be read.
+
+## 2.96.0 — Everyday tools that work without AI, and a shop till
+
+- **For everyone.** Safe Journey tells the people you trust if you don't say you arrived, and has an SOS button. Scam Check reads a message or link and shows what is wrong with it. Handshake lets two people sign an agreement on their own phones, and shows if a word was changed later. Ajo runs a savings circle with a draw anyone can check. Power Planner sizes an inverter, battery and panels for a home.
+- **For students and workers, with no AI.** Class Count says how many classes you can still miss. Logbook keeps SIWES, teaching practice, NYSC and work diaries, with the supervisor's signature. Payslip Check works out PAYE on the 2026 tax bands, pension and take-home pay. Recorder marks the important moments of a lecture or meeting while it records. They work offline and are copied, encrypted, to the person's account.
+- **For research: Fieldwork.** Build a questionnaire, collect answers with no internet or by link and QR code, and get Chapter Four tables: frequencies, means, reliability, and the right test for two questions, with the sentence to write. Answers are anonymous and encrypted.
+- **For business: Shop Till.** Tap what was sold, change a haggled price, see the change to give, sell on credit straight into the debt book, send a WhatsApp receipt, undo a mistake, count the drawer at closing and get a list of what to buy. It sells with no internet, and stock catches up later.
+- **Business tools made practical.** The debt book groups debts by person and takes part payments. The daily log has categories, a month summary and an Excel file. Pricing starts from the carton and transport. Reminders fill themselves from the debt book. Customers can be searched, called and corrected. The business chat opens with the till, debt book and today's money one tap away. These books are now backed up to the account.
+- **Clearer figures.** The business home no longer calls sales minus expenses "profit": it says "Left after spending today", and the till shows profit on goods whose cost is known.
+- **Dark mode.** "Match my phone" now gives the full dark look on every page; many pages stayed half light. Business cards that were white on white in dark mode, and faint tabs and chips, are fixed.
+- **On phones.** Simrah's floating button moves aside while you read, forms use one column, text boxes no longer zoom the page, and research pages show their shape while they load. "Research apps" now starts from the job you need done.
+- **Fixed.** Image Studio stopped with an error when no picture service was set up. The CGPA planner opened the jobs page for working people.
+- New switches are under Administration → Features.
+
+## 2.95.0 — Simrah remembers, and your chats are safe
+
+- **Your chats come back.** Simrah AI chats are now also kept in the person's account, compressed and encrypted. If Chrome's data is cleared or the phone is changed, signing in brings them back. A chat continued on two phones keeps both sides.
+- **You can delete it all.** Deleting one chat, or all of them, removes them from the account and from every phone. Chat settings → Your chats shows how much is saved and has a switch to keep chats only on this phone. Deleting an account deletes its chats and memory.
+- **Simrah remembers.** What Simrah knows about a person is encrypted too, and only what matters to the question is used. Ask "what did you tell me last time about my farm?" and Simrah looks through earlier chats. Memory can be read, corrected, switched off or erased.
+- **Simrah understands better.** Simrah works out what is meant behind short forms, spelling mistakes and Pidgin mixed with English, and answers at the length the question needs: a line for a small one, a full explanation with an example for "explain". When told "that's not what I meant", Simrah starts afresh on the stronger model.
+- **AI cost in chat.** Long chats send less of the earlier answers, small questions get short answers, and only real problem-solving goes to the main model.
+- **Chat fits every screen.** A long message uses the full width while it is typed, nothing is cut off on small phones, a phone held sideways keeps room to read, and the empty space under the message box on computers is gone.
+- **Pro Centre is now the Professional Center.**
+- **Professional lessons cost far less.** A lesson is written once, the first time a learner opens it, and kept for everyone; the next one is prepared while they read. The economical model writes first, and the main model steps in when a lesson isn't full enough, and always for tax, law and calculations. A lesson's own questions also fill the practice bank, and a question already asked about a lesson is answered without the AI. Administration → Professional Center can still write everything at once.
+- **Calls:** voice calls start at the ear and video calls on the loudspeaker, with a button to change it. A voice call can become a video call and go back, and the other person is asked before their own camera turns on. Group calls have the loudspeaker button too.
+
+## 2.94.0 — Simchat grows up, and Igala joins Simrah
+
+- **Simchat messages:** hold a message (or swipe it right) to reply with a quote, react with any emoji, forward, star, pin, edit for 15 minutes, be reminded about it, see who has read it, or delete it for yourself or everyone. *Bold*, _italic_, lists and links show as they should.
+- **Groups and channels:** up to 500 people in a group, admins, rules on who can write, add and edit, an invitation link, @names, description and photo. In a channel only admins post and readers don't see each other.
+- **Group calls:** voice or video for up to 8 people, with a small window that keeps the call going while Simrah is used.
+- **Status:** words, photos, videos and voice notes for 24 hours, who has seen them, likes and replies, and a choice of who can see them.
+- **More to send:** polls, events with Going / Maybe / Can't, your location, contacts, several photos with a caption, view-once photos and voice notes, full quality photos, and messages sent later by themselves.
+- **Privacy:** last seen and online, read receipts, who can add you to groups, disappearing messages (24 hours, 7 or 90 days), blocked people, and chats locked behind a PIN.
+- **Chat list:** unread, favourites and groups filters, pinned, muted, archived and locked chats, drafts, typing, and search through every message. Broadcast lists, starred messages, a gallery of media, files and links, wallpapers and saving a chat as text.
+- **Works with poor network:** a message typed offline waits with a clock and goes by itself, once, when the network is back.
+- **Simrah in the chat, only when asked:** catch me up, suggest a reply, correct or change the tone of what is typed, translate a message, and write down a voice note.
+- **Igala** can be chosen across Simrah: Translate, language lessons, Simrah's replies, lessons in my language, My Deen, research, documents, the encyclopedia and voice typing. A new "In my language" button on Bible verses and Qur'an meanings puts them into Igala and the other languages, with a link to the published Igala Bible.
+- Fixed: the answer language chosen for Simrah was forgotten for Fulfulde, Kanuri, Tiv, Efik and others.
+- Deleting an account now also removes it from groups and takes down its status.
+
+## 2.93.4 — One cumulative update for the in-app updater
+
+- Cumulative update that installs from Administration → Developer on any version from 2.90.14 to 2.93.3.
+- The 2.93.2 package contained a file (.gitignore) that the in-app updater refuses, so it could not be installed. It is left out now, and packages are checked with the updater's own rules before they are released.
+- Includes everything since 2.90.14: the fast document scanner, language learning, My Faith with the Bible text, Pro Centre with the career skills lessons, and profile editing for everyone.
+
+## 2.93.3 — Editing your profile works for everyone
+
+- "Edit profile" would not save unless every required detail was filled in, even to change one thing. Each section can now be opened from the top and saved on its own.
+- Accounts from before 2.89 that share a phone number with another account were refused on every save, even when the number was not being changed. Only a new number is checked now.
+- Accounts with no phone number could not change their name. They can now.
+- Working professionals, business owners and researchers had no way to edit most of their details: "Who I am" opened the first-time welcome page. Professionals now get the full form, researchers get the research profile, and business owners get "Business details" and "My name and phone".
+- In the Business and Research workspaces, the bottom bar covered the Save button of pop-up sheets. Sheets now sit above it.
+- If one detail is refused, nothing is half saved. A qualification saved in older wording is kept.
+- Moving between Learning, Research and Business still needs an administrator's approval.
+
+## 2.93.2 — Missing files restored: the Bible text and the career skills lessons
+
+- The 2.92.0 package left out the Bible text (King James and World English), so the Bible could not open. It is included now.
+- The 2.93.0 and 2.93.1 packages left out the career skills lessons, and the server could not start without that file. It is included now.
+- A test now stops a release if a file the app needs is not saved with the code.
+
+## 2.93.1 — My Faith in light mode, Nigerian Bibles checked, and 56 more professional bodies
+
+**My Faith**
+- Light mode: the main buttons in My Faith, such as "Start a fellowship" on Together, were dark on dark for working professionals and could not be read. They are now white or purple with clear words, with any colour theme. Verse numbers are darker too.
+- An answered prayer now shows "Amen" in place of "I'll pray".
+- Bibles in Hausa, Yoruba, Igbo, Ibibio, Efik, Gbagyi and Tarok were checked against the live Bible service. Each chapter now credits its translators. Bibles whose licence forbids commercial use are left out.
+- A Bible with only the New Testament now says so when an Old Testament chapter is opened.
+- Choosing a Bible works when a chapter is opened from a link before My Faith was ever visited.
+
+**Pro Centre**
+- 56 more professional bodies and certifications: 202 in all. New in Nigeria: project managers, safety professionals, risk managers, forensic investigators, chemists, public analysts, librarians, statisticians, social workers, mining engineers and geoscientists, health information managers, optometrists, dental therapists and technologists, credit managers, insurance brokers, soil scientists, administrators and more. CITN was already there.
+
+## 2.93.0 — Pro Centre: careers, certifications and exam readiness
+
+**For learners: Pro Centre**
+- One home for working people, first on their Home page: certifications, licences, memberships, career skills, promotion exams, jobs, CV and the other career tools.
+- Every course follows the certifying body's papers and topics. Lessons are short steps with a worked example, plain meanings of hard words, easy mistakes and quick questions. Simrah can read a lesson aloud or explain it more simply.
+- Practice by topic, mixed, missed, written or past questions. Written answers are marked point by point against a marking scheme, by Simrah or by the learner.
+- Timed mock exams with the paper's own time, pass mark and number of questions. Answers are saved during the exam, and a dropped connection or closed page does not lose them.
+- Readiness: a figure for each topic, weighted by its share of the marks, from lessons, latest answers and mocks. Nobody is called ready without passing a timed mock. It is Simrah's estimate, not a promise.
+- Today's steps and a lesson pace to the exam date, starting with the topics that gain the most marks.
+- 8 career skills courses with 32 lessons, which work without the AI.
+- A career route from the present job to the one wanted, and a record of licences, memberships and CPD with reminders at 90, 30, 7 and 1 days.
+- Simrah's certificate for finishing a course says clearly that it is not the certifying body's certificate.
+
+**For administrators: Administration → Pro Centre**
+- Choose from the certification directory or create your own. Upload or paste the body's syllabus and marking scheme (PDF, Word, PowerPoint, text or photo). Simrah maps the papers, topics and marks, writes the lessons and sets questions in the background.
+- Without a syllabus, Simrah searches the body's website. A course not built from an official source is labelled provisional.
+- Edit every paper, topic, lesson, question and marking point. Nothing reaches learners until you publish.
+- Add past papers with their answers. Questions whose answers Simrah had to work out wait for you to check them.
+- Add videos, files and links, bring over certification courses built earlier, and see requests, reported mistakes, each learner's readiness and weakest topic.
+- It can be switched off in Features, and is its own area for staff permissions.
+
+## 2.92.0 — My Faith: a home for Christians, with the whole Bible
+
+**My Faith, for Christians**
+- A new home for the Christian faith, shown only to people who chose Christianity in their profile. It takes the place My Deen has for Muslims: a button in the middle of the phone bar, a card on Today and its own apps.
+- The page changes colour with the church season: Advent, Christmas, Lent, Holy Week, Easter and ordinary days.
+- Every day has a verse, a devotion with a prayer and one thing to do, and a gentle record of the days kept.
+
+**The Bible**
+- The whole Bible in the King James Version and the World English Bible, in the app itself. Either can be kept on the phone and read with no signal.
+- Highlights in four colours, notes, search, comparing translations, larger print, reading aloud, and Simrah's explanation of any verse or chapter.
+- Bibles in Nigerian languages are listed when the open Bible service (bible.helloao.org) has them and the server can reach it.
+- 14 reading plans, from a week of peace to the whole Bible in a year.
+
+**Prayer**
+- Guided prayer for 3, 5, 10 or 20 minutes, prayers for what is on your heart, the historic prayers, the Rosary, and a private journal that remembers answered prayers.
+
+**Learning and games**
+- School of Faith: 8 courses and 40 short lessons, each with questions, and a certificate for each course.
+- Memory verses that fade as you learn them, people of the Bible, the big story in order, and five games.
+
+**Together and tools**
+- Fellowships: join with a code, share prayer requests and thanksgiving, and read a plan together. Only members can see them.
+- Ask Simrah, a study maker for sermons, cell groups and Sunday school, sermon notes, 22 hymns, the church calendar, a giving planner and reminders.
+- Scripture is always taken from the Bible text in the app. A verse the AI names that does not exist is left out.
+
+**Administration**
+- My Faith: write the devotion for any day, add videos, see how it is used. It can be switched off in Features, and is its own area for staff permissions.
+
+## 2.91.0 — A fast scanner, Simrah's voice stays on, and learning languages
+
+**Document scanner, rebuilt for speed**
+- Pages are straightened and cleaned in the background, so the camera never freezes and the next page can be taken at once.
+- The page outline is moved onto the paper's real edges, so the crop is tight and straight.
+- Automatic capture now works when pages are turned in the same place, and tells you when it is too dark or moving.
+- A tray shows the pages taken, each with its own remove button. The mode picked in the camera is the one used.
+- The page editor has a magnifier for the corners, and filters show almost at once.
+
+**Simrah's own voice**
+- Igbo is read in Simrah's voice. The speech service was refusing the Igbo language code, so every Igbo line went to the phone's voice.
+- A busy or slow speech service is tried again, and one failure no longer switches her voice off. Long texts start sooner.
+- Another language is never read in the phone's English voice: the app says so instead.
+
+**Simrah Translate**
+- Learn a language: 11 short lessons with games, listening, speaking, stars, points and daily streaks. Hausa, Yoruba, Igbo and Pidgin are built in and need no AI; Fulfulde, Kanuri, Tiv, Efik and 16 world languages are written by Simrah's AI once and shared.
+- Gist with Simrah in the language, by typing or talking, with corrections, meanings and suggested answers. Each person gets two gist messages for every new translation their plan allows a day.
+- Two people: one phone, two microphones, each hears the other's language.
+- Choose who it is for (an elder, a friend, a letter). See other ways to say it, word meanings, a slow reading, and "Check it", which translates the answer back.
+- Common phrases and recent translations appear at once, without the internet and without being counted.
+
+## 2.90.15 — Come-back emails: "Send due emails now" works again
+
+- **Fix.** Tapping **Send now** in the confirmation popup did nothing at all: the button's code looked up the button after the popup closed, when the browser has already cleared it, so it stopped with a hidden error before sending anything or showing any message. It now keeps the button first. Tested on an emulated phone: the request goes out and the page shows "Sent 12. 27 still due."
+
+## 2.90.14 — Come-back emails: a stuck send can no longer block every later one
+
+- **Fix.** If the mail server dropped or stopped answering mid-send, the send waited forever, held the "already running" lock, and every later press quietly did nothing (no log, no error). Sends now fail within a minute with the reason (shown in Recent sends), the lock frees itself after 5 minutes, a press during a run says so, sends are paced 0.4 s apart for shared mail hosts, and a run stops after 3 failures.
+
+## 2.90.13 — Recent sends list
+
+- **Come-back emails** now lists the last 25 sends (who, when, how long away, and the error if one failed) under the counts, and refreshes it after "Send due emails now".
+
+## 2.90.12 — Send now: live counts, 12 at a time
+
+- **Send due emails now** updates the Sent / Due now / Failed numbers straight after sending (they stayed stale before, which looked like nothing happened) and sends 12 per press so the request can't time out on slow mail servers; press again for the next batch.
+
+## 2.90.11 — "Send due emails now" says what happened; Simrah no longer sticks to Pidgin
+
+- **Come-back emails.** Pressing "Send due emails now" now shows a result right beside the buttons that stays on screen: how many were sent, how many failed, or "Nothing was sent: email isn't set up" with what to add (SMTP_HOST, SMTP_USER, SMTP_PASS). A warning is also shown at the top of the page whenever email isn't set up (it was built but never displayed).
+- **Chat language.** Simrah answers in clear English by default and only uses Pidgin, Hausa, Yoruba or Igbo when the latest message is written in it or the person asks. A remembered "language" note no longer locks her into one language, and she switches straight back to English.
+
+## 2.90.10 — Come-back email: "We miss you"
+
+- **"We miss you."** The come-back email headline is now "We miss you, {name}" (Muslims still open with "Assalamu Alaikum, {name}"), the subject is "{name}, we miss you on Simrah", and the masthead says "We miss you, and your work is saved". Reset to defaults under Administration → People → Come-back emails if you saved wording earlier.
+
+## 2.90.9 — Come-back email: a warmer opening, Assalamu Alaikum for Muslims
+
+- **No more "Welcome back".** The come-back email now opens "Your place is saved, {name}" and says in the first line that they have been missed. Muslim users are greeted **"Assalamu Alaikum, {name}"** as the headline. Both are editable under Administration → People → Come-back emails (a new "Headline for Muslims" field). If you saved wording there earlier, press Reset to defaults to see the new text.
+
+## 2.90.8 — The come-back email fits phones
+
+- **The come-back email now fits a phone screen.** The margins no longer stack (they used to squeeze the text into a narrow column), the button spans the width for easy tapping, and the layout no longer depends on style rules that Gmail's app ignores for some accounts. It looks the same in Gmail, Outlook and Apple Mail.
+- If you saved the come-back email wording in the editor before 2.90.7, your saved words still show. Press **Reset to defaults** under Administration → People → Come-back emails to use the new wording.
+
+## 2.90.7 — Mark all contacts, a more mature, redesigned come-back email (includes 2.90.6)
+
+- **Mark all contacts.** Find friends from my contacts now offers "Mark all my contacts": export your contacts from the phone's Contacts app (one .vcf file) and choose it once, and everyone is checked against Simchat. The phone's own picker still works for choosing one by one. (Browsers cannot tick everyone in the phone's picker, so the file is the way to do it.)
+- **A shorter, more mature come-back email.** Plainer, professional wording for every kind of user (students, professionals, business owners, researchers), no "flashcards" or "quizzes", a shorter offline list, and a new "The best of Simrah" block with four highlights (chat that does the work, courses from your material, Docs, Maps, Pocket Simrah, ringing reminders, Simchat; Qur'an together and the Deen library for Muslims). The heading is editable.
+- **A redesigned come-back email.** A navy masthead with Simrah's portrait and a serif headline, a calm welcome card with one clear button, a cream My Deen card for Muslims, a deep-blue "talk to Simrah" panel, numbered highlights, a gold-edged exams panel for professionals, a checklist of what works offline, and a quiet footer with the Haidar badge. It reads well on phones and in Gmail, Apple Mail and Outlook. The admin preview shows the same design.
+- **Fix:** an administrator can now switch come-back emails on (they stay off until you do).
+
+## 2.90.6 — Promotional exams for professionals in the come-back email
+
+- **Promotional exams for professionals** in the come-back email: a new block (heading editable) that professionals, and anyone with a certification on their profile, see. Each exam has a title, a sentence, a page to open, the certifications it is for, and optional offer wording. People preparing for a listed certification (ICAN, ACCA, CIMA, CFA…) see theirs first; students never see it. Edit it under Administration → People → Come-back emails → "Promotional exams for professionals".
+
+## 2.90.5 — Join a game straight from Simchat
+
+- **Send in Simchat.** The live-session and challenge screens have a new "Send in Simchat" button next to WhatsApp: pick a conversation and it drops a card with a **Join** (or Play) button. Tapping it opens the session and puts the person straight in, with no code to type.
+- **Readable cards in your own messages.** The invitation card's title and text were white on white inside your own (green) bubbles. Fixed.
+
+## 2.90.4 — Calls that connect, Simchat apps together, ringing reminders, come-back emails
+
+- **Simchat does more together.** From any conversation, "Do something together" opens: play a live game (Chess, Ludo, Draughts, Whot, Ayo and more), challenge a friend to the same puzzle, a shared study room (one focus timer, tasks, quiz each other), the Qur'an together, share a card, or share any page. The Qur'an room has Listen, Read, Turns, and Together (everyone recites or reads the same ayah aloud at the same time).
+- **Voice and video calls connect.** The callee's early network candidates were being dropped, which stopped many calls from connecting. Fixed, with more STUN servers, a 30-second connect timeout with a clear message, a polling fallback when a network buffers live connections, and a **loudspeaker button** on voice and video calls. Calls ring through repeating high-priority notifications when the app is closed; "Answer" on the notification answers the call. Web apps cannot ring exactly like a native call, and some mobile networks need a TURN relay (Administration → Keys & services).
+- **Notifications clear when you read.** Opening a Simchat conversation marks its messages read and removes their notifications from the phone and the bell. No notification is shown for the conversation that is open.
+- **Reminders ring.** A reminder you ask Simrah for now arrives as a repeating high-priority notification on every phone (even if general notifications were never switched on), with Stop. An open app shows a full-screen alarm with a tone, Stop and Snooze 10 min. Each reminder has an "Add to my phone calendar as an alarm" link (.ics with an alarm) and a Google Calendar link, so the phone's own calendar can ring it too.
+- **Voice-note mic no longer disappears** after sending a message.
+- **Pocket Simrah downloads in the background** on browsers that support Background Fetch (Chrome, Edge); elsewhere it resumes where it stopped.
+- **Come-back emails** to people away for more than a week, written for their profile, with a My Deen reminder for Muslims, "just chat with Simrah" and what works offline, and other features. Administration → People → Come-back emails edits every part, previews, sends a test, and sets frequency. Every email has an unsubscribe link. **They are off until you switch them on** (Administration → People → Come-back emails), so nothing is sent before you have read the wording.
+- **Simrah Maps.** A new Maps page (and a live map right inside Simrah's chat: ask "directions to Wuse Market" or "nearest pharmacy"): OpenStreetMap, your live position with its accuracy, place search, nearby shortcuts (pharmacy, hospital, fuel, ATM, food, mosque, market), turn-by-turn directions by car or on foot with "In 300 m turn left" from your position, and Open in Google or Apple Maps. Search and routes come from free OpenStreetMap services and need a connection.
+- **Share screen in Simchat calls** on computers (phone browsers don't allow screen capture). Either person can share in a voice or video call; the other sees it full screen.
+- **A calmer chat.** The starter suggestions are tucked behind one "Ideas" chip (remembered), and the badge no longer crowds the empty chat.
+- **"A product of Haidar IT Solutions" badge** on the updating screen, the maintenance and error screens and the processing cards.
+- Contacts sync is unchanged: Simchat already matches your contacts (picker, contacts file or typed numbers) and re-checks them every 30 minutes; the browser only lets a page read contacts that you choose.
+- Fixes from review: a pinch-zoomed page is no longer mistaken for an open keyboard, the Juz tab no longer shows an empty search box, the page no longer jumps back to the field while you scroll with the keyboard open, and "Back to the recitation" disappears when you scroll back yourself.
+- The Today card (days in a row, word, sales) was removed from Simrah Chat.
+
+## 2.90.3 — Recitation that stays with the reader, a simpler player, and a new Qur'an home
+
+- **Recitation now follows the right ayah.** Some reciters (Okasha Kameny, for one) divide ayahs the Makki way, so their recording has a different number of verses from the Qur'an text on screen in 52 surahs (e.g. 2:285–286), and in others they join one pair and split another, which pushed the highlight one ayah ahead from Al 'Imran 3:73 onward. Simrah now matches each part of the recording to the on-screen ayah by length, shares a part that spans two ayahs, and leaves reciters whose timing already matches exactly as they were. The highlight is read from the audio clock on every frame instead of a few times a second.
+- **New minimal full-screen player.** Big, calm text of the current ayah (previous and next ayah faint above and below), swipe left/right for next/previous, a seek bar, and four controls: repeat, previous, play, next, speed. Reciter, sleep timer and a More sheet (ayah range, follow, next surah, save offline, reading settings) sit at the bottom. The word being recited lights up and the words already recited soften, in the full player and in the reader. Within an ayah the word position is estimated from word length. The screen no longer jumps back while you are scrolling; a "Back to the recitation" button appears instead.
+- **Lighter.** Off-screen ayahs aren't drawn, the mini player no longer blurs, the surah audio only loads its metadata until you press play, and following the recitation pauses when the page is hidden.
+- **Reading settings** use proper switches instead of check boxes.
+- **New Qur'an home.** A greeting and Arabic title, a "Continue" card with a progress ring and play button, today's reading and khatm progress, your reciter, "Popular today" cards, then Surahs / Juz with search, Makki/Madani filter and a "Last read" mark.
+- **Keyboard no longer hides search results.** Sheets (Choose a reciter and others) follow the visible area above the keyboard, and the floating bubbles hide while typing.
+
+## 2.90.2 — A cleaner full-screen Qur'an player, and only one sound at a time
+
+- **Full-screen player fixed on phones.** The surah picture no longer sits on top of the ayah, the ayah has room at the sides instead of running to the edge, and the stray bar beside the text is gone. The picture shrinks on small phones and for long ayahs (like 2:282), which now fade out at the bottom and scroll smoothly. The reciter's note says "full surah" once and is kept to two lines. The data-use pill and Simrah's bubble stay out of the way while the player is open. Tested on 320, 360 and 412-pixel-wide phones.
+- **No more two recitations at once.** Whatever starts sounding (a recitation, a reciter preview, a lesson, azkar, a voice note, Simrah's voice) pauses whatever else was playing. Listening to a reciter in "Choose a reciter" pauses the recitation, and it carries on when the sheet closes if you keep the same reciter. A call that connects also pauses a recitation. Previews stop downloading as soon as the sheet closes, to save data.
+- The "End of surah" sleep timer now also works with full-surah reciters (it stopped the next surah but stayed switched on).
+
+## 2.90.1 — The Qur'an opens after an update, and Simrah's portrait is back on notifications
+
+- **Fixed: "This screen couldn't be opened … '../datameter.js' does not provide an export named 'dataMode'".** A phone that still held some of 2.89's saved files (or got one from a cache on the way) mixed them with 2.90's new Qur'an reader. The new reader, Data use and the reciter moods now take their new features only from new files (dataMode.js, deen/reciterMoods.js), which can't exist anywhere in an older copy, so a stale file can no longer stop a screen from opening.
+- Simrah's floating bubble moves above the Qur'an mini player instead of covering its Play button.
+- **Simrah's portrait is back on notifications**, round, with a small coloured badge for the kind (study, Qur'an, prayer, azkar, messages, calls, payments…). The same pictures are used in the Notifications screen.
+
+## 2.90.0 — Qur'an reader makeover, 103 reciters with moods, Encyclopedia of Islam, data modes in chat, new notifications
+
+- **Reciters: 103, browsable by mood.** On top of 2.89.5's new voices, more emotional and melodious reciters (Haram imams, Egyptian mujawwad masters, West African and Sudanese reciters, Warsh recitations). Every reciter is tagged, and the picker has moods (Emotional, Melodious, Calm, Haram imams, Mujawwad, For learning, West Africa, Warsh, Women's voices, Translations), search, favourites and recently played. The ids 2.89.5 introduced are kept, so saved choices still work.
+- **Women's voices:** Dr. Farhat Hashmi's Urdu translation recitation is included. No source of women's Arabic recitation could be verified, so administrators can add any reciter (including qāri'āt) from **Admin → My Deen → Add reciters**: a folder of 001.mp3 … 114.mp3 on any https server, tested with al-Fātiḥah before saving.
+- **New Qur'an reader:** a surah header (Makki/Madani, ayahs, juz, minutes, continue where you stopped), a sticky toolbar, reading progress, ayah medallions and an end-of-surah card. **New player:** a mini bar and a full-screen player with seek, speed, repeat, range repeat, sleep timer, next surah, follow-along and Save offline. 2.89.5's gapless ayah-to-ayah playback is kept (and pauses for a repeat range or the sleep timer). Saved surahs play without data.
+- **Encyclopedia of Islam** in the Islamic Library: 18 sciences, 85 articles with Qur'an and hadith evidence, a study path for each science (Maliki texts first), 106 classical books and a 72-term glossary. Works offline and is searchable from the library.
+- **Simrah chat uses less AI and less data.** Choose Automatic, Full, Data saver or Offline first from the top of the chat or Data use. Islamic questions are answered from the Encyclopedia on the phone; AI answers are saved on the phone and reused for the same question (only with the same tool, answer language, style and environment); Data saver sends fewer earlier messages and asks for a short answer on the fast model (an administrator's tier that asks for the main or smart model still wins); Offline first calls the AI only when you tap *Ask the AI instead* and lets Pocket Simrah answer. Each answer says where it came from.
+- **Notifications, redesigned.** Titles no longer start or end with emoji (phones cut them to "📖 Time for…"), quotes are removed, long titles move into the body, and each kind (study, prayer, Qur'an, azkar, deen, messages, calls, business, money, news) has its own small round icon and a monochrome Simrah badge instead of a large portrait. Useful buttons: Start now / Not now, Read / Listen, Begin / Later, Reply; calls keep Answer / Decline. The inbox is rebuilt with filters, day groups and a "Turn on" card that uses the same push state as the sign-in card.
+
+## 2.89.5 — Recitation flows ayah to ayah, and 18 more reciters
+
+- **No more stop after each ayah:** ayah-by-ayah reciters now hand over to the next ayah (already loaded) a split second before the current one ends, so the recitation flows without a pause and the highlight moves in step. Repeat, speed, pause and the Lock-screen buttons still work.
+- **18 new reciters** (62 in all), including **Okasha Kameny** (reads al-Bazzi 'an Ibn Kathir, so a few words differ from the on-screen Hafs text), Islam Sobhi, Nabil Ar-Rifai, Majed Al-Enezi, Yaser Salamah, Ali Hajjaj Al-Suesy, Muhammad AbdulKareem, Ayman Sowaid and more. Whole-surah reciters keep ayah-synced highlighting from their timing data.
+
+## 2.89.4 — Contacts book that updates itself, import all contacts from a file, minimize a call
+
+- **Contacts:** every contact you add is kept on your phone (never uploaded as a list). People on Simrah sit at the top, everyone else below with an Invite button, and when someone joins Simrah they move up by themselves (checked at most every 30 minutes). "Add more" adds to the book instead of replacing it.
+- **Select all:** the phone's own contact picker cannot be told to tick everyone, so there is now "Import all from a contacts file" (.vcf or .csv: Contacts app → Export or Share all).
+- **Minimize a call:** a down-arrow on the call screen shrinks it to a bar at the top (name, timer, mute, end) so you can keep using Simrah; tap the bar to open it again.
+
+## 2.89.3 — Attached photos show a preview and merge into a PDF without hanging
+
+- Photos from the phone's gallery are copied into memory the moment they are attached (a gallery file can stop being readable a moment later, which left blank thumbnails and a merge that never finished). If a phone refuses a file, Simrah now says so.
+- Merging pictures into one PDF reads each at 1800 px (less memory on phones), and stops with a clear message instead of waiting forever if a picture can't be read.
+- A thumbnail that can't load falls back to the file's name.
+
+## 2.89.2 — The notification card stops nagging on phones that can't reach Google's push service
+
+- After a push-service failure the card waits 6 hours before asking again (in-app message and call alerts keep working while Simrah is open).
+
+## 2.89.1 — Turning on notifications no longer fails with "push service error"
+
+- Stale or half-broken push registrations are dropped and redone (once more on failure), and a failure now explains what to check on the phone.
+
+## 2.89.0 — Simchat, calls that ring, contact sync and invites, one phone number per person, faith and prayer setup, Deen on the main bar
+
+- **Simchat** (Messages renamed; Simrah Chat is now **Simrah AI Chat**): fixed the conversation header (a long name now shows on one line with "…"), a WhatsApp-style revamp with Chats / Calls / Contacts tabs, search, date separators, bubble tails, voice notes, a call history and a round new-chat button.
+- **Contacts and invites:** "Find friends" reads your phone contacts (Android Chrome; other browsers can paste numbers), matches them to Simrah accounts and opens a chat; people not on Simrah get an invite link (WhatsApp, SMS or copy) that opens sign-up. Only a name and photo are returned for a match, and people who stopped taking messages are skipped.
+- **One phone number per person.** Numbers are stored in one international form (08031234567 = +2348031234567). Sign-up, Me, and organisation learners all refuse a number another account has. Existing duplicates: the earliest account keeps it, the others have it cleared (listed in the `phoneDuplicates` setting).
+- **Calls ring even when Simrah is closed:** the ring is sent to every signed-in phone as a high-urgency notification with Answer and Decline buttons, repeated while ringing, and replaced by a silent "Missed call" note. In the app a louder melody plays (audio unlocks on the first tap). A web app cannot show a full-screen native call screen when fully closed; the phone's notification sound and vibration are used.
+- **Video filters:** 24 (black & white, neon, heat camera, cartoon, pixels, jelly, twins, kaleidoscope, glitch, heartbeat, upside down, party hat, shades, clown nose, moustache, crown, confetti, hearts, snow, stars). **Low-data calls:** 480p/15 fps video and a 16-kbit/s voice codec by default, with a live "MB used" counter and a Standard quality switch.
+- **Everyone chooses a faith** (all environments) and Muslims **set a prayer place anywhere in the world** (country and town, or exact location) before carrying on. **My Deen** (with its Library and Academy) is a gold featured button in the middle of the phone bar.
+- **Notification card:** "Not now" returns after 10 minutes, and when you come back to Simrah.
+- **Azkar notifications** no longer show Arabic: each says why the session matters, what it is, and its reward (with the hadith reference), with **Let's do it together** and **I've done it** buttons; "I've done it" ticks it in My Deen and answers with a dua. New evening **Qur'an recitation** reminder (only if you have not read that day); hadith and verse of the day continue.
+- **Picture card** moved out of Simrah Next into a standard button under every reply, on a redesigned paper-and-navy template. A **Continue** button appears when a reply was stopped.
+- Nothing to set up. The database gains `users.phone_key` and a unique index on first start.
+
+## 2.88.1 — Switching to a live paid AI provider keeps every learner's usage and cost history
+
+- **Nothing is deleted when you change provider.** "Settle earlier providers' calls" used to erase every AI call logged under another provider, which wiped those learners' usage and cost from their pages. It now only marks them as settled: they stop counting as *owed* to the current provider (and stop counting toward the spending cap), but each call, its tokens and its cost stay in the learner's history.
+- **A call's cost is fixed when it is made.** Each call is now priced the moment it is logged (tokens, search and pictures) and that figure is kept. Changing the provider, model, base URL or price later no longer re-prices what a learner has already used, for example a free-trial call being re-priced at the new paid model's rate. Calls made before this update are still priced from their tokens as before. Research calls through OpenRouter keep the exact cost OpenRouter reported.
+- **Learner pages:** Administration → a learner → Spend shows *unpaid*, *last 30 days* and *all time*; the last two always include every provider. The per-learner usage report and the live AI monitor also use the kept cost.
+- **OpenRouter Activity no longer shows "Unknown".** OpenRouter names each request's App from two headers (`HTTP-Referer`, `X-Title`). Simrah's main AI and chat-streaming calls sent neither, so those calls were listed as Unknown, and the Research route read a setting that doesn't exist and always sent a fixed domain. All OpenRouter calls now send your site address (`APP_ORIGIN`) and the title "Simrah" (Research: "Simrah Research"). Other providers are sent nothing extra. Earlier calls already logged as Unknown stay that way on OpenRouter's side. If `APP_ORIGIN` is not set, the fixed domain is sent; set it to your site's address so the app is listed under it.
+- Nothing to set up. The database gains four columns on first start; existing rows are untouched. Includes 2.88.0.
+
+## 2.88.0 — Simrah Gist in Apps, every app listed, notifications requested for everyone
+
+- **Messages is now "Simrah Gist"** (gist: Nigerian for a friendly chat), a tile at the very top of Apps under "Chat, people & money", with the Simrah Wallet and Simrah Chat, which were missing from Apps. Search finds it by "messages", "call", "chat", "video"; the Profile list and the page title use the new name. If an administrator switches Messages or the Wallet off, the tile disappears.
+- **Apps review:** also added CGPA calculator and Certificates (for students). Every Simrah app is now in Apps for learners; **Business and Research stay out of sight** unless the person is a member of that environment (which now needs an administrator's approval to join or leave). Their "All Simrah features" list also includes Gist and the Wallet, and administrators can switch each off per environment.
+- **Administrators choose how and to whom apps are visible** (Administration → Features):
+  - **Apps screen:** every app has a Show switch (taken off everyone's Apps screen but still reachable from links and search) and a Feature button (up to 8 apps lead the screen in a "Featured" row). Administrators always see everything.
+  - **Who can use an app:** Simrah Gist and the Simrah Wallet are now ordinary feature switches, so they get the same controls as every other feature: on or off for everyone, by learner type (Who sees what), by plan, and per person. A person who is switched off sees no tile and a plain "not available" on the page.
+  - **Business and Research:** their "All Simrah features" access settings are unchanged, and now include Gist and the Wallet.
+- **Notifications for everyone:** after signing in, Simrah asks each person on every visit to turn on phone notifications (messages, calls, reminders), with a clear one-tap button and, when the browser has blocked them, the steps to allow them; on iPhone it explains adding Simrah to the Home Screen first. "Not now" lasts only that visit. A browser only allows notifications after the person taps, so Simrah can ask every time but can't switch them on by itself. Administrators can turn the request off in Administration → People → Chats. The bell inside the app already works for everyone without any setting.
+
+## 2.87.0 — Admin-approved profile changes, Messages back button and photos, profile pictures in Messages
+
+- **Changing profile type needs an administrator.** A learner can't move between Learning, Research and Business on their own any more: choosing Academic research or Business account (or moving out of them) opens "Ask for a change", with an optional reason. The profile stays as it is until an administrator approves. Administrators see waiting requests at the top of Administration → Users, with Approve and Decline (and a note to the person), get the usual alert in the bell and email, and the person is notified of the decision. The Profile page and the "Which describes you" step show "waiting for an administrator" or the decision. Enforced on the server too, so no screen or older app can skip it. First-time setup, and changes inside Learning (school, university, working professional), stay open; administrators can still change anyone directly.
+- **Messages back button.** The arrow in a conversation (and the phone's back button) now returns to the page you came from, instead of adding another "Messages" page to the history. Opened from a notification with nothing before it, it shows your conversations. Deleting a conversation no longer leaves the deleted one in the history.
+- **Photos in Messages open inside Simrah** in a full-screen viewer (close with the X, tap, or Esc; download button) instead of a bare browser tab with no way back. A photo that can't be shown becomes a download card. Phone photo formats the server doesn't store (HEIC/HEIF, AVIF, BMP) are converted to JPEG before sending, with a clear message when a browser can't read one.
+- **Read receipts in Messages:** a single tick on your message when sent, and two blue ticks once the other person has opened the conversation (in the Simrah team conversation, once any administrator has). Updates while the conversation is open.
+- **18 more Simrah stickers, and her face makes the expression.** New: Yes, No no no, Cool (sunglasses), So sad, Hmph, Shy, So sleepy, Idea, Bye, Welcome, Wink, So proud, Hungry, Not well, Mind blown, Muah, Cheers and Focus (38 in all). Every sticker, old and new, now shows her portrait reacting like its emoji: smiling or laughing eyes, raised or worried brows, open mouth, blush, tears, a sweat drop, heart eyes, a wink, and a tilt of the head. Simrah can use the new ones in her own chat replies too.
+- **Profile pictures in Messages:** a person's picture shows in the conversation list, the conversation header, the people search and on call screens, with initials when there is none. A picture is shown only to people who share a conversation with its owner (and to administrators).
+
+## 2.86.0 — Voice and video calls in Messages
+
+- **Call from any conversation.** Two buttons in the conversation header start a voice call or a video call. The other person's app rings wherever they are in Simrah (a banner at the top with Answer and Decline, a ring tone and vibration). If their app is closed, a phone notification "📞 Voice call from …" opens the call when tapped, while it is still ringing (45 seconds).
+- **The call screen** stays on top while moving between pages: the other person's video full screen with your own picture in the corner, name and timer, and buttons to mute, turn the camera off, switch between front and back camera (phones), and end. The screen stays awake during a call.
+- **Private by design:** sound and picture go directly between the two devices, encrypted by the browsers; the server only rings the other side and passes the connection details. Nothing is recorded.
+- **Every call is written into the conversation:** "Voice call · 2:05", "Missed video call", "Voice call declined", or "couldn't connect", with a "Call back" button. A missed call shows in the bell and on the phone like a message.
+- **The Simrah team conversation rings every administrator**; the first to answer takes the call and the others stop ringing.
+- **Safe:** blocked people can't call, a person can start at most 12 calls in 10 minutes, and someone already on a call shows as busy.
+- **Administration → People → Chats → Voice and video calls:** switch calls on or off, and set the STUN server and an optional relay (TURN) server for networks that block direct connections.
+- **Fixed:** update packages left out the `src/data` folder (the institutions and other built-in lists). Installs already had it from the full install, so nothing was broken, but a package now carries it.
+
+## 2.85.0 — Anchor papers for Master's and PhD research
+
+- **Simrah chooses three anchor papers.** For a Master's or PhD project she searches the literature database for journal articles published in the last three years, then picks the three best to build the study around: the closest to the question and setting, methodologically strong, from reputable journals, and complementary (for example the closest match, a methodological model and the latest evidence), never three versions of the same paper. Each comes with a one-line reason. Only real records are used: peer-reviewed journal articles with authors, a journal, a DOI and an abstract, published after the date exactly three years ago. If the model can't be asked, a ranking (found by several searches, closest, cited most per year) chooses instead.
+- **Highlighted in Research:** a gold "Anchor papers" card on the Plan page, at the top of the Library and on the Whole paper tab, with rank, journal, role, reason, its library number (S#) and a link to the paper. In the library list they carry a gold "Anchor 1/2/3" tag. The first time a Master's or PhD project is opened, Simrah chooses by herself (once a day at most); "Choose again" picks afresh, and re-choosing never duplicates papers. Editing a paper's details keeps it an anchor.
+- **Write my whole thesis uses them:** for a Master's or PhD the writer chooses the anchors in its own step (or reuses ones already chosen in Research), and every chapter is written with them in front of it: the literature review treats them as the core of the current evidence, the methodology as models of design and measures, the discussion as the main comparison. The run report lists them.
+- **Fixed:** a paper search repeated within ten minutes (paging back, two tabs) was answered from a cache in the wrong shape and silently came back empty.
+
+## 2.84.1 — Notifications for messages
+
+- **Every message now notifies.** Before, a message was silent for three minutes after any earlier notification, even one already read, and nothing told a person that phone notifications were off. Now each new message reaches the other person's phone (when phone notifications are on), with one notification per conversation that the newest message replaces, and the bell keeps one unread entry per conversation showing the latest message. Stickers, files and money show as "Simrah sticker: Hello", "📷 Photo", "💸 ₦500".
+- **New message while the app is open:** every 25 seconds (while the page is showing) the app checks; a banner at the top shows who wrote and what, and opens the conversation when tapped. The bell number updates too.
+- **Opening a conversation clears its bell entry.**
+- **Turn on phone notifications from Messages:** a prompt in the conversation list, with one button, shows until notifications are on (or "Not now").
+- A message that fails to notify is now logged on the server instead of failing silently.
+
+## 2.84.0 — Simrah stickers, and a roomier message box
+
+- **Simrah stickers:** 20 stickers made from Simrah's portrait, each with an expression badge, small touches and a word: Hello, Assalamu alaikum, Sannu, Good morning, Good night, Thank you, Na gode, Ẹ ṣeun, Daalụ, Well done, Congrats, Love it, Haha, Wow, Let me think, Okay, Study time, On fire, Sorry and Done. They are small pictures (about 32 KB each), so they load quickly on mobile data.
+- **In Messages:** send one with a single tap from the new "+" menu. A sticker shows large, without a bubble, and the conversation list reads "Simrah sticker: Thank you".
+- **In Simrah's chat:** in friendly moments (a greeting, thanks, praise, congratulations, a joke, good morning or good night) Simrah may end her reply with one of her stickers, in Hausa, Yoruba or Igbo when you write in that language. She never uses them in serious, sad, medical, legal or formal answers, documents or exams. Copying, reading aloud and downloads turn a sticker into its emoji.
+- **One "+" button in Messages:** photo or file, From Simrah Docs, Simrah stickers and Send money are now in one menu, so the message box keeps its width on a phone.
+- To change the stickers, edit `public/js/stickers.js` and run `node tools/v2/make-stickers.mjs`.
+
+## 2.83.0 — One conversation per person, delete conversation, share Simrah documents, send money in Messages
+
+- **One conversation per person:** an administrator and a person now always talk in that person's single conversation with the Simrah team, whichever side starts it and however (search, email, phone or the team button). Two administrators still talk privately. Separate private conversations made by 2.82 are merged into the team conversation, oldest messages first, when the server starts.
+- **Delete conversation:** the ⋯ menu in any conversation (team conversations included) has Delete conversation, beside Block for people. It is removed from your list and your history only; the other side keeps theirs. If a new message arrives, the conversation comes back showing only the new messages.
+- **Share documents made in Simrah:** the paperclip now offers "A document from Simrah Docs": scans and PDFs are sent as PDF; Write, Sheets and Slides files as real Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files.
+- **Send money in a conversation:** the ₦ button beside the message box sends money from your Simrah wallet to the person you're talking to, with an optional note and your wallet PIN. Both sides see a money card in the conversation, and the receiver also gets the usual wallet notification. Money can't be sent to "the Simrah team"; an administrator can send to the person in a team conversation. The wallet's own limits, PIN lock and switches apply.
+- **Write my whole thesis:** the statement that the data were simulated is now made once, plainly, in Chapter Three's data-collection section, and recorded in Appendix A with the dataset and Simrah's reasoning. The abstract and the other chapters no longer repeat it, but no chapter describes fieldwork that didn't happen.
+
+## 2.82.0 — Messages on phones, sharing files, everyone in reach for admins, pictures and diagrams in chat, realistic simulated data
+
+- **Messages on phones:** an open conversation now fills the screen, so the app's top and bottom bars (including Simrah Research's) no longer cover it or hide the message box, and the box stays above the keyboard. One back button returns to the list. The New message sheet has its button beside the box (and Enter/Go works), so the keyboard never hides it.
+- **Share photos and files in Messages:** pictures, voice notes, videos, PDFs, Word, Excel, PowerPoint and text files, up to 15 MB, with an optional caption. Big photos are made smaller on the phone first. Pictures, audio and video play in the conversation; documents open or download. A file's type is checked from its contents, so web pages and scripts can't be shared. Only the people in the conversation (or the Simrah team, for team conversations) can open a file, and deleting the message deletes the file. Administrators can switch file sharing off (People → Chats).
+- **Administrators see everyone in Messages:** New message lists every person on Simrah, with a search by name, email or phone, and opens a conversation with anyone, even someone who has closed their inbox to other people.
+- **Pictures and diagrams in Simrah's answers:** she no longer says "I can't draw". In any chat (including Research chat) she can show openly licensed pictures and labelled diagrams from Wikimedia Commons, or draw a clear labelled diagram herself (cells side by side, cycles, flowcharts, processes). A drawn diagram can be saved. Diagrams are shown as pictures and checked first, so a reply can never run code. Copying, reading aloud and saving an answer as Word or PDF keep the words and leave out the drawing code.
+- **Simulated data that look like real field data** (Write my whole thesis):
+  - Simrah **thinks the study through first**: the population and setting, the instrument, a realistic sample size (Yamane or Cochran) and response rate, realistic figures for each variable and where they come from (NDHS, MICS, NBS, WHO, World Bank or published studies, looked up on the web when web sources are on), and which hypotheses probably won't be supported. The dataset is designed from these notes, and the notes are in the appendix.
+  - Incomes, costs and times are skewed like real ones; counts (household size, visits) are whole numbers; questionnaire scales are built from answers to each item, so Chapter Three gets a **Cronbach's alpha reliability table**; the main predictors are related to each other as they are in life; and some questionnaires are not returned, giving a **response rate** for Chapters Three and Four.
+  - The variables table says what each variable's values are based on.
+
+## 2.81.0 — Simrah Wallet, messages between people, real reminders, a new document template, a fuller thesis writer
+
+- **Simrah Wallet** (Me → Wallet). Top up by card or bank transfer (Paystack), pay airtime, data, electricity and TV from the balance, send money to another Simrah user by email or phone, and send to a bank account. A 4-digit PIN protects spending (five wrong tries pause spending for 30 minutes). If a bill or a bank transfer fails, the money goes back to the wallet at once. History of every top-up, payment and transfer.
+  - **Admin → Plans → Wallet:** switch the wallet, sending, bank transfers and bills on or off, set limits, see balances, hold (freeze) a wallet, and credit or debit one with a reason (written to the audit log).
+  - Needs the Paystack keys; bills also need the bill-payment keys already used by Simrah Next.
+- **Messages** (Me → Messages). People message each other by exact email or phone number, and anyone can message **the Simrah team**: every administrator sees team messages and can reply. Block a person, delete your own message, report a message, or close your inbox to new people. New messages ring the bell (and the phone, if notifications are on).
+  - **Admin → People → Chats:** switch messages between people on or off (the team inbox always works) and deal with reports.
+- **Reminders from chat really remind you.** "Remind me to call my mum at 7pm" (also "Simrah, remind me…", "tomorrow 7 a.m.", "every Monday at 8") is saved and sent as a notification at that time; "adjust the time to 7:30" moves the last one; "what are my reminders" lists them. If the phone isn't set up for notifications, the reply has a button to turn them on. Times in the past are refused. Before, such a message could be saved as a memory note and never sent.
+- **Simrah Pocket only answers when you are offline.** Online, every message goes to Simrah herself.
+- **Research chat** can open Simrah's built-in tools, and reads photos and files you attach (by Research plan, not the learner plan).
+- **Pictures with the data saver on.** Instead of refusing, Simrah finds free pictures (Wikimedia Commons, with credit) and offers to make her own instead.
+- **Administrators get alerts in the bell** as well as by email: errors, security, AI, builds and anything needing attention also go to the phone. Works even without email set up.
+- **Write my whole thesis:**
+  - **Reference style:** APA 7, Harvard, MLA, Chicago, IEEE or Vancouver, used for every citation and the reference list.
+  - **More inputs:** study area, population, theory, analysis method, and (optional) number of words for each chapter.
+  - **Simulated study data:** Simrah designs the dataset the study would collect, generates realistic values for your sample size, and runs the analysis (descriptive tables, correlation, ANOVA or chi-square with p-values), so Chapter 4 is complete. The thesis says clearly that the data are simulated; replace them with your real data before submission.
+- **New document template (Word and PDF).** The branding is in the header and footer, not the body: a navy header band with Simrah's portrait and name and the Haidar IT Solutions badge, over a gold strip; a footer with "Simrah · A product of Haidar IT Solutions", the slogan "Ask. Create. Done." and "Page n of N". The body opens with the title and who it was prepared for.
+
+## 2.80.3 — AI & agent control is easier to use; models are tried before saving
+
+- **AI & agent control (Simrah → Agent):**
+  - **What applies where:** a short card explaining how this page, Chat rules and Voice & rules fit together. For example, web search needs both the tier's switch and Chat rules' web switch; a memory of 0 means Chat rules' number.
+  - **Tiers and environments are folded.** Each shows its settings in one line (tool rounds and AI calls a message, memory, answer length, thinking, model, web), so you can compare them without opening each one.
+  - **Warnings** when a setting can't take effect: a tier that may search the web while web search is off in Chat rules, or a tier set to the fast model when no fast model is set.
+  - **Reset to default** on each tier, and **Use one tier everywhere** to set all four environments in one step.
+  - **A save bar** appears as soon as something changes and stays in view (Save changes or Discard). Leaving the page with unsaved changes asks first.
+  - Giving a person a tier now has quick end dates (1 week, 1 month, 3 months, no end), and it no longer throws away unsaved tier or environment edits.
+  - "0 = the app's usual" now says the real number from Chat rules.
+- **Voice & rules → AI engine:** "Check and save" tries every model with the provider before saving, so a typo can't stop lessons for everyone. If a model doesn't answer you see why and choose whether to save anyway. "Try these models" also lists the models your key can use, to pick from in each box.
+- Work: the tool-rounds setting now says it is for Work jobs only (Research uses its tier).
+
+## 2.80.2
+- A Research or Business tool Simrah imitates in plain chat now follows that environment's tier and rules from AI & agent control (before, it used the General ones).
+
+## 2.80.1
+- Research agent cost cuts (see 2.80.0 notes): 4 tool rounds with a loop guard, short tool list, shorter memory of older answers.
+
+## 2.80.0 — AI and agent control for administrators
+- **New admin page: AI & agent control** (Simrah → Agent). Administrators now decide how the AI and the Research agent behave.
+- **Agent tiers.** Lite, Standard (how Simrah has always worked), Enhanced and Premium, each editable: tool rounds for the Research agent (so the most AI calls per message), earlier messages remembered, longest answer, thinking depth, which model, web search, and which agent tools it may use.
+- **Each environment answers its own way.** For General, Study, Research and Business: the tier everyone there gets, tone, answer length, format, a fixed reply language, and your own rules the AI always follows. In Research the agent can be switched off so chat answers in words only.
+- **A higher agent for chosen people.** Search a person, give them a tier (for ever or until a date) and their own extra instructions. Their tier applies in every environment and falls back to the environment default when the date passes.
+- **Preview.** Pick an environment and a person to see the tier that applies, the most AI calls a message can cost, and the exact lines added to the AI's instructions.
+- **The Research agent now costs less by default** (Standard tier, all editable): at most 4 tool rounds instead of 6 (and it stops early if it asks for the same tools twice); only the tools a message can need are described to the AI instead of all 19 every time; and it remembers the last 12 messages instead of 20, with older answers shortened (the latest two stay whole).
+- Changes apply from the next message and are written to the admin audit log.
+
+## 2.79.1
+- **Clear layout stays cleared.** After "Clear layout for this paper" the paper no longer picked up your last layout again; new papers still start from it.
+- **Header and footer alignment buttons are always shown,** so you can pick the side before typing the text.
+
+## 2.79.0 — Paper layout: institution logo, headers, footers, watermark
+- **Upload your institution's logo and Simrah places it for you.** Paper preview now has "Set up layout" (also in the Export sheet). Upload a PNG or JPG once; it is resized in the browser and placed on the title page at the position and size you choose (left, centre or right; small, medium or large), above the institution and department names, with the title, question and author below.
+- **Headers, footers, page numbers.** A header text (left, centre or right), an optional small logo in the header, a footer text, and page numbers placed left, centre or right. Title page can be left clear (the default), as in a thesis.
+- **Watermark.** Text (DRAFT, CONFIDENTIAL, anything up to 40 characters) or your logo, light or medium, behind the text on every page.
+- **A live two-page preview** (title page and a body page) follows every change in the sheet and stays pinned at the top on a phone. The Paper preview shows the same logo, header, footer and watermark.
+- **Real Word output.** The .docx has a proper title page, header and footer parts, a different first page (no header or footer on the title page), a PAGE field, and Word's own watermark shapes (text or washed-out picture), so it can still be edited in Word under Design > Watermark and Insert > Header. Checked by rendering the file in LibreOffice.
+- **PDF output.** The header, footer and page numbers are printed as page margin boxes (so they repeat on every page and stay clear of the text); the title page has none. In the print dialog turn on "Background graphics" so the header logo prints.
+- **Remembered.** The layout is saved per paper and also becomes the starting point for your next paper, so the logo and header are ready each time. "Clear layout" removes it from one paper. It is deleted with the paper. A paper with no layout exports exactly as before.
+- Safety: logos must be PNG or JPG data under about 260 KB after resizing; the header and footer words never become markup in the HTML or the PDF stylesheet.
+- Tests: `tests/v279layout.test.mjs`.
+
+## 2.78.10
+- **Export sheet on phones.** The "Send to mail" block no longer sits between the download options: all the downloads (Word, PDF, Markdown, BibTeX, RIS) come first, then Send to mail with the format list and a full-width Send button, with proper spacing.
+
+## 2.78.9
+- **Paper order fixed.** Paper preview and exports put Appendices before Declarations and References. The order is now Declarations, References, then Appendices, as in a Nigerian thesis and a journal article.
+
+## 2.78.8
+- Whole paper: the References row no longer shows a tick with "0 words" when the library is empty (it says "Nothing to list yet. Add papers to your library."), and the library note reads "Your library is empty." or "Only 1 paper is in the library." instead of "Only 0 papers".
+
+## 2.78.7 — Paper cleaner review
+- **Applying the clean-up no longer deletes empty sections.** Sections you had added but not written yet (References, Appendices, Declarations...) were counted as "empty headings" and removed by "Apply to my sections". They are now left alone, kept in paper order, left out of the preview and exports only, and no longer trigger the cleaner card.
+- **A longer copy is no longer lost.** When Simrah and you had two copies of a section and the second was much longer, the cleaner could drop all of it as "repeated". It now judges by how much of the new copy is already there.
+- **Figure and table captions survive.** `[Figure 1: …]`, `[Table 2 …]` and bracketed citations such as `[Smith, 2020]` were removed as placeholders.
+- **Questionnaire items survive.** Lines such as "Your age?" or "Your gender: Male ( ) Female ( )" are no longer taken for notes to the researcher, and a real "Next steps" heading in a conclusion is kept (only "next steps for you" style notes go).
+- Tests: `tests/v2786cleaner.test.mjs`.
+
+## 2.78.6
+- **"Other" in Write now offers the rest of the paper.** Tapping Other lists one-tap sections: for a thesis, Title page and front pages, Theoretical framework, Recommendations, Limitations, Declarations, References and Appendices; for an article, Keywords, Highlights, Limitations, Acknowledgements, References and Appendices. Sections already in the paper are left out, and you can still type your own title.
+
+## 2.78.5
+- The "Analyse your data" card on the Simrah tab now has the same arrow as the Chat card.
+
+## 2.78.4
+- **Paper takes Analyse's place on the phone bar.** The bar is Plan, Library, Write, Paper, Simrah again (six slots). Analyse now lives under the Simrah tab as an "Analyse your data" card, and the Simrah icon stays highlighted while you are on Analyse.
+
+## 2.78.3
+- **Whole paper on the phone bar.** Inside a research project the bottom bar now has a "Paper" icon (between Write and Analyse) that opens the whole-paper writer, and it is highlighted while you are on that tab instead of "Plan".
+
+## 2.78.2 — Whole-paper tab on a phone
+
+- When you open a written part, its buttons (Edit, Rewrite this part, Send to Write, Copy) now sit above the text, so a long chapter no longer pushes them off the screen.
+
+## 2.78.1 — The writer card in Administration → Research on a phone
+
+- The who-can-use-it choices are now proper full-width buttons, the limits fit on one screen, and granted people are listed cleanly.
+
+## 2.78.0 — Monnify bills replace VTpass
+
+- **Monnify Bills Payment** is now the bill provider for airtime, data, electricity, cable TV and JAMB and WAEC PINs in the chat. Administration → Simrah Next has a Provider choice (Monnify or VTpass), keeps the keys encrypted, and "Check my Monnify keys" confirms Monnify accepts them and lists what the account offers (it buys nothing).
+- Installs that already have VTpass keys stay on VTpass until you switch. VTpass remains available.
+- Billers and products are found by name at run time, because Monnify's codes differ by account. A purchase is never retried by Simrah: an unclear answer is asked again by reference, so nobody served is flagged for refund.
+- Not verified against Monnify's live service (their docs site could not be read from the build environment): the JSON field names for vend (`productCode`, `customerId`, `vendAmount`, `vendReference`, `validationReference`) and requery (`reference`), and amounts in naira. Run the key check and one small sandbox purchase of each kind before going live. Cable-TV "renew" is not offered with Monnify; people choose a bouquet.
+
+## 2.77.0 — Write my whole thesis or article gets its own page; journal-article mode; Write sections for Nigeria and abroad
+
+- **A page of its own.** Projects have a new "Whole paper" tab. The written thesis or article lives there, apart from Write, so a run never replaces your sections or the paper preview. "Send to Write" copies chapters across only when you press it (a chapter with the same title is replaced, nothing else is touched).
+- **One engine, not two.** "Run the whole pipeline" and "Write my whole thesis" are merged. It plans the study (aim, objectives, questions, hypotheses), finds real papers and adds them to your library (optionally Nigerian and African studies, a web search that is confirmed against the literature database so no reference is invented), groups the studies into themes, writes each chapter in small batches from the matching passages of your library, writes the abstract last, fills the front pages, can add an examiner's read of every chapter, and finally checks every citation (unknown ones are removed, uncited library papers are listed).
+- **You set the engine.** Layout (Nigerian Chapters 1 to 5, international, journal article, review article, short communication), level, length and depth, language, your own objectives and notes, where evidence comes from, how many papers to add, how many works to cite, results mode (no data yet: a shell with placeholders; your own findings: only those numbers; or a real experiment), which steps run, and quality. A cost estimate is shown first.
+- **Resumable.** Stop, pause (when the day's allowance runs out) or interrupt, then resume where it stopped. Rewrite one chapter with an instruction. Your own edits are kept when the rest is written again. Download Word, PDF, Markdown, BibTeX or RIS, or email the Word file.
+- **Administration → Research** has a card for it: on for everyone, only for people you grant (search and grant by name or email), or off; ceilings for new papers and depth; switches for the web option and the experiment. The older "Write my whole thesis" and autopilot switches still count.
+- **Journal articles and publications.** A project that is a journal article or other publication now has its own stage names, tools, section buttons ("Add all article sections") and a Whole-article layout (IMRaD, with a word limit). New tools: turn a thesis into journal articles, reporting-guideline checklist (CONSORT, STROBE, PRISMA and others), check a journal is genuine (indexing, fees, predatory signs, AJOL and Nigerian context), and a submission readiness check.
+- **Write sections.** Front pages (title page, declaration, certification, dedication, acknowledgements, contents and lists), Declarations, References and Appendices now have places in order; Recommendations and contribution to knowledge are their own place; "Chapter Five: Summary, Conclusion and Recommendations" is no longer mistaken for a discussion. Both the Nigerian five-chapter layout and the international one are recognised.
+- Deleting a source also renumbers the citations in the written paper.
+
+## 2.76.0 — Simrah Work follows the workspace rule
+
+- **Work now keeps the Business tools for people with Business access.** Accounts set up for another workspace, without a paid Business plan, no longer get these from Work:
+  - the invoice, payroll, cash-flow, stock, sales and expense workbooks;
+  - the break-even and ROI calculators.
+
+  Those tasks go to the ordinary AI step instead, as in Simrah Chat. The same applies to the tools the AI may call on its own while working, and the Work status list marks them as locked. Everything else in Work stays open to everyone: calculators, units, dates, GPA, loans and savings, Word and Excel conversion, text tools, and the school and everyday workbooks (budget, gradebook, attendance, timetable, task tracker). Administrators and unlimited accounts are not held back.
+- Plugins are not tied to a workspace, so they are not affected.
+
+## 2.75.1 — Reply buttons look right again
+
+- The buttons under each reply (copy, read aloud, share, try again, Download, Edit) had lost their styling in 2.73 and showed as plain boxes. They are back to the soft round look.
+
+## 2.75.0 — The Haidar IT Solutions badge on every template and preview card
+
+- **Every Simrah template now carries the "A product of Haidar IT Solutions" badge:**
+  - **PDF:** on the cover under *Prepared for …*, like a seal, and small in the middle of every later page's foot.
+  - **Word:** on the cover under *Prepared for …*, and the footer reads *Simrah · Page n · A product of Haidar IT Solutions*.
+  - **PowerPoint:** in the corner of the title and section slides, and small at the end of every other slide's foot.
+  - **Usage, cost & activity reports:** at the top right of every PDF page, and on the Word report's cover.
+  - *No template* still gives plain files.
+- **Every link preview card has the badge:** main, best tools, Research, Business and the Skill passport. The Skill passport card is also redrawn without the old S symbol. The cards have new image addresses (`v2750`) so WhatsApp and others fetch the new pictures.
+- The badge and the document portrait are saved for offline use, so templates keep them without a connection.
+
+## 2.74.0 — Tools stay in their workspace; Alibaba Cloud (Qwen) AI provider
+
+- **Tools now stay in their own workspace.** Everyone keeps the tools of the workspace their account is set up for:
+  - school and university learners: Learning;
+  - researchers: Research;
+  - the self-employed: Business.
+
+  The everyday, career and Deen tools stay open to all. Research and Business tools outside your own workspace need a **paid** plan for them; a free trial counts only in its own workspace. Administrators and unlimited accounts can use everything. This applies to:
+  - *Use a tool* in chat: locked groups show a lock and a "Research plan" or "Business plan" tag. Tapping one explains what's needed, and the server refuses it too.
+  - The chat's own tool picking: paper search, invoices and sales sheets.
+  - A Research or Business chat workspace sent from another kind of account: it is answered as general chat.
+  - The trader's book in Simrah Next (sales, expenses, who owes).
+- **New AI provider: Alibaba Cloud Model Studio (Qwen).** Choose it in Keys & services, under *Provider → Alibaba Cloud Model Studio (Qwen)*, with a Model Studio API key and a model such as `qwen-plus`, `qwen-flash` or `qwen-max`.
+  - Streaming chat, JSON answers and pictures (with vision models) work.
+  - It uses the international address by default. The address box switches to the China or US region.
+  - Qwen3's thinking is off for everyday answers to save cost, and on for Quick Solve or when *Reasoning effort* is set.
+  - List prices for the main Qwen models are built in.
+
+## 2.73.0 — The Simrah template with her portrait; reports with photos; "Use a tool" in chat
+
+- **The S symbol is retired.** Simrah's mark is now just the word **Simrah** and her portrait in a gold ring:
+  - the app mark and lockup;
+  - every link preview card (main, best tools, Research, Business), with new `?v=2730` image addresses so WhatsApp picks them up.
+- **Link preview cards now show every top Research tool:** Full thesis writer, Experiments on data, Discover real papers, Gap Finder, Literature review, Methods & sampling, Statistics lab, Full proposal, Examiner critique, Plagiarism check, Natural voice, Every citation style, Viva & defence prep, Slides & poster, and Arabic plus 9 more languages.
+- **A new Simrah template for Word, PDF and PowerPoint.** The Simrah template now has:
+  - **PDF:** a soft teal cover with her portrait, the word *Simrah*, a short gold rule, the title in a serif and *Prepared for {name} · date*. Teal headings have a gold accent and tables have a navy header with striped rows. Later pages carry a slim header with a small portrait, and every page has a *Simrah · n / N* foot.
+  - **Word:** the same cover with her real portrait as a picture, serif title, gold rule and a *Simrah · Page n* footer. Both chat answers and Simrah Docs files use it.
+  - **PowerPoint:** the title slide has her portrait, *Simrah* and a gold rule; section slides are navy; every other slide has a quiet foot with a small portrait, *Simrah* and the slide number.
+  - *No template* still gives plain files.
+- **Usage, cost & activity reports in the Simrah template** (Administration → Usage & cost):
+  - **Simrah report** for everyone: totals, top tasks, and a table of people with their profile pictures;
+  - **Their report** for one person:
+    - their photo, account, plan and dates;
+    - cost, AI-task, token and active-day tiles;
+    - chat questions, practice and accuracy, flashcard reviews and XP;
+    - cost (or tasks) per day, and the hours they use Simrah;
+    - where the cost went by part of the app;
+    - every task, and their most recent activity.
+  - Each report is a PDF, or a Word file with the same figures as tables.
+- **"Use a tool" in Simrah Chat:** pick from 30 tools under + → *Use a tool*. Groups:
+  - Learning: Lesson Tutor, Exam Practice, Flashcards, Essay Marker, Maths Solver, Language Teacher;
+  - Research: Thesis Writer, Literature Review, Gap Finder, Methods & Sampling, Statistics Lab, Proposal Writer, Examiner Critique, Viva & Defence, Citation Styles, Natural Voice, Slides & Poster;
+  - Business: Invoice & Receipt, Cashbook, Marketing Copy, Business Plan, Customer Replies, Pricing Advisor;
+  - Career: CV Writer, Interview Coach;
+  - Everyday: Letters, Translator, Summariser, Kitchen;
+  - Deen: Deen Study Companion.
+
+  Simrah doesn't send you to the tool: she *becomes* it, answering exactly as that tool would, in its format, until you tap ✕ on the *Simrah is acting as…* bar.
+- **Premium design pass:**
+  - serif page titles with a gold accent;
+  - deeper navy-to-teal buttons;
+  - cards that lift when tappable;
+  - gold focus rings;
+  - refined tables, sheets, toasts and scrollbars;
+  - a readable sub-line on the dark report header.
+
+## 2.72.0 — New link preview cards; Simrah Next becomes a daily habit
+
+- **New Research and Business link preview cards:** a cleaner design under the app's current name, **Simrah**. Each card shows:
+  - four of its best features, each with its own icon;
+  - a sample result: *Chapter 4 · Results* for Research, *Today's sales* for Business;
+  - a *Start free* button.
+  - WhatsApp keeps old previews for a while. Add something to the end of a link (for example `?s=2`) to see the new card straight away.
+- **Simrah Next: a Today card** at the top of a new chat:
+  - how many days in a row you've used Simrah;
+  - the word of the day;
+  - today's sales;
+  - your next reminder.
+  Tap any of them to open it in the chat.
+- **A word a day in Hausa, Yoruba, Igbo or Pidgin:** it follows your answer language, otherwise Hausa. Tap one of three meanings to answer, and Simrah counts the words you've learned.
+- **The + menu now answers in the chat:**
+  - *My book* shows today, this week and what you're owed in one card, with buttons.
+  - *Routines* lists your reminders, each with a **Stop** button.
+  - *A word a day* opens the quiz.
+- **Reminders such as "remind me every day at 7am to read"** now become Simrah routines, sent on time by notification and WhatsApp, when Routines is on. Before, they became a calendar file.
+- **Admin → Simrah Next** has two new switches: *Today card and streak* and *A word a day*.
+
+## 2.71.0 — Administration merges, and the chat style chip fix
+
+- **Fix: the chat's style chip ("Natural") showed as a plain grey button on computers.** The phone kept an old copy of the chat's styles, and the offline copy of a styles file was never checked after an update. Both are fixed; this update brings the new look in.
+- **IJMB in the first-time setup:** choosing *Secondary school* now asks JSS, SS or **IJMB** (A-Level after SS 3). IJMB opens the IJMB section straight away.
+- **Plans & prices (new admin group):** every price in one place, in three tabs:
+  - *Learner plans*: charging, Paystack, and each plan's price and allowances. A button opens which apps and daily AI calls each plan includes.
+  - *Business*: business prices, subscriptions, Outcome Passes and ledger corrections.
+  - *Research*: free trials and Research plans.
+  - App → *Settings & plans* is now just *Settings*.
+- **People:** open a person in Users to see their **Allowance**, **Pathway** and **Uploads** as tabs. You can change their allowance there.
+- **People → Requests (new):** one list of everything people are waiting on, oldest first:
+  - requests for more allowance (give or decline here);
+  - Reset & Rise access requests and call-backs;
+  - open support messages.
+- **Retired from the Admin home:**
+  - The Invitations panel. *Create an invitation* now appears under App settings → Features when sign-up is set to *With an invitation*.
+  - *Clear earlier provider records*.
+  - The link-card chooser. The card you chose stays in use.
+
+## 2.70.0 — Research and Business sign-up links with their own preview cards; one chat for Research
+
+- **New links:** `/research/join`, `/research/login`, `/business/join` and `/business/login`.
+  - Each has its own sign-in page: Research in purple ("Ask. Write. Defend."), Business in amber ("Sell. Track. Grow."), with matching words.
+  - Each has its own link preview card on WhatsApp, Facebook, X and Telegram.
+  - An account made from a Research link starts as a researcher (straight into Research setup). One made from a Business link starts as a business owner.
+  - Signed-in people who open the link go straight to Research or Business.
+  - Find both links, with Copy and Share buttons, in **Admin → Research** and **Admin → Business** (*Sign-up links*).
+- **Projects no longer have their own chat.** The project's *Tools* tab has every tool and a **Chat with Simrah about this project** button. It opens the Research chat already working in that project (it reads and writes its sections and library). There is one chat for Research, with Deep work and Quick task.
+- **Research → Tools** now starts with **Write my whole thesis**. It also hides any tool the administrator switched off.
+
+## 2.69.0 — New chat tray, a whole thesis with real experiments, research in Arabic, research tool switches
+
+- **Chat redesign (phone and computer):** *How Simrah answers* now sits in the message box: a chip next to **+** with four styles (Natural, Short, Detailed, Formal) and **Reply in** (English, Arabic, French, Hausa, Yorùbá, Igbo, Fulfulde, Kanuri, Pidgin, Kiswahili, Urdu). Arabic and Urdu answers read right to left. It works in Chat, Business and Research. The setting was removed from Chat settings, which now link to the chip.
+- **Research chat has its own words and a mode switch:** *Deep work* (the research agent with sources, methods and chapters) or *Quick task* (rewording, formatting and short explanations on the cheaper everyday model). In the cost report it is logged as *Research: quick tasks*. The box says "Pose a research question" or "Ask for a quick task".
+- **The "How are you feeling today?" check-in is gone from the chat.** The suggestion now says "Translate a message", not just Hausa.
+- **Write my whole thesis (Research → project → Plan):** one run does all of this:
+  - Finds real papers for the library (OpenAlex).
+  - Runs an experiment on your own CSV, a link to a CSV, or a free public dataset (diabetes, iris, penguins, Titanic, wine quality, California housing, tips, auto MPG). It compares five models against a baseline with 5-fold cross-validation and a held-out test set, plus permutation importance. It runs on your own server; no Python is needed.
+  - Writes Chapters 1–5. Chapter 4 is written only from the computed numbers and tables.
+  - Adds Appendices A–D: the dataset, every result, a Python/scikit-learn script that repeats the experiment, and the settings.
+  - Writing it again replaces those chapters, never your other sections.
+- **Research in Arabic (or French, Hausa, Yorùbá, Igbo, Fulfulde, Kiswahili, Urdu, Portuguese):**
+  - Research setup has a new *Write my research in* choice.
+  - Every chapter, heading and table is written in that language, with standard Arabic academic terms; references stay as published.
+  - The editor and the Word export read right to left for Arabic and Urdu.
+- **Admin → Research → Research tools (new):** switch any research tool on or off, including Write my whole thesis, Gap Finder, critique, natural voice, similarity check, quick tasks and every AI tool. Researchers no longer see a tool that is off; the server refuses it and Simrah won't run it from the chat. Administrators keep every tool.
+
+## 2.68.1 — Own image server on a small machine
+
+- **New setting: Pictures drawn at the same time** (default 1). For an old laptop or any small server. While it is drawing, the next request goes to the paid backup (Google or Meta) if one is set up. Otherwise the person is asked to try again in a minute.
+- `SELF_HOSTED_AI.md` has a new section: hosting pictures on a spare Windows laptop with LocalAI (CPU), Docker Desktop and a free Cloudflare Tunnel.
+
+## 2.68.0 — Your own AI server: pictures, short videos and Research, without paid AI services
+
+- **Administration → Keys & services → Own AI server (new):** point Simrah at an AI you host yourself on a rented GPU (or your own PC).
+  - **Pictures:** Image Studio draws with your server first. It understands LocalAI and other OpenAI-compatible servers (FLUX.1 schnell, Stable Diffusion) and Stable Diffusion WebUI Forge / AUTOMATIC1111. Settings are the address, key, model, size, steps and time limit.
+  - **Fallback:** if your server is off and Google or Meta pictures are set up, they answer instead.
+  - **Test:** shows a real test picture from your server.
+  - **No paid AI needed:** Image Studio now works with no paid AI at all.
+- **Short videos from your own server:** for example Wan 2.2 on a 24 GB GPU, through LocalAI's `/video` or a ComfyUI bridge. They stay limited by the existing AI video allowances (per person and per day), and only one clip is made at a time on your server.
+- **Research on your own reasoning model:** Research AI accepts your own OpenAI-compatible server (for example gpt-oss-120b on vLLM). Compare it with the Research quality test.
+- **Costs:** pictures from your server appear in Usage & cost as provider **own**, at the per-picture estimate you enter (your GPU rent ÷ pictures; 0 counts as free).
+- **Guide:** `SELF_HOSTED_AI.md` covers which open projects to use, what GPU to rent and what it costs, and step-by-step setup on RunPod.
+
+## 2.67.0 — Research quality test: does the research model meet research standard?
+
+- **Administration → Research → Quality test (new):** one button asks the research model 19 fixed research tasks, the same way Simrah Research asks it, and scores every answer automatically out of 100. **Sampling & statistics** (Cochran, Yamane, finite population correction, degrees of freedom, effect size, variance explained, hypothesis decisions, a borderline p-value, Cronbach's alpha, odds ratios) have one correct answer each. **Methods & structure** (a full study design, Chapter One, a Chapter Four evaluation) and **critical appraisal** (an abstract with six planted flaws) are scored against what a supervisor expects. **References & honesty**: every reference the model gives is looked up on Crossref, and a made-up DOI, or a real DOI for a different paper, scores zero; the model must also refuse to summarise an invented paper and know a famous retraction. **Arabic**: the answer must be in academic Arabic.
+- Each test shows the score, a verdict (meets research standard; usable with supervision; below standard), a score per area and every answer with why it scored as it did. Type another model's name to test it and compare. Tests run one at a time in the background; their AI calls appear in Usage & cost as the research quality test.
+
+## 2.66.0 — Administration: related screens become one screen with tabs
+
+- **Monitor** (Now, Health, AI live, Usage & cost, Who uses what, AI building, Activity log), **People** (Users, Support, Messages, Allowances, Pathways, Uploads, Community, Reset & Rise, Business), **Simrah** (Voice & rules, Chat, Knowledge, Simrah Next, Work, Features), **App** (Settings & plans, Sign-in, Home screen, Customise, Phone apps) and **Developer** (Developer, Code & files, Server settings, Keys & services, Integrations, Admin access) each open as one screen with a tab bar that stays at the top and scrolls sideways on a phone.
+- Nothing moved address: old links and bookmarks open the right tab. The tabs show only what each administrator can open.
+- The old separate Library pages (school subjects, university courses, laws, shared courses, build ahead, Islamic books) now go to their place in the Library.
+
+## 2.65.0 — Usage & cost per person, and admin access levels
+
+- **Administration → Usage & cost reports (new):** what each person did with the AI and what it cost, for any dates (today, 7 or 30 days, this or last month, 90 days or your own). Totals, the tasks that cost most, and one card per person: tap it for cost per day, each task, the models used and the 50 most recent calls (failed ones with their error). Filter by name or by kind of account. **Spreadsheet (CSV)** gives one row per person and task. Business AI calls are included. Calls to a model with no known price are counted as ₦0 and flagged.
+- **Administration → Admin access (new, super admin only):** make each administrator a **super admin**, a **full admin** (everything except Developer & keys) or limit them to **chosen areas** (Monitor & reports, People & support, Content & learning, My Deen, Simrah & chat, Research, Business, App settings & money). The server checks it on every admin request, so a hidden page can't be reached by its address either. **Installing this changes nothing:** every administrator stays a super admin until a super admin first saves a change on Admin access; from then on the limits apply. `SUPER_ADMIN_EMAILS` can fix super admins from the hosting panel. There is always at least one super admin.
+- Once access is set, **full admins no longer open Developer, Code & files, Server settings, Keys & services or Integrations.** Only super admins do.
+- The Administration home and the floating Administration button show only what each administrator can open. Administrators with chosen areas get a simple home with just their areas. On phones the admin search stays at the top while scrolling, and wide tables scroll sideways.
+- `ADMIN_AUDIT.md` lists the admin screens that overlap and the proposed merges.
+
+## 2.64.8 — Warns when old copies of the app are left running
+
+- **Administration → Command centre → System health** has a new **Copies of the app** line. Some hosts (LiteSpeed's `lsnode`) leave the old copy running after a restart, and every copy uses the account's process slots (ten old copies used 90 of 125). If another copy of Simrah is running under the same account, the line turns amber, lists the process numbers and gives the one command that stops them; the next visit starts a single fresh copy.
+
 ## 2.64.7 — More Nigerian languages, and "pending" sandbox tests count
 
 - **Simrah Next now covers 13 languages:** English, Hausa, Yoruba, Igbo, Nigerian Pidgin, Fulfulde, Kanuri, Tiv, Ibibio, Efik, Edo, Ijaw and Nupe. All of them work for voice chat (heard on the server), "Answer in", the Talk sheet, WhatsApp voice notes and the suggestion chips.

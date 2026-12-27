@@ -2,7 +2,7 @@
 // the catalogue, so learners who pick it get it straight away (no waiting, no AI cost per learner).
 import { api } from "../api.js";
 import { whoRow } from "../who.js";
-import { h, icon, plural, toast } from "../ui.js";
+import { h, icon, plural, toast, skeleton } from "../ui.js";
 import { practicalTopicsFor } from "../practicals/hub.js";
 
 const GROUPS = [["core", "Core subjects"], ["science", "Sciences"], ["commercial", "Commercial"], ["art", "Arts"], ["language", "Languages"], ["religion", "Religious studies"], ["technical", "Technical"], ["trade", "Trade subjects"]];
@@ -108,7 +108,7 @@ export async function adminSchool({ main, setTitle, onCleanup }) {
     details.addEventListener("toggle", async () => {
       if (!details.open || loaded) return;
       loaded = true;
-      content.append(h("p", { class: "small muted" }, "Loading lesson list…"));
+      content.append(skeleton());
       try {
         const r = await api.get(`/api/admin/school/lessons?key=${encodeURIComponent(option.key)}`);
         const selected = new Set();

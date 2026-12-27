@@ -1,0 +1,96 @@
+/* v2.99 Simrah's movement (js/craft.js). Transforms, opacity and clip-path only. */
+
+/* Switches (v3.4): one design for every on/off switch. Off is a grey track with an unlit lamp in the knob. On is a green track
+   with the lamp lit. The colour washes over the track from the knob as it travels, and the knob stretches while it is held.
+   The green is the switch's own colour once the wash is over, so it shows on every phone, with or without the movement. */
+:root { --sw-off: #8b96a3; --sw-on: #12924f; --sw-lamp: #1fd573; --sw-dark: #c3cad1; }
+:root[data-theme=dark] { --sw-off: #55616e; --sw-on: #17a65b; --sw-dark: #aab3bc; }
+@property --cx-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+:root :is(.switch i, .pp-switch i, .qr-switch input, .ar-sw, .qp-sw, .af-sw, .sw-plain) { --cx-r: 0px; overflow: hidden; background: var(--sw-off) radial-gradient(circle at 15px 50%, var(--sw-on) var(--cx-r), transparent calc(var(--cx-r) + .6px)); transition: --cx-r .42s cubic-bezier(.3, .7, .2, 1), background-color 0s .4s, box-shadow .3s; }
+:root :is(.switch input:checked + i, .pp-switch input:checked + i, .qr-switch input:checked, .ar-sw.on, .qp-opt.on .qp-sw, .af-sw:checked, .sw-plain:checked) { --cx-r: 60px; background-color: var(--sw-on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sw-lamp) 26%, transparent); }
+:root :is(.switch i, .pp-switch i, .qr-switch input, .ar-sw, .qp-sw, .sw-plain)::after, :root .af-sw::before { background: radial-gradient(circle, var(--sw-dark) 0 3.5px, transparent 4.2px) #fff; transition: transform .36s cubic-bezier(.3, 1.35, .5, 1), width .2s ease; }
+:root :is(.switch input:checked + i, .pp-switch input:checked + i, .qr-switch input:checked, .ar-sw.on, .qp-opt.on .qp-sw, .sw-plain:checked)::after, :root .af-sw:checked::before { background: radial-gradient(circle, var(--sw-lamp) 0 4.4px, color-mix(in srgb, var(--sw-lamp) 45%, #fff) 5.2px, #fff 9.5px) #fff; }
+:root :is(.switch, .pp-switch) input:active:not(:disabled) + i::after { width: 30px; }
+:root :is(.switch, .pp-switch) input:active:not(:disabled):checked + i::after { transform: translateX(14px); }
+/* a switch with no other design of its own (Live TV, practice sharing) */
+.sw-plain { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 50px; height: 30px; margin: 0; border-radius: 99px; cursor: pointer; }
+.sw-plain::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.sw-plain:checked::after { transform: translateX(20px); } .sw-plain:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px; } .sw-plain:disabled { opacity: .5; }
+@media (forced-colors: active) { :root :is(.switch input:checked + i, .pp-switch input:checked + i, .qr-switch input:checked, .ar-sw.on, .qp-opt.on .qp-sw, .af-sw:checked, .sw-plain:checked) { forced-color-adjust: none; } }
+
+/* Hold to confirm: the button fills while it is held. */
+.btn.cx-hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn.cx-hold::after { content: ""; position: absolute; inset: 0; z-index: -1; background: currentColor; opacity: .24; transform: scaleX(var(--cx-p, 0)); transform-origin: left; }
+html[dir="rtl"] .btn.cx-hold::after { transform-origin: right; }
+.btn.cx-hold.holding { transform: scale(.98); }
+.btn.cx-hold:not(.holding)::after { transition: transform .22s ease-out; }
+.btn.cx-hold.short { animation: cx-nudge .34s ease; }
+@keyframes cx-nudge { 25% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
+.cx-hold-note { flex-basis: 100%; margin: 0; text-align: right; font-size: 13.5px; color: var(--muted); }
+
+/* Tap pill glide: while the marker travels it lies under every label in the row. */
+.cx-gliding { isolation: isolate; }
+.cx-gliding > * { z-index: 1; }
+.cx-gliding > .cx-to, .cx-to { z-index: 0; isolation: isolate; overflow: visible !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.cx-pill { position: absolute; z-index: -1; box-sizing: border-box; margin: 0 !important; padding: 0 !important; pointer-events: none; will-change: transform, width; }
+
+/* Skeletons in the shape of what is coming, and the copy that dissolves over it. */
+.skel { display: grid; gap: 12px; width: 100%; }
+.skel .skeleton { min-height: 0; animation-delay: calc(var(--i, 0) * -90ms); }
+.skel-row { display: grid; grid-template-columns: 44px 1fr; gap: 6px 12px; align-items: center; padding: 6px 0; }
+.skel-row > :first-child { grid-row: span 2; height: 44px; border-radius: 14px; }
+.skel-line { height: 13px; border-radius: 7px; } .skel-line.short { width: 58%; }
+.skel-title { height: 26px; width: 46%; border-radius: 9px; } .skel-hero { height: 150px; border-radius: var(--radius, 20px); }
+.cx-ghost { position: absolute !important; z-index: 3; margin: 0 !important; pointer-events: none; overflow: hidden; }
+.cx-ghost .skeleton, .cx-ghost.skeleton { animation: none; }
+
+/* Button to progress: the button is the bar. An upload fills it by how much has gone; other work runs along it. */
+html :is(.btn, .rx-btn, .link-btn, .rs-pill-btn, .rx3-new, .rx3-go).cx-prog { position: relative; overflow: hidden; isolation: isolate; opacity: 1; cursor: progress; }
+:is(.cx-prog, .cx-done)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 1; background: currentColor; opacity: .85; pointer-events: none; transform-origin: left; }
+.cx-prog:not(.cx-part)::after { width: 38%; right: auto; border-radius: 4px; animation: cx-run 1.15s cubic-bezier(.5, .1, .5, .9) infinite; }
+.cx-prog::before { opacity: .5; }
+.cx-prog.cx-part::after { inset: 0; height: auto; z-index: -1; opacity: .28; transform: scaleX(var(--cx-p, 0)); transition: transform .25s linear; }
+html .cx-done { position: relative; overflow: hidden; } .cx-done::after { animation: cx-full .5s ease-out forwards; }
+@keyframes cx-run { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+@keyframes cx-full { 0% { transform: scaleX(.35); } 55% { transform: scaleX(1); opacity: .85; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* Origin aware: on a computer a dialog grows from what opened it. On a phone it stays a sheet that rises from the thumb. */
+@media (min-width: 700px) { html .modal.cx-grow { animation: cx-grow .28s cubic-bezier(.2, .85, .25, 1); } }
+@keyframes cx-grow { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* The search box that opens out of its icon. */
+.cxs-back { position: fixed; inset: 0; z-index: 118; background: rgb(4 18 32 / .4); animation: fade .16s ease; }
+.cxs-panel { position: fixed; z-index: 119; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: 0 24px 60px -18px rgb(4 18 32 / .5); }
+.cxs-bar { background: none; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--border); flex: none; }
+.cxs-bar > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.cxs-bar input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; outline: 0 !important; box-shadow: none !important; } .cxs-bar input::-webkit-search-cancel-button { display: none; }
+.cxs-bar button { width: 44px; height: 44px; border: 0; border-radius: 14px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; } .cxs-bar button svg { width: 20px; height: 20px; }
+.cxs-out { overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+.cxs-out h4 { margin: 8px 10px 4px; font: 600 13px/1.4 var(--font); color: var(--muted); }
+.cxs-hit { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border-radius: 14px; color: inherit; text-decoration: none; } .cxs-hit:hover, .cxs-hit.at { background: var(--surface-2); text-decoration: none; }
+.cxs-hit > span:first-child { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--primary-soft); color: var(--primary); } .cxs-hit svg { width: 19px; height: 19px; }
+.cxs-hit b, .cxs-hit small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cxs-hit b { font-weight: 600; } .cxs-hit small { color: var(--muted); font-size: 13px; } .cxs-hit .grow { min-width: 0; flex: 1; }
+.top-actions .cxs-open[aria-expanded="true"] { opacity: 0; }
+@media (max-width: 420px) { .topbar.inner.long-title .cxs-open { display: none; } }
+
+/* Velocity tilt: cards on a moving shelf lean with its speed. */
+.cx-lean { perspective: 800px; }
+.cx-lean > * { rotate: y var(--cx-lean, 0deg); }
+
+/* v3.0 An app opens out of its icon (js/craftPages.js). */
+.cx-door { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; will-change: clip-path, opacity; }
+.cx-door-ic { width: 72px !important; height: 72px !important; object-fit: contain; border-radius: 14px; }
+
+/* While Simrah works on an answer the send button carries a turning ring; a tap stops her. */
+.ch-send.stop { position: relative; } .ch-send.stop::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2.5px solid transparent; border-top-color: var(--primary); border-right-color: var(--primary); animation: cx-turn .9s linear infinite; pointer-events: none; }
+@keyframes cx-turn { to { transform: rotate(360deg); } }
+
+/* A section that opens grows to its own height. */
+@supports (interpolate-size: allow-keywords) {
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .lrn-feats, .msg-wrap) details, details.lrn-feats { interpolate-size: allow-keywords; }
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .msg-wrap) details::details-content, details.lrn-feats::details-content { block-size: 0; overflow: clip; transition: block-size .3s cubic-bezier(.2, .8, .2, 1), content-visibility .3s allow-discrete; }
+  :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .msg-wrap) details[open]::details-content, details.lrn-feats[open]::details-content { block-size: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) { .ch-send.stop::after { animation-duration: 3s; } :is(.me-page, .hd, .hh, .dc, .dc2, .ch-settings, .admin-features, .lrn-feats) details::details-content { transition: none; } .cx-prog:not(.cx-part)::after { width: 100%; animation: none; opacity: .5; } .cx-done::after { opacity: 0; } }
+:root[data-lite] .cx-prog:not(.cx-part)::after { width: 100%; opacity: .5; } :root[data-lite] .cx-done::after { opacity: 0; }

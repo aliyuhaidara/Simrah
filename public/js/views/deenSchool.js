@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { saveQuestionButton } from "../savedQuestions.js";
 import { state } from "../main.js";
-import { companionFace, confetti, h, icon, toast } from "../ui.js";
+import { companionFace, confetti, h, icon, scene, toast } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { lessonById, trackById } from "../deen/school.js";
 import { ACADEMY_AR_NAME, ACADEMY_NAME, FACULTIES, GRADE_WORDS, MODULE_PASS, RANKS, STAGES, facultyById, facultyOfTrack } from "../deen/faculties.js";
@@ -93,7 +93,7 @@ export async function deenSchoolSubject({ main, setTitle, params }) {
   const f = facultyById(params.id);
   setTitle(f ? f.title : "Deen Academy", "/deen/school/mine");
   main.className = "main deen-main narrow";
-  if (!f) return main.replaceChildren(h("div", { class: "empty" }, icon("cap"), h("h3", null, "That subject isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
+  if (!f) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That subject isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
   const d = await deenData();
   if (mustEnrol(d)) return;
   const s = await api.get(`/api/deen/school/subjects/${f.id}`);
@@ -153,7 +153,7 @@ export async function deenCustomLesson({ main, setTitle, params, onCleanup }) {
   await syncFaculties();
   const f = FACULTIES.find((x) => x.custom?.some((l) => l.id === params.id));
   const l = f?.custom.find((x) => x.id === params.id);
-  if (!l) return main.replaceChildren(h("div", { class: "empty" }, icon("cap"), h("h3", null, "That lesson isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
+  if (!l) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That lesson isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
   setTitle(l.title, `/deen/school/subject/${f.id}`);
   const head = h("div", { class: "dn-azkar-top" }, h("div", null, h("small", { class: "muted" }, f.title), h("h2", null, l.title)));
   const stage = h("div", { class: "dn-lesson-stage" });
@@ -196,7 +196,7 @@ export async function deenHadithLesson({ main, setTitle, params, onCleanup }) {
   const d = await deenData().catch(() => ({}));
   if (mustEnrol(d)) return;
   const r = await api.get(`/api/deen/school/hadith/${encodeURIComponent(params.col)}/${encodeURIComponent(params.n)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("scroll"), h("h3", null, "That lesson isn't ready"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/school/subject/hadith", "data-link": "" }, "Hadith and the Sunnah")));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("writing"), h("h3", null, "That lesson isn't ready"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/school/subject/hadith", "data-link": "" }, "Hadith and the Sunnah")));
   const l = r.lesson;
   const f = facultyById("hadith");
   setTitle(l.title, "/deen/school/subject/hadith");
@@ -219,7 +219,7 @@ export async function deenModuleExam({ main, setTitle, params }) {
   const d = await deenData().catch(() => ({}));
   if (mustEnrol(d)) return;
   const info = await api.get(`/api/deen/school/exam/${encodeURIComponent(params.id)}`).catch((e) => ({ error: e }));
-  if (info.error) return main.replaceChildren(h("div", { class: "empty" }, icon("award"), h("h3", null, "That exam isn't available"), h("p", { class: "muted" }, info.error.message), h("a", { class: "btn soft", href: "/deen", "data-link": "" }, "Return to My Deen")));
+  if (info.error) return main.replaceChildren(h("div", { class: "empty" }, scene("securing"), h("h3", null, "That exam isn't available"), h("p", { class: "muted" }, info.error.message), h("a", { class: "btn soft", href: "/deen", "data-link": "" }, "Return to My Deen")));
   const m = info.module;
   setTitle(`Module exam: ${m.subjectTitle}`, `/deen/school/subject/${m.subject}`);
   const stage = h("div", { class: "dn-lesson-stage" });
@@ -324,7 +324,7 @@ function transcriptPaper(t) {
   const academyName = t.academyName || ACADEMY_NAME;
   return h("article", { class: "dn-tx", "aria-label": `${academyName} transcript` },
     h("header", { class: "dn-tx-band" },
-      h("img", { class: "dn-tx-logo", src: "/brand/mark.svg?v=3", alt: "" }),
+      h("img", { class: "dn-tx-logo", src: "/brand/mark.svg?v=4", alt: "" }),
       h("div", { class: "grow" }, h("small", null, state.config.appName || "Simrah"), h("b", null, academyName), h("span", { dir: "rtl", lang: "ar" }, `كشف الدرجات · ${ACADEMY_AR_NAME}`)),
       h("div", { class: "dn-tx-kind" }, h("b", null, "Academic transcript"), h("small", null, t.ref || ""))),
     h("section", { class: "dn-tx-id" },
@@ -363,7 +363,7 @@ function transcriptPaper(t) {
       ...["A", "B", "C"].map((g) => h("span", null, h("span", { class: `dn-tx-grade g-${g.toLowerCase()}` }, g), ` ${t.grades[g]} · ${g === "A" ? "85" : g === "B" ? "70" : "60"}% or more`)),
       h("span", null, h("span", { class: "dn-tx-grade g-open" }, "Open"), " exam ready to sit")),
     h("footer", { class: "dn-tx-foot" },
-      h("div", { class: "dn-tx-seal", "aria-hidden": "true" }, h("img", { src: "/brand/mark.svg?v=3", alt: "" }), h("small", null, academyName)),
+      h("div", { class: "dn-tx-seal", "aria-hidden": "true" }, h("img", { src: "/brand/mark.svg?v=4", alt: "" }), h("small", null, academyName)),
       h("div", { class: "grow" },
         h("p", null, t.certificate ? `This student has completed every lesson and every module exam of ${academyName} and holds its diploma.` : `The diploma is issued by ${academyName} when every lesson and every module exam is passed.`),
         h("small", null, `Reference ${t.ref || "–"} · issued ${longDay(t.at)}`)),
@@ -402,7 +402,7 @@ export async function deenBookLesson({ main, setTitle, params, onCleanup }) {
   const d = await deenData().catch(() => ({}));
   if (mustEnrol(d)) return;
   const r = await api.get(`/api/deen/school/book/${encodeURIComponent(params.book)}/${encodeURIComponent(params.topic)}`).catch((e) => ({ error: e }));
-  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, icon("quran"), h("h3", null, "That lesson isn't ready"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
+  if (r.error) return main.replaceChildren(h("div", { class: "empty" }, scene("writing"), h("h3", null, "That lesson isn't ready"), h("p", { class: "muted" }, r.error.message), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
   const l = r.lesson;
   const f = facultyById(l.subject) || FACULTIES[0];
   setTitle(l.title, `/deen/school/subject/${f.id}`);
@@ -423,7 +423,7 @@ export async function deenTrack({ main, setTitle, params }) {
   const fac = tr && facultyOfTrack(tr.id);
   setTitle(tr ? tr.title : "Deen Academy", fac ? `/deen/school/subject/${fac.id}` : "/deen/school");
   main.className = "main deen-main narrow";
-  if (!tr) return main.replaceChildren(h("div", { class: "empty" }, icon("cap"), h("h3", null, "That course isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
+  if (!tr) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That course isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
   const d = await deenData();
   if (mustEnrol(d)) return;
   const learned = learnedOf(d);
@@ -447,7 +447,7 @@ export async function deenLesson({ main, setTitle, params, onCleanup }) {
   const fac = tr && facultyOfTrack(tr.id);
   setTitle(l ? l.title : "Lesson", tr ? `/deen/school/${tr.id}` : "/deen/school");
   main.className = "main deen-main narrow";
-  if (!l) return main.replaceChildren(h("div", { class: "empty" }, icon("cap"), h("h3", null, "That lesson isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
+  if (!l) return main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That lesson isn't in Deen Academy"), h("a", { class: "btn soft", href: "/deen/school", "data-link": "" }, "Deen Academy")));
   onCleanup(() => { stopVoice(); stopAll(); });
   const d = await deenData().catch(() => ({}));
   if (mustEnrol(d)) return;

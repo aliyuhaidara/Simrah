@@ -126,8 +126,8 @@ function packedFile(file, mtimeMs, enc) {
   return buf;
 }
 
-export async function readJson(req, limit = 256 * 1024) {
-  if (!String(req.headers["content-type"] || "").includes("application/json")) throw new HttpError(415, "JSON required.");
+/** The body exactly as it was sent, for a request whose signature covers it. */
+export async function readBody(req, limit = 256 * 1024) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -135,9 +135,14 @@ export async function readJson(req, limit = 256 * 1024) {
     if (size > limit) throw new HttpError(413, "Request is too large.");
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+export async function readJson(req, limit = 256 * 1024) {
+  if (!String(req.headers["content-type"] || "").includes("application/json")) throw new HttpError(415, "JSON required.");
+  const raw = await readBody(req, limit);
   let body;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    body = JSON.parse(raw.toString("utf8") || "{}");
   } catch {
     throw new HttpError(400, "Invalid JSON.");
   }
@@ -210,6 +215,7 @@ const MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
+  ".gif": "image/gif", // v3.1 the moving badge in emails
   ".mp4": "video/mp4",
   ".mp3": "audio/mpeg",
   ".vtt": "text/vtt; charset=utf-8",

@@ -7,6 +7,7 @@ import { applyFilter, decode, drawMarks, rotate, thumbOf, toBlob, toCanvas, warp
 import { makePdf, makeXlsx, markdownTables, zipFiles } from "./pdfkit.js";
 import { openAny } from "./reader.js";
 import { newId } from "./store.js";
+import { pageJob } from "./pagework.js";
 
 export const QUALITY = { high: { side: 2200, q: 0.9, label: "Best (print)" }, standard: { side: 1600, q: 0.8, label: "Standard" }, small: { side: 1100, q: 0.62, label: "Smallest file" } };
 let pdfLibP = null;
@@ -43,23 +44,27 @@ export async function pageWithMarks(store, page, opts) {
   }
   return c;
 }
-/** Re-renders a page after an edit and stores its picture and thumbnail. */
-export async function refreshPage(store, page) {
-  const c = await processPage(store, page);
-  page.w = c.width; page.h = c.height;
-  await store.putBlob(`${page.id}:img`, await toBlob(c, "image/jpeg", 0.9));
-  const withMarks = page.marks?.length ? await pageWithMarks(store, page) : c;
-  await store.putBlob(`${page.id}:th`, await thumbOf(withMarks));
-  return c;
+/** Re-renders a page after an edit and stores its picture and thumbnail (v2.91 in the background worker). */
+export async function refreshPage(store, page, source = null) {
+  const src = source || await store.blob(`${page.id}:src`); if (!src) throw new Error("A page picture is missing. Delete that page and add it again.");
+  const r = await pageJob("render", { source: src, quad: page.quad, filter: page.filter || "original", rot: page.rot || 0 });
+  page.w = r.w; page.h = r.h;
+  await store.putBlobs({ ...(source ? { [`${page.id}:src`]: source } : {}), [`${page.id}:img`]: r.img, [`${page.id}:th`]: r.th });
+  if (page.marks?.length) await store.putBlob(`${page.id}:th`, await thumbOf(await pageWithMarks(store, page)));
 }
 
 /** Adds a page from a canvas. extra: { quad, filter, words, text, pdfKey, pdfIndex }. */
 export async function addPage(store, doc, canvas, extra = {}, at = doc.pages.length) {
   const page = { id: newId("p"), w: canvas.width, h: canvas.height, quad: null, filter: "original", rot: 0, marks: [], ...extra };
-  await store.putBlob(`${page.id}:src`, await toBlob(canvas, "image/jpeg", 0.92));
+  await refreshPage(store, page, await toBlob(canvas, "image/jpeg", 0.92));
   doc.pages.splice(at, 0, page);
-  await refreshPage(store, page);
   return page;
+}
+/** v2.91 Adds a page the scanner has already finished ({ src, img, th, w, h, quad, filter }). */
+export async function addReady(store, doc, r) {
+  const page = { id: newId("p"), w: r.w, h: r.h, quad: r.quad, filter: r.filter || "original", rot: 0, marks: [] };
+  await store.putBlobs({ [`${page.id}:src`]: r.src, [`${page.id}:img`]: r.img, [`${page.id}:th`]: r.th });
+  doc.pages.push(page); return page;
 }
 /** Copies a page (with its own pictures) so two documents never share storage. */
 export async function clonePage(store, page) {

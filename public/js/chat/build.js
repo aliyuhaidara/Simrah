@@ -140,7 +140,7 @@ export function aiContext(messages, { keep = 12 } = {}) {
     else if (m.role === "assistant" && m.status === "done" && m.content) {
       const made = [m.office?.title && `made "${m.office.title}"`, m.files?.length && `made ${m.files.map((f) => f.name || f).join(", ")}`].filter(Boolean).join("; ");
       // v2.42 a tool's result is told as a note (the AI copied a "[Done with a phone tool…]" prefix into its replies)
-      turns.push({ role: "assistant", content: m.ai ? m.content : `${m.content.slice(0, 400)}${made ? `\n\n(The app's phone tools ${made}.)` : ""}` });
+      turns.push({ role: "assistant", content: m.ai ? m.content : `${m.content.replace(/```svg[\s\S]*?```/g, "").slice(0, m.analysis ? 1500 : 400)}${made ? `\n\n(The app's phone tools ${made}.)` : ""}` });
     }
   }
   // providers want turns to alternate: join neighbours from the same side

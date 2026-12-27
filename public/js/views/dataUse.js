@@ -4,9 +4,12 @@
 import { state, syncNow } from "../main.js";
 import { seesIslamic } from "../profileRules.js";
 import { confirmDialog, h, icon, plural, toast } from "../ui.js";
-import { dataPrefs, dataSummary, fmtData, lowData, onWifi, setDataPrefs } from "../datameter.js";
+import { dataSummary, fmtData, onWifi } from "../datameter.js";
+import { DATA_MODES, dataPrefs, lowData, setDataPrefs } from "../dataMode.js"; // v2.90 new file: never stale
 import { online, pending, savedCourses } from "../offline.js";
 import { SURAHS } from "../deen/quran.js";
+import { readyCard, waitingCard } from "./dataReady.js"; // v3.4
+import { waiting as changesWaiting } from "../outbox.js";
 import { clearDeenAudio, deenOfflineStatus, pendingDeen, removeSurahAudio, saveAzkarAudio, saveQuranText, saveSurahAudio, surahAudioSize } from "../deenOffline.js";
 
 const KINDS = {
@@ -85,16 +88,17 @@ export async function dataUse({ main, setTitle, onCleanup }) {
       })) : null;
 
     // The message on screen and the data saver.
-    const seg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Data saver" }, [["auto", "Automatic"], ["on", "Always on"], ["off", "Off"]].map(([v, l]) => {
-      const b = h("button", { type: "button", class: p.saver === v ? "on" : "", role: "radio", "aria-checked": String(p.saver === v) }, l);
-      b.addEventListener("click", () => { setDataPrefs({ saver: v }); draw(); });
+    // v2.65 four data modes, chosen by the learner: Automatic, Full, Data saver and Offline first.
+    const seg = h("div", { class: "du-modes", role: "radiogroup", "aria-label": "Data mode" }, DATA_MODES.map((m) => {
+      const b = h("button", { type: "button", class: "du-modebtn" + (p.saver === m.id ? " on" : ""), role: "radio", "aria-checked": String(p.saver === m.id) }, icon(m.ic), h("b", null, m.label), h("small", null, m.note));
+      b.addEventListener("click", () => { setDataPrefs({ saver: m.id }); draw(); toast(`Data mode: ${m.label}.`); });
       return b;
     }));
     const settings = h("div", { class: "card du-set" },
       h("h3", null, "Settings"),
       switchRow("Show today's data on screen", "A small note when you open the app, and after every 5 MB. Tap it to come here.", p.meter, (on) => { setDataPrefs({ meter: on }); toast(on ? "You'll see today's data use on screen" : "The on-screen note is off. This page still counts."); }),
-      h("div", { class: "field" }, h("span", null, "Data saver"), seg,
-        h("small", { class: "muted" }, p.saver === "auto" ? "On by itself when your phone is on mobile data or asks to save data, off on Wi-Fi." : p.saver === "on" ? "Always using less data, even on Wi-Fi." : "Off: the best quality all the time."),
+      h("div", { class: "field" }, h("span", null, "Data mode"), seg,
+        h("small", { class: "muted" }, p.saver === "auto" ? "On by itself when your phone is on mobile data or asks to save data, off on Wi-Fi." : p.saver === "on" ? "Always using less data, even on Wi-Fi." : p.saver === "offline" ? "Offline first: the least data of all. Save surahs, the Qur'an text and courses while on Wi-Fi." : "Off: the best quality all the time."),
         h("small", { class: "muted" }, "With the saver on: Qur'an recitations stream at half the data, courses already on your phone are refreshed at most once a day, and the app checks for updates less often.")));
 
     // Kept on this phone.
@@ -106,7 +110,8 @@ export async function dataUse({ main, setTitle, onCleanup }) {
       toast("Your courses are saved on this phone");
       draw();
     });
-    const waiting = pending() + pendingDeen();
+    const waiting = pending() + pendingDeen() + changesWaiting();
+    const queue = await waitingCard(draw), ready = readyCard({ user: state.user, features: state.config.features, courses: courses.size });
     const phone = h("div", { class: "card du-phone" },
       h("h3", null, "Saved on this phone"),
       est?.usage != null ? h("p", { class: "du-store" }, h("b", null, fmtData(est.usage)), ` used for offline copies${est.quota ? ` · about ${fmtData(Math.max(0, est.quota - est.usage))} free for the app` : ""}`) : null,
@@ -157,7 +162,7 @@ export async function dataUse({ main, setTitle, onCleanup }) {
       draw();
     });
 
-    main.replaceChildren(hero, chart, uses, settings, phone, deenCard,
+    main.replaceChildren(...[queue, ready, hero, chart, uses, settings, phone, deenCard].filter(Boolean),
       h("p", { class: "tiny muted du-foot" }, "Counted on this phone, so it can differ a little from your network's figure. Nothing here is sent to anyone."),
       h("div", { class: "row center" }, clearLog));
   };

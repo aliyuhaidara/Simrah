@@ -1,29 +1,44 @@
 // v2.18 Administration → Research: status, test, access limits and management of every research project.
-import { db, now, parse } from "../db.js";
+import { db, memberNoOf, now, parse } from "../db.js";
 import { config } from "../config.js";
 import { HttpError, readJson } from "../http.js";
 import { getSetting, putSetting } from "../settings.js";
 import { completeFull, AiError } from "../engine/ai.js";
 import { researchRouted } from "../engine/researchAi.js";
-import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrialDays, setResearchTrial } from "../researchPlans.js";
+import { activeResearchSub, researchPlans, saveResearchPlans, grantResearchPlan, revokeResearchPlan, researchSubsOf, researchAccess, researchSummary, subscriptionsOn, researchTrial, researchTrialDays, setResearchTrial } from "../researchPlans.js";
+import { passOf, passSettings } from "../passes.js";
 import { allTrialDays, saveTrialDays } from "../trials.js";
 import { sendEnvPlanMail } from "../notify/envPlanMail.js";
+import { writerAdmin, saveWriterAdmin, grantWriter } from "../researchWriterAccess.js";
+import { BENCH, benchRuns, benchRunning, startBench } from "../researchBench.js";
 
 const DEFAULTS = { on: true, dailyCalls: 60, autopilot: true, web: true, openAlex: true, subscriptions: true, chatUnlimited: true }; // v2.41.2 chatUnlimited: the research chat ignores the daily allowances
 export const researchSettings = () => ({ ...DEFAULTS, ...(getSetting("researchAdmin", {}) || {}) });
+/* v2.69 the administrator switches each research tool on or off. Tools are named by id (the research task ids, plus
+   the tools that have their own screens). research.js registers the list with its labels. */
+let catalogue = () => [];
+export const registerToolCatalogue = (fn) => { catalogue = fn; };
+export const toolsOff = () => new Set(Array.isArray(researchSettings().toolsOff) ? researchSettings().toolsOff : []);
+export const toolOn = (id) => !toolsOff().has(id);
+export function assertToolOn(user, id, label = "") { if (user?.role !== "admin" && !toolOn(id)) throw new HttpError(403, `${label || "This research tool"} is switched off by the administrator.`); }
 
 /** Calls a learner's research AI may still make today (0 limit = unlimited). Used by the learner route. */
 export function researchCallsLeft(userId) {
   // v2.30 a research plan sets its own daily allowance; the trial (and no plan) uses the general one.
+  const pass = passOf(userId, "research"); if (pass?.usable) return 999; // v2.97 counted in tokens
   const sub = activeResearchSub(userId);
   const planCalls = sub ? researchPlans()[sub.plan]?.dailyCalls : null;
-  const lim = Number(planCalls ?? researchSettings().dailyCalls) || 0;
+  const freeOnly = !sub && subscriptionsOn() && !researchTrial(userId, { start: false }).active;
+  const lim = freeOnly ? passSettings().researchFree : Number(planCalls ?? researchSettings().dailyCalls) || 0;
+  if (freeOnly && !lim) return 0;
   if (!lim) return 999;
   const day = new Date().toISOString().slice(0, 10);
   const used = Number(db.get("SELECT COUNT(*) n FROM ai_usage WHERE user_id=? AND (purpose='research' OR purpose LIKE 'research-%') AND created_at>=?", userId, day)?.n || 0);
   return Math.max(0, lim - used);
 }
 
+/** v2.97 the one message when the day's research AI is used up, with the way to carry on. */
+export const outOfResearch = (text = "You've used today's research allowance. More opens tomorrow, or carry on now with a Research pass.") => new HttpError(402, text, { upgrade: true, pass: "research" });
 const clip = (v, n) => String(v || "").trim().slice(0, n);
 
 export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
@@ -61,6 +76,39 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     return { settings: researchSettings() };
   });
 
+  router.get("/api/admin/research/tools", (ctx) => {
+    requireAdmin(ctx); const off = toolsOff();
+    return { tools: catalogue().map((t) => ({ ...t, on: !off.has(t.id) })) };
+  });
+  router.put("/api/admin/research/tools", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 20_000);
+    const known = new Set(catalogue().map((t) => t.id)), off = toolsOff();
+    for (const [id, on] of Object.entries(b.tools || {})) if (known.has(id) && typeof on === "boolean") on ? off.delete(id) : off.add(id);
+    putSetting("researchAdmin", { ...researchSettings(), toolsOff: [...off] });
+    adminLog(admin, "research-tools", "", `off: ${[...off].join(", ")}`.slice(0, 200));
+    return { tools: catalogue().map((t) => ({ ...t, on: !off.has(t.id) })) };
+  });
+
+  // v2.77 the whole-paper writer: on for everyone, only for people you grant, or off; plus the ceilings
+  router.get("/api/admin/research/writer", (ctx) => { requireAdmin(ctx); return { writer: writerAdmin() }; });
+  router.put("/api/admin/research/writer", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 20_000);
+    const w = saveWriterAdmin(b); adminLog(admin, "research-writer", "", `mode ${w.mode}, depth ≤ ${w.maxDepth}, new sources ≤ ${w.maxNewSources}`);
+    return { writer: w };
+  });
+  router.get("/api/admin/research/writer/find", (ctx) => {
+    requireAdmin(ctx); const q = String(new URL(ctx.req.url, "http://x").searchParams.get("q") || "").trim().slice(0, 80);
+    if (q.length < 2) return { users: [] };
+    const like = `%${q.replace(/[%_]/g, "")}%`;
+    return { users: db.all("SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? OR member_no=? ORDER BY name LIMIT 12", like, like, memberNoOf(q)) };
+  });
+  router.post("/api/admin/research/writer/grant", async (ctx) => {
+    const admin = requireAdmin(ctx); const b = await readJson(ctx.req, 4_000);
+    const w = grantWriter(String(b.userId || ""), b.on !== false);
+    if (!w) throw new HttpError(404, "User not found.");
+    adminLog(admin, "research-writer-grant", String(b.userId), b.on === false ? "revoked" : "granted");
+    return { writer: w };
+  });
   router.post("/api/admin/research/test", async (ctx) => {
     const admin = requireAdmin(ctx);
     const t0 = Date.now();
@@ -72,6 +120,18 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
       adminLog(admin, "research-test", "", String(e.message).slice(0, 120));
       return { ok: false, ms: Date.now() - t0, message: e instanceof AiError || e instanceof HttpError ? e.message : String(e.message || e).slice(0, 240) };
     }
+  });
+
+  /* v2.67 Quality test: fixed research tasks, scored automatically (src/researchBench.js). Runs in the background. */
+  router.get("/api/admin/research/bench", (ctx) => { requireAdmin(ctx); return { running: benchRunning(), tasks: BENCH.map((b) => ({ id: b.id, area: b.area, title: b.title })), runs: benchRuns(10) }; });
+  router.post("/api/admin/research/bench", async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const b = (await readJson(ctx.req).catch(() => ({}))) || {};
+    if (benchRunning()) throw new HttpError(409, "A quality test is already running. Wait for it to finish.");
+    const model = clip(b.model, 160);
+    const run = startBench({ by: admin.id, model, complete: completeFull });
+    adminLog(admin, "research-bench", run.id, model || "current research model");
+    return { id: run.id, total: run.total };
   });
 
   /* v2.30 research plans: edit them, and give or take away a researcher's plan. */
@@ -167,7 +227,7 @@ export function registerResearchAdmin(router, { requireAdmin, adminLog }) {
     const admin = requireAdmin(ctx);
     const p = db.get("SELECT id, title FROM research_projects WHERE id=?", ctx.params.id);
     if (!p) throw new HttpError(404, "Project not found.");
-    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
+    db.tx(() => { db.run("DELETE FROM research_items WHERE project_id=?", p.id); db.run("DELETE FROM research_log WHERE project_id=?", p.id); db.run("DELETE FROM research_manuscript WHERE project_id=?", p.id); db.run("DELETE FROM research_layout WHERE project_id=?", p.id); db.run("DELETE FROM research_projects WHERE id=?", p.id); });
     adminLog(admin, "research-delete", p.id, p.title.slice(0, 80));
     return { ok: true };
   });

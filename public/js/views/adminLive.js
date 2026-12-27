@@ -6,7 +6,7 @@
 // Search engines: the five steps for Google and Bing, done from here.
 import { api } from "../api.js";
 import { superAdmin } from "../navroles.js";
-import { confirmDialog, h, icon, toast } from "../ui.js";
+import { confirmDialog, h, icon, toast, skeleton } from "../ui.js";
 import { taskName } from "../aiTasks.js";
 
 const css = () => { if (!document.getElementById("v249-style")) document.head.append(h("link", { id: "v249-style", rel: "stylesheet", href: "/css/v249.css?v=2.49.0" })); };
@@ -35,7 +35,7 @@ export async function adminLive({ main, setTitle, query }) {
   await load();
 
   function paint() {
-    if (!data) { body.replaceChildren(h("p", { class: "muted" }, "Loading…")); return; }
+    if (!data) { body.replaceChildren(skeleton()); return; }
     const view = { now: nowView, control: controlView, apps: appsView, people: peopleView, seo: seoView }[tab] || nowView;
     const keep = tab === "people" || tab === "seo" ? body.firstChild?.dataset?.tab === tab : false;
     if (keep) return; // forms in progress aren't wiped by the refresh
@@ -82,7 +82,7 @@ export async function adminLive({ main, setTitle, query }) {
   /* ---------- Controls ---------- */
   function controlView() {
     const c = data.controls || {};
-    const sw = (label, sub, on, onToggle, danger = false) => { const input = h("input", { type: "checkbox", role: "switch", checked: !!on, "aria-label": label }); input.onchange = async () => { input.disabled = true; if (danger && input.checked && !(await confirmDialog(label, sub, "Turn on", true))) { input.checked = false; input.disabled = false; return; } await onToggle(input.checked); input.disabled = false; }; return h("label", { class: "lv-switch" }, h("span", null, h("b", null, label), h("small", null, sub)), input); };
+    const sw = (label, sub, on, onToggle, danger = false) => { const input = h("input", { type: "checkbox", role: "switch", class: "sw-plain", checked: !!on, "aria-label": label }); input.onchange = async () => { input.disabled = true; if (danger && input.checked && !(await confirmDialog(label, sub, "Turn on", true))) { input.checked = false; input.disabled = false; return; } await onToggle(input.checked); input.disabled = false; }; return h("label", { class: "lv-switch" }, h("span", null, h("b", null, label), h("small", null, sub)), input); };
     const msg = h("input", { class: "input", placeholder: "Message learners see (optional)", value: c.maintenance?.message || "" });
     return h("div", { class: "lv-controls" },
       h("section", { class: "lv-card" }, h("h3", null, icon("shield"), " Switches"),
@@ -93,10 +93,10 @@ export async function adminLive({ main, setTitle, query }) {
         h("div", { class: "lv-actions" },
           h("button", { class: "btn", type: "button", onclick: () => act(() => api.post("/api/admin/live/ai-resume", {}), "AI resumed and models re-checked.") }, icon("play"), "Resume AI"),
           h("button", { class: "btn", type: "button", onclick: async () => { if (await confirmDialog("Update everyone now?", "Every open copy of the app reloads to the latest version within seconds.", "Update now")) act(() => api.post("/api/admin/ops/refresh", {}), "Everyone is updating now."); } }, icon("refresh"), "Update everyone now"),
-          h("button", { class: "btn ghost", type: "button", onclick: async () => { if (await confirmDialog("Sign everyone out?", "Every session except yours ends. People sign in again.", "Sign everyone out", true)) act(() => api.post("/api/admin/ops/signout-all", {}), "Everyone was signed out."); } }, icon("logout"), "Sign everyone out"),
+          h("button", { class: "btn ghost", type: "button", onclick: async () => { if (await confirmDialog("Sign everyone out?", "Every session except yours ends. People sign in again.", "Sign everyone out", "hold")) act(() => api.post("/api/admin/ops/signout-all", {}), "Everyone was signed out."); } }, icon("logout"), "Sign everyone out"),
           h("a", { class: "btn ghost", href: "/admin/occasions", "data-link": "" }, icon("mail"), "Message everyone"),
           h("a", { class: "btn ghost", href: "/admin/control", "data-link": "" }, icon("chart"), "Command centre"),
-          h("a", { class: "btn ghost", href: "/admin/settings", "data-link": "" }, icon("sliders"), "App settings and plans"))),
+          h("a", { class: "btn ghost", href: "/admin/plans", "data-link": "" }, icon("star"), "Plans & prices"))),
       h("p", { class: "lv-small muted" }, `Sessions open: ${n(c.sessions)} · ${data.billing ? "Learners pay (plans apply)" : "Billing is off: everyone is on the pilot allowance and per-plan rules wait until billing is on"}.`));
   }
 
@@ -115,7 +115,7 @@ export async function adminLive({ main, setTitle, query }) {
     return h("div", { class: "lv-apps" }, aiCard, mediaCard(),
       h("p", { class: "lv-small muted" }, "Switch any part of the app on or off for everyone, and tap the plans that include it. With no plan chosen it is in every plan. ", data.billing ? "" : h("b", null, "Billing is off, so plan rules wait until learners pay. "), "A learner's own access on their page always wins."),
       ...data.features.map((f) => {
-        const input = h("input", { type: "checkbox", role: "switch", checked: f.on, "aria-label": `${f.label} on` });
+        const input = h("input", { type: "checkbox", role: "switch", class: "sw-plain", checked: f.on, "aria-label": `${f.label} on` });
         input.onchange = async () => { input.disabled = true; await act(() => api.post("/api/admin/live/feature", { key: f.id, on: input.checked }), `${f.label} ${input.checked ? "on" : "off"} for everyone.`); input.disabled = false; };
         const chosen = new Set(f.plans || []);
         const chips = h("div", { class: "lv-chips" }, ...plans.map((p) => h("button", { type: "button", class: "lv-chip" + (chosen.has(p.id) || !f.plans ? " on" : "") + (!f.plans ? " all" : ""), "aria-pressed": String(chosen.has(p.id) || !f.plans), onclick: async () => {
@@ -129,7 +129,7 @@ export async function adminLive({ main, setTitle, query }) {
 
   /* v2.51 Simrah Player: administrators' own channels ("Simrah picks") and channels they hide. */
   function mediaCard() {
-    const box = h("section", { class: "lv-card lv-media" }, h("h3", null, icon("tv"), " Simrah Player channels"), h("p", { class: "lv-small muted" }, "Loading…"));
+    const box = h("section", { class: "lv-card lv-media" }, h("h3", null, icon("tv"), " Simrah Player channels"), skeleton());
     (async () => {
       let m; try { m = await api.get("/api/admin/media"); } catch (e) { box.lastChild.textContent = e.message; return; }
       const rows = h("div", { class: "lv-picks" }), picks = m.featured.map((f) => ({ ...f, cat: f.cats?.[0] || "general" }));
@@ -195,7 +195,7 @@ export async function adminLive({ main, setTitle, query }) {
 
   /* ---------- Search engines ---------- */
   function seoView() {
-    const box = h("div", { class: "lv-seo" }, h("p", { class: "muted" }, "Loading…"));
+    const box = h("div", { class: "lv-seo" }, skeleton());
     (async () => { try { seo = await api.get("/api/admin/seo", { quiet: true, noOffline: true }); draw(); } catch (e) { box.replaceChildren(h("p", { class: "notice error" }, e.message)); } })();
     function draw() {
       const site = h("input", { class: "input", value: seo.site || seo.origin || "", placeholder: "https://study.haidar.com.ng", inputmode: "url" });

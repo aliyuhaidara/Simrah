@@ -116,7 +116,7 @@ test("plans: public listing; with billing on, Starter's monthly allowance applie
   const pub = await client().call("GET", "/api/plans");
   assert.equal(pub.data.billing, false);
   assert.deepEqual(pub.data.plans.map((p) => p.id), ["free", "plus", "school", "pro", "team"]);
-  assert.deepEqual(pub.data.plans.map((p) => p.price), [0, 3500, 8000, 8500, null]);
+  assert.deepEqual(pub.data.plans.map((p) => p.price), [0, 3500, 5000, 6000, null]);
   assert.ok(pub.data.plans[1].features.some((f) => /8 course uploads a month/.test(f)));
   // Pilot: the weekly allowance.
   assert.equal((await c.call("GET", "/api/quota")).data.period, "week");
@@ -150,7 +150,7 @@ test("share card meta: wide 1200x630 card by default, summary_large_image", asyn
   assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /og:image:height" content="630"/);
   assert.match(html, /twitter:card" content="summary_large_image"/);
-  assert.match(html, /<title>Simrah<\/title>/);
+  assert.match(html, /<title>Simrah: [^<]+<\/title>/);
   const img = await fetch(base + "/brand/og-card-1200x630.jpg");
   assert.equal(img.status, 200);
   assert.equal(img.headers.get("content-type"), "image/jpeg");

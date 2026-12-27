@@ -116,6 +116,10 @@ export function startReminderTimer() {
   const tick = () => {
     runReminders().catch((e) => console.error("[reminders]", e));
     runBroadcasts().catch((e) => console.error("[broadcasts]", e));
+    // v2.98 the Friday and Sunday greetings, then whatever waits in the outbox. Messages still unread are gathered every five minutes.
+    import("./greetings.js").then((m) => m.runGreetings()).catch((e) => console.error("[greetings]", e)).then(() => import("./notify/outbox.js")).then((m) => m.runOutbox()).catch((e) => console.error("[outbox]", e));
+    // v3.4 Office Desk: meetings about to start, unread messages and the morning list.
+    import("./office.js").then((m) => m.officeTick()).catch((e) => console.error("[office]", e));
     // v2.64 Simrah Next routines, on this same tick (one indexed query when nothing is due; no timer of their own).
     import("./simrahNext.js").then((m) => m.runRoutines()).catch((e) => console.error("[routines]", e));
     // v1.24.1: the gold and silver prices for Zakat, refreshed every six hours (and at most every half hour after a failure).
@@ -124,9 +128,19 @@ export function startReminderTimer() {
     import("./fxRate.js").then((m) => m.refreshFx()).catch((e) => console.error("[fx]", e));
     // v1.23: azkar and prayer-time notifications from My Deen, at each learner's own prayer times.
     import("./deen.js").then((m) => m.runDeenReminders()).catch((e) => console.error("[deen]", e));
+    // v2.92 My Faith: the verse of the morning, a midday pause and night prayer, for those who switched them on.
+    import("./faith.js").then((m) => m.runFaithReminders()).catch((e) => console.error("[faith]", e));
+    // v2.96 Simrah Safe looks every minute: a journey that is overdue must not wait.
+    import("./life/safe.js").then((m) => m.runSafe()).catch((e) => console.error("[safe]", e));
     // Study nudges every five minutes (each learner gets at most one a day).
+    if (n % 1440 === 30) import("./notify/outbox.js").then((m) => m.tidyOutbox()).catch(() => {}); // v2.98 once a day
     if (n++ % 5 === 0) {
+      import("./notify/notices.js").then((m) => m.runNotices()).catch((e) => console.error("[notices]", e));
+      import("./notify/daily.js").then((m) => m.runDaily()).catch((e) => console.error("[daily summary]", e));
       runNudges().catch((e) => console.error("[nudges]", e));
+      // v2.93 Professional Center: licences about to run out and exams coming up. In the daytime only (Nigeria is UTC+1).
+      if (new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) import("./pro/learn.js").then((m) => m.runProReminders()).catch((e) => console.error("[pro]", e));
+      if (new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) { import("./life/deals.js").then((m) => m.runDeals()).catch((e) => console.error("[deals]", e)); import("./life/ajo.js").then((m) => m.runAjo()).catch((e) => console.error("[ajo]", e)); } // v2.96
       import("./future.js").then((m) => m.runDailyBriefNotifications()).catch((e) => console.error("[daily briefs]", e));
       // v1.9: Sunday-evening parent reports and the WhatsApp morning quiz.
       import("./parents.js").then((m) => m.runParentReports()).catch((e) => console.error("[parents]", e));

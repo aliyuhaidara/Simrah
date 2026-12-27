@@ -58,7 +58,7 @@ export const periodStart = (period = periodOf(), at = new Date()) => (period ===
 export const periodReset = (period = periodOf(), at = new Date()) => (period === "month" ? monthStart(new Date(monthStart(at).getTime() + 35 * 86_400_000)) : nextReset(at));
 
 /** Do allowances apply to this person? (Everyone but administrators.) */
-export const limited = (user) => !!user && user.role !== "admin" && (!!organizationForUser(user) || !planOf(user).organizationWallet);
+export const limited = (user) => !!user && user.role !== "admin" && !planOf(user).pass && (!!organizationForUser(user) || !planOf(user).organizationWallet);
 /** What everyone on this person's plan gets per period. */
 const defaultsFor = (user) => organizationForUser(user) ? { courses: 0, solves: 0 } : planOf(user).allow;
 

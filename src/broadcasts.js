@@ -8,6 +8,8 @@ import { notifyUser } from "./inbox.js";
 import { letter } from "./notify/letter.js";
 import { mailEnabled, sendMail } from "./notify/mailer.js";
 import { readNotify } from "./reminders.js";
+import { prefsLink } from "./notify/notices.js";
+import { mailSettings, queueMail, roomNow } from "./notify/outbox.js";
 import { saveAnnouncement } from "./control.js";
 
 /*
@@ -120,7 +122,7 @@ export const listBroadcasts = () => ({
 export function createBroadcast(input, admin) {
   const title = clip(input.title, 120);
   if (!title) throw new Error("Write a title for the message.");
-  const body = clip(input.body, 500);
+  const body = clip(input.body, 2000);
   const url = /^\/[^/]/.test(input.url || "") ? input.url : "/";
   let sendAt = now();
   let status = "scheduled";
@@ -163,20 +165,20 @@ function mailFor(b, u) {
   // Pictures are shown in the email itself as well as attached (by their public link, which every mail app can load).
   const pics = files.filter(isImage).map(fileLink).filter(Boolean);
   if (pics.length) mail.html = mail.html.replace(/<\/body>/i, `${pics.map((src) => `<div style="text-align:center;margin:12px auto;max-width:600px"><img src="${src}" alt="" style="max-width:100%;height:auto;border-radius:12px"></div>`).join("")}</body>`);
-  return { ...mail, attachments: attachments(files) };
+  return { ...mail, category: targetOf(b) ? "direct" : "news", replyTo: mailSettings().replyTo, ...(targetOf(b) || !u.id ? {} : { unsubscribe: prefsLink(u.id, "news") }), attachments: attachments(files) };
 }
 function mailBody(b, u, title, lines, link) {
   // A message written to chosen learners is personal, so it isn't sent as an announcement they can opt out of.
   if (targetOf(b)) return {
     to: addressOf(u), subject: title.replace(/\s+/g, " "),
     text: `${title}\n\n${lines.join("\n\n")}\n\n${link ? link + "\n\n" : ""}From ${config.assistantName} and the ${config.appName} team.`,
-    html: letter({ title, lines, link, label: `Open ${config.appName}`, note: `A message to you from ${config.assistantName} and the ${config.appName} team. Reply to this email if you'd like to talk to us.` }),
+    html: letter({ title, lines, link, label: `Open ${config.appName}`, tone: "message", note: `A message to you from ${config.assistantName} and the ${config.appName} team. Reply to this email if you'd like to talk to us.` }),
   };
   return {
     to: addressOf(u),
     subject: `${title.replace(/\s+/g, " ")}`,
-    text: `${title}\n\n${lines.join("\n\n")}\n\n${link ? link + "\n\n" : ""}You get occasional greetings and announcements from ${config.appName}. To stop them, open ${config.appName} → Timetable → Greetings and announcements by email.`,
-    html: letter({ title, lines, link, label: `Open ${config.appName}`, note: `You get occasional greetings and announcements from ${config.appName}. To stop them, open ${config.appName} → Timetable and switch off “Greetings and announcements by email”.` }),
+    text: `${title}\n\n${lines.join("\n\n")}\n\n${link ? link + "\n\n" : ""}You get occasional greetings and announcements from ${config.appName}. To stop them, choose here: ${prefsLink(u.id, "news")}`,
+    html: letter({ title, lines, link, label: `Open ${config.appName}`, prefs: prefsLink(u.id, "news") }),
   };
 }
 
@@ -203,10 +205,12 @@ export async function deliver(id) {
     const direct = !!targetOf(b);
     for (const u of recipientsOf(b)) {
       try {
-        await notifyUser(u.id, { kind: direct ? "message" : "broadcast", title: personalise(b.title, u), ...inApp(b, u) });
+        await notifyUser(u.id, { kind: direct ? "message" : "broadcast", title: personalise(b.title, u), ...inApp(b, u) }, { email: false });
         appCount++;
       } catch { /* one learner's inbox failing must not stop the rest */ }
       if (b.email && mailEnabled() && (direct || wantsEmail(u)) && streak < 5) {
+        // v2.98 past the mail server's hourly limit the rest wait in the outbox (files are linked in the text) instead of being refused.
+        if (roomNow() <= 0) { const { attachments: _files, ...m } = mailFor(b, u); if (queueMail({ ...m, userId: u.id, category: direct ? "direct" : "news", priority: 6, expiresIn: 3 * 86_400_000, dedupe: `bc:${b.id}:${u.id}` })) emailCount++; continue; }
         try { await sendMail(mailFor(b, u)); emailCount++; streak = 0; } catch (e) { emailFailed++; streak++; note = String(e.message).slice(0, 160); if (failures.length < 100) failures.push({ name: u.name || "", email: addressOf(u), error: String(e.message).slice(0, 300) }); }
         await sleep(SPACING_MS);
       }
@@ -231,7 +235,7 @@ export async function runBroadcasts() {
 export async function preview(b, admin) {
   const u = db.get("SELECT id, name, email, notify FROM users WHERE id=?", admin.id);
   if (b.file || b.files?.length) b = { ...b, attachment: JSON.stringify(filesFor(b)) };
-  await notifyUser(u.id, { kind: "broadcast", title: personalise(b.title, u), ...inApp(b, u) });
+  await notifyUser(u.id, { kind: "broadcast", title: personalise(b.title, u), ...inApp(b, u) }, { email: false });
   let emailed = false;
   if (b.email && mailEnabled()) { await sendMail(mailFor(b, u)); emailed = true; }
   return { emailed, to: u.email };

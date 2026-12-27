@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { db, now } from "./db.js";
 import { HttpError } from "./http.js";
-import { audioUsageCreditKobo, estimateUsageHoldKobo, usageCreditKobo, USAGE_CREDIT_MULTIPLIER } from "./cost.js";
+import { audioCostNgn, audioUsageCreditKobo, estimateUsageHoldKobo, usageCreditKobo, USAGE_CREDIT_MULTIPLIER } from "./cost.js";
 import { billingOn } from "./control.js";
+import { audioTokens, envOf, holdImage, holdTokens, isTokenHold, settleTokens } from "./passes.js";
 import { organizationForUser, organizationPurchasedCreditKobo } from "./organizationAccess.js";
 
 export const SEAT_PRICE_NGN = 3_000;
@@ -10,6 +11,11 @@ export const LEGACY_SEAT_PRICE_NGN = 2_000;
 // Keep the one-off programme fee profitable while giving each paid learner a modest AI starter balance.
 export const SEAT_INCLUDED_AI_CREDIT_NGN = 300;
 export { USAGE_CREDIT_MULTIPLIER };
+const audioHolds = new Map();
+const holdEnv = (id) => db.get("SELECT env FROM ai_pass_holds WHERE id=?", id)?.env || "learn";
+const audioMinutes = (bytes) => Math.max(1, Math.ceil(Math.max(0, Number(bytes) || 0) / 250_000));
+/** A fair guess before the call; the real count is taken after it. */
+const estimateTokens = ({ system = "", messages = [], maxTokens = 2000 }) => Math.ceil((String(system || "").length + messages.reduce((n, m) => n + (m.parts ? m.parts.reduce((k, p) => k + (p.text != null ? String(p.text).length : 4000), 0) : String(m.content || "").length), 0)) / 4) + Number(maxTokens || 0);
 const money = (kobo) => Math.round(Number(kobo) || 0);
 function billableAvailable(userId, wallet) {
   const organization = organizationForUser({ id: userId, role: "learner" });
@@ -49,6 +55,7 @@ export const creditWallet = (userId, amountKobo, meta) => db.tx(() => creditWall
 
 export function reserveUsage(userId, details) {
   if (isAdmin(userId)) return null;
+  { const pass = holdTokens(userId, estimateTokens(details)); if (pass) return pass; } // v2.97 an AI pass pays first
   if (!billingOn() || !hasUsageWallet(userId)) return null;
   const amount = estimateUsageHoldKobo(details);
   if (amount == null) throw new HttpError(503, "Simrah can't safely price this AI request yet. Please contact your programme administrator.");
@@ -68,6 +75,7 @@ export function reserveUsage(userId, details) {
 
 export function reserveImageUsage(userId) {
   if (isAdmin(userId)) return null;
+  { const pass = holdImage(userId, { model: "muse-image-1.0", imageCount: 1 }); if (pass) return pass; }
   if (!billingOn() || !hasUsageWallet(userId)) return null;
   const amount = usageCreditKobo({ model: "muse-image-1.0", imageCount: 1 });
   if (amount == null) throw new HttpError(503, "Image Studio's price is not available right now.");
@@ -83,6 +91,7 @@ export function reserveImageUsage(userId) {
 /** OpenAI audio transcription has a separate per-minute meter; reserve conservatively from upload size. */
 export function reserveAudioUsage(userId, bytes) {
   if (isAdmin(userId)) return null;
+  { const pass = holdTokens(userId, audioTokens(envOf({ id: userId }), audioMinutes(bytes))); if (pass) { audioHolds.set(pass, audioMinutes(bytes)); return pass; } }
   if (!billingOn() || !hasUsageWallet(userId)) return null;
   const minutes = Math.max(1, Math.ceil(Math.max(0, Number(bytes) || 0) / 250_000));
   const amount = audioUsageCreditKobo(minutes);
@@ -98,6 +107,12 @@ export function reserveAudioUsage(userId, bytes) {
 /** Settle a reserved request from the recorded provider usage, then release unused reserve. */
 export function settleUsage(reservationId, usage) {
   if (!reservationId) return;
+  if (isTokenHold(reservationId)) { // v2.97 a recording is charged by the minute, everything else by what was used
+    const minutes = audioHolds.get(reservationId); audioHolds.delete(reservationId);
+    if (minutes == null) return settleTokens(reservationId, usage);
+    const env = holdEnv(reservationId);
+    return settleTokens(reservationId, { ...usage, purpose: "recording", tokens: Math.max(1, audioTokens(env, minutes)), costNgn: audioCostNgn(minutes) });
+  }
   db.tx(() => {
     const hold = db.get("SELECT * FROM usage_wallet_holds WHERE id=?", reservationId);
     if (!hold) return;

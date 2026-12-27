@@ -146,7 +146,7 @@ export function buildDeepAhead(facultyIds = [], { lang = "" } = {}) {
   if (!aiEnabled()) throw new HttpError(400, "Switch the AI on first: lessons are written by the AI.");
   const want = (Array.isArray(facultyIds) ? facultyIds : []).map(String);
   if (!want.length) throw new HttpError(400, "Choose at least one subject.");
-  if (lang && !DEEN_LANGS.includes(lang)) throw new HttpError(400, "Choose Hausa, Yoruba or Fulfulde.");
+  if (lang && !DEEN_LANGS.includes(lang)) throw new HttpError(400, "Choose Hausa, Yoruba, Fulfulde or Igala.");
   // v1.54 or their translation into Hausa, Yoruba or Fulfulde (a lesson not written yet is written first).
   const items = want.flatMap((f) => deepLessons(f)).slice(0, MAX_ITEMS).map((l) => (lang
     ? { title: `${l.title} (${LESSON_LANGS[lang].name})`, exists: () => langExists(l.id, lang), write: () => translateAhead(SYSTEM, l.id, lang) }

@@ -9,6 +9,7 @@ const toIntl = (v) => { const d = String(v || "").replace(/[^\d+]/g, ""); if (/^
 
 const METHODS = ["Qualitative", "Quantitative", "Mixed methods", "Systematic review / meta-analysis", "Action research", "Case study", "Ethnography", "Grounded theory", "Design-based research", "Experimental", "Computational / data science", "Not sure yet"];
 const STAGES = ["Just getting started", "Writing a proposal", "Reviewing the literature", "Collecting data", "Analysing data", "Writing up", "Under review / revision", "Completed"];
+const LANGS = [["English", "English"], ["Arabic", "العربية (Arabic)"], ["French", "Français (French)"], ["Hausa", "Hausa"], ["Yoruba", "Yorùbá"], ["Igbo", "Igbo"], ["Fulfulde", "Fulfulde"], ["Igala", "Igala"], ["Swahili", "Kiswahili"], ["Urdu", "اردو (Urdu)"], ["Portuguese", "Português"]];
 const STYLES = ["APA7", "Harvard", "IEEE", "MLA", "Chicago", "Vancouver"];
 const MODES = [
   ["guide", "compass", "Guide me", "Ask me questions, suggest directions, review my drafts. I do the work; you help me think."],
@@ -29,6 +30,7 @@ export async function researchSetup({ main, setTitle, query }) {
     researchMethod: p.researchMethod || "",
     researchStage: p.researchStage || "",
     researchStyle: p.researchStyle || "APA7",
+    researchLanguage: p.researchLanguage || "English",
     researchDeadline: p.researchDeadline || "",
     researchMode: p.researchMode || "coauthor",
     phone: p.phone || "",
@@ -96,7 +98,7 @@ export async function researchSetup({ main, setTitle, query }) {
       ok: () => vals.researchMethod ? true : "Choose your methodology to continue.",
     },
     {
-      id: "style", title: "Citation style", lead: "Which citation format does your institution or journal require?",
+      id: "style", title: "Style and language", lead: "Which citation format does your institution require, and which language will you write in?",
       icon: "quote",
       build: () => [
         h("div", { class: "rs-style-grid" }, STYLES.map((s) => {
@@ -105,7 +107,11 @@ export async function researchSetup({ main, setTitle, query }) {
           b.addEventListener("click", () => { vals.researchStyle = s; draw(); });
           return b;
         })),
-        h("p", { class: "small muted" }, "You can change this any time inside a project."),
+        // v2.69 the language the whole project is written in
+        h("label", { class: "rs-lang" }, h("b", null, "Write my research in"),
+          h("select", { class: "input", "aria-label": "Write my research in", onchange: (e) => { vals.researchLanguage = e.target.value; } },
+            LANGS.map(([v, l]) => h("option", { value: v, selected: vals.researchLanguage === v }, l)))),
+        h("p", { class: "small muted" }, "You can change these any time inside a project. Arabic and Urdu projects read right to left."),
       ],
       ok: () => true,
     },

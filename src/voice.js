@@ -42,6 +42,9 @@ export const PROVIDERS = {
 };
 /** v1.57 Languages ElevenLabs only speaks with its wide models (Eleven v4, then v3). */
 export const ELEVEN_WIDE = ["ha", "yo", "ig", "ff"];
+/** v2.91 The ones it accepts as a language_code. It refuses "ig" outright ("does not support language_code 'ig'"), which
+ * made every Igbo line fail; Igbo is sent to the same model without a code. */
+export const ELEVEN_CODES = ["ha", "yo", "ff"];
 const KEY_ENV = { azure: "AZURE_SPEECH_KEY", gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY", elevenlabs: "ELEVENLABS_API_KEY" };
 export const DEFAULT_STYLE = "Speak warmly and naturally, like a kind Nigerian teacher explaining to one student: a relaxed pace, clear words, small pauses between ideas, and a smile in your voice.";
 const DEFAULT = { provider: "", voice: "", model: "", region: "", style: "", rate: 0, arabicOn: true, arabicVoice: "", byLang: {} };
@@ -339,16 +342,18 @@ const PROVIDE = {
   },
   async elevenlabs(text, v, key) {
     const base = env.TTS_BASE_URL || "https://api.elevenlabs.io";
-    const ask = (model) => call(`${base}/v1/text-to-speech/${encodeURIComponent(v.voice)}?output_format=mp3_44100_64`, {
+    const ask = (model, langCode) => call(`${base}/v1/text-to-speech/${encodeURIComponent(v.voice)}?output_format=mp3_44100_64`, {
       method: "POST",
       headers: { "content-type": "application/json", "xi-api-key": key },
-      body: JSON.stringify({ text, model_id: model, ...(v.langCode ? { language_code: v.langCode } : {}), voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.25, use_speaker_boost: true, speed: 1 + v.rate / 100 } }),
+      body: JSON.stringify({ text, model_id: model, ...(langCode ? { language_code: langCode } : {}), voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.25, use_speaker_boost: true, speed: 1 + v.rate / 100 } }),
     }, "ElevenLabs");
+    // v2.91 a language code the model doesn't take is dropped, not fatal: the words are still read in Simrah's own voice
+    const say = async (model) => { try { return await ask(model, v.langCode); } catch (e) { if (!v.langCode || !/unsupported_language|language_code/i.test(`${e.code} ${e.message}`)) throw e; return ask(model); } };
     let r;
-    try { r = await ask(v.model); } catch (e) {
+    try { r = await say(v.model); } catch (e) {
       // v1.57 an account that can't use Eleven v4 yet: Eleven v3 speaks Hausa too
-      if (v.model !== "eleven_v4" || !/\b4\d\d\b/.test(String(e.message))) throw e;
-      r = await ask("eleven_v3");
+      if (v.model !== "eleven_v4" || !(e.status >= 400 && e.status < 500) || e.status === 429 || e.status === 401) throw e;
+      r = await say("eleven_v3");
     }
     return { buf: r.buf, type: "audio/mpeg", ext: "mp3" };
   },
@@ -375,6 +380,32 @@ function prune() {
   } catch (e) { console.warn("[voice] prune:", e.message); }
 }
 
+// v2.91 A busy moment at the speech service (429, 5xx, a dropped line, Gemini's occasional empty answer) used to hand the
+// line to the phone's voice at once. It is tried again, at most four are made at a time, and two people asking for the
+// same line share one request.
+const making = new Map();
+let active = 0; const queue = [];
+const slot = async () => { if (active < 4) { active++; return; } await new Promise((ok) => queue.push(ok)); };
+const free = () => { const next = queue.shift(); if (next) next(); else active--; };
+const passing = (e) => !e.status || e.status === 408 || e.status === 429 || e.status >= 500;
+const spent = (e) => /quota|insufficient|credit/i.test(`${e.code || ""} ${e.message || ""}`); // trying again can't help
+async function provide(text, voice) {
+  await slot();
+  try {
+    for (let n = 0; ; n++) {
+      try {
+        const out = await PROVIDE[voice.provider](text, voice, voiceKey(voice.provider).key);
+        if (!out.buf?.length || out.buf.length < 64) throw new Error("The speech service sent back an empty clip.");
+        return out;
+      } catch (e) {
+        if (n >= 2 || !passing(e) || spent(e) || e.name === "TimeoutError") throw e;
+        await new Promise((ok) => setTimeout(ok, (n ? 1400 : 500) * RETRY_PACE));
+      }
+    }
+  } finally { free(); }
+}
+const RETRY_PACE = env.TTS_BASE_URL ? 0.02 : 1; // the tests don't wait
+
 /**
  * The clip for one line of narration: from the store when it was made before, otherwise from the speech service.
  * `user` is counted against the daily limit only when a new clip is made. Returns { buf, type, cached }.
@@ -391,7 +422,7 @@ export async function speechClip(text, { user = null, voice = null, lang = "" } 
   }
   // v1.57 ElevenLabs' fast model has no Hausa (or Yoruba, Igbo, Fulfulde): those lines go to Eleven v4, which speaks them
   // with a real accent instead of reading the words as English. Any ElevenLabs voice can speak them this way.
-  if (voice.provider === "elevenlabs" && ELEVEN_WIDE.includes(l) && !/^eleven_v[34]/.test(voice.model)) voice = { ...voice, model: "eleven_v4", langCode: l };
+  if (voice.provider === "elevenlabs" && ELEVEN_WIDE.includes(l) && !/^eleven_v[34]/.test(voice.model)) voice = { ...voice, model: "eleven_v4", ...(ELEVEN_CODES.includes(l) ? { langCode: l } : {}) };
   const problem = voice.provider === "device" ? "The natural voice is switched off: the phone's own voice reads aloud." : voiceProblem(voice);
   if (problem) throw Object.assign(new Error(problem), { status: 409 });
   const id = createHash("sha256").update([voice.provider, voice.model, voice.voice, voice.region, voice.style, voice.rate, clean].join("\n")).digest("hex").slice(0, 40);
@@ -400,18 +431,20 @@ export async function speechClip(text, { user = null, voice = null, lang = "" } 
     const path = join(d, `${id}.${ext}`);
     if (existsSync(path)) { tally().cached++; return { buf: readFileSync(path), type: TYPES[ext], cached: true, id }; }
   }
-  if (user && !unlimited(user)) {
-    const k = `${user.id}:${today()}`;
+  const k = user && !unlimited(user) ? `${user.id}:${today()}` : "";
+  if (k) {
     const n = perUser.get(k) || 0;
     if (n >= DAILY_CLIPS) throw Object.assign(new Error("That's a lot of listening today! The natural voice rests until tomorrow; the phone's own voice carries on."), { status: 429 });
-    perUser.set(k, n + 1);
   }
   try {
-    const out = await PROVIDE[voice.provider](clean, voice, voiceKey(voice.provider).key);
-    if (!out.buf?.length || out.buf.length < 64) throw new Error("The speech service sent back an empty clip.");
-    writeFileSync(join(d, `${id}.${out.ext}`), out.buf);
-    const s = tally(); s.made++; s.chars += clean.length;
-    if (++writes % 200 === 0) prune();
+    if (!making.has(id)) making.set(id, provide(clean, voice).then((out) => {
+      writeFileSync(join(d, `${id}.${out.ext}`), out.buf);
+      const s = tally(); s.made++; s.chars += clean.length;
+      if (++writes % 200 === 0) prune();
+      return out;
+    }).finally(() => making.delete(id)));
+    const out = await making.get(id);
+    if (k) perUser.set(k, (perUser.get(k) || 0) + 1); // v2.91 only a clip that was really made counts towards the day
     return { buf: out.buf, type: out.type, cached: false, id };
   } catch (e) {
     tally().failed++;

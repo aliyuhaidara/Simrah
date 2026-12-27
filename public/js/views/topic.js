@@ -1,3 +1,4 @@
+import { startLessonTime } from "../lessonTime.js";
 import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { confetti, h, icon, isPro, masteryChip, mdEl, speak, stopSpeaking, toast } from "../ui.js";
@@ -74,6 +75,7 @@ function rebuildBtn(t) {
 export async function topic({ main, setTitle, params, onCleanup }) {
   const t = await api.get(`/api/topics/${params.id}`);
   setTitle(t.packTitle, `/pack/${t.packId}`);
+  startLessonTime(t, main, onCleanup);
   if (t.book) return (await import("./book.js")).bookChapter({ main, t, onCleanup });
   let calculator = null;
   onCleanup(() => { stopSpeaking(); calculator?.remove(); });
@@ -228,7 +230,7 @@ export async function topic({ main, setTitle, params, onCleanup }) {
 
 export async function learn({ main, setTitle, params, onCleanup }) {
   const t = await api.get(`/api/topics/${params.id}`);
-  setTitle(t.title, `/topic/${t.id}`);
+  setTitle(t.title, `/topic/${t.id}`); startLessonTime(t, main, onCleanup);
   let calculator = null;
   onCleanup(() => { stopSpeaking(); calculator?.remove(); });
   main.classList.add("focus");

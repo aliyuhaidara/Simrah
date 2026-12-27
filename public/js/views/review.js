@@ -38,7 +38,7 @@ export async function review({ main, setTitle, query, onCleanup }) {
       state.dueBadge = 0;
       stage.replaceChildren(h("div", { class: "celebrate" }, h("div", { class: "trophy" }, icon("cards")), h("h2", null, "Review done!"),
         h("p", { class: "muted" }, `${plural(done, "card")} reviewed. ${data.offline ? "Saved on your phone — it syncs when you're back online." : "See you tomorrow!"}`),
-        h("a", { class: "btn", href: "/", "data-link": "", style: { marginTop: "12px" } }, "Back to the Dashboard")));
+        h("a", { class: "btn", href: "/study", "data-link": "", style: { marginTop: "12px" } }, "Back to the study plan")));
       return;
     }
     const c = cards[i];

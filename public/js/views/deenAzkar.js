@@ -1,5 +1,5 @@
 import { state } from "../main.js";
-import { companionFace, confetti, h, icon, toast } from "../ui.js";
+import { companionFace, confetti, h, icon, scene, toast } from "../ui.js";
 import { say, stop as stopVoice } from "../voice.js";
 import { SESSIONS, SESSION_ORDER, instruction } from "../deen/azkar.js";
 import { DUA_GROUPS } from "../deen/duas.js";
@@ -212,7 +212,7 @@ export async function deenAzkar({ main, setTitle, params, onCleanup }) {
 }
 
 function go404(main) {
-  main.replaceChildren(h("div", { class: "empty" }, icon("crescent"), h("h3", null, "That isn't one of the azkar"), h("a", { class: "btn soft", href: "/deen", "data-link": "" }, "Back to My Deen")));
+  main.replaceChildren(h("div", { class: "empty" }, scene("searching"), h("h3", null, "That isn't one of the azkar"), h("a", { class: "btn soft", href: "/deen", "data-link": "" }, "Back to My Deen")));
 }
 
 /* ---------- duas ---------- */

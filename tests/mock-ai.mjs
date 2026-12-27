@@ -90,6 +90,9 @@ const sources = [{ uri: "https://icanig.org/students/pathfinder", title: "icanig
 
 /** Decides what the "model" says from the words of the request. */
 export function reply(text) {
+  if (/Choose the 3 best ANCHOR papers/.test(text)) return /ANCHOR-JUNK/.test(text) ? { text: "I could not decide." } : { json: { picks: [{ n: 2, role: "Closest to your question", why: "It studies the same intervention in a comparable setting." }, { n: 1, role: "Methodological model", why: "A rigorous quasi-experimental design you can follow." }, { n: 3, role: "Latest evidence", why: "The newest findings in the field." }, { n: 2, role: "dup", why: "duplicate pick that must be ignored" }] } }; // v2.85
+  if (/STICKER-TEST thank you/i.test(text) && /\[\[sticker: id\]\]/.test(text)) return { text: "You're very welcome! You worked hard on that.\n\n[[sticker: welldone]]" }; // v2.84
+  if (/WRITER-CITE-TEST/.test(text) && /Write exactly these sections/.test(text)) return { text: "## 1.1 Background to the study\n\nAs shown [S1] and [S7], learning improves [S1, S9]." }; // v2.77 a reply with citations that are not in the library
   // v2.59 Simrah Work: several tasks in one request, a single task that calls a tool, and the answer after the tool ran
   if (/doing a piece of work for the person/.test(text)) {
     if (/You will get several separate tasks/.test(text)) return { json: { answers: [...text.matchAll(/<task id="(t\d+)">/g)].map((m) => ({ id: m[1], answer: `Mock answer for ${m[1]}.` })) } };
@@ -101,6 +104,11 @@ export function reply(text) {
   if (/Return ONLY a JSON object with these keys:[\s\S]*"translation"/.test(text)) return { json: { detected: "English", original: "good morning", translation: "Ina kwana", pronunciation: "ee-nah kwah-nah" } };
   if (/You are Chef Simrah/.test(text) && /"ingredients"/.test(text)) return { json: { title: "Jollof rice", serves: 4, prep_mins: 15, cook_mins: 45, intro: "A party favourite.", ingredients: [{ group: "", items: [{ qty: 3, unit: "cups", item: "rice" }, { qty: 6, unit: "", item: "tomatoes" }] }], steps: [{ title: "Blend", text: "Blend the tomatoes and peppers." }, { title: "Cook", text: "Fry the blend, add the rice and stock, and simmer." }], serve: "With fried plantain." } };
   // v2.41.2 the research agent in Simrah Chat, and a paper review it runs
+  if (/No data exist yet\. Before any are simulated, think this study through/.test(text)) return { text: "Working notes: pupils in public secondary schools in Kano, 2026. Sample by Yamane: 240 of about 600, with a 90% response rate expected. Study hours: mean 9 a week, SD 4 (typical in Nigerian school surveys). Hypothesis on gender is unlikely to be supported." };
+  if (/Design the dataset this study would collect/.test(text)) return { json: { n: 240, unit: "pupils", instrument: "A questionnaire and the term examination scores", outcome: "exam_score", variables: [
+    { name: "age", label: "Age in years", kind: "numeric", mean: 13, sd: 1.5, min: 10, max: 17 }, { name: "gender", label: "Gender", kind: "category", levels: ["Male", "Female"], probs: [0.5, 0.5] },
+    { name: "mobile_use", label: "Use of mobile learning", kind: "likert", mean: 3.2, sd: 0.8, items: 6 }, { name: "exam_score", label: "Examination score", kind: "numeric", mean: 58, sd: 12, min: 0, max: 100 }],
+    effects: [{ from: "mobile_use", strength: 0.45, why: "H1" }, { from: "age", strength: 0.05, why: "control" }] } };
   if (/Critically review this journal paper/.test(text)) return { json: { title: "Malaria trial", authors: "Bello A", year: "2024", aim: "Test a vaccine", design: "RCT", sample: "400 children", setting: "Kano", theory: "", keyFindings: ["Fewer cases"], strengths: ["Randomised"], weaknesses: [{ type: "sample", detail: "One state only" }], gaps: [{ type: "population", gap: "Adults not studied", evidence: "Children only" }], futureWork: ["Study adults"], keywords: ["malaria", "vaccine"] } };
   if (/YOU CAN ACT IN THE APP/.test(text)) {
     if (/TOOL RESULTS/.test(text)) return { text: "I saved your paper to the library and reviewed it: the main gap is that adults were not studied." };
@@ -183,7 +191,7 @@ export function startMockAi(port = 0, { fail = () => false } = {}) {
     req.on("end", () => {
       calls.push({ url: req.url, body });
       res.setHeader("content-type", "application/json");
-      if (fail(wordsOf(body))) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
+      if (fail(wordsOf(body), req.url)) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
       // v2.41 streamed answers, in each provider's own event shape.
       if (/"stream":\s*true|streamGenerateContent/.test(body + req.url)) {
         const r = reply(wordsOf(body)), text = r.json ? JSON.stringify(r.json) : r.text, pieces = text.match(/[\s\S]{1,12}/g) || [""];

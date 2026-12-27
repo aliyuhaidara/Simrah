@@ -11,6 +11,7 @@ export const LESSON_LANGS = {
   yo: { name: "Yoruba", native: "Yorùbá", note: "Standard Yoruba with tone marks and under-dots (ẹ, ọ, ṣ)." },
   ig: { name: "Igbo", native: "Igbo", note: "Standard Igbo (Igbo Izugbe) with the dotted letters (ị, ọ, ụ) and ṅ where they belong." },
   ff: { name: "Fulfulde", native: "Fulfulde", note: "Fulfulde (Fulani) as spoken in northern Nigeria (Adamawa, Gombe, Sokoto, Kano), in Latin script with the hooked letters (ɓ, ɗ, ƴ) and ŋ where they belong." }, // v1.54
+  igl: { name: "Igala", native: "Igala", note: "Use standard Igala as spoken in Kogi State, with ẹ, ọ and ñ, and tone marks (á high, à low) where a word would be unclear without them. Igala is related to Yoruba but is its own language: never fill a gap with a Yoruba or Igbo word. If you are not sure of a word, keep the English in brackets." }, // v2.94
   pcm: { name: "Nigerian Pidgin", native: "Pidgin", note: "Everyday Nigerian Pidgin as people really speak it in Lagos, Port Harcourt or Warri: warm and clear, never mocking." },
 };
 export const LANG_CODES = Object.keys(LESSON_LANGS);

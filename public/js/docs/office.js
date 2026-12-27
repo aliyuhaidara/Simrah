@@ -15,11 +15,12 @@ import { LAYOUT_INFO, baseLayout, flatDeck, slideCommand, deckFromText } from ".
 import { sheetCommand } from "./sheetbrain.js";
 import { writeLocal } from "./writebrain.js";
 import { openAssistant } from "./simrahbar.js";
+import { portraitBytes, badgeBytes } from "./brand.js";
 
-const V = "2.40.0";
+const V = "3.0.0";
 export const OFFICE_ACCEPT = ".docx,.dotx,.txt,.md,.markdown,.html,.htm,.xlsx,.xlsm,.csv,.tsv,.pptx,.ppsx";
 const store = () => docStore(state.user?.id || "guest");
-const LANGS_W = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
+const LANGS_W = ["English", "Hausa", "Yoruba", "Igbo", "Nigerian Pidgin", "Arabic", "French", "Fulfulde", "Kanuri", "Igala", "Swahili", "Portuguese", "Spanish", "Chinese", "German", "Hindi", "Amharic", "Somali", "Zulu", "Twi", "Wolof"];
 async function readIndex(S) { try { const b = await S.blob("office:index"); return b ? JSON.parse(await b.text()) : []; } catch { return []; } }
 export async function listOffice() { return (await readIndex(store())).sort((a, b) => b.updated - a.updated); }
 async function load(S, id) { const b = await S.blob(`office:${id}`); return b ? JSON.parse(await b.text()) : null; }
@@ -296,7 +297,7 @@ function writer(ctx) {
       saved = null; page.dispatchEvent(new Event("input"));
     };
     const insertAi = (res) => { const rng = emptyDoc() ? wholePage() : saved ? (() => { const c = saved.cloneRange(); if (!selText()) c.collapse(false); return c; })() : atEnd(); putHtml(res, rng); saved = null; page.dispatchEvent(new Event("input")); };
-    const TR = ["Hausa", "Yoruba", "Igbo", "French", "Arabic"].map((l) => [`Translate to ${l}`, `Translate into ${l}`]);
+    const TR = ["Hausa", "Yoruba", "Igbo", "Igala", "French", "Arabic"].map((l) => [`Translate to ${l}`, `Translate into ${l}`]);
     openAssistant({
       title: "Ask Simrah", hint: emptyDoc() ? "e.g. write a resignation letter" : "e.g. make it formal, or fix the spelling", first: saved ? `Working on your selection: “${selText().slice(0, 100)}${selText().length > 100 ? "…" : ""}”` : emptyDoc() ? "New document. Ask me for a **letter, memo, minutes, notice, report outline, lesson plan, receipt…** and I'll draft it here, free. Say who and what, like *“resignation letter, my name is Aisha, I work at Zenith as a cashier”*." : "I can fix spelling and grammar, make text formal or simple, shorten it, turn it into bullets, a table or a checklist, sort lines, replace words and more. With text selected I work on just that.",
       chips: emptyDoc() ? [["Resignation letter", "write a resignation letter"], ["Cover letter", "write a cover letter"], ["Leave request", "write a leave request"], ["Complaint letter", "write a complaint letter"], ["Meeting minutes", "make meeting minutes"], ["Memo", "write a memo"], ["Receipt", "make a receipt"], ["Notice", "write a notice"], ["Lesson plan", "write a lesson plan"], ["Report outline", "write a report outline"], ["Quotation", "make a quotation"], ["Agreement", "write a simple agreement"]] : [["Fix spelling and grammar", "fix spelling and grammar"], ["Make it formal", "make it formal and professional"], ["Simpler words", "make it simpler to read"], ["Make it shorter", "make it shorter"], ["Bullet points", "make this a bullet list"], ["Numbered list", "make a numbered list"], ["Make a table", "make a table"], ["Checklist", "make a checklist"], ["Key points", "list the key points"], ["Action items", "extract the action items"], ["Word count", "word count"], ["Improve the writing", "Improve the writing"], ["Make it longer", "Make it longer and more detailed"], ["Continue writing", "Continue writing from here"], ...TR],
@@ -441,6 +442,7 @@ function sheets(ctx) {
     ["calc", "Excel (.xlsx)", "Formulas kept; opens in Excel, WPS, Google Sheets", () => deliver(bookToXlsx(book.sheets, wb.value), `${safe(file.title)}.xlsx`)],
     ["paper", "CSV (this sheet)", null, () => deliver(new Blob([csvOf(cur(), wb.value, si)], { type: "text/csv;charset=utf-8" }), `${safe(file.title)}-${safe(cur().name)}.csv`)],
     ["download", "PDF (this sheet)", "A4 table", async () => { const s = cur(); let maxR = 0, maxC = 0; for (const k of Object.keys(s.cells)) { const p = parseRef(k); maxR = Math.max(maxR, p.r); maxC = Math.max(maxC, p.c); } const rows = []; for (let r = 0; r <= maxR; r++) { const row = []; for (let c = 0; c <= Math.min(maxC, 11); c++) row.push(String(formatValue(wb.value(si, refName(r, c)), s.fmt?.[refName(r, c)]?.f)).replace(/\|/g, "/") || " "); rows.push(`| ${row.join(" | ")} |`); } if (rows.length > 1) rows.splice(1, 0, `| ${rows[0].split("|").slice(1, -1).map(() => "---").join(" | ")} |`); deliver(await textPdf(rows.join("\n"), `${file.title} – ${s.name}`), `${safe(file.title)}.pdf`); }],
+    ["chart", "Open in Insight Studio", "Findings, charts, forecasts and a dashboard from this sheet", async () => (await import("../views/suites.js")).openInInsight(new File([bookToXlsx(book.sheets, wb.value)], `${safe(file.title)}.xlsx`))],
     ["share", "Share as Excel", null, () => deliver(bookToXlsx(book.sheets, wb.value), `${safe(file.title)}.xlsx`, true)],
   ]);
   /* v2.40 Ask Simrah in Sheets: formulas, totals, sorting, clean-up, highlights, summaries and templates from plain words. */
@@ -609,10 +611,10 @@ function slides(ctx) {
     addEventListener("keydown", key); document.body.append(root); root.requestFullscreen?.().catch(() => {}); root.focus(); draw();
   };
   const exportMenu = () => exportSheet("Save as", [
-    ["layers", "PowerPoint (.pptx)", "Opens in PowerPoint, WPS and Google Slides", () => deliver(deckToPptx(flatDeck(deck), T()), `${safe(file.title)}.pptx`)],
+    ["layers", "PowerPoint (.pptx)", "Opens in PowerPoint, WPS and Google Slides", async () => deliver(deckToPptx(flatDeck(deck), T(), { portrait: T() === THEMES.simrah ? await portraitBytes() : null, badge: T() === THEMES.simrah ? await badgeBytes() : null }), `${safe(file.title)}.pptx`)],
     ["download", "PDF (one slide per page)", null, async () => { const pages = []; for (const s of deck.slides) pages.push({ jpeg: new Uint8Array(await (await toBlob(await canvasOfSlide(s, 1600, 900), "image/jpeg", 0.88)).arrayBuffer()), size: "fit", text: `${s.title}\n${s.body}` }); deliver(new Blob([makePdf({ pages, title: file.title })], { type: "application/pdf" }), `${safe(file.title)}.pdf`); }],
     ["image", "Pictures of the slides", "One JPG per slide (zip)", async () => { const { zipFiles } = await import("./pdfkit.js"); const files = []; for (const [k, s] of deck.slides.entries()) files.push([`slide-${String(k + 1).padStart(2, "0")}.jpg`, new Uint8Array(await (await toBlob(await canvasOfSlide(s, 1920, 1080), "image/jpeg", 0.9)).arrayBuffer())]); deliver(new Blob([zipFiles(files)], { type: "application/zip" }), `${safe(file.title)}-slides.zip`); }],
-    ["share", "Share as PowerPoint", null, () => deliver(deckToPptx(flatDeck(deck), T()), `${safe(file.title)}.pptx`, true)],
+    ["share", "Share as PowerPoint", null, async () => deliver(deckToPptx(flatDeck(deck), T(), { portrait: T() === THEMES.simrah ? await portraitBytes() : null, badge: T() === THEMES.simrah ? await badgeBytes() : null }), `${safe(file.title)}.pptx`, true)],
   ]);
   /* v2.40 Ask Simrah: her own engine plans decks, picks layouts and designs and writes notes; AI only for fresh content. */
   const askSimrah = () => openAssistant({

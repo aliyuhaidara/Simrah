@@ -3,6 +3,11 @@
 export function kindFor(method, path) {
   if (method !== "POST") return null;
   const p = String(path).split("?")[0];
+  // v3.1 jobs with a scene of their own
+  if (/\/api\/(billing\/checkout|passes\/(checkout|wallet)|research\/plans\/checkout|wallet\/(pay|send|topup))$/.test(p)) return "payment";
+  if (/\/api\/admin\/dev\/update\/(apply|rollback\/[^/]+)$/.test(p)) return "update";
+  if (/\/api\/admin\/(broadcast|emails\/send)$/.test(p)) return "send";
+  if (/\/api\/(wallet\/pin|me\/password)$/.test(p)) return "secure";
   if (/\/api\/(chat|assistant|companion|auth|telemetry|progress|presence|push|data-meter|ledger)\b|\/stream\b|\/(attempts?|answer|answers|progress|seen|read|heartbeat|save|autosave|like|vote|react)$/.test(p)) return null;
   if (/\/api\/(research|thesis|proposal|methods|gaps|lit|citations)/.test(p)) return "research";
   if (/\/api\/uni\//.test(p)) return "course";

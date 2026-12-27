@@ -9,6 +9,7 @@ import { clearLog, readLog } from "../serverLog.js";
 import { readTarball, writeTarball } from "../tarball.js";
 import { flushTraffic, trafficReport } from "../traffic.js";
 import { protect } from "../safeStart.js";
+import { packTexts } from "../storage.js";
 
 /*
  * v1.28 more developer tools (Administration → Developer), so the administrator can run the app from a phone:
@@ -367,8 +368,11 @@ export function registerDevTools(router, { requireAdmin, adminLog, version }) {
     rmSync(resolve(updatesDir(), "pending.json"), { force: true });
     return { ok: true };
   });
-  router.post("/api/admin/dev/update/rollback/:id", (ctx) => {
+  router.post("/api/admin/dev/update/rollback/:id", async (ctx) => {
     const admin = requireAdmin(ctx);
+    const to = readHistory().find((h) => h.id === ctx.params.id && h.kind === "update")?.from || "";
+    const [a, b] = to.split(".").map(Number);
+    if (a < 3 || (a === 3 && b < 4)) await packTexts({ back: true }); // v3.4 a release before 3.4 can't open packed texts
     const entry = rollbackFiles(ctx.params.id, { by: admin.name || admin.email || "" });
     adminLog(admin, "dev-rollback", null, `${entry.from} → ${entry.to}`);
     return { entry, ...restartApp() };

@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { phoneInput } from "../phoneInput.js";
 import { state } from "../main.js";
 import { online } from "../offline.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const COLOURS = ["#062a4a", "#0f766e", "#7c2d12", "#4c1d95", "#1f2937", "#9d174d"];
 const DESIGNS = [["modern", "Modern", "A coloured side column for skills and contacts."], ["classic", "Classic", "One clean column. Safest for applicant-tracking software."], ["executive", "Executive", "A bold banner and serif headings for senior roles."]];
@@ -97,7 +97,7 @@ const lines = (v) => String(v || "").split("\n").map((x) => x.replace(/^[\s•\-
 const commas = (v) => String(v || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 
 export async function cvBuilder(box) {
-  box.replaceChildren(h("div", { class: "skeleton", style: { height: "220px" } }));
+  box.replaceChildren(skeleton("card", { height: 220 }));
   let d;
   try { d = await api.get("/api/career/cv"); } catch (e) { box.replaceChildren(h("div", { class: "card empty" }, h("p", null, e.message))); return; }
   let cv = d.cv;
@@ -160,7 +160,7 @@ export async function cvBuilder(box) {
       h("div", { class: "cv-wide" }, field("What it was and the result", area(x.detail, (v) => { x.detail = v; changed(); }, { rows: 2, maxlength: 300 })))), "Add a project")],
     ["star", "Achievements and more", h("div", { class: "cv-grid" },
       h("div", { class: "cv-wide" }, field("Achievements (one per line)", area(cv.achievements.join("\n"), (v) => { cv.achievements = lines(v).slice(0, 8); changed(); }, { rows: 3 }))),
-      field("Languages", input(cv.languages.join(", "), (v) => { cv.languages = commas(v).slice(0, 8); changed(); }, { placeholder: "English, Hausa, Yoruba" })),
+      field("Languages", input(cv.languages.join(", "), (v) => { cv.languages = commas(v).slice(0, 8); changed(); }, { placeholder: "English, Hausa, Yoruba, Igala" })),
       field("Interests", input(cv.interests.join(", "), (v) => { cv.interests = commas(v).slice(0, 8); changed(); })),
       h("div", { class: "cv-wide" }, field("Referees", area(cv.referees, (v) => { cv.referees = v; changed(); }, { rows: 2, maxlength: 400 }))))],
   ];

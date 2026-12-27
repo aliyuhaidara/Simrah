@@ -16,6 +16,7 @@ import { runWork } from "../work/engine.js";
 import { PluginError, searchGithub } from "../work/plugins.js";
 import { noteWorkRun, pluginManager, saveWorkPolicy, workAiToday, workPolicy, workSummary } from "../work/policy.js";
 import { chatPolicy } from "./chat.js";
+import { workDeny } from "../envAccess.js";
 import { pageImage } from "./docs.js";
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
@@ -24,7 +25,7 @@ const asHttp = (e) => (e instanceof PluginError ? new HttpError(e.status || 400,
 export function registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }) {
   const gate = (ctx) => {
     const user = requireUser(ctx);
-    if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah Chat is switched off by an administrator.");
+    if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator.");
     if (!featureOn("work", user)) throw new HttpError(403, "Work isn't switched on for your account. Ask your administrator.");
     return user;
   };
@@ -32,7 +33,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   router.get("/api/work/status", (ctx) => {
     const user = requireUser(ctx), pol = workPolicy();
     const plugins = pol.plugins ? pluginManager().tools().map((t) => ({ key: t.key, label: t.label, plugin: t.pluginName })) : [];
-    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), tools: builtinCatalogue(), plugins, maxTasks: pol.maxTasks, maxParallel: pol.maxParallel, ai: aiEnabled() };
+    return { work: featureOn("work", user), unrestricted: featureOn("unrestrictedChat", user), tools: builtinCatalogue(workDeny(user)), plugins, maxTasks: pol.maxTasks, maxParallel: pol.maxParallel, ai: aiEnabled() };
   });
 
   router.post("/api/chat/work/stream", async (ctx) => {
@@ -68,7 +69,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
       },
     } : null;
     const deps = {
-      ai, plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
+      ai, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
       free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
       aiLeft: () => (cap ? cap - usedBefore - spentNow : Infinity), spend: (n) => { spentNow += n; },
     };
@@ -86,25 +87,25 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
 
   /* ---------- administrators ---------- */
   const people = (ids = null) => {
-    const rows = ids ? db.all(`SELECT id, name, email, role, access FROM users WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids) : db.all("SELECT id, name, email, role, access FROM users WHERE access LIKE '%\"work\"%' OR access LIKE '%\"unrestrictedChat\"%' LIMIT 300");
-    return rows.map((u) => { const a = readAccess(u); return { id: u.id, name: u.name, email: u.email, role: u.role, work: a.features.work ?? null, unrestrictedChat: a.features.unrestrictedChat ?? null }; })
-      .filter((u) => ids || u.work !== null || u.unrestrictedChat !== null);
+    const rows = ids ? db.all(`SELECT id, name, email, role, access FROM users WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids) : db.all("SELECT id, name, email, role, access FROM users WHERE access LIKE '%\"work\"%' OR access LIKE '%\"unrestrictedChat\"%' OR access LIKE '%\"analystInChat\"%' LIMIT 300");
+    return rows.map((u) => { const a = readAccess(u); return { id: u.id, name: u.name, email: u.email, role: u.role, work: a.features.work ?? null, unrestrictedChat: a.features.unrestrictedChat ?? null, analystInChat: a.features.analystInChat ?? null }; })
+      .filter((u) => ids || u.work !== null || u.unrestrictedChat !== null || u.analystInChat !== null);
   };
   router.get("/api/admin/work", (ctx) => {
     requireAdmin(ctx);
     const f = getFeatures(), m = pluginManager();
-    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
+    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi, analystInChat: !!f.analystInChat }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
       grants: people(), plugins: m.list(), sandbox: m.sandboxAvailable(), node: process.version, tools: builtinCatalogue(), usage: workSummary(30), ai: aiEnabled() };
   });
   router.put("/api/admin/work", async (ctx) => {
     const admin = requireAdmin(ctx), b = await readJson(ctx.req, 20_000);
     if (b.policy && typeof b.policy === "object") saveWorkPolicy(b.policy);
     if (b.everyone && typeof b.everyone === "object") {
-      const patch = {}; for (const k of ["work", "unrestrictedChat", "pocketAi"]) if (typeof b.everyone[k] === "boolean") patch[k] = b.everyone[k];
+      const patch = {}; for (const k of ["work", "unrestrictedChat", "pocketAi", "analystInChat"]) if (typeof b.everyone[k] === "boolean") patch[k] = b.everyone[k];
       if (Object.keys(patch).length) { saveFeatures(patch); adminLog(admin, "work-switch", "", Object.entries(patch).map(([k, v]) => `${k}:${v ? "on" : "off"} for everyone`).join(", ")); }
     }
     const f = getFeatures();
-    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi } };
+    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi, analystInChat: !!f.analystInChat } };
   });
   /** Find people to give (or take away) Work or Unrestricted chat. The switch itself is PUT /api/admin/users/:id/access. */
   router.get("/api/admin/work/people", (ctx) => {

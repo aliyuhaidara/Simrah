@@ -1,6 +1,10 @@
 // Small UI toolkit: DOM builder (no innerHTML for user data), icons, safe Markdown, toast, modal, confetti, speech.
+import { CAPTION, SITE, SLOGAN, liveBadge, slogan } from "./poweredBy.js";
+import { keptScene, scene, sceneFor, still } from "./scenes.js";
+export { keptScene, scene, sceneFor };
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
+import { calm, growFrom, holdToConfirm } from "./craft.js";
 
 // Let views pass arrays and conditional (null/false) children straight to append/replaceChildren.
 for (const proto of [Element.prototype, DocumentFragment.prototype]) {
@@ -36,6 +40,8 @@ function append(el, children) {
 }
 
 const ICONS = {
+  // v2.96
+  sign: "M3 17c3 0 4-10 7-10s-2 9 1 9 2-5 5-5 0 4 5 4M3 21h18", siren: "M6 18v-6a6 6 0 0 1 12 0v6M4 18h16v3H4zM12 2v1M4 5l1 1M20 5l-1 1",
   // v2.64
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
@@ -103,6 +109,7 @@ const ICONS = {
   down: "m6 9 6 6 6-6",
   close: "M18 6 6 18M6 6l12 12",
   check: "M20 6 9 17l-5-5",
+  checks: "M18 6 7 17l-5-5M22 10 13 19l-1-1",
   x: "M18 6 6 18M6 6l12 12",
   flame: "M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-6 6-6 10-1-1-2-2-2-4-1 2-1 4-1 6 0 4 3 7 7 7",
   star: "m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z",
@@ -150,6 +157,14 @@ const ICONS = {
   trend: "M3 17l6-6 4 4 8-8M15 7h6v6",
   image: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01",
   send: "M4 12 20 4l-6 16-3-7z",
+  call: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z", // v2.86 calls
+  videocam: "M23 7l-7 5 7 5zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z",
+  micoff: "M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6M17 16.9A7 7 0 0 1 5 12M19 12a7 7 0 0 1-.1 1.2M12 19v3",
+  videooff: "M2 2l20 20M10.7 5H14a2 2 0 0 1 2 2v3.3l1 1L23 7v10M16 16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2",
+  hangup: "M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 4.2 2 2 0 0 1 5.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.9 9.9M22 2 2 22",
+  flipcam: "M20 5h-3.2L15 3H9L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2",
+  block: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M5.6 5.6l12.8 12.8", // v2.83
+  attach: "m21 11-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9", // v2.82
   paper: "M9 4h6v3H9zM7 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-1M9 12h6M9 16h4",
   saved: "M7 18a4 4 0 0 1-.7-7.9A6 6 0 0 1 18 9.5a4 4 0 0 1 .5 8.5zM9.5 13.5l2 2 3.5-3.5",
   laptop: "M5 5h14a1 1 0 0 1 1 1v9H4V6a1 1 0 0 1 1-1zM2 19h20M9 19l.5-1.5h5L15 19",
@@ -249,6 +264,13 @@ ICONS.panel ??= "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 
 ICONS.compose ??= "M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M18.4 3.6a2 2 0 0 1 2.9 2.9L12.6 15.2 9 16l.8-3.6z";
 ICONS.dots ??= "M12 4.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM12 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM12 17a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z";
 ICONS.zap ??= "M13 2 3 14h9l-1 8 10-12h-9z";
+ICONS.cross ??= "M10 2h4v6h6v4h-6v10h-4V12H4V8h6z"; // v2.92 My Faith
+ICONS.church ??= "M12 2v5M10 4h4M6 11l6-4 6 4M8 10v11M16 10v11M3 21h18M8 14 3 17v4M16 14l5 3v4M10.5 21v-4a1.5 1.5 0 0 1 3 0v4";
+ICONS.dove ??= "M3 11c4 0 6-2 7-6 1 3 3 4 5 4 1-2 3-3 5-2l1.500 1-2 1.500c0 5-4 8.500-9 8.500l-4 3 .5-4C5 16 3.500 14 3 11z";
+ICONS.pray ??= "M12 3 8 10v6l-4 2v3h6l2-3 2 3h6v-3l-4-2v-6zM12 3v15";
+ICONS.leaf ??= "M5 21c0-10 5-16 15-17 0 11-5 15-13 14M5 21l7-9";
+ICONS.seed ??= "M12 21v-9M12 12c0-4-3-6-8-6 0 5 3 7 8 6zM12 10c0-4 3-6 8-6 0 5-3 7-8 6z";
+ICONS.ring ??= "M12 9a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM9 3h6l1.500 2.500L12 9 7.500 5.500z";
 ICONS.hash ??= "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
 export function icon(name, cls = "") {
   const ns = "http://www.w3.org/2000/svg";
@@ -374,6 +396,10 @@ export function xpToast() {}
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),summary';
 let openDialogs = 0;
 const dialogStack = [];
+// v2.97 everything open over the page, newest last. The phone's Back button closes the top one instead of leaving the page.
+const layers = [];
+export function layerOpened(close) { const x = { close }; layers.push(x); return () => { const i = layers.indexOf(x); if (i >= 0) layers.splice(i, 1); }; }
+export function closeTopLayer() { const x = layers[layers.length - 1]; if (!x) return false; x.close(null); const i = layers.indexOf(x); if (i >= 0) layers.splice(i, 1); return true; }
 // The control that was last used, so focus can go back to it even when it was disabled (and lost focus) while the
 // dialog was being prepared.
 let lastControl = null;
@@ -385,8 +411,11 @@ function dialogOpened(back, close) {
   const opener = active || lastControl;
   openDialogs++;
   dialogStack.push(back);
+  const leave = layerOpened(close);
   document.documentElement.classList.add("dialog-open");
   const dialog = back.querySelector('[role="dialog"]');
+  // v2.99 on a computer the dialog grows out of the control that opened it
+  if (dialog && !calm() && matchMedia("(min-width: 700px)").matches && growFrom(dialog)) dialog.classList.add("cx-grow");
   if (dialog && !dialog.querySelector(".modal-grip")) dialog.prepend(h("span", { class: "modal-grip", "aria-hidden": "true" }));
   const trap = (e) => {
     if (dialogStack[dialogStack.length - 1] !== back) return;
@@ -410,6 +439,7 @@ function dialogOpened(back, close) {
     target?.focus({ preventScroll: true });
   });
   return () => {
+    leave();
     document.removeEventListener("keydown", trap, true);
     const i = dialogStack.indexOf(back);
     if (i >= 0) dialogStack.splice(i, 1);
@@ -435,7 +465,8 @@ export function modal(title, body, actions = []) {
       h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
         h("div", { class: "row between" }, h("h3", null, title), h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => close(null) }, icon("close"))),
         body,
-        actions.length ? h("div", { class: "row wrap", style: { marginTop: "16px", justifyContent: "flex-end" } }, actions.map((a) => h("button", { class: "btn " + (a.class || ""), onclick: () => close(a.value) }, a.label))) : null,
+        actions.length ? h("div", { class: "row wrap", style: { marginTop: "16px", justifyContent: "flex-end" } }, actions.map((a) => { const b = h("button", { class: "btn " + (a.class || ""), type: "button", "aria-describedby": a.hold ? "cx-hold-note" : null, onclick: a.hold ? null : () => close(a.value) }, a.label); return a.hold ? holdToConfirm(b, () => close(a.value)) : b; }),
+          actions.some((a) => a.hold) ? h("p", { class: "cx-hold-note", id: "cx-hold-note" }, actions.find((a) => a.hold).note || "Press and hold the button until it fills.") : null) : null,
       ),
     );
     document.body.append(back);
@@ -491,16 +522,32 @@ export function sheet(title, build, { cls = "" } = {}) {
 }
 
 /**
- * The Haidar IT Solutions sticker, shown wherever the app introduces itself (v1.12). It replaces the old
- * "A product of …" text everywhere, whatever company name is set in App settings (v1.12.2).
+ * The Haidar IT Solutions credit, shown wherever the app introduces itself. v3.1 one badge: he mends the three lights of
+ * the H, it lights up, and "Powered by", the name and the slogan light up under it, over and over. It stands still when
+ * less motion was asked for. Both colourings are in the page; app.css shows the one that suits what is behind it.
  */
 export function productOf(_company, { cls = "", size = 256 } = {}) {
-  return h("a", { class: "product-of badge " + cls, href: "https://www.haidar.com.ng", target: "_blank", rel: "noopener", title: "A product of Haidar IT Solutions" },
-    h("img", { src: `/brand/haidar-badge-${size >= 256 ? 256 : 128}.webp`, srcset: size >= 256 ? "/brand/haidar-badge-256.webp 1x, /brand/haidar-badge-512.webp 2x" : "/brand/haidar-badge-128.webp 1x, /brand/haidar-badge-256.webp 2x", alt: "A product of Haidar IT Solutions, www.haidar.com.ng", width: size, height: size, loading: "lazy", decoding: "async" }));
+  const pic = (dark) => h("img", { class: dark ? "po-badge po-dark" : "po-badge", src: liveBadge({ dark, still: still() }), alt: "", width: 1075, height: slogan() === SLOGAN ? 1090 : 984, loading: "lazy", decoding: "async" });
+  return h("a", { class: `product-of badge ${size >= 256 ? "po-big " : ""}${cls}`, href: `https://${SITE}`, target: "_blank", rel: "noopener", "aria-label": `${CAPTION}. ${slogan()}` },
+    pic(false), pic(true), slogan() === SLOGAN ? null : h("em", null, slogan()));
 }
 
-export const confirmDialog = (title, text, ok = "Yes", danger = false) =>
-  modal(title, h("p", null, text), [{ label: "Cancel", class: "ghost", value: false }, { label: ok, class: danger ? "danger" : "", value: true }]);
+/**
+ * Asks before something happens. `danger`: true makes the button red. v2.99 "hold" is for what can't be undone or reaches
+ * everyone: red, and it has to be held down. "send" is the same hold in the usual colour, for money leaving a wallet.
+ */
+export const confirmDialog = (title, text, ok = "Yes", danger = false) => {
+  const own = typeof danger === "object" && danger, hold = !!own || danger === "hold" || danger === "send"; // own: { label, note } in the person's language
+  return modal(title, h("p", null, text), [{ label: own?.cancel || "Cancel", class: "ghost", value: false }, { label: own?.label || (hold ? `Hold to ${ok[0].toLowerCase()}${ok.slice(1)}` : ok), class: danger && danger !== "send" ? "danger" : "", value: true, hold, note: own?.note }]);
+};
+
+/** v2.99 The grey shape of what is on its way: "page" (a heading, a panel and rows), "list" or "card". craft.js hands it over. */
+export function skeleton(kind = "list", { rows = 3, height = 150, label = "Loading" } = {}) {
+  const bone = (cls, i = 0, style) => h("div", { class: `skeleton ${cls}`, style: { "--i": i, ...style } });
+  const row = (i) => h("div", { class: "skel-row" }, bone("", i), bone("skel-line", i), bone("skel-line short", i));
+  return h("div", { class: `skel skel-${kind}`, role: "status", "aria-label": label },
+    kind === "page" ? bone("skel-title") : null, kind !== "list" ? bone("skel-hero", 1, { height: `${height}px` }) : null, kind !== "card" ? Array.from({ length: rows }, (_, i) => row(i + 2)) : null);
+}
 
 export function confetti() {
   // Kept for school learners only (and a finished payment): to university students and professionals it read as a game.
@@ -591,4 +638,22 @@ export function companionFace(size = 40, cls = "") {
   img.className = "companion-face " + cls;
   img.style.setProperty("--s", size + "px");
   return img;
+}
+
+// v2.90.3 When the on-screen keyboard opens, sheets and dialogs shrink to the part of the screen that is still visible
+// (it used to slide over the lower half of a sheet, hiding the results of a search), and the field being typed in stays in view.
+if (typeof window !== "undefined" && window.visualViewport) {
+  const vv = window.visualViewport, root = document.documentElement;
+  let raf = 0, wasOpen = false;
+  const fit = () => {
+    raf = 0;
+    const open = vv.scale <= 1.01 && vv.height < window.innerHeight - 90; // a pinch-zoomed page is not a keyboard
+    if (open) { root.style.setProperty("--vvh", `${Math.round(vv.height)}px`); root.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`); }
+    else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
+    root.classList.toggle("kb-open", open);
+    if (open && !wasOpen) { const el = document.activeElement; if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.scrollIntoView({ block: "nearest" }); }
+    wasOpen = open;
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  vv.addEventListener("resize", queue); vv.addEventListener("scroll", queue);
 }

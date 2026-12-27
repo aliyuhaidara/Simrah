@@ -4,7 +4,7 @@ import { fmtMinutes } from "../charts.js";
 import { dailyBriefCard, futureCard } from "./future.js";
 import { circlesCard } from "./circles.js";
 import { go, isPro, isSecondary, learnerType, setUnread, state } from "../main.js";
-import { h, icon, companionFace, plural, productOf } from "../ui.js";
+import { h, icon, companionFace, plural, productOf, skeleton } from "../ui.js";
 import { askCompanion } from "../companion.js";
 import { installBanner } from "../install.js";
 import { inviteCard } from "./share.js";
@@ -47,13 +47,13 @@ function planItem(p) {
 const catalogueLink = () =>
   state.config.catalogue?.count ? h("p", { class: "or-catalogue" }, "or ", h("a", { href: "/catalogue", "data-link": "" }, `pick one of ${plural(state.config.catalogue.count, "ready-made course")}`), ". No upload needed.") : null;
 
-const planHref = (p) => (p.kind === "review" ? "/review" : p.kind === "learn" ? `/topic/${p.topicId}/learn` : p.kind === "quiz" ? `/play/quiz/${p.packId}?topic=${p.topicId}` : `/play/speed/${p.packId}`);
+export const planHref = (p) => (p.kind === "review" ? "/review" : p.kind === "learn" ? `/topic/${p.topicId}/learn` : p.kind === "quiz" ? `/play/quiz/${p.packId}?topic=${p.topicId}` : `/play/speed/${p.packId}`);
 
 /**
  * What sits at the top of Today: the administrator's announcement (until closed) and Simrah's nudge for today
  * (a note from her, with the one thing to do next).
  */
-function topNotes(d) {
+export function topNotes(d) {
   const out = [];
   const a = d.announcement;
   let closed = null;
@@ -161,7 +161,7 @@ const action = (ic, label, href, onclick, badge) => h(onclick ? "button" : "a", 
   h("span", { class: "db-act-ico" }, icon(ic), badge ? h("b", { class: "badge-dot" }, badge > 99 ? "99+" : badge) : null), h("span", null, label));
 
 /** The step that leads the hero, in words. */
-function stepWords(d, step) {
+export function stepWords(d, step) {
   const started = (d.counts?.learned || 0) > 0;
   return step.kind === "learn" ? [started ? "Up next" : "Start here", step.label.replace(/^Learn:\s*/, ""), `About ${step.minutes} min · ${step.pack}`, started ? "Continue" : "Start lesson 1"]
     : step.kind === "review" ? ["Due today", step.label, `About ${step.minutes} min`, "Review now"]
@@ -182,13 +182,10 @@ function methodCard() {
   return h("a", { class: "card flat tt-link db-method", href: `/methods?m=${id}`, "data-link": "" }, h("span", { class: "tt-ico" }, icon("bulb")), h("span", null, h("small", { class: "muted" }, "Technique of the day"), h("b", null, name), h("small", { class: "muted" }, tip)), icon("next"));
 }
 
-/** An administrator viewing the app as themselves keeps the full dashboard (it shows every part). */
-const superAdminHome = () => state.user?.role === "admin" && !state.viewAs && localStorage.getItem("simrah.adminDashboard") !== "0";
-export async function today({ main, setTitle }) {
-  // v2.36 the study dashboard is for students; everyone else gets the new Home (Ask Simrah, tools, recent files).
-  if (!["secondary", "university", "tertiary", "both"].includes(state.user?.profile?.role === "student" ? "university" : state.user?.profile?.role || "") && !superAdminHome()) return (await import("./home.js")).home({ main, setTitle });
-  setTitle("");
-  main.append(h("div", { class: "skeleton", style: { height: "160px", borderRadius: "28px" } }));
+/** v3.0 "Study plan": what to study today, for people with courses. It was the dashboard; Home (/home) links to it. */
+export async function studyPlan({ main, setTitle }) {
+  setTitle("Study plan", "/home");
+  main.append(skeleton("page", { height: 160 }));
   const pro = isPro();
   const secondary = isSecondary() && state.config.features?.school !== false;
   const f = state.config.features || {};
@@ -303,7 +300,7 @@ export async function today({ main, setTitle }) {
 
   // v1.43 every Home section by its id (public/js/homeLayout.js), so the administrator can hide or move them.
   const SECTION = {
-    deen: () => deenCard(),
+    deen: () => faithCard() || deenCard(),
     modules: () => moduleCards(), // v1.34 pages an administrator built for the Dashboard
     examKit: () => (firstRun ? null : examKitCard(exam)),
     checkIn: () => (firstRun ? null : checkInCard(d)),
@@ -334,7 +331,7 @@ export async function today({ main, setTitle }) {
 
   main.className = "main dashboard" + (pro ? " wide" : "");
   main.replaceChildren(
-    h("h1", { class: "sr-only" }, "Dashboard"),
+    h("h1", { class: "sr-only" }, "Study plan"),
     ...topNotes(d),
     hero,
     building ? h("a", { class: "notice info small building-note", href: `/pack/${building.id}/add`, "data-link": "" }, h("i", { class: "boot-mark small" }), h("span", null, h("b", null, `${who} is still writing “${building.title}”. `), "Lessons that are ready can be started now."), icon("next")) : null,
@@ -380,6 +377,13 @@ function deenCard() {
   }).catch(() => {});
   return wrap;
 }
+/** v2.92 My Faith on the Dashboard: today's verse. */
+function faithCard() {
+  if (state.config.features?.myFaith === false || state.user.profile?.religion !== "christianity") return null;
+  const small = h("small", null, "My Faith"), text = h("b", null, "Your verse for today"), sub = h("span", null, "The Bible, devotion, prayer and fellowship.");
+  api.get("/api/faith", { quiet: true }).then((d) => { small.textContent = `My Faith · ${d.verse.ref}`; text.textContent = d.verse.text; sub.textContent = d.today.devotion ? "You've read today's devotion." : `Today: ${d.devotion.title}`; }).catch(() => {});
+  return h("div", { class: "db-deen" }, h("a", { class: "db-deen-main", href: "/faith", "data-link": "" }, h("span", { class: "db-deen-ico" }, icon("cross")), h("span", { class: "grow" }, small, text, sub), icon("next")));
+}
 /** v1.20: Simrah Law, Nigerian law in plain words. */
 function lawCard() {
   if (state.config.features?.law === false) return null;
@@ -408,7 +412,7 @@ function studioCard() {
 }
 
 /** v1.34 modules an administrator placed on the Dashboard (Administration → Modules). */
-function moduleCards() {
+export function moduleCards() {
   return (state.config?.modules || []).filter((m) => m.place === "home").map((m) => {
     const [a, b] = MODULE_TONES[m.tone] || MODULE_TONES.teal;
     return h("a", { class: "card flat mod-card", href: `/m/${m.slug}`, "data-link": "", style: { "--t1": a, "--t2": b } },

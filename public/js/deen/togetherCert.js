@@ -2,6 +2,7 @@
 // phone, each with its own look. Nikah: rose and gold, an arch and two joined rings, both names. Usrah: midnight and
 // gold, a family tree with a leaf for each member. Every member keeps their own copy; the wording comes from
 // Administration → Certificates.
+import { badgePicture, drawWholeBadge } from "../poweredBy.js";
 import { h } from "../ui.js";
 import { ARABIC, SANS, SERIF, hijriYear, lattice, loadFonts, loadImage, pictureSheet, roundRect, spaced, star8, wrap } from "./canvasArt.js";
 
@@ -74,7 +75,7 @@ export async function drawTogetherCert(canvas, c, d = {}, { app = "Simrah", comp
   const L = dip ? { ...base, tag: c.kind.startsWith("nikah") ? "THE NIKAH ACADEMY" : "THE USRAH ACADEMY", seal: [base.seal[0], "DIPLOMA", "شَهَادَة"] } : base;
   const couple = c.kind.startsWith("nikah");
   await loadFonts();
-  const [mark, badge] = await Promise.all([loadImage("/brand/mark.svg"), loadImage("/brand/haidar-badge-256.png")]);
+  const [mark, badge] = await Promise.all([loadImage("/brand/mark.svg"), loadImage(badgePicture())]);
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
   ctx.textBaseline = "alphabetic";
@@ -271,7 +272,7 @@ export async function drawTogetherCert(canvas, c, d = {}, { app = "Simrah", comp
   ctx.fillStyle = "#77706c";
   ctx.font = `400 23px ${SANS}`;
   ctx.fillText(`This copy belongs to ${c.name} · Certificate ${c.id} · Check it at ${host}/cert/${c.id}${company ? ` · ${company}` : ""}`, cx, H - M - 56);
-  if (badge) ctx.drawImage(badge, W - M - 186, H - M - 186, 126, 126);
+  drawWholeBadge(ctx, badge, W - M - 200, H - M - 198, 146, { font: SANS });
   if (c.revoked) {
     ctx.save();
     ctx.translate(cx, H / 2); ctx.rotate(-0.2);

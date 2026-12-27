@@ -22,13 +22,14 @@ export const missingPathProfile = (p = {}) => p.role === "self-employed" || p.ro
 /** v1.12: which religious books a learner sees. "personal" sees them all. */
 export const RELIGIONS = [
   ["islam", "Islam", "My Deen: prayer times, azkar, the Qur'an, duas, Islamic books and Deen Academy."],
-  ["christianity", "Christianity", "A section for Christians is coming. Islamic content stays out of your way."],
+  ["christianity", "Christianity", "My Faith: the Bible, daily devotions, guided prayer, reading plans, the School of Faith and fellowship."],
   ["personal", "Personal", "Keep it to yourself and see everything, My Deen included."],
 ];
 /** Islamic books are shown to everyone except learners who chose Christianity (administrators see everything). */
 export const seesIslamic = (p, role = "") => role === "admin" || p?.religion !== "christianity";
-/** v1.23: My Deen follows the same rule as the Islamic books. A section for Christian learners will sit beside it. */
-export const faithHome = (p) => (p?.religion === "christianity" ? null : "/deen");
+/** v2.92: My Faith is only for people who chose Christianity (administrators see everything). */
+export const seesChristian = (p, role = "") => role === "admin" || p?.religion === "christianity";
+export const faithHome = (p) => (p?.religion === "christianity" ? "/faith" : "/deen");
 export const GENDERS = [["male", "Male", "Brother"], ["female", "Female", "Sister"]];
 /**
  * v1.23: whether someone is male or female is asked of everyone, even when the other required details are switched

@@ -2,8 +2,9 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { askCompanion } from "../companion.js";
 import { allowanceMeter } from "../quota.js";
-import { brandMark, confetti, h, icon, companionFace, productOf, toast } from "../ui.js";
+import { brandMark, confetti, h, icon, companionFace, productOf, toast, scene } from "../ui.js";
 import { envPlanCards } from "../envPlans.js";
+import { passesView, publicPasses } from "./passes.js";
 
 const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
 const date = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -41,7 +42,10 @@ export async function plans({ main, setTitle }) {
   const [d, q] = await Promise.all([api.get("/api/plans"), state.user ? api.get("/api/quota").catch(() => null) : null]);
   if (state.user) setTitle?.("Plans", "/me");
   else document.title = `Plans · ${state.config.appName}`;
+  const older = new URLSearchParams(location.search).get("monthly") === "1";
+  if (state.user && !d.wallet && !older) return passesView({ main, setTitle }); // v2.97 AI passes for everyone; the older page below serves sponsored learners and people managing a monthly plan
   if (d.inApp) return appPlan({ main, d, q }); // v1.41 in the store apps
+  if (!d.sellPlans && state.user) d.plans = d.plans.filter((p) => p.id === d.current?.id);
   let yearly = false;
   const grid = h("div", { class: "plan-grid" });
   const cur = d.current;
@@ -138,15 +142,16 @@ export async function plans({ main, setTitle }) {
     state.user ? null : h("header", { class: "l-nav" }, h("a", { href: "/", class: "brand", "data-link": "" }, brandMark(), state.config.appName), h("nav", null, h("a", { href: "/", "data-link": "" }, "Home"), h("a", { href: "/login", "data-link": "", class: "btn small" }, "Sign in"))),
     h("div", { class: state.user ? "" : "l-wrap plans-wrap" },
       h("div", { class: "plans-head" },
-        h("h2", { class: "page-title" }, "Plans that grow with you"),
-        h("p", { class: "lead" }, "Start free. Upgrade when exam season — or your career — calls for more. Studying what you've built is never limited."),
-        toggleEl),
+        h("h2", { class: "page-title" }, state.user ? "Your monthly plan" : "Start free. Pay only for the AI you use"),
+        h("p", { class: "lead" }, state.user ? "New access is sold as passes, with tokens you use when you need them." : "Buy a pass when you need one. No subscription, and nothing renews by itself."),
+        d.sellPlans ? toggleEl : state.user ? h("a", { class: "btn soft", href: "/plans", "data-link": "" }, "See passes") : null),
       !d.billing ? h("div", { class: "notice info pilot-note" }, companionFace(40), h("span", null, h("b", null, "You're in the pilot. "), d.pilot ? `Every feature is unlocked and free, with ${d.pilot.courses} course upload${d.pilot.courses === 1 ? "" : "s"} and ${d.pilot.solves} Quick Solve question${d.pilot.solves === 1 ? "" : "s"} a week (you can ask for more). The plans below show what's coming.` : "Every feature is unlocked and free while we test. Plans below show what's coming.")) : null,
       yourPlan,
       credits,
-      grid,
+      state.user ? null : publicPasses(d),
+      d.sellPlans || state.user ? grid : null,
       // v2.22 every Simrah environment and the plan that fits it.
-      h("section", { class: "plans-envs" }, h("h3", null, "A plan for every Simrah environment"), h("p", { class: "muted small" }, "Learners, School and JAMB/IJMB, Business, Academic Research, Studio and Professionals. Deen is free in every plan."), envPlanCards(d.plans)),
+      !d.sellPlans ? null : h("section", { class: "plans-envs" }, h("h3", null, "A plan for every Simrah environment"), h("p", { class: "muted small" }, "Learners, School and JAMB/IJMB, Business, Academic Research, Studio and Professionals. Deen is free in every plan."), envPlanCards(d.plans)),
       // v1.47 everything else every plan includes (the cards above show the allowances).
       d.included?.length ? h("section", { class: "plans-included" }, h("h3", null, "Every plan includes"),
         h("div", { class: "plans-inc-grid" }, d.included.map((g) => h("div", { class: "plans-inc" }, h("b", null, g.group), h("ul", null, g.items.map((t) => h("li", null, icon("check"), t))))))) : null,
@@ -188,7 +193,7 @@ export async function billingReturn({ main, setTitle, query }) {
   main.className = "main";
   main.replaceChildren(box);
   if (!reference) return box.replaceChildren(h("h3", null, "No payment to check"), h("a", { class: "btn", href: "/plans", "data-link": "" }, "See plans"));
-  const waiting = () => box.replaceChildren(h("div", { class: "boot-mark", style: { margin: "10px auto 16px" } }), h("h3", { class: "center" }, "Confirming your payment…"), h("p", { class: "muted center" }, "This takes a few seconds."));
+  const waiting = () => box.replaceChildren(scene("payment"), h("h3", { class: "center" }, "Confirming your payment…"), h("p", { class: "muted center" }, "This takes a few seconds."));
   waiting();
   for (let i = 0; i < 8; i++) {
     let r;
@@ -201,13 +206,13 @@ export async function billingReturn({ main, setTitle, query }) {
       await (await import("../main.js")).refreshUser().catch(() => {});
       confetti.always = true; confetti(); confetti.always = false;
       if (r.wallet != null) return box.replaceChildren(
-        h("div", { class: "pay-ok" }, companionFace(72), h("h2", null, "Simrah AI credit added")),
+        h("div", { class: "pay-ok" }, scene("done"), h("h2", null, "Simrah AI credit added")),
         h("p", { class: "lead center" }, `${naira(r.amount || 0)} was added. Your balance is ${naira((Number(r.wallet) || 0) / 100)}.`),
         h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "center" } }, h("a", { class: "btn", href: "/plans", "data-link": "" }, "View credit balance"), h("a", { class: "btn soft", href: "/", "data-link": "" }, "Go to the Dashboard")));
       const plans = await api.get("/api/plans").catch(() => null);
       const p = plans?.plans.find((x) => x.id === r.plan);
       return box.replaceChildren(
-        h("div", { class: "pay-ok" }, companionFace(72), h("h2", null, `Welcome to ${p?.name || "your new plan"} 🎉`)),
+        h("div", { class: "pay-ok" }, scene("done"), h("h2", null, `Welcome to ${p?.name || "your new plan"} 🎉`)),
         h("p", { class: "lead center" }, r.until ? `Thank you! Your plan is active until ${date(r.until)}, and renews by itself.` : "Thank you! Your plan is active."),
         p ? h("ul", { class: "pay-list" }, p.features.slice(0, 4).map((f) => h("li", null, icon("check"), f))) : null,
         h("div", { class: "row wrap", style: { gap: "8px", justifyContent: "center" } }, h("a", { class: "btn", href: "/new", "data-link": "" }, icon("upload"), "Build a course"), h("a", { class: "btn soft", href: "/", "data-link": "" }, "Go to the Dashboard")));

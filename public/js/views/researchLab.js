@@ -24,77 +24,17 @@ function parseNums(text) {
 
 function fmt2(n) { return typeof n === "number" ? n.toFixed(4) : n; }
 
-// --- App comparison data ---
-const APPS = [
-  {
-    name: "Elicit",
-    focus: "Evidence synthesis & literature screening",
-    strengths: ["Automates PICO-based literature extraction", "Evidence tables from full papers", "Zero-shot summarisation of PDFs"],
-    limits: ["No writing assistance", "Limited to Semantic Scholar index", "No citation formatting", "No African literature focus"],
-    simrah: "Simrah adds evidence matrices, methodology guidance, and full chapter drafts alongside the literature search, then writes the submission. It searches OpenAlex (broader than Semantic Scholar) and focuses on locally relevant research.",
-    icon: "search",
-  },
-  {
-    name: "Consensus",
-    focus: "AI-powered literature search with consensus meters",
-    strengths: ["Consensus percentage across papers", "Yes/No signal for research questions", "Direct paper links"],
-    limits: ["Yes/No framing oversimplifies complex questions", "No document uploads", "No writing tools", "No African or low-income-country index"],
-    simrah: "Simrah goes beyond a consensus signal — it analyses tension between studies, synthesises into a full literature review section, and then keeps working through methodology, data, and writing. The researcher steers every step.",
-    icon: "chart",
-  },
-  {
-    name: "SciSpace",
-    focus: "Read, summarise and ask questions about papers",
-    strengths: ["Inline PDF annotation", "Chat with any paper", "Quick plain-English summaries"],
-    limits: ["Single-paper focus — no cross-library synthesis", "No research planning or writing pipeline", "No stats or citation tools", "Cannot co-author a chapter"],
-    simrah: "Simrah does what SciSpace does for a single paper, but across the whole library — synthesising sources into a coherent argument and then writing, citing, and structuring the submission. The 'chat over your library' tool covers the same use case at project scale.",
-    icon: "book",
-  },
-  {
-    name: "ResearchRabbit",
-    focus: "Reference discovery and citation mapping",
-    strengths: ["Visual citation network", "Finds papers through reference chains", "Tracks new papers on saved topics"],
-    limits: ["Discovery only — no reading, writing or analysis", "No local document upload", "Network relies on Semantic Scholar"],
-    simrah: "Simrah uses OpenAlex for the same discovery and adds the full chain: read the found papers, extract evidence, synthesise, write. The researcher does not leave the tool to find papers and return to write.",
-    icon: "layers",
-  },
-  {
-    name: "Scite",
-    focus: "Citation context and smart reference checking",
-    strengths: ["Distinguishes supporting vs contradicting citations", "Smart reference lists with context excerpts", "Retraction alerts"],
-    limits: ["Expensive for researchers in lower-income countries", "Coverage depends on journal agreements", "No writing pipeline"],
-    simrah: "Simrah's claim-check tool searches for evidence for and against a claim at no extra cost per check. Because Simrah also writes the chapter, it places the evidence in context and flags contradictions in the narrative — not just in the citation list.",
-    icon: "check",
-  },
+// --- Which tool for which job (v2.96: replaces the page that compared Simrah with other apps) ---
+const JOBS = [
+  ["Before you write", [["Find a topic nobody has covered", "Gap finder", "/research/gaps", "ai"], ["Find real papers and save them", "Discover papers", "/research/discover", ""], ["Get your proposal into a project", "All projects", "/research/projects", ""]]],
+  ["Collecting data", [["Make a questionnaire and collect answers with no internet", "Fieldwork", "/fieldwork", ""], ["Know how many people to ask", "Fieldwork", "/fieldwork", ""], ["Record an interview and mark the good parts", "Recorder", "/recorder", ""]]],
+  ["Chapter Four", [["Get frequency tables, means and tests from your answers", "Fieldwork", "/fieldwork", ""], ["Test numbers you already have", "Research lab", "/research/lab", ""]]],
+  ["Before you submit", [["Set out a reference properly", "Research lab", "/research/lab", ""], ["Hear what a strict supervisor would say", "Critique", "/research/critique", "ai"], ["Check how much matches other work", "Plagiarism check", "/research/plagiarism", "ai"]]],
 ];
-
-function appCard(app) {
-  return h("article", { class: "rs-app-card" },
-    h("div", { class: "rs-app-head" }, h("span", { class: "rs-app-ic" }, icon(app.icon)), h("b", null, app.name)),
-    h("p", { class: "rs-app-focus" }, app.focus),
-    h("div", { class: "rs-app-cols" },
-      h("div", null,
-        h("h5", null, "Strengths"),
-        h("ul", null, ...app.strengths.map((s) => h("li", null, s)))),
-      h("div", null,
-        h("h5", null, "Limitations"),
-        h("ul", null, ...app.limits.map((l) => h("li", null, l))))),
-    h("div", { class: "rs-app-simrah" },
-      h("b", null, icon("sparkle"), " How Simrah improves on this"),
-      h("p", null, app.simrah)));
-}
-
 export async function researchApps({ main, setTitle }) {
-  setTitle("Research tools");
+  setTitle("Which tool do I need?");
   main.className = "main rs-main";
-  main.replaceChildren(
-    h("div", { class: "rs-apps-page" },
-      h("header", { class: "rs-apps-head" },
-        h("h1", null, "Top academic research tools — and how Simrah improves on each"),
-        h("p", { class: "muted" }, "Elicit, Consensus, SciSpace, ResearchRabbit and Scite are the leading AI research assistants. Each is excellent at one thing. Simrah covers all five use cases inside a single project workspace, adds co-authoring and autopilot, and keeps the researcher in control at every step.")),
-      h("div", { class: "rs-app-grid" }, ...APPS.map(appCard)),
-      h("div", { class: "rs-app-cta" },
-        h("a", { class: "btn big", href: "/research", "data-link": "" }, icon("flask"), "Open my research"))));
+  main.replaceChildren(h("div", { class: "rs-jobs" }, ...JOBS.flatMap(([name, jobs]) => [h("h2", null, name), h("div", { class: "rs-jobs-list" }, jobs.map(([job, tool, href, ai]) => h("a", { href, "data-link": "" }, h("span", null, h("b", null, job), h("small", null, ai ? `${tool}, uses AI` : `${tool}, no AI`)), icon("next"))))])));
 }
 
 export async function researchLab({ main, setTitle }) {
@@ -212,5 +152,5 @@ export async function researchLab({ main, setTitle }) {
     h("div", { class: "rs-check-row" }, [["critique", "Critique my writing", "eye"], ["plagiarism", "Plagiarism check", "shield"], ["humanize", "Natural voice", "user"]].map(([k, l, ic]) => h("a", { class: "btn soft", href: `/research/${k}`, "data-link": "" }, icon(ic), l))),
     h("header", { class: "rx-ph" }, h("div", null, h("h1", null, "Lab"), h("p", null, "Quick tools you reach for while you research."))),
     seg, body,
-    h("a", { class: "rx-link", href: "/research/apps", "data-link": "" }, icon("search"), "Compare other research apps", icon("next"))));
+    h("a", { class: "rx-link", href: "/research/apps", "data-link": "" }, icon("search"), "Which tool do I need?", icon("next"))));
 }

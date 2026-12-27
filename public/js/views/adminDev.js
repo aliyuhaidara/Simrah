@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { confirmDialog, fmtBytes, h, icon, toast } from "../ui.js";
+import { confirmDialog, fmtBytes, h, icon, toast, skeleton } from "../ui.js";
 import { VIEW_AS, viewAs } from "../devbar.js";
 import { aiSection, audienceSection, databaseSection, diagnosticsSection, logSection, trafficSection, updateSection } from "./adminDevTools.js";
 import { blueprintSection, savedQueries, toolbox } from "./adminDevPro.js";
@@ -124,7 +124,7 @@ export async function adminDev({ main, setTitle }) {
     const box = h("div", { class: "stack" }), hours = h("select", { class: "input dv2-sort", "aria-label": "Period" }, [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"]].map(([v, l]) => h("option", { value: v, selected: v === "24" }, l)));
     const body = h("div", { class: "stack" });
     const load = async () => {
-      body.replaceChildren(h("p", { class: "muted small" }, "Loading…"));
+      body.replaceChildren(skeleton());
       let m; try { m = await api.get(`/api/admin/dev/ai-monitor?hours=${hours.value}`); } catch (e) { body.replaceChildren(h("p", { class: "notice error small" }, e.message)); return; }
       const top = Math.max(...m.tasks.map((t) => t.p95 || 0), 1);
       body.replaceChildren(
@@ -132,7 +132,7 @@ export async function adminDev({ main, setTitle }) {
           tile("Engine", m.enabled ? m.provider : "off", m.enabled ? `${m.model}${m.fastModel ? ` · fast: ${m.fastModel}` : ""}` : "Set the AI key in Keys & services", m.paused ? "bad" : ""),
           tile("Calls", String(m.totals.calls), `${m.totals.failed} failed`, m.totals.failed ? "warn" : "good"),
           tile("Typical / slow", `${ms(m.totals.p50)}`, `95% within ${ms(m.totals.p95)}`, tone(m.totals.p95, 8000, 20000)),
-          tile("Simrah Chat", m.chat.phoneShare == null ? "—" : `${m.chat.phoneShare}% on the phone`, `${m.chat.tools} by phone tools · ${m.chat.asks} by the AI · ${m.chat.routed} interpreter calls · ${m.chat.web} web`)),
+          tile("Simrah AI", m.chat.phoneShare == null ? "—" : `${m.chat.phoneShare}% on the phone`, `${m.chat.tools} by phone tools · ${m.chat.asks} by the AI · ${m.chat.routed} interpreter calls · ${m.chat.web} web`)),
         m.paused ? h("p", { class: "notice error small" }, m.paused) : null,
         h("div", { class: "dv2-routes" }, m.tasks.length ? m.tasks.map((t) => h("div", { class: `dv2-route ${t.failRate > 10 ? "bad" : tone(t.p95, 8000, 20000)}` },
           h("div", { class: "top" }, h("b", { class: "m-ai" }, "AI"), h("span", { class: "grow" }, h("b", null, taskName(t.task)), h("small", { class: "muted" }, ` ${t.task} · ${t.models.join(", ")}`))),
@@ -279,7 +279,7 @@ export async function adminDev({ main, setTitle }) {
       section("feed", "Live requests", null, feedBox()),
       section("traffic", "Data the server sends", null, await trafficSection())] },
     { id: "ai", label: "AI", ic: "sparkle", tools: ["AI monitor", "AI console", "Chat routing"], build: async () => [
-      section("aimon", "AI monitor", "How fast and reliable each AI task is. A slow chat shows here as a slow \"Simrah Chat\" task.", aiBox()),
+      section("aimon", "AI monitor", "How fast and reliable each AI task is. A slow chat shows here as a slow \"Simrah AI\" task.", aiBox()),
       section("aiconsole", "AI console", "Ask the AI directly, as the app does.", await aiSection())] },
     { id: "data", label: "Data", ic: "database", tools: ["SQL console", "Schema", "Database backups", "Blueprint"], build: async () => [
       section("sql", "SQL console", "Reads only. Ctrl/⌘ + Enter runs it; Plan shows how SQLite runs it.", sqlBox()),
@@ -310,7 +310,7 @@ export async function adminDev({ main, setTitle }) {
     bar.querySelectorAll("button").forEach((b) => { const on = b.dataset.id === t.id; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); if (on) b.scrollIntoView({ inline: "center", block: "nearest" }); });
     for (const [k, el] of built) el.hidden = k !== t.id;
     if (!built.has(t.id)) {
-      const pane = h("div", { class: "dv2-pane", role: "tabpanel" }, h("p", { class: "muted small" }, "Loading…"));
+      const pane = h("div", { class: "dv2-pane", role: "tabpanel" }, skeleton());
       built.set(t.id, pane); panes.append(pane);
       try { pane.replaceChildren(...(await t.build()).filter(Boolean)); } catch (e) { pane.replaceChildren(h("p", { class: "notice error" }, e.message)); }
     }

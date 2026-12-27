@@ -1,3 +1,4 @@
+import { unpackRow } from "../packing.js";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,6 +12,8 @@ import { researchRouted } from "../engine/researchAi.js";
 import { forceRefresh } from "../ops.js";
 import { runReminders } from "../reminders.js";
 import { runDeenReminders } from "../deen.js";
+import { runFaithReminders } from "../faith.js";
+import { runProReminders } from "../pro/learn.js";
 import { runNudges } from "../nudges.js";
 import { runBroadcasts } from "../broadcasts.js";
 import { audioStats } from "../deenAudio.js";
@@ -69,7 +72,7 @@ export function runSql(sql) {
     const started = performance.now();
     const stmt = ro.prepare(q);
     const rows = [];
-    for (const row of stmt.iterate()) { rows.push(row); if (rows.length > MAX_ROWS) break; }
+    for (const row of stmt.iterate()) { rows.push(unpackRow(row)); if (rows.length > MAX_ROWS) break; }
     const more = rows.length > MAX_ROWS;
     const out = rows.slice(0, MAX_ROWS).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, SENSITIVE_COLUMNS.test(k) && v ? "•••" : typeof v === "string" && v.length > 2000 ? v.slice(0, 2000) + "…" : typeof v === "bigint" ? Number(v) : v])));
     return { columns: out.length ? Object.keys(out[0]) : [], rows: out, more, ms: Math.round(performance.now() - started) };
@@ -151,6 +154,8 @@ export function registerDev(router, { requireUser, requireAdmin, adminLog, versi
 
 const JOBS = [
   { id: "reminders", name: "Study reminders", note: "Sends any study reminders due now.", run: () => runReminders() },
+  { id: "faith", name: "My Faith notifications", note: "Morning verse, midday pause and night prayer due now.", run: () => runFaithReminders() },
+  { id: "pro", name: "Professional Center reminders", note: "Licences about to run out and exams coming up.", run: () => runProReminders() },
   { id: "deen", name: "My Deen notifications", note: "Azkar, prayer, Ramadan and Surah al-Kahf notifications due now.", run: () => runDeenReminders() },
   { id: "nudges", name: "Nudges", note: "Friendly nudges for learners who have gone quiet.", run: () => runNudges() },
   { id: "broadcasts", name: "Scheduled messages", note: "Sends announcements whose time has come.", run: () => runBroadcasts() },

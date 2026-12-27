@@ -3,6 +3,7 @@ import { config } from "./config.js";
 import { setCustomPrice } from "./cost.js";
 import { getSetting, putSetting } from "./settings.js";
 import { getEngine, saveEngine } from "./character.js";
+import { ownUrlProblem } from "./ownImage.js";
 
 /*
  * v1.41 Keys and services (Administration → Developer → Keys & services): the AI provider, its key, address and
@@ -15,7 +16,7 @@ import { getEngine, saveEngine } from "./character.js";
  * back to the page: it sees only that one is set and its last four characters.
  */
 
-const PROVIDERS = [["", "Off (the free built-in engine)"], ["gemini", "Google Gemini"], ["anthropic", "Anthropic (Claude)"], ["openai", "OpenAI or a compatible service (OpenRouter, Groq, DeepSeek…)"], ["meta", "Meta (Muse Spark)"], ["byteplus", "BytePlus ModelArk"], ["morph", "Morph"]];
+const PROVIDERS = [["", "Off (the free built-in engine)"], ["gemini", "Google Gemini"], ["anthropic", "Anthropic (Claude)"], ["openai", "OpenAI or a compatible service (OpenRouter, Groq, DeepSeek…)"], ["meta", "Meta (Muse Spark)"], ["byteplus", "BytePlus ModelArk"], ["alibaba", "Alibaba Cloud Model Studio (Qwen)"], ["morph", "Morph"]];
 const url = (v) => v.replace(/\/+$/, "");
 // v2.18 both the research model and its fast model are priced at the administrator's figures (learner AI credit needs a price).
 function syncResearchPrice() { const r = config.researchAi; for (const m of [r.model, r.fastModel]) if (m) setCustomPrice(m, r.inputUsd, r.outputUsd); }
@@ -33,11 +34,11 @@ export const GROUPS = [
     { key: "AI_TRANSCRIBE_MODEL", label: "Transcribing audio and video (OpenAI or Gemini)", apply: (v) => (config.ai.transcribeModel = v) },
   ] },
   { id: "research-ai", title: "Research AI (Simrah Research)", about: "The AI behind the Academic research environment. Use OpenRouter to pick the best research model from any lab (Claude, GPT, Gemini, DeepSeek, Llama…), or leave it on the app's main AI. Keys are encrypted and never shown again.", fields: [
-    { key: "RESEARCH_AI_PROVIDER", label: "Research provider", type: "select", options: [["", "Use the app's main AI"], ["openrouter", "OpenRouter (openrouter.ai)"]], apply: (v) => (config.researchAi.provider = v === "openrouter" ? "openrouter" : "main") },
+    { key: "RESEARCH_AI_PROVIDER", label: "Research provider", type: "select", options: [["", "Use the app's main AI"], ["openrouter", "OpenRouter, or your own OpenAI-compatible server (vLLM, Ollama)"]], apply: (v) => (config.researchAi.provider = v === "openrouter" ? "openrouter" : "main") },
     { key: "RESEARCH_AI_API_KEY", label: "OpenRouter API key", secret: true, apply: (v) => (config.researchAi.apiKey = v) },
     { key: "RESEARCH_AI_MODEL", label: "Research model", placeholder: "e.g. anthropic/claude-opus-4.5 or openai/gpt-5", apply: (v) => { config.researchAi.model = v; syncResearchPrice(); } },
     { key: "RESEARCH_AI_FAST_MODEL", label: "Fast research model (short tasks, optional)", placeholder: "e.g. google/gemini-2.5-flash", apply: (v) => { config.researchAi.fastModel = v; syncResearchPrice(); } },
-    { key: "RESEARCH_AI_BASE_URL", label: "Address (leave empty for OpenRouter)", placeholder: "https://openrouter.ai/api/v1", check: (v) => { try { return new URL(v).protocol === "https:" || "Use an https address."; } catch { return "Enter a full https address."; } }, apply: (v) => (config.researchAi.baseUrl = url(v || "https://openrouter.ai/api/v1")) },
+    { key: "RESEARCH_AI_BASE_URL", label: "Address (leave empty for OpenRouter; your own server: https://…/v1)", placeholder: "https://openrouter.ai/api/v1", check: (v) => { try { return new URL(v).protocol === "https:" || "Use an https address."; } catch { return "Enter a full https address."; } }, apply: (v) => (config.researchAi.baseUrl = url(v || "https://openrouter.ai/api/v1")) },
     { key: "RESEARCH_AI_WEB", label: "Web search for literature tasks", type: "select", options: [["", "On"], ["0", "Off"]], apply: (v) => (config.researchAi.web = v !== "0") },
     { key: "RESEARCH_AI_INPUT_USD", label: "Model price: input (USD per 1M tokens, for learner AI credit)", placeholder: "e.g. 5", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100000) || "Enter a non-negative price.", apply: (v) => { config.researchAi.inputUsd = Number(v || 0); syncResearchPrice(); } },
     { key: "RESEARCH_AI_OUTPUT_USD", label: "Model price: output (USD per 1M tokens)", placeholder: "e.g. 25", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100000) || "Enter a non-negative price.", apply: (v) => { config.researchAi.outputUsd = Number(v || 0); syncResearchPrice(); } },
@@ -58,6 +59,23 @@ export const GROUPS = [
     { key: "BUSINESS_AI_OUTPUT_USD", label: "Output price (USD per 1M tokens)", placeholder: "0", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100000) || "Enter a non-negative price.", apply: (v) => (config.businessAi.outputUsdPerMillion = Number(v || 0)) },
     { key: "BUSINESS_AI_USD_NGN", label: "Exchange rate (₦ per US$1)", placeholder: "e.g. 1500", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 100 && Number(v) <= 100000) || "Enter a plausible naira exchange rate.", apply: (v) => (config.businessAi.usdNgn = Number(v || 0)) },
     { key: "BUSINESS_AI_MONTHLY_NGN", label: "Separate spending cap per provider-payment cycle (₦; 0 = no cap)", placeholder: "0", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1000000000) || "Enter a non-negative cap.", apply: (v) => (config.businessAi.monthlyNgnCap = Number(v || 0)) },
+  ] },
+  { id: "own-ai", title: "Own AI server (self-hosted pictures and short videos)", about: "Pictures and short videos from AI you run yourself on a rented GPU, so Image Studio needs no paid image API. Works with LocalAI (OpenAI-compatible, FLUX.1 schnell or Stable Diffusion) or Stable Diffusion WebUI Forge / AUTOMATIC1111. If it fails and Google or Meta images are set up, they answer instead. Text AI from your own server: under AI, choose OpenAI and put your server's address (…/v1) in its address box. Step-by-step guide: SELF_HOSTED_AI.md in the app's code repository.", fields: [
+    { key: "OWN_IMAGES", label: "Use the own image server for Image Studio", type: "select", options: [["", "Off"], ["1", "On"]] },
+    { key: "OWN_IMAGE_KIND", label: "Kind of server", type: "select", options: [["", "OpenAI-compatible (LocalAI and others)"], ["a1111", "Stable Diffusion WebUI (Forge / AUTOMATIC1111)"]] },
+    { key: "OWN_IMAGE_URL", label: "Server address", placeholder: "https://gpu.example.com/v1 (Forge: https://gpu.example.com)", check: ownUrlProblem },
+    { key: "OWN_IMAGE_KEY", label: "Server key (if your server asks for one)", secret: true },
+    { key: "OWN_IMAGE_MODEL", label: "Model name on your server", placeholder: "e.g. flux.1-schnell" },
+    { key: "OWN_IMAGE_SIZE", label: "Picture size", type: "select", options: [["", "1024 × 1024"], ["768x768", "768 × 768 (faster)"], ["512x512", "512 × 512 (fastest)"], ["1024x768", "1024 × 768 landscape"], ["768x1024", "768 × 1024 portrait"]] },
+    { key: "OWN_IMAGE_STEPS", label: "Steps (FLUX schnell: 4; SDXL: 25)", placeholder: "4", check: (v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 60) || "Enter 1 to 60." },
+    { key: "OWN_IMAGE_PARALLEL", label: "Pictures drawn at the same time (an old laptop: 1)", placeholder: "1", check: (v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 8) || "Enter 1 to 8." },
+    { key: "OWN_IMAGE_TIMEOUT_S", label: "Time limit per picture (seconds)", placeholder: "180", check: (v) => !v || (Number(v) >= 20 && Number(v) <= 600) || "Enter 20 to 600." },
+    { key: "OWN_VIDEOS", label: "Use the own server for short AI videos (still limited by Administration → AI video allowances)", type: "select", options: [["", "Off"], ["1", "On"]] },
+    { key: "OWN_VIDEO_URL", label: "Video address (full)", placeholder: "LocalAI: https://gpu.example.com/video", check: ownUrlProblem },
+    { key: "OWN_VIDEO_MODEL", label: "Video model name on your server", placeholder: "e.g. wan2.2-ti2v-5b" },
+    { key: "OWN_VIDEO_SECONDS", label: "Clip length (seconds, 1 to 10)", placeholder: "5", check: (v) => !v || (Number(v) >= 1 && Number(v) <= 10) || "Enter 1 to 10." },
+    { key: "OWN_VIDEO_TIMEOUT_S", label: "Time limit per clip (seconds)", placeholder: "900", check: (v) => !v || (Number(v) >= 60 && Number(v) <= 1800) || "Enter 60 to 1800." },
+    { key: "OWN_IMAGE_USD", label: "Estimated cost per picture in USD, for reports (your GPU rent ÷ pictures)", placeholder: "0", check: (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 10) || "Enter 0 to 10." },
   ] },
   { id: "voice", title: "Simrah's voice", about: "The key for the speech service that reads lessons aloud (choose the service and the voice in Administration → Simrah → Voice), and v1.56 the key that lets Simrah hear Hausa, since phones can't turn Hausa speech into text themselves.", fields: [
     { key: "TTS_API_KEY", label: "Speech service key (Azure, ElevenLabs, or Gemini/OpenAI when they aren't the AI provider)", secret: true },

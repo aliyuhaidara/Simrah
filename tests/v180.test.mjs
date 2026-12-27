@@ -106,7 +106,7 @@ test("only administrators add Islamic books; a built book goes straight into the
   db.run("DELETE FROM settings WHERE key='features'");
 });
 
-test("a learner reads every chapter, passes the book exam and gets a certificate anyone can check", async () => {
+test("an Islamic book is read chapter by chapter, with no certificate exam", async () => {
   assert.ok(bookEntry, "needs the book from the previous test");
   const a = await user(false, "Zainab Musa");
   const add = await a.call("POST", `/api/catalogue/${bookEntry.id}/add`, {});
@@ -118,111 +118,91 @@ test("a learner reads every chapter, passes the book exam and gets a certificate
   assert.equal(t.book, true);
   assert.equal(t.index, 0);
   assert.equal(t.count, p.topics.length);
-
-  addQuestions(pid, 24);
-  let st = (await a.call("GET", `/api/packs/${pid}/certificate`)).data;
-  assert.equal(st.kind, "book");
-  assert.equal(st.passMark, 70);
-  assert.equal(st.canStart, false);
-  assert.match(st.blocker, /Read every chapter/);
-  assert.equal((await a.call("POST", `/api/packs/${pid}/certificate/start`, {})).status, 409);
-
   for (const x of p.topics) assert.equal((await a.call("POST", `/api/topics/${x.id}/read`, {})).status, 200);
-  st = (await a.call("GET", `/api/packs/${pid}/certificate`)).data;
-  assert.equal(st.chapters.done, st.chapters.total);
-  assert.equal(st.canStart, true);
-  assert.equal(st.questions, 24);
-
-  // A failed try: the answers are never sent with the paper.
-  const paper = (await a.call("POST", `/api/packs/${pid}/certificate/start`, {})).data;
-  assert.equal(paper.questions.length, 24);
-  assert.ok(paper.questions.every((q) => !("answer" in q)));
-  const answer = (q) => Number(db.get("SELECT answer FROM questions WHERE id=?", q.id).answer);
-  const fail = (await a.call("POST", `/api/packs/${pid}/certificate/submit`, { attemptId: paper.attemptId, answers: Object.fromEntries(paper.questions.slice(0, 10).map((q) => [q.id, answer(q)])) })).data;
-  assert.equal(fail.passed, false);
-  assert.equal(fail.certificate, null);
-  assert.ok(fail.revise.length >= 1);
-  assert.equal((await a.call("POST", `/api/packs/${pid}/certificate/submit`, { attemptId: paper.attemptId, answers: {} })).status, 409, "handed in once only");
-
-  const paper2 = (await a.call("POST", `/api/packs/${pid}/certificate/start`, {})).data;
-  const pass = (await a.call("POST", `/api/packs/${pid}/certificate/submit`, { attemptId: paper2.attemptId, answers: Object.fromEntries(paper2.questions.map((q) => [q.id, answer(q)])) })).data;
-  assert.equal(pass.passed, true);
-  assert.equal(pass.percent, 100);
-  assert.ok(pass.certificate?.id);
-  assert.equal(pass.certificate.fresh, true);
-
-  // Anyone with the link can check it, without signing in.
-  const pub = await client().call("GET", `/api/cert/${pass.certificate.id}`);
-  assert.equal(pub.status, 200);
-  assert.equal(pub.data.name, "Zainab Musa");
-  assert.equal(pub.data.title, "The Pillars Explained");
-  assert.equal(pub.data.author, "A. Scholar");
-  assert.equal(pub.data.mine, false);
-  const page = await client().call("GET", `/cert/${pass.certificate.id}`);
-  assert.match(page.data, /Zainab Musa: certificate for The Pillars Explained/);
-  assert.equal((await client().call("GET", "/api/cert/NOSUCHCODE1")).status, 404);
-
-  const mine = (await a.call("GET", "/api/certificates")).data;
-  assert.equal(mine.certificates.length, 1);
-  assert.equal(mine.certificates[0].kind, "book");
-
-  // A third try is allowed today; a fourth is not.
-  const paper3 = (await a.call("POST", `/api/packs/${pid}/certificate/start`, {})).data;
-  await a.call("POST", `/api/packs/${pid}/certificate/submit`, { attemptId: paper3.attemptId, answers: {} });
-  const st4 = (await a.call("GET", `/api/packs/${pid}/certificate`)).data;
-  assert.equal(st4.canStart, false);
-  assert.match(st4.blocker, /tries today/);
-  assert.equal((await a.call("GET", `/api/packs/${pid}/certificate`)).data.certificate.id, pass.certificate.id, "the certificate stays");
-
-  // An administrator can withdraw it; the page then says so.
-  const admin = await user(true);
-  assert.equal((await admin.call("POST", `/api/admin/certificates/${pass.certificate.id}/revoke`, {})).status, 200);
-  assert.equal((await client().call("GET", `/api/cert/${pass.certificate.id}`)).data.revoked, true);
+  // v1.26 books keep their questions, and no longer end in an exam for a certificate.
+  addQuestions(pid, 24);
+  assert.deepEqual((await a.call("GET", `/api/packs/${pid}/certificate`)).data, { available: false });
+  assert.equal((await a.call("POST", `/api/packs/${pid}/certificate/start`, {})).status, 400);
 });
 
-test("school learners earn a subject certificate: the whole curriculum, plus the mock WAEC, NECO and JAMB exams", async () => {
+test("the WAEC, NECO and JAMB certificate: five subjects finished and passed, checked by anyone, withdrawn by an administrator", async () => {
   const a = await user(false, "Chidi Okeke");
+  const SUBJECTS = ["english-language", "mathematics", "biology", "chemistry", "physics"], TRACKS = ["waec", "neco", "jamb"];
   const packs = {};
-  for (const track of ["waec", "neco", "jamb"]) {
-    const pid = `p_${track}_${Math.random().toString(16).slice(2, 8)}`;
-    db.run("INSERT INTO packs (id, user_id, title, status, engine, syllabus, created_at, updated_at) VALUES (?,?,?,'ready','ai',?,?,?)", pid, a.id, `Mathematics · ${track}`, JSON.stringify({ subject: "mathematics", track, cls: null, count: 3 }), at(), at());
+  for (const subject of SUBJECTS) for (const track of TRACKS) {
+    const pid = `p_${subject}_${track}`;
+    db.run("INSERT INTO packs (id, user_id, title, status, engine, syllabus, created_at, updated_at) VALUES (?,?,?,'ready','ai',?,?,?)", pid, a.id, `${subject} · ${track}`, JSON.stringify({ subject, track, cls: null, count: 3 }), at(), at());
     for (let i = 0; i < 3; i++)
       db.run("INSERT INTO topics (id, pack_id, ord, title, source_text, word_count, explanation, key_points, terms, bites, engine, skipped, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'ai',0,?)", `t_${pid}_${i}`, pid, i, `Topic ${i}`, "x", 300, "Explained.", "[]", "[]", "[]", at());
     addQuestions(pid, 30);
-    packs[track] = pid;
+    packs[`${subject}|${track}`] = pid;
   }
-  let st = (await a.call("GET", `/api/packs/${packs.waec}/certificate`)).data;
+  const url = (subject, track, end = "") => `/api/packs/${packs[`${subject}|${track}`]}/certificate${end}`;
+  const answer = (q) => Number(db.get("SELECT answer FROM questions WHERE id=?", q.id).answer);
+  const start = async (subject, track) => (await a.call("POST", url(subject, track, "/start"), {})).data;
+  const submit = (subject, track, attemptId, answers) => a.call("POST", url(subject, track, "/submit"), { attemptId, answers });
+  const right = (qs) => Object.fromEntries(qs.map((q) => [q.id, answer(q)]));
+  const learn = (subject) => { for (let i = 0; i < 3; i++) db.run("INSERT INTO topic_progress (user_id, topic_id, pack_id, learned_at, last_seen_at) VALUES (?,?,?,?,?)", a.id, `t_${packs[`${subject}|waec`]}_${i}`, packs[`${subject}|waec`], at(), at()); };
+
+  let st = (await a.call("GET", url("mathematics", "waec"))).data;
   assert.equal(st.kind, "school");
   assert.equal(st.passMark, 50);
   assert.equal(st.canStart, true, "the mock exam does not wait for the lessons");
   assert.equal(st.school.complete, false);
-  assert.equal(st.school.exams.length, 3);
 
-  const answer = (q) => Number(db.get("SELECT answer FROM questions WHERE id=?", q.id).answer);
-  const sit = async (track) => {
-    const paper = (await a.call("POST", `/api/packs/${packs[track]}/certificate/start`, {})).data;
-    return (await a.call("POST", `/api/packs/${packs[track]}/certificate/submit`, { attemptId: paper.attemptId, answers: Object.fromEntries(paper.questions.map((q) => [q.id, answer(q)])) })).data;
-  };
-  for (const track of ["waec", "neco", "jamb"]) {
-    const r = await sit(track);
-    assert.equal(r.passed, true);
-    assert.equal(r.certificate, null, "no certificate while the curriculum isn't finished");
+  // A failed try: the answers are never sent with the paper, and it is handed in once only.
+  const paper = await start("mathematics", "waec");
+  assert.equal(paper.questions.length, 30);
+  assert.ok(paper.questions.every((q) => !("answer" in q)));
+  const fail = (await submit("mathematics", "waec", paper.attemptId, right(paper.questions.slice(0, 10)))).data;
+  assert.equal(fail.passed, false);
+  assert.equal(fail.certificate, null);
+  assert.ok(fail.revise.length >= 1);
+  assert.equal((await submit("mathematics", "waec", paper.attemptId, {})).status, 409, "handed in once only");
+
+  // Every exam passed, and every lesson but the last subject's read: still no certificate.
+  for (const s of SUBJECTS) for (const t of TRACKS) {
+    const p = await start(s, t), r = (await submit(s, t, p.attemptId, right(p.questions))).data;
+    assert.equal(r.passed, true, `${s} ${t}`);
+    assert.equal(r.percent, 100);
+    assert.equal(r.certificate, null, "no certificate while the lessons aren't finished");
   }
-  st = (await a.call("GET", "/api/school/certificate/mathematics")).data;
-  assert.ok(st.exams.every((e) => e.passed));
-  assert.equal(st.curriculum.complete, false);
+  for (const s of SUBJECTS.slice(0, 4)) learn(s);
+  st = (await a.call("GET", "/api/school/certificate/senior")).data;
+  assert.equal(st.complete, false);
+  assert.deepEqual([st.need.done, st.need.subjects], [4, 5]);
+  assert.equal((await a.call("GET", "/api/certificates")).data.certificates.length, 0);
 
-  // Finish every SS 1 to 3 lesson (the WAEC course); the next pass issues the certificate.
-  for (let i = 0; i < 3; i++) db.run("INSERT INTO topic_progress (user_id, topic_id, pack_id, learned_at, last_seen_at) VALUES (?,?,?,?,?)", a.id, `t_${packs.waec}_${i}`, packs.waec, at(), at());
-  const r = await sit("jamb");
-  assert.ok(r.certificate?.id);
-  const c = (await client().call("GET", `/api/cert/${r.certificate.id}`)).data;
-  assert.equal(c.kind, "school");
-  assert.equal(c.subject, "Mathematics");
-  assert.deepEqual(Object.keys(c.marks).sort(), ["jamb", "neco", "waec"]);
+  // The last subject's lessons complete it, without sitting anything again.
+  learn("physics");
   const mine = (await a.call("GET", "/api/certificates")).data;
-  assert.equal(mine.school[0].complete, true);
-  assert.equal(mine.school[0].certificate.id, r.certificate.id);
+  assert.equal(mine.certificates.length, 1);
+  const id = mine.certificates[0].id;
+  st = (await a.call("GET", "/api/school/certificate/senior")).data;
+  assert.equal(st.complete, true);
+  assert.equal(st.certificate.id, id);
+
+  // Anyone with the link can check it, without signing in.
+  const pub = await client().call("GET", `/api/cert/${id}`);
+  assert.equal(pub.status, 200);
+  assert.equal(pub.data.name, "Chidi Okeke");
+  assert.equal(pub.data.kind, "ssce");
+  assert.equal(pub.data.mine, false);
+  assert.match((await client().call("GET", `/cert/${id}`)).data, /Chidi Okeke: certificate for/);
+  assert.equal((await client().call("GET", "/api/cert/NOSUCHCODE1")).status, 404);
+
+  // Mathematics WAEC has been sat twice today: a third try is allowed, a fourth is not, and the certificate stays.
+  const third = await start("mathematics", "waec");
+  await submit("mathematics", "waec", third.attemptId, {});
+  st = (await a.call("GET", url("mathematics", "waec"))).data;
+  assert.equal(st.canStart, false);
+  assert.match(st.blocker, /tries today/);
+  assert.equal((await a.call("GET", "/api/certificates")).data.certificates[0].id, id);
+
+  // An administrator can withdraw it; the page then says so.
+  assert.equal((await a.call("POST", `/api/admin/certificates/${id}/revoke`, {})).status, 403);
+  assert.equal((await (await user(true)).call("POST", `/api/admin/certificates/${id}/revoke`, {})).status, 200);
+  assert.equal((await client().call("GET", `/api/cert/${id}`)).data.revoked, true);
 });
 
 test("books can only be fetched from public https links", async () => {

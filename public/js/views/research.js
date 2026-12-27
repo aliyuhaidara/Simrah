@@ -139,7 +139,7 @@ export async function researchHome({ main, setTitle }) {
       h("li", null, h("i", { class: l.actor === "simrah" ? "s" : "" }), h("span", null, h("b", null, ACT[l.actor] || "You"), ` ${activityText(l)}`, h("small", null, `${clip(l.title, 36)} · ${ago(l.at)}`)))))) : null,
     h("div", { class: "rx-foot" },
       h("a", { href: "/library", "data-link": "" }, icon("library"), "Study library"),
-      h("a", { href: "/research/apps", "data-link": "" }, icon("search"), "Compare apps"),
+      h("a", { href: "/research/apps", "data-link": "" }, icon("search"), "Which tool?"),
       h("a", { href: "/research/setup?edit=1", "data-link": "" }, icon("edit"), "Research profile"))));
 }
 

@@ -1,4 +1,4 @@
-import { db, parse } from "./db.js";
+import { db, memberId, parse } from "./db.js";
 import { learnerType } from "./engine/profile.js";
 import { DEEN_HISTORY } from "./deen.js";
 import { LAW_HISTORY } from "./law.js";
@@ -162,7 +162,7 @@ export function whoList(key) {
   const users = new Map();
   for (let i = 0; i < ids.length; i += 500) {
     const part = ids.slice(i, i + 500);
-    for (const u of db.all(`SELECT id, name, email, role, suspended, created_at, last_seen, profile, wa_phone FROM users WHERE id IN (${part.map(() => "?").join(",")})`, ...part)) users.set(u.id, u);
+    for (const u of db.all(`SELECT id, name, email, role, suspended, created_at, last_seen, profile, wa_phone, member_no FROM users WHERE id IN (${part.map(() => "?").join(",")})`, ...part)) users.set(u.id, u);
   }
   const seen = new Set();
   const learners = [];
@@ -172,7 +172,7 @@ export function whoList(key) {
     seen.add(u.id);
     const p = parse(u.profile, {}) || {};
     learners.push({
-      id: u.id, name: u.name, email: u.email, phone: p.phone || u.wa_phone || "", admin: u.role === "admin", paused: !!u.suspended,
+      id: u.id, userId: memberId(u.member_no), name: u.name, email: u.email, phone: p.phone || u.wa_phone || "", admin: u.role === "admin", paused: !!u.suspended,
       type: TYPE[learnerType(p)] || "", joined: u.created_at, lastSeen: u.last_seen || null,
       at: r.at || null, detail: (w.detail && w.detail(r)) || "",
     });

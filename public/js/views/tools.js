@@ -1,7 +1,7 @@
 // v1.64 two study tools: a scientific calculator (works offline; "Explain the steps" hands the sum to Solve) and
 // Saved questions (questions kept from quizzes, mock exams and Deen Academy exams, to go over again).
 import { go, state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, scene, toast } from "../ui.js";
 import { evaluate, pretty, show } from "../tools/calc.js";
 import { removeSaved, savedQuestions } from "../savedQuestions.js";
 import { openExport } from "../export.js";
@@ -110,7 +110,7 @@ export async function savedQuestionsPage({ main, setTitle }) {
     const sources = [...new Set(all.map((x) => x.from).filter(Boolean))];
     chips.replaceChildren(...["", ...sources].map((s) => h("button", { type: "button", class: "chip" + (s === from ? " on" : ""), onclick: () => { from = s; draw(); } }, s || `All (${all.length})`)));
     const shown = all.filter((x) => (!from || x.from === from) && (!q || `${x.q} ${x.answer} ${x.why || ""}`.toLowerCase().includes(q)));
-    if (!all.length) return list.replaceChildren(h("div", { class: "empty" }, icon("bookmark"), h("h3", null, "No saved questions yet"),
+    if (!all.length) return list.replaceChildren(h("div", { class: "empty" }, scene("empty"), h("h3", null, "No saved questions yet"),
       h("p", { class: "muted" }, "After a quiz, a mock exam or a Deen Academy exam, tap “Save question” on any question you want to go over again. They are kept on this phone.")));
     list.replaceChildren(...shown.map((x) => {
       const ans = h("div", { class: "sq-ans", hidden: true },

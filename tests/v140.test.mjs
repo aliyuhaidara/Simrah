@@ -71,11 +71,13 @@ test("questions she could not answer are logged without names, and can be dismis
   const l = await user();
   await ask(l, "does the zebrafish library offer quantum orchestras");
   await ask(l, "does the zebrafish library offer quantum orchestras?");
+  await ask(l, "how do I upload my lecture notes to make a course"); // a question the help notes do answer is not a gap
   const a = await user(true);
   const d = (await a.call("GET", "/api/admin/settings")).data;
   const g = d.gaps.find((x) => /zebrafish/.test(x.question));
   assert.ok(g, "logged");
   assert.equal(g.n, 2);
+  assert.equal(d.gaps.some((x) => /lecture notes/.test(x.question)), false);
   assert.equal(JSON.stringify(g).includes("@"), false);
   const r = await a.call("POST", "/api/admin/assistant-gaps/resolve", { key: g.key });
   assert.equal(r.data.gaps.some((x) => /zebrafish/.test(x.question)), false);

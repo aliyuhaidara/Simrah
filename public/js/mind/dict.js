@@ -1,0 +1,24 @@
+// v3.4 Simrah's dictionary: about 15,000 words with their meanings, kept beside her on the phone. The words are a separate
+// file, read in when she is first needed, so nothing waits for them.
+const PART = { n: "noun", v: "verb", a: "adjective", r: "adverb" }; let D = null, coming = null;
+/** Bring the words in (once). Safe to call many times; without them she only knows fewer words. */
+export function loadWords() { return (coming ||= import("./data/words.js").then((m) => { const d = new Map(); for (const l of m.default.split("\n")) { const i = l.indexOf("|"); if (i > 0) d.set(l.slice(0, i), l.slice(i + 1)); } D = d; return d.size; }).catch(() => { coming = null; return 0; })); }
+export const wordCount = () => D?.size || 0;
+const forms = (w) => [w, ...(/ies$/.test(w) ? [w.replace(/ies$/, "y")] : []), ...(/s$/.test(w) ? [w.replace(/s$/, ""), w.replace(/es$/, "")] : []), ...(/ied$/.test(w) ? [w.replace(/ied$/, "y")] : []), ...(/ed$/.test(w) ? [w.replace(/ed$/, ""), w.replace(/d$/, ""), w.replace(/(.)\1ed$/, "$1")] : []), ...(/ing$/.test(w) ? [w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/(.)\1ing$/, "$1")] : []), ...(/ly$/.test(w) ? [w.replace(/ly$/, ""), w.replace(/ily$/, "y"), w.replace(/ly$/, "le")] : []), ...(/ness$/.test(w) ? [w.replace(/ness$/, ""), w.replace(/iness$/, "y")] : []), ...(/or/.test(w) ? [w.replace("or", "our")] : []), ...(/our/.test(w) ? [w.replace("our", "or")] : []), ...(/is(e|ed|ing|ation)$/.test(w) ? [w.replace(/is(e|ed|ing|ation)$/, "iz$1")] : [])];
+/** → { word, senses: [{ part, is, example, like, opposite }] } or null */
+export function lookUp(word) {
+  if (!D) return null; const w = String(word).toLowerCase(), f = forms(w).find((x) => x.length > 2 && D.has(x)); if (!f) return null;
+  return { word: f, senses: D.get(f).split("|").map((s) => { const [p, is, ex, like, op] = s.split("~"); return { part: PART[p], is, example: ex || "", like: like ? like.split(",") : [], opposite: op ? op.split(",") : [] }; }) };
+}
+const Cap = (s) => s && s[0].toUpperCase() + s.slice(1), one = (md, title, followups = []) => ({ md, title, how: "word", followups });
+/** Questions about a word. `last`: nothing else knew it, so "what is X" may be answered from here too. */
+export function wordAnswer(t, last = false) {
+  if (!D) return null; let m;
+  if ((m = /^(?:use|put|make|form|write|give(?: me)?) (?:the word )?["']?([a-z-]{3,})["']? (?:in|into) (?:a |one )?(?:good |correct |simple )?sentence$/.exec(t) || /^(?:make|form|write|give(?: me)?|construct) (?:a |one )?(?:good |correct |simple )?sentence (?:with|using|for|on) (?:the word )?["']?([a-z-]{3,})["']?$/.exec(t))) { const r = lookUp(m[1]); if (!r) return null; const s = r.senses.find((x) => x.example) || r.senses[0], ex = s.example ? `Used like this: *${s.example}*` : null; return ex ? one(`**${Cap(r.word)}** (${s.part}): ${s.is}.\n\n${ex}`, Cap(r.word)) : null; }
+  if ((m = /^(?:what (?:is|are) )?(?:the )?(synonyms?|similar words?|another word|other words?|antonyms?|opposites?)(?: words?)? (?:of|for|to) (?:the word )?["']?([a-z-]{3,})["']?$/.exec(t) || /^(?:give(?: me)?|tell me|find|list)(?: the| some| an?)? (synonyms?|similar words?|another word|other words?|antonyms?|opposites?)(?: words?)? (?:of|for|to) (?:the word )?["']?([a-z-]{3,})["']?$/.exec(t))) { const r = lookUp(m[2]), op = /anton|oppos/.test(m[1]); if (!r) return null; const l = [...new Set(r.senses.flatMap((s) => (op ? s.opposite : s.like)))]; return l.length ? one(`${op ? "The opposite of" : "Words like"} *${r.word}*${op ? " is" : ":"} **${l.join(", ")}**.`, op ? "Opposite" : "Similar words") : null; }
+  m = /^(?:what (?:is|are) )?(?:the )?(?:dictionary )?(?:meaning|definition) of (?:the word )?["']?([a-z-]{3,})["']?$/.exec(t) || /^what (?:does|do|did) (?:the word )?["']?([a-z-]{3,})["']? mean$/.exec(t) || /^(?:define|dictionary|look up)(?: the word)? ["']?([a-z-]{3,})["']?$/.exec(t) || /^["']?([a-z-]{3,})["']? (?:meaning|definition|means(?: what)?)$/.exec(t) || /^(?:who|what) is (?:called )?an? ["']?([a-z-]{3,})["']?$/.exec(t); if (!m && last) m = /^(?:what (?:is|are) (?:an? |the )?)?["']?([a-z-]{4,})["']?$/.exec(t); if (!m) return null;
+  const r = lookUp(m[1]); if (!r) return null; const L = r.senses, like = [...new Set(L.flatMap((s) => s.like))].slice(0, 4), op = [...new Set(L.flatMap((s) => s.opposite))].slice(0, 2);
+  return one(`**${Cap(r.word)}**\n\n${L.map((s, i) => `${L.length > 1 ? `${i + 1}. ` : ""}*${s.part}*: ${s.is}.${s.example ? ` For example: "${s.example}".` : ""}`).join("\n")}${like.length ? `\n\n**Similar:** ${like.join(", ")}` : ""}${op.length ? `\n\n**Opposite:** ${op.join(", ")}` : ""}`, Cap(r.word), op.length ? [] : []);
+}
+/** The part of speech of a word, from its first meaning. */
+export const partOf = (w) => { const r = D && D.has(w) ? lookUp(w) : null; return r ? [...new Set(r.senses.map((s) => s.part))] : null; };

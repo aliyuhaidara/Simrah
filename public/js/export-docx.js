@@ -2,6 +2,7 @@
 // opens and edits cleanly in Word, Google Docs, WPS and LibreOffice. Written by hand as a small zip; no library.
 // renderDocx() takes everything it needs as arguments, so it also runs under Node for the tests.
 
+import { CAPTION, LOGO, MARK, SITE, slogan } from "./poweredBy.js";
 const PAPER = { a4: [11906, 16838], a5: [8391, 11906], letter: [12240, 15840] }; // twentieths of a point
 const EMU = 12700; // per point
 
@@ -169,10 +170,11 @@ export function renderDocx(meta, assets) {
     `${run(meta.app, `<w:b/>${color(t.main)}${sz(17)}`)}<w:r><w:tab/></w:r>${run((meta.title || "").slice(0, 80), `${color("6B7280")}${sz(17)}`)}`)}</w:hdr>`;
   const field = (code) => `<w:r><w:rPr>${color("6B7280")}${sz(16)}</w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr>${color("6B7280")}${sz(16)}</w:rPr><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:rPr>${color("6B7280")}${sz(16)}</w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr>${color("6B7280")}${sz(16)}</w:rPr><w:t>1</w:t></w:r><w:r><w:rPr>${color("6B7280")}${sz(16)}</w:rPr><w:fldChar w:fldCharType="end"/></w:r>`;
   const footer1 = `${XML}<w:ftr ${NS}>${para(`<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="D7DDE4"/></w:pBdr><w:spacing w:after="0"/>`, "")}`
-    + `<w:tbl><w:tblPr><w:tblW w:w="${contentW}" w:type="dxa"/>${noBorders}<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="900"/><w:gridCol w:w="${contentW - 900 - 2000}"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr>`
+    + `<w:tbl><w:tblPr><w:tblW w:w="${contentW}" w:type="dxa"/>${noBorders}<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="900"/><w:gridCol w:w="1900"/><w:gridCol w:w="${contentW - 900 - 1900 - 1500}"/><w:gridCol w:w="1500"/></w:tblGrid><w:tr>`
     + `<w:tc><w:tcPr><w:tcW w:w="900" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${meta.brand === false ? para('<w:spacing w:after="0"/>', "") : para('<w:spacing w:after="0"/>', pic("f1", "badge", 38))}</w:tc>`
-    + `<w:tc><w:tcPr><w:tcW w:w="${contentW - 900 - 2000}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${meta.brand === false ? "" : para('<w:spacing w:after="0"/>', run(`Made with ${meta.app}`, `<w:b/>${color(t.dark)}${sz(16)}`))}${meta.brand === false ? "" : para('<w:spacing w:after="0"/>', run([meta.site, "www.haidar.com.ng"].filter(Boolean).join("  ·  "), `${color("6B7280")}${sz(15)}`))}</w:tc>`
-    + `<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${para('<w:jc w:val="right"/><w:spacing w:after="0"/>', `${run("Page ", `${color("6B7280")}${sz(16)}`)}${field("PAGE")}${run(" of ", `${color("6B7280")}${sz(16)}`)}${field("NUMPAGES")}`)}</w:tc>`
+    + `<w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${para('<w:spacing w:after="0"/>', meta.brand === false ? "" : pic("f1", "company", 88))}</w:tc>`
+    + `<w:tc><w:tcPr><w:tcW w:w="${contentW - 900 - 1900 - 1500}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${meta.brand === false ? "" : para('<w:spacing w:after="0"/>', run(`Made with ${meta.app}  ·  ${CAPTION}`, `<w:b/>${color(t.dark)}${sz(16)}`))}${meta.brand === false ? "" : para('<w:spacing w:after="0"/>', run(slogan(), `<w:i/>${color("6B7280")}${sz(15)}`) + "<w:r><w:br/></w:r>" + run([meta.site, SITE].filter(Boolean).join("  ·  "), `${color("6B7280")}${sz(15)}`))}</w:tc>`
+    + `<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${para('<w:jc w:val="right"/><w:spacing w:after="0"/>', `${run("Page ", `${color("6B7280")}${sz(16)}`)}${field("PAGE")}${run(" of ", `${color("6B7280")}${sz(16)}`)}${field("NUMPAGES")}`)}</w:tc>`
     + `</w:tr></w:tbl></w:ftr>`;
 
   const h1 = rel("doc", "header", "header1.xml"), h2 = rel("doc", "header", "header2.xml"), f1 = rel("doc", "footer", "footer1.xml");
@@ -253,9 +255,9 @@ async function pngOf(src, px) {
 }
 
 export async function build(meta) {
-  const [logo, face, badge] = await Promise.all([pngOf("/brand/mark.svg?v=3", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf("/brand/haidar-badge-256.png", 200)]);
+  const [logo, face, badge, company] = await Promise.all([pngOf("/brand/mark.svg?v=4", 160), pngOf("/brand/companion-256.jpg?v=6", 160), pngOf(MARK.png, 240), pngOf(LOGO.tab, 500)]);
   // v1.64 pictures in the document ({t:"photo", src}): fetched here, placed by the block's key.
-  const images = { logo, face, badge };
+  const images = { logo, face, badge, company };
   const blocks = await Promise.all((meta.blocks || []).map(async (b, i) => {
     if (b.t !== "photo") return b;
     const im = await pngOf(b.src, b.px || 320);

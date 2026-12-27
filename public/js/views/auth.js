@@ -11,10 +11,18 @@ const POINTS = [
   ["share", "Teach it back", "Explain it in your own words and see what you really know."],
 ];
 
+// v2.69 Research and Business have their own sign-in and sign-up pages: their words, their home, their account type
+let ENV = "";
+const ENVS = {
+  research: { heading: ["Ask.", "Write.", "Defend."], sub: "From research question to defence, with real sources.", joinTitle: "Join Simrah Research", joinLead: "Theses, projects and journal papers with real, citable papers and a free trial.", loginTitle: "Welcome back, researcher", loginLead: "Sign in to Simrah Research and pick up your project.", trust: [["book", "Real, citable papers"], ["shield", "Private to you"], ["check", "Free trial"]], role: "researcher", home: "/research" },
+  business: { heading: ["Sell.", "Track.", "Grow."], sub: "Invoices, stock, sales and branding from your phone.", joinTitle: "Join Simrah Business", joinLead: "Run your shop or company from your phone: invoices in Naira, stock, sales and a coach.", loginTitle: "Welcome back", loginLead: "Sign in to Simrah Business.", trust: [["briefcase", "Built for small business"], ["shield", "Private to you"], ["download", "Works offline"]], role: "self-employed", home: "/business" },
+};
+const envHome = () => ENVS[ENV]?.home || null;
 function shell(main, title, lead, form, foot, mood = "login") {
+  const E = ENVS[ENV];
   if (!document.querySelector("#lamp-style")) document.head.append(h("link", { id: "lamp-style", rel: "stylesheet", href: "/css/lamp.css?v=2.16.2" }));
-  if (!document.querySelector("#auth3-style")) document.head.append(h("link", { id: "auth3-style", rel: "stylesheet", href: "/css/auth-v3.css?v=2.16.2" }));
-  main.className = "auth2 lamp";
+  if (!document.querySelector("#auth3-style")) document.head.append(h("link", { id: "auth3-style", rel: "stylesheet", href: "/css/auth-v3.css?v=2.69.0" }));
+  main.className = `auth2 lamp${E ? ` env-${ENV}` : ""}`;
   const focusForm = () => { if (matchMedia("(min-width: 900px)").matches) setTimeout(() => form.querySelector("input")?.focus(), 380); };
   // An invitation or a payment return goes straight to the form: no need to find the lamp first.
   const direct = /[?&](invite|ref|code|plan|reference|trxref)=/.test(location.search);
@@ -25,20 +33,20 @@ function shell(main, title, lead, form, foot, mood = "login") {
       h("div", { class: "hero-in" },
         lampScene(main, {
           brandNode: brand(state.config.appName, { cls: "hero-brand" }),
-          heading: [h("span", { class: "lw lw1" }, "Ask."), " ", h("span", { class: "lw lw2" }, "Create."), " ", h("span", { class: "lw lw3" }, "Done.")],
-          sub: "One chat. Every tool. Even offline.",
+          heading: (E?.heading || ["Ask.", "Create.", "Done."]).flatMap((w, i) => [i ? " " : null, h("span", { class: `lw lw${i + 1}` }, w)]).filter(Boolean),
+          sub: E?.sub || "One chat. Every tool. Even offline.",
           onLit: focusForm,
         }))),
     h("section", { class: "auth-sheet" },
       h("div", { class: "auth-form" },
         h("nav", { class: "auth-tabs", "aria-label": "Sign in or create an account" },
-          h("a", { href: "/login", "data-link": "", class: mood === "login" ? "on" : "", ...(mood === "login" ? { "aria-current": "page" } : {}) }, "Sign in"),
-          h("a", { href: "/join", "data-link": "", class: mood === "join" ? "on" : "", ...(mood === "join" ? { "aria-current": "page" } : {}) }, "Create account")),
+          h("a", { href: E ? `/${ENV}/login` : "/login", "data-link": "", class: mood === "login" ? "on" : "", ...(mood === "login" ? { "aria-current": "page" } : {}) }, "Sign in"),
+          h("a", { href: E ? `/${ENV}/join` : "/join", "data-link": "", class: mood === "join" ? "on" : "", ...(mood === "join" ? { "aria-current": "page" } : {}) }, "Create account")),
         h("h2", null, title),
         h("p", { class: "lead" }, lead),
         form,
         foot,
-        h("ul", { class: "auth-trust" }, ...[["shield", "Private to you"], ["check", "Free to start"], ["download", "Works offline"]].map(([ic, t]) => h("li", null, icon(ic), t))),
+        h("ul", { class: "auth-trust" }, ...(E?.trust || [["shield", "Private to you"], ["check", "Free to start"], ["download", "Works offline"]]).map(([ic, t]) => h("li", null, icon(ic), t))),
         productOf(state.config.company, { cls: "auth-by" }),
       ),
     ),
@@ -63,14 +71,16 @@ function field(label, attrs, ic) {
   return h("label", { class: "field" }, h("span", null, label), wrap);
 }
 
-async function submit(form, path, body, destination = null) {
+async function submit(form, path, body, destination = null, after = null) {
   const err = form.querySelector(".form-error");
   const btn = form.querySelector("button[type=submit]");
   err.textContent = "";
   btn.disabled = true;
   try {
     await api.post(path, body);
+    if (after) { try { await after(); } catch { /* the account exists; the place can be chosen later */ } }
     await refreshUser();
+    destination ||= envHome();
     const next = new URLSearchParams(location.search).get("next");
     go(destination || (next && next.startsWith("/") && !next.startsWith("//") ? next : "/"), { replace: true });
   } catch (e) {
@@ -79,7 +89,8 @@ async function submit(form, path, body, destination = null) {
   }
 }
 
-export async function login({ main }) {
+export async function login({ main, env = "" }) {
+  ENV = ENVS[env] ? env : "";
   const learnerForm = h("form", { novalidate: true },
     field("Email", { type: "email", name: "email", autocomplete: "email", inputmode: "email", required: true, placeholder: "you@example.com" }, "mail"),
     field("Password", { type: "password", name: "password", autocomplete: "current-password", required: true, placeholder: "Your password" }, "lock"),
@@ -146,8 +157,8 @@ export async function login({ main }) {
       h("p", { class: "auth-switch" }, "Have a personal account? ", h("a", { href: "/login", "data-link": "" }, "Sign in here")));
     return;
   }
-  shell(main, "Welcome back", "Sign in to pick up right where you left off.", h("div", { class: "stack" }, socialButtons("Sign in"), learnerForm),
-    h("p", { class: "auth-switch" }, "New to Simrah? ", h("a", { href: "/join", "data-link": "" }, "Create your account")));
+  shell(main, ENVS[ENV]?.loginTitle || "Welcome back", ENVS[ENV]?.loginLead || "Sign in to pick up right where you left off.", h("div", { class: "stack" }, socialButtons("Sign in"), learnerForm),
+    h("p", { class: "auth-switch" }, "New to Simrah? ", h("a", { href: ENV ? `/${ENV}/join` : "/join", "data-link": "" }, "Create your account")));
 }
 
 /** v2.37 "Continue with Google / Microsoft" (shown only when an administrator set them up), and their error notes. */
@@ -156,7 +167,7 @@ function socialButtons(verb) {
   const box = h("div", { class: "social-auth", hidden: true });
   const err = new URLSearchParams(location.search).get("error");
   const note = err && OAUTH_ERRORS[err] ? h("p", { class: "notice small" }, OAUTH_ERRORS[err]) : null;
-  const next = new URLSearchParams(location.search).get("next") || "/";
+  const next = new URLSearchParams(location.search).get("next") || envHome() || "/";
   api.get("/api/auth/providers", { noOffline: true }).then(({ providers }) => {
     if (!providers?.length) return;
     box.replaceChildren(...providers.map((p) => h("a", { class: `btn block big soc soc-${p.id}`, href: `/api/auth/${p.id}/start?next=${encodeURIComponent(next)}` }, h("span", { class: "soc-logo", "aria-hidden": "true" }), `${verb === "Sign in" ? "Continue" : "Sign up"} with ${p.label}`)), h("div", { class: "soc-or" }, h("span", null, "or with your email")));
@@ -165,7 +176,8 @@ function socialButtons(verb) {
   return h("div", null, note, box);
 }
 
-export async function join({ main, query }) {
+export async function join({ main, query, env = "" }) {
+  ENV = ENVS[env] ? env : "";
   // Came from a friend's invitation link: remembered for this phone in case they look around first.
   let ref = query.get("ref") || "";
   try { if (ref) localStorage.setItem("lws-ref", ref); else ref = localStorage.getItem("lws-ref") || ""; } catch { /* storage blocked */ }
@@ -316,7 +328,9 @@ export async function join({ main, query }) {
     if (!check()) { err.textContent = "The two passwords don't match. Type the same password in both boxes."; return again.focus(); }
     const body = { name: d.get("name"), email: d.get("email"), password: d.get("password"), confirm: d.get("confirm"), invite: d.get("invite"), ref, phone: phone.value };
     if (org) Object.assign(body, { organization: orgCode, username: d.get("username"), organizationSignupCode: d.get("organizationSignupCode") });
-    submit(form, "/api/auth/signup", body, org ? `/p/${encodeURIComponent(orgCode)}` : null);
+    // v2.69 from the Research or Business link: the account starts in that place (researcher, or business owner)
+    const role = !org && ENVS[ENV]?.role;
+    submit(form, "/api/auth/signup", body, org ? `/p/${encodeURIComponent(orgCode)}` : null, role ? () => api.patch("/api/me", { profile: { role } }) : null);
   });
   payButton.addEventListener("click", async () => {
     phone.sync(); err.textContent = "";
@@ -332,6 +346,7 @@ export async function join({ main, query }) {
     } catch (e) { err.textContent = e.message; payButton.disabled = false; }
   });
   if (ref) form.prepend(h("p", { class: "notice info small" }, icon("heart"), " A friend invited you. Finish your first lesson and you'll both get an extra course upload."));
-  shell(main, orgJoin ? "Join your organisation" : "Create your Simrah", orgJoin ? "For a school or company programme on Simrah, with the organisation ID they gave you." : "Your AI assistant with built-in tools for documents, pictures, work and life. Free to start, no card needed.", orgJoin ? form : h("div", { class: "stack" }, socialButtons("Sign up"), form),
-    h("p", { class: "auth-switch" }, "Already have an account? ", h("a", { href: "/login", "data-link": "" }, "Sign in")), "join");
+  if (ENV) form.querySelector(".account-type-field")?.setAttribute("hidden", ""); // a Research or Business account is personal
+  shell(main, orgJoin ? "Join your organisation" : ENVS[ENV]?.joinTitle || "Create your Simrah", orgJoin ? "For a school or company programme on Simrah, with the organisation ID they gave you." : ENVS[ENV]?.joinLead || "Your AI assistant with built-in tools for documents, pictures, work and life. Free to start, no card needed.", orgJoin ? form : h("div", { class: "stack" }, socialButtons("Sign up"), form),
+    h("p", { class: "auth-switch" }, "Already have an account? ", h("a", { href: ENV ? `/${ENV}/login` : "/login", "data-link": "" }, "Sign in")), "join");
 }

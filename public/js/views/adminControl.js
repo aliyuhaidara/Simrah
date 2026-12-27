@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { columns, stat } from "../charts.js";
 import { seeWho } from "../who.js";
-import { confirmDialog, h, icon, sheet, toast } from "../ui.js";
+import { confirmDialog, h, icon, scene, sheet, toast } from "../ui.js";
 
 const naira = (n) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
 const num = (n) => Number(n || 0).toLocaleString("en-NG");
@@ -33,7 +33,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
   main.className = "main wide ops";
   let d;
   try { d = await api.get("/api/admin/ops", { noOffline: true }); } catch (e) {
-    main.replaceChildren(h("div", { class: "empty" }, icon("flag"), h("h3", null, "The command centre couldn't load"), h("p", { class: "muted" }, e.status === 404 ? "The server doesn't have this version yet. Restart the app in Setup Node.js App, then reload this page." : e.message), h("button", { class: "btn soft", onclick: () => location.reload() }, "Try again")));
+    main.replaceChildren(h("div", { class: "empty" }, scene("problem"), h("h3", null, "The command centre couldn't load"), h("p", { class: "muted" }, e.status === 404 ? "The server doesn't have this version yet. Restart the app in Setup Node.js App, then reload this page." : e.message), h("button", { class: "btn soft", onclick: () => location.reload() }, "Try again")));
     return;
   }
   let live = true;
@@ -161,7 +161,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
   function signoutTile() {
     const btn = h("button", { class: "btn small danger", type: "button" }, icon("logout"), "Sign everyone out");
     btn.addEventListener("click", async () => {
-      if (await confirmDialog("Sign everyone out?", `${num(Math.max(0, d.controls.sessions - 1))} signed-in session${d.controls.sessions - 1 === 1 ? "" : "s"} end now. Everyone must sign in again. You stay signed in. Use this if you suspect an account has been taken over.`, "Sign everyone out")) {
+      if (await confirmDialog("Sign everyone out?", `${num(Math.max(0, d.controls.sessions - 1))} signed-in session${d.controls.sessions - 1 === 1 ? "" : "s"} end now. Everyone must sign in again. You stay signed in. Use this if you suspect an account has been taken over.`, "Sign everyone out", "hold")) {
         run(async () => { const r = await api.post("/api/admin/ops/signout-all", {}); toast(`${r.ended} session${r.ended === 1 ? "" : "s"} ended`); return api.get("/api/admin/ops"); });
       }
     });
@@ -231,6 +231,7 @@ export async function adminControl({ main, setTitle, onCleanup }) {
           line("Memory", bytes(x.memory.rss), memTone, `${bytes(x.memory.heapUsed)} in use by the app`),
           line("Responsiveness", `${r.p50} ms`, r.p95 > 1500 ? "warn" : "good", `typical reply · ${r.p95} ms for the slowest 5% · lag ${x.eventLoopLagMs} ms`),
           x.threads ? line("Threads and processes", `${x.threads.accountTotal} of 125 slots`, x.threads.accountTotal > 100 ? "bad" : x.threads.accountTotal > 70 ? "warn" : "good", `${x.threads.processes} processes on this account · this app uses ${x.threads.mine} threads · ${x.threads.children} helper programs running`) : null,
+          x.threads && x.threads.copies != null ? line("Copies of the app", x.threads.copies ? `${x.threads.copies} extra` : "1 running", x.threads.copies ? "warn" : "good", x.threads.copies ? `Old copies of Simrah are still running (process ${x.threads.copyPids.join(", ")}) and each one uses account slots. In cPanel → Terminal run: ${x.threads.stopCommand} — then open the site once to start a single fresh copy.` : "no old copies left running") : null,
           line("Server errors", num(r.errors), r.errors ? "warn" : "good", `of ${num(r.total)} requests since the last restart`),
           line("Database", bytes(x.db.bytes), "good", `${bytes(x.uploadsBytes)} of uploads`),
           line("Disk free", x.disk ? bytes(x.disk.free) : "unknown", diskTone, x.disk ? `of ${bytes(x.disk.total)}` : "")),
@@ -284,30 +285,8 @@ export async function adminControl({ main, setTitle, onCleanup }) {
     return box;
   }
 
-  // Which emails Simrah sends the administrators. Loaded when opened, saved on every tick.
-  function alertsBox() {
-    const box = h("details", { class: "ops-email", style: { marginTop: "10px" } }, h("summary", null, "Email alerts to administrators"));
-    let loaded = false;
-    box.addEventListener("toggle", async () => {
-      if (!box.open || loaded) return;
-      loaded = true;
-      try {
-        const r = await api.get("/api/admin/ops/alerts");
-        const list = h("div", { style: { display: "grid", gap: "8px", marginTop: "10px" } });
-        for (const [k, label] of Object.entries(r.kinds)) {
-          const input = h("input", { type: "checkbox", id: "alert-" + k });
-          input.checked = !!r.on[k];
-          input.addEventListener("change", async () => {
-            const on = Object.fromEntries([...list.querySelectorAll("input")].map((i) => [i.id.slice(6), i.checked]));
-            try { await api.put("/api/admin/ops/alerts", on); toast(input.checked ? "You'll be emailed about this." : "No more emails about this."); } catch (e) { toast(e.message); input.checked = !input.checked; }
-          });
-          list.append(h("label", { for: "alert-" + k, style: { display: "flex", gap: "10px", alignItems: "center", minHeight: "36px" } }, input, h("span", { class: "small" }, label)));
-        }
-        box.append(h("p", { class: "tiny muted", style: { margin: "8px 0 0" } }, "Every administrator gets these. The same problem is emailed at most once every few hours."), list);
-      } catch (e) { box.append(h("p", { class: "small" }, e.message)); }
-    });
-    return box;
-  }
+  // v2.98 which alerts administrators get, who else gets them, and what is open now: under People, Emails.
+  const alertsBox = () => h("p", { class: "small", style: { margin: "10px 0 0" } }, h("a", { href: "/admin/emails?tab=alerts", "data-link": "" }, "Alerts to administrators"), " · ", h("a", { href: "/admin/emails?tab=sent", "data-link": "" }, "Emails sent"));
 
   function feedCard() {
     return card("What's happening", "history",

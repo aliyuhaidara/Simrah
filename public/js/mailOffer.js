@@ -47,7 +47,7 @@ async function check() {
 /** Hooks every programmatic download. Call once at start-up. */
 export function installMailOffer() {
   if (window.__mailOffer) return; window.__mailOffer = true;
-  if (!document.getElementById("mo-style")) document.head.append(h("link", { id: "mo-style", rel: "stylesheet", href: "/css/home2.css?v=2.57.1" }));
+  if (!document.getElementById("mo-style")) document.head.append(h("link", { id: "mo-style", rel: "stylesheet", href: "/css/home2.css?v=3.0.0" }));
   // The page's policy blocks fetch() of blob: addresses, so remember each blob as it is made.
   const made = new Map(), mk = URL.createObjectURL.bind(URL);
   URL.createObjectURL = (o) => { const u = mk(o); if (o instanceof Blob) { made.set(u, o); if (made.size > 40) made.delete(made.keys().next().value); } return u; };

@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { state } from "../main.js";
 import { online } from "../offline.js";
-import { h, icon, mdEl, toast } from "../ui.js";
+import { h, icon, mdEl, toast, skeleton } from "../ui.js";
 import { answerTools, nodesBlocks } from "../export.js";
 import { dictation } from "./career.js";
 
@@ -39,7 +39,7 @@ export async function law({ main, setTitle, query }) {
   // v1.30: the legal document decoder and the legal letter moved here from Helpers.
   let legal = null;
   const legalView = (kind) => {
-    const box = h("div", { class: "stack" }, h("div", { class: "skeleton", style: { height: "220px", borderRadius: "18px" } }));
+    const box = h("div", { class: "stack" }, skeleton("page", { height: 220 }));
     (legal ||= api.get("/api/law/helpers")).then(async (r) => {
       const x = r.helpers.find((t) => t.id === kind);
       if (!x) return box.replaceChildren(h("p", { class: "notice info small" }, "This tool isn't available for your account."));

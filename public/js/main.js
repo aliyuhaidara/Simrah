@@ -1,10 +1,13 @@
-import { seesIslamic } from "./profileRules.js";
+import { setSlogan } from "./poweredBy.js";
+import { seesChristian, seesIslamic } from "./profileRules.js";
 import { api } from "./api.js";
-import { onLookSaved, startLook } from "./look.js";
-import { avatar, brand, brandMark, h, icon, productOf, stopSpeaking, toast } from "./ui.js";
+import { onLookSaved, startLook, wearMode } from "./look.js";
+import { avatar, brand, brandMark, closeTopLayer, confirmDialog, h, icon, scene, productOf, skeleton, stopSpeaking, toast } from "./ui.js";
 import { placeCompanion, resetCompanion } from "./companion.js";
 import { claimDevice, clearOffline, flush, online, pending, syncCourses } from "./offline.js";
+import { sendAll, turned, waiting as unsent } from "./outbox.js"; // v3.4 changes made with no internet
 import "./install.js";
+import "./oneAudio.js";
 import { installMailOffer } from "./mailOffer.js";
 import { setNaturalVoice } from "./voice.js";
 import { setHearing } from "./listen.js";
@@ -17,8 +20,10 @@ import { flushDeen } from "./deenOffline.js";
 import { applyCustom, navLabel } from "./custom.js";
 import { sellsHere, startNative } from "./native.js";
 import { initEffects } from "./effects.js";
+import { initCraft } from "./craft.js";
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
-import { appForPath } from "./simrahFeatures.js";
+import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
+import { switchFor } from "./appSwitches.js";
 import { headerMark } from "./portrait.js";
 
 export const state = { config: null, user: null, dueBadge: 0, unread: 0 };
@@ -30,9 +35,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=2.17.0").then((m) => m.join), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=2.17.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=2.69.0").then((m) => m.join), { public: true, noCompanion: true }],
+  // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
+  ["/research/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=2.69.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=2.69.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -105,14 +115,28 @@ const routes = [
   ["/privacy", () => import("./views/privacy.js").then((m) => m.privacy), { tab: "me", any: true, public: true }],
   ["/support", () => import("./views/support.js").then((m) => m.support), { tab: "me", any: true, public: true }],
   ["/admin/support", () => import("./views/support.js").then((m) => m.adminSupport), { tab: "me", noCompanion: true }],
-  ["/", () => import("./views/today.js").then((m) => m.today), { tab: "home" }],
+  // v3.0 the old dashboard is no longer a home page. "/" is Simrah AI or Home; a student's plan for the day is at /study.
+  ["/", () => import("./views/homeHub.js").then((m) => m.homeHub), { tab: "home" }],
+  ["/study", () => import("./views/today.js").then((m) => m.studyPlan), { tab: "home" }],
   // v2.36 Simrah Chat (the all-in-one chat), the Apps launcher and the one-screen Start.
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/apps", () => import("./views/apps.js").then((m) => m.apps), { tab: "apps", any: true }],
+  ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
+  ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
+  ["/admin/alerts", () => import("./views/adminAlerts.js").then((m) => m.adminAlerts), { tab: "me", noCompanion: true }], // v3.4
+  ["/admin/alerts/:id", () => import("./views/adminAlerts.js").then((m) => m.adminAlert), { tab: "me", noCompanion: true }],
+  ["/admin/mind", () => import("./views/adminMind.js").then((m) => m.adminMind), { tab: "me", noCompanion: true }], // v3.4 what Simrah knows and learns
+  ["/admin/storage", () => import("./views/adminStorage.js").then((m) => m.adminStorage), { tab: "me", noCompanion: true }], // v3.4
+  ["/admin/link-card", () => import("./views/adminLinkCard.js").then((m) => m.adminLinkCard), { tab: "me", noCompanion: true }], // v3.4
+  ["/admin/emails", () => import("./views/adminEmails.js").then((m) => m.adminEmails), { tab: "me", noCompanion: true }], // v2.98
+  ["/emails", () => import("./views/myEmails.js").then((m) => m.myEmails), { tab: "me" }], // v2.98
+  ["/admin/passes", () => import("./views/adminPasses.js").then((m) => m.adminPasses), { tab: "me", noCompanion: true }], // v2.97
+  ["/admin/wallet", () => import("./views/adminWallet.js").then((m) => m.adminWallet), { tab: "me", noCompanion: true }], // v2.81
+  ["/admin/chats", () => import("./views/adminChats.js").then((m) => m.adminChats), { tab: "me", noCompanion: true }], // v2.81
   ["/admin/ai-live", () => import("./views/adminAiLive.js").then((m) => m.adminAiLive), { tab: "me", noCompanion: true }],
   ["/admin/signin", () => import("./views/adminSignin.js").then((m) => m.adminSignin), { tab: "me", noCompanion: true }],
   ["/start", () => import("./views/start.js").then((m) => m.start), { tab: "me", bare: true, any: true, noCompanion: true }],
@@ -125,6 +149,13 @@ const routes = [
   ["/medical-desk", () => import("./views/healthDesk.js").then((m) => m.healthDesk), { tab: "health" }],
   ["/cv", () => import("./views/cvStudio.js").then((m) => m.cvStudio), { tab: "me" }],
   ["/cv/:id", () => import("./views/cvStudio.js").then((m) => m.cvStudio), { tab: "me" }],
+  // v3.0 the applications by Haidar IT Solutions (public/suite/), each with its own bar
+  ["/insight", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/audit", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/audit/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/office", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }], // v3.4
+  ["/office/:page", () => import("./views/suites.js").then((m) => m.suite), { tab: "apps", bare: true, noCompanion: true }],
+  ["/meeting", async () => () => location.replace(`/suite/meeting.html${location.search}`), { public: true, bare: true, any: true, noCompanion: true }], // v3.4 the server answers /meeting itself; this is for a phone that still holds the page of an older version
   ["/docs", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }], // v2.34 Simrah Docs
   ["/docs/:id", () => import("./views/docs.js").then((m) => m.docs), { tab: "library" }],
   ["/recall", () => import("./views/recall.js").then((m) => m.recall), { tab: "library" }],
@@ -138,6 +169,68 @@ const routes = [
   ["/catalogue", () => import("./views/catalogue.js").then((m) => m.catalogue), { tab: "library" }],
   ["/islamic", async () => () => go("/deen/library", { replace: true }), { tab: "deen" }], // v2.24 one Islamic Library
   ["/islamic/:id", () => import("./views/islamicLibrary.js").then((m) => m.libraryBookPage), { tab: "deen" }],
+  // v2.92 My Faith, for Christians
+  ["/faith", () => import("./views/faith.js").then((m) => m.faithHub), { tab: "faith" }],
+  ["/faith/bible", () => import("./views/faithBible.js").then((m) => m.bibleHome), { tab: "faith" }],
+  ["/faith/bible/:book/:ch", () => import("./views/faithBible.js").then((m) => m.bibleReader), { tab: "faith", noCompanion: true }],
+  ["/faith/search", () => import("./views/faithBible.js").then((m) => m.bibleSearch), { tab: "faith" }],
+  ["/faith/marks", () => import("./views/faithBible.js").then((m) => m.bibleMarks), { tab: "faith" }],
+  ["/faith/plans", () => import("./views/faithBible.js").then((m) => m.faithPlans), { tab: "faith" }],
+  ["/faith/plans/:id", () => import("./views/faithBible.js").then((m) => m.faithPlan), { tab: "faith" }],
+  ["/faith/pray", () => import("./views/faithPray.js").then((m) => m.faithPray), { tab: "faith" }],
+  ["/faith/pray/time", () => import("./views/faithPray.js").then((m) => m.prayerTime), { tab: "faith", noCompanion: true }],
+  ["/faith/pray/rosary", () => import("./views/faithPray.js").then((m) => m.rosary), { tab: "faith", noCompanion: true }],
+  ["/faith/pray/journal", () => import("./views/faithPray.js").then((m) => m.prayerJournal), { tab: "faith" }],
+  ["/faith/learn", () => import("./views/faithLearn.js").then((m) => m.faithLearn), { tab: "faith" }],
+  ["/faith/learn/:course", () => import("./views/faithLearn.js").then((m) => m.faithCourse), { tab: "faith" }],
+  ["/faith/lesson/:id", () => import("./views/faithLearn.js").then((m) => m.faithLesson), { tab: "faith", noCompanion: true }],
+  ["/faith/memory", () => import("./views/faithLearn.js").then((m) => m.memoryVerses), { tab: "faith" }],
+  ["/faith/people", () => import("./views/faithLearn.js").then((m) => m.biblePeople), { tab: "faith" }],
+  ["/faith/timeline", () => import("./views/faithLearn.js").then((m) => m.bibleTimeline), { tab: "faith" }],
+  ["/faith/play", () => import("./views/faithPlay.js").then((m) => m.faithPlay), { tab: "faith" }],
+  ["/faith/play/:game", () => import("./views/faithPlay.js").then((m) => m.faithGame), { tab: "faith", noCompanion: true }],
+  ["/faith/together", () => import("./views/faithTogether.js").then((m) => m.faithTogether), { tab: "faith" }],
+  ["/faith/together/:id", () => import("./views/faithTogether.js").then((m) => m.faithGroup), { tab: "faith", noCompanion: true }],
+  ["/faith/ask", () => import("./views/faithTools.js").then((m) => m.askFaith), { tab: "faith", noCompanion: true }],
+  ["/faith/study", () => import("./views/faithTools.js").then((m) => m.studyMaker), { tab: "faith" }],
+  ["/faith/notes", () => import("./views/faithTools.js").then((m) => m.sermonNotes), { tab: "faith" }],
+  ["/faith/hymns", () => import("./views/faithTools.js").then((m) => m.hymns), { tab: "faith" }],
+  ["/faith/calendar", () => import("./views/faithTools.js").then((m) => m.churchCalendar), { tab: "faith" }],
+  ["/faith/giving", () => import("./views/faithTools.js").then((m) => m.giving), { tab: "faith" }],
+  ["/faith/settings", () => import("./views/faithTools.js").then((m) => m.faithSettings), { tab: "faith" }],
+  // v2.93 Professional Center: certifications, licences, career skills and the career map.
+  // v2.96 safety and money between people
+  ["/safe", () => import("./views/safe.js").then((m) => m.safe), { tab: "grow", noCompanion: true }],
+  ["/safe/see/:key", () => import("./views/safe.js").then((m) => m.safeSee), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/safe/agree/:token", () => import("./views/safe.js").then((m) => m.safeAgree), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/scam", () => import("./views/scam.js").then((m) => m.scam), { tab: "grow", noCompanion: true }],
+  ["/power", () => import("./views/power.js").then((m) => m.power), { tab: "grow", noCompanion: true }],
+  ["/handshake", () => import("./views/handshake.js").then((m) => m.handshake), { tab: "grow", noCompanion: true }],
+  ["/handshake/new", () => import("./views/handshake.js").then((m) => m.handshakeNew), { tab: "grow", noCompanion: true }],
+  ["/handshake/check/:key", () => import("./views/handshake.js").then((m) => m.handshakeCheck), { public: true, any: true, tab: "grow", noCompanion: true }],
+  ["/handshake/:key", () => import("./views/handshake.js").then((m) => m.handshakeOne), { tab: "grow", noCompanion: true }],
+  ["/ajo", () => import("./views/ajo.js").then((m) => m.ajo), { tab: "grow", noCompanion: true }],
+  ["/ajo/new", () => import("./views/ajo.js").then((m) => m.ajoNew), { tab: "grow", noCompanion: true }],
+  ["/ajo/join/:key", () => import("./views/ajo.js").then((m) => m.ajoJoin), { tab: "grow", noCompanion: true }],
+  ["/ajo/:id", () => import("./views/ajo.js").then((m) => m.ajoOne), { tab: "grow", noCompanion: true }],
+  ["/fieldwork", () => import("./views/fieldwork.js").then((m) => m.fieldwork), { tab: "library" }],
+  ["/fieldwork/f/:key", () => import("./views/fieldwork.js").then((m) => m.fieldworkForm), { public: true, noCompanion: true, focus: true }],
+  ["/fieldwork/:id", () => import("./views/fieldwork.js").then((m) => m.fieldworkOne), { tab: "library" }],
+  ["/logbook", () => import("./views/logbook.js").then((m) => m.logbook), { tab: "library" }],
+  ["/classes", () => import("./views/classes.js").then((m) => m.classes), { tab: "library" }],
+  ["/recorder", () => import("./views/recorder.js").then((m) => m.recorder), { tab: "library" }],
+  ["/payslip", () => import("./views/payslip.js").then((m) => m.payslip), { tab: "career" }],
+  ["/pro", () => import("./views/pro.js").then((m) => m.proHub), { tab: "grow" }],
+  ["/pro/find", () => import("./views/pro.js").then((m) => m.proFind), { tab: "grow" }],
+  ["/pro/c/:id", () => import("./views/pro.js").then((m) => m.proCourse), { tab: "grow" }],
+  ["/pro/c/:id/practice", () => import("./views/proLearn.js").then((m) => m.proPractice), { tab: "grow", noCompanion: true }],
+  ["/pro/lesson/:id", () => import("./views/proLearn.js").then((m) => m.proLesson), { tab: "grow", noCompanion: true }],
+  ["/pro/mock/:id", () => import("./views/proLearn.js").then((m) => m.proMock), { tab: "grow", noCompanion: true }],
+  ["/pro/map", () => import("./views/proCareer.js").then((m) => m.proMap), { tab: "grow" }],
+  ["/pro/licences", () => import("./views/proCareer.js").then((m) => m.proLicences), { tab: "grow" }],
+  ["/admin/pro", () => import("./views/adminPro.js").then((m) => m.adminPro), { tab: "me", noCompanion: true }],
+  ["/admin/pro/:id", () => import("./views/adminPro.js").then((m) => m.adminProCourse), { tab: "me", noCompanion: true }],
+  ["/admin/faith", () => import("./views/adminFaith.js").then((m) => m.adminFaith), { tab: "me", noCompanion: true }],
   // v1.23 My Deen
   ["/deen", () => import("./views/deenHub.js").then((m) => m.deenHub), { tab: "deen" }],
   // v1.24: Ramadan, Deen Academy, the hadith, Nikah and Usrah, recordings and the developer tools
@@ -173,6 +266,10 @@ const routes = [
   ["/deen/library/topic/:id", () => import("./views/deenLibrary.js").then((m) => m.deenLibraryTopic), { tab: "deen" }],
   ["/deen/library/tafsir/:book", () => import("./views/deenLibrary.js").then((m) => m.deenTafsir), { tab: "deen" }],
   ["/deen/library/tafsir/:book/:n", () => import("./views/deenLibrary.js").then((m) => m.deenTafsirSurah), { tab: "deen", noCompanion: true }],
+  ["/deen/library/learn", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaHome), { tab: "deen" }], // v2.65
+  ["/deen/library/learn/:science", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaScience), { tab: "deen" }],
+  ["/deen/library/learn/:science/:entry", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaEntry), { tab: "deen" }],
+  ["/deen/library/glossary", () => import("./views/islamicEncyclopedia.js").then((m) => m.encyclopediaGlossary), { tab: "deen" }],
   ["/deen/library/:shelf", () => import("./views/deenLibrary.js").then((m) => m.deenLibraryShelf), { tab: "deen" }],
   ["/deen/books", () => import("./views/deenBooks.js").then((m) => m.deenBooks), { tab: "deen" }],
   ["/deen/books/:col/h/:ref", () => import("./views/deenBooks.js").then((m) => m.deenBookHadith), { tab: "deen" }],
@@ -204,6 +301,7 @@ const routes = [
   ["/admin/deen/subjects", () => import("./views/adminVideos.js").then((m) => m.adminDeenSubjects), { tab: "me", noCompanion: true }],
   ["/videos/:id", () => import("./views/videos.js").then((m) => m.videoPage), { tab: "home" }],
   ["/admin/dev", () => import("./views/adminDev.js").then((m) => m.adminDev), { tab: "me", noCompanion: true }],
+  ["/admin/requests", () => import("./views/adminRequests.js").then((m) => m.adminRequests), { tab: "me", noCompanion: true }],
   ["/admin/business", () => import("./views/adminBusiness.js").then((m) => m.adminBusiness), { tab: "me", noCompanion: true }],
   ["/deen/settings", () => import("./views/deen.js").then((m) => m.deenSettings), { tab: "deen" }],
   ["/deen/calendar", () => import("./views/deen.js").then((m) => m.deenCalendar), { tab: "deen" }],
@@ -242,7 +340,7 @@ const routes = [
   ["/pack/:id/exam", () => import("./views/book.js").then((m) => m.certExam), { tab: "library", focus: true }],
   ["/cert/:id", () => import("./views/book.js").then((m) => m.certPage), { public: true, any: true, tab: "me", noCompanion: true }],
   ["/admin/certificates", () => import("./views/adminCertificates.js").then((m) => m.adminCertificates), { tab: "me", noCompanion: true }],
-  ["/admin/books", () => import("./views/adminBooks.js").then((m) => m.adminBooks), { tab: "me", noCompanion: true }],
+  ["/admin/books", async () => async () => go("/admin/library/islamic-books", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/pack/:id/summary", () => import("./views/summary.js").then((m) => m.summary), { tab: "library" }],
   ["/pack/:id/viva", () => import("./views/viva.js").then((m) => m.viva), { tab: "library", focus: true }],
   ["/pack/:id/map", () => import("./views/brainmap.js").then((m) => m.brainMap), { tab: "library" }],
@@ -252,6 +350,7 @@ const routes = [
   ["/exam-kit", () => import("./views/examKit.js").then((m) => m.examKit), { tab: "library" }],
   ["/helpers", () => import("./views/helpers.js").then((m) => m.helpers), { tab: "helpers" }],
   ["/law", () => import("./views/law.js").then((m) => m.law), { tab: "law", noCompanion: true }],
+  ["/translate/learn", () => import("./views/learnLanguage.js").then((m) => m.learnLanguage), { tab: "identify", noCompanion: true }], // v2.91
   ["/translate", () => import("./views/translate.js").then((m) => m.translate), { tab: "identify", noCompanion: true }],
   ["/games", () => import("./views/games.js").then((m) => m.gamesHub), { tab: "games", noCompanion: true }],
   ["/games/play/:id", () => import("./views/games.js").then((m) => m.gamesPlay), { tab: "games", noCompanion: true }],
@@ -284,9 +383,12 @@ const routes = [
   ["/chef/ask", () => import("./views/chef.js").then((m) => m.chefAsk), { tab: "chef", noCompanion: true }],
   ["/chef/mine", () => import("./views/chef.js").then((m) => m.chefMine), { tab: "chef", noCompanion: true }],
   ["/law/read/:id", () => import("./views/law.js").then((m) => m.lawRead), { tab: "law", noCompanion: true }],
-  ["/admin/law", () => import("./views/adminLaw.js").then((m) => m.adminLaw), { tab: "me", noCompanion: true }],
+  ["/admin/law", async () => async () => go("/admin/library/law", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/builds", () => import("./views/adminBuilds.js").then((m) => m.adminBuilds), { tab: "me", noCompanion: true }],
-  ["/admin/research", () => import("./views/adminResearch.js?v=2.20.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
+  ["/admin/plans/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => (ctx) => m.adminResearch({ ...ctx, only: "plans" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans/business", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "business" })), { tab: "me", noCompanion: true }],
+  ["/admin/plans", () => import("./views/adminSettings.js?v=2.71.0").then((m) => (ctx) => m.adminSettings({ ...ctx, only: "learner" })), { tab: "me", noCompanion: true }],
+  ["/admin/research", () => import("./views/adminResearch.js?v=2.71.0").then((m) => m.adminResearch), { tab: "me", noCompanion: true }],
   ["/admin/simrah", () => import("./views/adminSimrah.js").then((m) => m.adminSimrah), { tab: "me", noCompanion: true }],
   ["/know-me", () => import("./views/knowme.js").then((m) => m.knowMe), { tab: "helpers", noCompanion: true }],
   ["/history", () => import("./views/history.js").then((m) => m.history), { tab: "helpers" }],
@@ -300,6 +402,12 @@ const routes = [
   ["/timetable", () => import("./views/timetable.js").then((m) => m.timetable), { tab: "records" }],
   ["/me", () => import("./views/me.js").then((m) => m.me), { tab: "me" }],
   ["/data", () => import("./views/dataUse.js").then((m) => m.dataUse), { tab: "me" }],
+  ["/wallet", () => import("./views/wallet.js").then((m) => m.wallet), { tab: "me" }], // v2.81 the Simrah wallet
+  ["/messages", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }], // v2.81 messages
+  ["/messages/join/:code", () => import("./simchat/extras.js").then((m) => m.joinPage), { tab: "me", noCompanion: true }], // v2.94 a group's or channel's invitation link
+  ["/messages/:id", () => import("./views/messages.js").then((m) => m.messages), { tab: "me", noCompanion: true }],
+  ["/maps", () => import("./views/maps.js").then((m) => m.maps), { tab: "me", noCompanion: true }], // v2.90.4 Simrah Maps: your place, search, directions
+  ["/room/:id", () => import("./views/simRoom.js").then((m) => m.simRoom), { tab: "me", noCompanion: true }], // v2.90.4 shared Qur'an and study rooms from Simchat
   ["/look", () => import("./views/look.js").then((m) => m.look), { tab: "me", noCompanion: true }],
   // v1.34 modules built in Administration → Modules, and the advanced developer tools
   ["/m/:slug", () => import("./views/module.js").then((m) => m.modulePage), { tab: "grow" }],
@@ -307,9 +415,9 @@ const routes = [
   ["/admin/modules/:id", () => import("./views/adminModules.js").then((m) => m.moduleEditor), { tab: "me", noCompanion: true }],
   ["/admin/customize", () => import("./views/adminCustomize.js").then((m) => m.adminCustomize), { tab: "me", noCompanion: true }],
   ["/admin/home", () => import("./views/adminHome.js").then((m) => m.adminHome), { tab: "me", noCompanion: true }], // v1.43
-  ["/admin/university", () => import("./views/adminUni.js").then((m) => m.adminUni), { tab: "me", noCompanion: true }], // v1.44
+  ["/admin/university", async () => async () => go("/admin/library/university-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/games", () => import("./views/adminGames.js").then((m) => m.adminGames), { tab: "me", noCompanion: true }], // v1.64
-  ["/admin/build-ahead", () => import("./views/adminBuildAhead.js").then((m) => m.adminBuildAhead), { tab: "me", noCompanion: true }], // v1.45
+  ["/admin/build-ahead", async () => async () => go("/admin/library/build-ahead", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/apps", () => import("./views/adminApps.js").then((m) => m.adminApps), { tab: "me", noCompanion: true }],
   ["/admin/services", () => import("./views/adminServices.js").then((m) => m.adminServices), { tab: "me", noCompanion: true }], // v1.41
   ["/admin/env", () => import("./views/adminServerEnv.js").then((m) => m.adminServerEnv), { tab: "me", noCompanion: true }], // v1.42
@@ -323,15 +431,21 @@ const routes = [
   ["/admin/control", () => import("./views/adminControl.js").then((m) => m.adminControl), { tab: "me", noCompanion: true }],
   ["/admin/occasions", () => import("./views/adminOccasions.js").then((m) => m.adminOccasions), { tab: "me", noCompanion: true }],
   ["/admin/companion", () => import("./views/adminCompanion.js").then((m) => m.adminCompanion), { tab: "me", noCompanion: true }],
-  ["/admin/school", () => import("./views/adminSchool.js?v=1.78.0").then((m) => m.adminSchool), { tab: "me", noCompanion: true }],
-  ["/admin/catalogue", () => import("./views/adminCatalogue.js").then((m) => m.adminCatalogue), { tab: "me", noCompanion: true }],
+  ["/admin/school", async () => async () => go("/admin/library/school-subjects", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
+  ["/admin/catalogue", async () => async () => go("/admin/library/shared-courses", { replace: true }), { tab: "me" }], // v2.66 one place: the Library
   ["/admin/allowances", () => import("./views/adminQuota.js").then((m) => m.adminQuota), { tab: "me", noCompanion: true }],
   ["/admin/uploads", () => import("./views/adminUploads.js").then((m) => m.adminUploads), { tab: "me", noCompanion: true }],
   ["/admin/activity", () => import("./views/adminActivity.js").then((m) => m.adminActivity), { tab: "me", noCompanion: true }],
-  ["/admin/settings", () => import("./views/adminSettings.js").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
+  ["/admin/reports", () => import("./views/adminReports.js").then((m) => m.adminReports), { tab: "me", noCompanion: true }], // v2.65
+  ["/admin/access", () => import("./views/adminAccess.js").then((m) => m.adminAccess), { tab: "me", noCompanion: true }], // v2.65
+  ["/admin/settings", () => import("./views/adminSettings.js?v=2.71.0").then((m) => m.adminSettings), { tab: "me", noCompanion: true }],
   ["/admin/features", () => import("./views/adminFeatures.js").then((m) => m.adminFeatures), { tab: "me", noCompanion: true }],
   ["/admin", () => import("./views/admin.js").then((m) => m.admin), { tab: "me", noCompanion: true }],
 ];
+// v2.66 related admin screens open as one screen with tabs (Monitor, People, Simrah, App, Developer); addresses are unchanged.
+import { inAdminTabs, isTabbedAdmin } from "./adminTabs.js";
+for (const r of routes) if (isTabbedAdmin(r[0])) { const load = r[1], path = r[0]; r[1] = () => load().then((view) => inAdminTabs(path, view)); }
+
 
 /** v2.22 Coding and Image Studio open with the Studio strip above them. */
 const withStudioNav = (view, s, active) => async (ctx) => { await view(ctx); if (ctx.token()) ctx.main.prepend(s.studioNav(active)); };
@@ -415,6 +529,7 @@ export function go(path, { replace = false } = {}) {
 }
 
 async function render() {
+  if (window.simrahSuite?.take?.(new URL(location.href))) return; // v3.0 moving inside Audit House or Insight Studio keeps its page
   const token = ++navToken;
   const backTo = restoreTo;
   restoreTo = 0;
@@ -428,7 +543,8 @@ async function render() {
   let found = match(url.pathname) || match("/");
   // Visitors see the landing page at "/" instead of being sent to sign in.
   if (!state.user && url.pathname === "/") found = { load: () => import("./views/landing.js").then((m) => m.landing), opts: { public: true }, params: {} };
-  if (!found.opts.public && !state.user) return go("/login?next=" + encodeURIComponent(url.pathname + url.search), { replace: true });
+  { const envAuth = /^\/(research|business)\/(join|login)\/?$/.exec(url.pathname); if (envAuth && state.user) return go(`/${envAuth[1]}`, { replace: true }); }
+  if (!found.opts.public && !state.user) return go(`${/^\/research(\/|$)/.test(url.pathname) ? "/research" : /^\/business(\/|$)/.test(url.pathname) ? "/business" : ""}/login?next=` + encodeURIComponent(url.pathname + url.search), { replace: true });
   // v2.36 people who chose "Chat first" land in Simrah Chat (Business and Research included, when they chose it).
   if (state.user && url.pathname === "/" && !url.searchParams.has("home") && !state.user.organizationAdmin && !state.user.organizationProgram && state.user.profile?.onboarded && (await import("./views/chat.js")).uiMode() === "chat" && state.config?.features?.chat !== false) found = match("/chat");
   // v2.17 a dedicated organization administrator sees only their organization workspace.
@@ -446,7 +562,7 @@ async function render() {
     if (!landed && url.pathname === "/research" && !url.searchParams.has("home") && state.config?.features?.chat !== false && (await import("./wsMode.js")).wsMode("research") === "chat") { landed = true; return go("/research/chat", { replace: true }); }
     if (url.pathname === "/chat") return go("/research/chat", { replace: true });
     if (url.pathname === "/me") return go("/research/me" + url.search, { replace: true }); // v2.28 the profile opens inside the research shell
-    if (!state.viewAs && state.user.profileMissing?.length && url.pathname !== "/research/setup" && !["/login", "/logout", "/me", "/support"].includes(url.pathname)) return go("/research/setup", { replace: true });
+    if (!state.viewAs && state.user.profileMissing?.length && url.pathname !== "/research/setup" && !["/login", "/logout", "/me", "/research/me", "/support"].includes(url.pathname)) return go("/research/setup", { replace: true });
   }
   const selfEmployed = state.user?.profile?.role === "self-employed" && state.user?.role !== "admin";
   const businessPath = url.pathname === "/business" || url.pathname.startsWith("/business/");
@@ -459,7 +575,8 @@ async function render() {
   if (selfEmployed && (url.pathname === "/chat" || (url.pathname === "/" && state.config?.features?.chat !== false && (await import("./views/chat.js")).uiMode() === "chat"))) return go("/business/chat", { replace: true });
   if (selfEmployed && !landed && url.pathname === "/business" && !url.searchParams.has("home") && state.config?.features?.chat !== false && (await import("./wsMode.js")).wsMode("business") === "chat") { landed = true; return go("/business/chat", { replace: true }); }
   if (state.user) landed = true;
-  if (selfEmployed && !businessPath && !businessDeenPath && !envAppPath && !url.pathname.startsWith("/admin") && !["/login", "/logout"].includes(url.pathname)) {
+  const businessEdit = url.pathname === "/welcome" && url.searchParams.get("edit") === "1"; // v2.93.3 a business owner edits their details in the same form
+  if (selfEmployed && !businessEdit && !businessPath && !businessDeenPath && !envAppPath && !url.pathname.startsWith("/admin") && !["/login", "/logout"].includes(url.pathname)) {
     const destination = ({"/me":"profile", "/plans":"plans", "/billing/return":"plans", "/support":"support", "/welcome":"profile"})[url.pathname];
     return go("/business" + (destination ? "/" + destination : "") + url.search, {replace:true});
   }
@@ -476,11 +593,15 @@ async function render() {
       return go(`/p/${encodeURIComponent(organizationProgram.code)}`, { replace: true });
     }
   }
+  // v3.0 any old link to the dashboard ("/", "/?home=1") opens Home under its own address, so the bar shows where you are.
+  if (state.user && url.pathname === "/" && found.opts.tab !== "chat") return go("/home", { replace: true });
   // v1.9: secondary school learners add a parent or guardian (for the weekly report) before anything else.
   // v2.36 adding a parent or guardian is offered (Profile, and on Home), not forced before anything else.
+  // v3.0 an app that is switched off says so, wherever the link to it was (administrators can always look).
+  const shut = state.user && state.user.role !== "admin" && !(organizationProgram && !organizationProgram.hasExtraCredit) ? switchFor(url.pathname + url.search) : null;
   let view;
   try {
-    view = await found.load();
+    view = shut && state.config?.features?.[shut] === false ? (await import("./views/appOff.js")).appOff(shut) : await found.load();
     try { sessionStorage.removeItem(RELOAD_KEY); } catch { /* fine */ }
   } catch (loadError) {
     // A lazy screen can be missing from the saved app shell after an update. Clear only app-code caches and retry once.
@@ -489,18 +610,19 @@ async function render() {
     // The screen still could not be fetched (or this page is offline), so offer an app-cache repair instead of a plain reload.
     if (navigator.onLine !== false) view = async ({ main }) => {
       const trainingScreen = /^\/(?:admin\/training-programs|(?:p|program|o|organization)\/[^/]+)$/.test(url.pathname);
-      main.replaceChildren(h("div", { class: "empty" }, icon("refresh"),
+      main.replaceChildren(h("div", { class: "empty" }, scene("problem"),
         h("h3", null, trainingScreen ? "Training page couldn't load" : "This screen couldn't be opened"),
         h("p", { class: "muted" }, trainingScreen ? "Simrah couldn't load the training page code. Refresh the saved app files, then try again." : "Simrah couldn't load this screen. Try refreshing its saved app files."),
         loadError?.message ? h("small", { class: "tiny muted" }, String(loadError.message).slice(0, 180)) : null,
         h("button", { class: "btn soft", onclick: () => repairApp({ force: true }) }, "Refresh app and try again")));
     };
-    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, icon("wifioff"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen needs a connection the first time you open it."), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses")));
+    else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen isn't on your phone yet. Connect once and choose Get everything ready, and it opens with no internet."), h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("a", { class: "btn", href: "/data", "data-link": "" }, "See what works offline"), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses"))));
   }
   if (token !== navToken) return;
   const app = document.getElementById("app");
   const main = h("main", { class: "main", id: "main" });
-  const ctx = { params: found.params, query: url.searchParams, main, setTitle, onCleanup: (fn) => (cleanup = fn), token: () => token === navToken };
+  // v2.97 a page can have several clean-ups, and one that comes after the page was left runs at once
+  const ctx = { params: found.params, query: url.searchParams, main, setTitle, onCleanup: (fn) => { if (token !== navToken) return fn(); const before = cleanup; cleanup = before ? () => { for (const f of [before, fn]) try { f(); } catch (e) { console.error("[cleanup]", e); } } : fn; }, token: () => token === navToken };
   const bareLayout = (found.opts.public && !(found.opts.any && state.user)) || found.opts.bare;
   // v2.33 researchers open My Deen, the Qur'an and other Simrah features inside the research shell, not in the learner layout.
   // v2.45 on computers the Research chat opens inside the research layout too (it used to show the learner sidebar).
@@ -524,11 +646,28 @@ async function render() {
   window.scrollTo(0, 0);
   paintStatusBar();
   refreshUnread();
+  watchMessages();
+  setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
+  setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
+  { const who = state.user?.id; if (who) setTimeout(() => { if (state.user?.id === who) import("./chat/convos.js").then((m) => m.convos(who).sync()).catch(() => {}); }, 3500); } // v2.95 Simrah AI chats come back after a cleared browser
+  import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
+  import("./reminderRing.js").then((m) => m.initReminderRing()).catch(() => {}); // v2.90.4 reminders you ask Simrah for ring
+  import("./pocket/background.js").then((m) => m.bgResume()).catch(() => {}); // v2.90.4 a Pocket Simrah download that finished in the background is saved
   import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {}); // v2.42 administrators' shortcut, on every page
   import("./chatFab.js").then((m) => m.placeChatFab()).catch(() => {}); // v2.54 the floating Chat button
   import("./favDock.js").then((m) => m.placeFavWidget()).catch(() => {}); // v2.58 favourites widget
+  import("./fabRest.js").then((m) => m.restFabs()).catch(() => {}); // v2.96 floating buttons move aside instead of covering a page
+  titled = false;
+  // v2.99 a page still waiting for its answer shows the shape of what is coming, not an empty screen (craft.js takes it away)
+  const hold = bareLayout ? 0 : setTimeout(() => {
+    if (token !== navToken || !main.isConnected || main.childElementCount) return;
+    const bones = skeleton("page", { label: "Loading this page" }); main.append(bones);
+    setTimeout(() => { if (bones.isConnected && main.childElementCount === 1) bones.replaceChildren(scene("loading"), h("p", { class: "skel-words" }, "Still loading. The connection is slow.")); }, 2600); // v3.1
+  }, 180);
   try {
     await view(ctx);
+    clearTimeout(hold); main.querySelector(":scope > .skel-page")?.remove();
+    if (token === navToken && !titled) { const name = pageName(main); if (name) setTitle(name); }
     // v2.42 each screen arrives with a short slide and fade (not when someone asked for less motion)
     if (token === navToken && !matchMedia("(prefers-reduced-motion: reduce)").matches) { main.classList.remove("page-in"); void main.offsetWidth; main.classList.add("page-in"); }
     import("./adminFab.js").then((m) => m.placeAdminFab()).catch(() => {});
@@ -546,12 +685,13 @@ async function render() {
     }).catch(() => {});
     if (token === navToken) restoreScroll(backTo, token);
   } catch (error) {
+    clearTimeout(hold);
     if (token !== navToken) return;
     // v1.48 a fault in the code (no server status) right after an update: repair the saved app once and reload.
     const codeFault = error?.status === undefined && error instanceof Error && navigator.onLine !== false;
     if (codeFault && await repairApp()) return;
-    main.replaceChildren(h("div", { class: "empty" }, icon(error.status === 0 ? "wifioff" : "shield"), h("h3", null, error.status === 0 ? "You're offline" : "That didn't load"), h("p", { class: "muted" }, error.message),
-      h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("button", { class: "btn soft", onclick: () => (codeFault ? repairApp({ force: true }) : render()) }, "Try again"), error.status === 0 ? h("a", { class: "btn ghost", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "My saved courses") : null)));
+    main.replaceChildren(h("div", { class: "empty" }, scene(error.status === 0 ? "offline" : "problem"), h("h3", null, error.status === 0 ? "You're offline" : "That didn't load"), h("p", { class: "muted" }, error.message),
+      h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("button", { class: "btn soft", onclick: () => (codeFault ? repairApp({ force: true }) : render()) }, "Try again"), error.status === 0 ? h("a", { class: "btn ghost", href: "/data", "data-link": "" }, "See what works offline") : null)));
   }
 }
 
@@ -579,19 +719,30 @@ function organizationPathAllowed(program, pathname) {
   return false;
 }
 
+/** v2.96 pages reached from the bottom bar or the start of an environment: they show their name, but no Back. */
+const ROOTS = new Set(["/", "/home", "/apps", "/chat", "/library", "/record", "/me", "/deen", "/faith", "/grow", "/career", "/school", "/ijmb", "/admin", "/business", "/research", "/messages", "/login", "/signup"]);
+let titled = false;
+/** The name of a page that gave none: its entry in the app catalogue, or its own heading. */
+const pageName = (main) => { const path = location.pathname.replace(/\/$/, ""); return path === "/home" ? "" : SIMRAH_APPS.find((a) => a.href === path)?.label || (main?.querySelector("h1, h2")?.textContent || "").trim().slice(0, 60); };
 function setTitle(text, back) {
+  titled = !!text;
+  const path = location.pathname.replace(/\/$/, "") || "/", home = path === "/";
+  if (!back && text && !ROOTS.has(path) && state.user) back = path.startsWith("/admin") ? "/admin" : "/apps";
   const bar = document.querySelector(".topbar");
   if (!bar) {
     // v2.33 a page hosted in the research shell has a slim back-and-title bar instead of the learner top bar.
     if (document.querySelector(".rw-host-bar")) import("./views/researchShell.js").then((m) => m.hostedTitle(text, back, () => (history.length > 1 ? history.back() : go(back))));
     return;
   }
+  const named = !!text && !home && text !== state.config.appName;
+  bar.classList.toggle("long-title", String(text || "").length > 14);
+  bar.classList.toggle("inner", named);
   document.title = text ? `${text} · ${state.config.appName}` : state.config.appName;
   bar.replaceChildren(
-    back ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => (history.length > 1 ? history.back() : go(back)) }, icon("back")) : appBrand(state.config.appName),
+    back ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => (history.length > 1 ? history.back() : go(back)) }, icon("back")) : named ? null : appBrand(state.config.appName),
     // On inner pages the logo stays in view (without the name, to leave room for the page title).
-    back ? h("a", { href: "/", class: "brand brand-only", "data-link": "", "aria-label": state.config.appName }, state.user ? headerMark(state.user.profile?.role === "researcher" ? "research" : "") : brandMark()) : null,
-    h("h1", null, back ? text : ""),
+    back || named ? h("a", { href: "/", class: "brand brand-only", "data-link": "", "aria-label": state.config.appName }, state.user ? headerMark(state.user.profile?.role === "researcher" ? "research" : "") : brandMark()) : null,
+    h("h1", null, back || named ? text : ""),
     h("span", { id: "topbar-extra" }),
     topActions(),
   );
@@ -608,6 +759,12 @@ function topbar() {
 }
 
 async function signOut() {
+  // v3.4 changes made offline are sent before this phone forgets the account; if they can't be, the person decides.
+  if (pending() + unsent()) {
+    if (online()) await syncNow().catch(() => {});
+    const n = pending() + unsent();
+    if (n && !(await confirmDialog("Sign out before these are sent?", `${n} change${n === 1 ? "" : "s"} you made offline ${n === 1 ? "has" : "have"} not been sent. Signing out removes ${n === 1 ? "it" : "them"} from this phone.`, "Sign out anyway", true))) return;
+  }
   await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
   // Nothing of this person's stays on the device.
   await clearOffline();
@@ -621,7 +778,7 @@ export { signOut };
 /** Notifications (the bell), profile picture (opens Me) and sign out, shown on every signed-in screen. */
 function topActions() {
   const out = h("button", { class: "icon-btn signout", type: "button", "aria-label": "Sign out", title: "Sign out" }, icon("logout"));
-  out.addEventListener("click", () => { out.disabled = true; signOut(); });
+  out.addEventListener("click", async () => { out.disabled = true; await signOut(); out.disabled = false; });
   const me = h("a", { href: "/me", class: "top-avatar", "data-link": "", "aria-label": "Your profile", title: state.user?.name || "Me" }, avatar(state.user, 36));
   const bell = h("a", { href: "/inbox", class: "icon-btn bell", "data-link": "", "aria-label": "Notifications", title: "Notifications" }, icon("bell"), h("b", { class: "bell-n", hidden: !state.unread }, state.unread > 9 ? "9+" : String(state.unread || "")));
   const plans = h("a", { href: "/plans", class: "plan-pill", "data-link": "", title: "Plans and pricing", "aria-label": "Plans" }, icon("crown"), h("span", null, "Plans"));
@@ -630,7 +787,9 @@ function topActions() {
   const apps = state.user && currentEnv() ? featureHubButton("icon-btn fh-btn") : null;
   // v2.44 on phones, one tap back to the chat from any screen (wsMode.js).
   const quick = null; // v2.54 the floating Chat button replaces the header one (chatFab.js)
-  return h("div", { class: "top-actions" }, quick, apps, state.user ? plans : null, help, state.user ? bell : null, me, out);
+  // v2.99 the search box opens out of this icon (searchPop.js); "/" on a keyboard does the same
+  const find = state.user ? h("button", { class: "icon-btn cxs-open", type: "button", "aria-label": "Search Simrah", title: "Search (press /)", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: (e) => { const b = e.currentTarget; import("./searchPop.js").then((m) => m.openSearch(b)).catch(() => go("/find")); } }, icon("search")) : null;
+  return h("div", { class: "top-actions" }, quick, find, apps, state.user ? plans : null, help, state.user ? bell : null, me, out);
 }
 export function setUnread(n) {
   state.unread = n || 0;
@@ -647,16 +806,51 @@ export async function refreshUnread(force = false) {
   for (const b of document.querySelectorAll(".bell-n")) { b.hidden = !state.unread; b.textContent = state.unread > 9 ? "9+" : String(state.unread); }
 }
 
+/*
+ * v2.84 New messages while the app is open: every 25 seconds (only while the page is showing) the app asks how many
+ * messages are unread. When the number goes up, the bell is refreshed and a banner at the top says who wrote and opens
+ * the conversation. Phone notifications (when turned on) cover the app being closed.
+ */
+let msgSeen = null, msgTimer = null, msgLastAt = "";
+export function watchMessages() {
+  if (msgTimer || !state.user) return;
+  const tick = async () => {
+    if (!state.user || document.hidden || !navigator.onLine) return;
+    try {
+      const r = await api.get("/api/messages/unread", { quiet: true, noOffline: true });
+      const n = r.n || 0;
+      if (msgSeen !== null && n > msgSeen && !/^\/messages\/./.test(location.pathname)) {
+        refreshUnread(true);
+        const inbox = await api.get("/api/notifications?limit=5", { quiet: true, noOffline: true }).catch(() => null);
+        const m = (inbox?.notifications || inbox?.items || []).find((x) => x.kind === "message" && !x.read);
+        if (m && m.createdAt !== msgLastAt) { msgLastAt = m.createdAt; messageBanner(m); }
+      }
+      msgSeen = n;
+    } catch { /* offline or signed out */ }
+  };
+  msgTimer = setInterval(tick, 25_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  tick();
+}
+function messageBanner(m) {
+  document.querySelector(".msg-banner")?.remove();
+  if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
+  const b = h("a", { class: "msg-banner", href: m.url || "/messages", "data-link": "", role: "status", onclick: () => b.remove() }, icon("chat"), h("span", { class: "grow" }, h("b", null, String(m.title).replace(/^💬\s*/, "")), h("small", null, m.body)), h("button", { type: "button", "aria-label": "Dismiss", onclick: (e) => { e.preventDefault(); e.stopPropagation(); b.remove(); } }, icon("x")));
+  document.body.append(b);
+  setTimeout(() => b.remove(), 8000);
+}
+
 /** A slim strip under the top bar while there is no connection, or while offline work is waiting to be sent. */
 let net = null;
 function netBar() {
   if (net) return net;
   net = h("div", { class: "netbar", role: "status", hidden: true });
   const draw = () => {
-    const n = pending();
-    if (!online()) net.replaceChildren(icon("wifioff"), h("span", null, h("b", null, "You're offline. "), "Saved courses, Docs and chat tools still work", n ? ` · ${n} to sync` : "", "."));
-    else if (n) net.replaceChildren(icon("refresh"), h("span", null, `Syncing ${n} thing${n === 1 ? "" : "s"} you did offline…`));
-    net.hidden = online() && !n;
+    const bad = turned(), n = pending() + unsent() - bad;
+    if (!online()) net.replaceChildren(icon("wifioff"), h("span", null, h("b", null, "You're offline. "), n ? `${n} change${n === 1 ? "" : "s"} waiting to be sent.` : "What is saved on this phone still works."), h("a", { href: "/data", "data-link": "" }, "See what works"));
+    else if (n) net.replaceChildren(icon("refresh"), h("span", null, `Sending ${n} change${n === 1 ? "" : "s"} you made offline…`));
+    else if (bad) net.replaceChildren(icon("alert"), h("span", null, `${bad} change${bad === 1 ? "" : "s"} you made offline ${bad === 1 ? "was" : "were"} not accepted.`), h("a", { href: "/data", "data-link": "" }, "Look at it"));
+    net.hidden = online() && !n && !bad;
     net.classList.toggle("off", !online());
   };
   draw();
@@ -707,7 +901,7 @@ function tabbar(active) {
   } catch (e) { console.warn("[side bar]", e); }
   return h("nav", { class: "tabbar nav", "aria-label": "Main" },
     brand(state.config.appName, { cls: "side-brand" }),
-    tab("home", "/", "Dashboard", "home"),
+    tab("home", "/home", "Home", "home"),
     tab("library", "/library", "My courses", "library", { cls: school ? "tab-wide" : "", short: "Courses" }),
     state.user ? tab("reads", "/library/books", "Simrah Reads", "book", { cls: "tab-wide" }) : null,
     state.user && featureOn("encyclopedia") ? tab("encyclopedia", "/library/encyclopedia", "Simrah Encyclopedia", "encyclopedia", { cls: "tab-wide" }) : null,
@@ -715,7 +909,6 @@ function tabbar(active) {
     ijmbLearner ? tab("ijmb", "/ijmb", "IJMB A-Level", "cap", { short: "IJMB" }) : null,
     // v1.12.3: for every learner the studio takes Review's place on a phone (flashcards stay on Today / the Overview,
     // and Review stays in the side bar on a computer).
-    tab("home2", "/home", "Home", "compass"),
     // v1.24: Helpers, Law and Get to know me are one place, the Desk (with tabs along its top).
     state.user && (learnerType() || admin) && (featureOn("helpers") || featureOn("knowMe")) ? tab("helpers", featureOn("helpers") ? "/helpers" : "/know-me", DESK_NAME(), "sparkle", { cls: "tab-wide" }) : null,
     // v1.30 Simrah Law on its own.
@@ -735,6 +928,7 @@ function tabbar(active) {
     tab("records", "/record", "Study records", "paper", { cls: "tab-wide" }),
     featureOn("focus") ? tab("focus", "/focus", "Focus", "target", { cls: "tab-wide" }) : null,
     tab("solve", "/solve", "Solve", "scan", { cls: "tab-solve" }),
+    state.config?.features?.myFaith !== false && seesChristian(state.user?.profile, admin ? "admin" : "") ? tab("faith", "/faith", "My Faith", "cross", { cls: "tab-islamic", short: "Faith" }) : null, // v2.92
     books ? tab("deen", "/deen", "My Deen", "crescent", { cls: "tab-islamic", short: "Deen" }) : null,
     // v1.12: administrators can open every part of the app from the side bar, whatever their own profile says.
     admin && !school ? tab("school", "/school", "School hub", "school", { cls: "tab-wide" }) : null,
@@ -809,7 +1003,7 @@ export async function hardRefresh(version) {
   if (refreshing) return;
   refreshing = true;
   // v2.45.3 say what is happening instead of a sudden blank reload
-  try { document.body.append(h("div", { class: "app-updating", role: "status" }, h("div", null, h("i", { class: "boot-mark" }), h("b", null, "Updating Simrah"), h("small", null, version ? `Version ${version}` : "The latest version")))); } catch { /* reload anyway */ }
+  try { document.body.append(h("div", { class: "app-updating", role: "status" }, h("div", null, scene("updating", { size: 260 }), h("b", null, "Updating Simrah"), h("small", null, version ? `Version ${version}` : "The latest version")))); } catch { /* reload anyway */ }
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
@@ -923,6 +1117,8 @@ function maintenanceScreen(m) {
 export async function refreshUser({ fresh = true } = {}) {
   const cfg = await api.get("/api/config" + (fresh ? "?fresh=" + Date.now() : ""));
   state.config = cfg;
+  setSlogan(cfg?.slogan);
+  if (cfg?.extraReciters?.length) import("./deen/reciterMoods.js").then((m) => m.setExtraReciters(cfg.extraReciters)).catch(() => {}); // v2.65
   setNaturalVoice(!!cfg.voice?.natural);
   setHearing(!!cfg.voice?.hear); // v1.56 Hausa speech is written down on the server
   // v1.24: an administrator can view the app as a kind of learner, on this phone only (Developer → View as).
@@ -946,10 +1142,12 @@ export async function syncNow({ force = false } = {}) {
   if (!state.user || !online()) return;
   await flush();
   await flushDeen();
+  await sendAll(); // v3.4 everything else changed with no internet (outbox.js)
   if (!force && Date.now() - lastSync < 60_000) return;
   lastSync = Date.now();
   try {
     await syncCourses(await api.get("/api/packs", { noOffline: true }), { force });
+    if (state.user) import("./offlineReady.js").then((m) => m.autoReady(state.user, state.config?.features)).catch(() => {}); // v3.4 pages made ready ahead of time
   } catch { /* offline again, or signed out */ }
 }
 
@@ -961,7 +1159,11 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   go(url.pathname + url.search);
 });
+window.addEventListener("simrah:pass", (e) => { if (state.user && state.user.role !== "admin") import("./passes.js").then((m) => m.passSheet(e.detail)).catch(() => {}); }); // v2.97
+let puttingBack = 0;
 window.addEventListener("popstate", () => {
+  if (Date.now() - puttingBack < 400) { puttingBack = 0; return; }
+  if (closeTopLayer()) { puttingBack = Date.now(); history.go(1); return; } // v2.97 Back closes an open sheet or menu, and stays on the page
   if (!entryKey()) history.replaceState({ ...(history.state || {}), k: newKey() }, "");
   restoreTo = scrollAt[entryKey()] || 0;
   render();
@@ -973,13 +1175,18 @@ window.addEventListener("signedout", async () => {
   const wasSignedIn = !!state.user;
   state.user = null;
   applyRole();
-  try { await clearOffline(); } catch { /* never leave the app stuck on an expired session */ }
+  try { await clearOffline({ keepWaiting: true }); } catch { /* never leave the app stuck on an expired session */ }
   navigator.serviceWorker?.controller?.postMessage("clear-data");
   if (wasSignedIn) {
     toast("Please sign in again.");
     go("/login", { replace: true });
   }
   clearingSignedOut = false;
+});
+initCraft();
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".modal-back")) return;
+  const b = document.querySelector(".topbar .cxs-open"); if (b?.getClientRects().length) { e.preventDefault(); b.click(); }
 });
 window.addEventListener("scroll", () => { document.querySelector(".topbar")?.classList.toggle("scrolled", scrollY > 4); if (!restoring) keepScroll(); tuckOnScroll(); }, { passive: true });
 // v2.38 the phone's bottom bar gets out of the way: it slides down while you scroll down or type, and comes back when
@@ -996,15 +1203,12 @@ const isField = (el) => el && (el.matches?.("input:not([type=checkbox]):not([typ
 document.addEventListener("focusin", (e) => { if (isField(e.target) && matchMedia("(pointer: coarse)").matches) { typing = true; tuck(true); } });
 document.addEventListener("focusout", () => setTimeout(() => { if (!isField(document.activeElement)) { typing = false; tuck(false); } }, 160));
 window.addEventListener("online", () => { toast("Back online"); syncNow(); });
-window.addEventListener("offline", () => toast("You're offline — saved courses, Docs and chat tools still work"));
+window.addEventListener("offline", () => toast("You're offline. What is saved on this phone still works."));
 window.addEventListener("maintenance", (e) => maintenanceScreen({ message: e.detail }));
-window.addEventListener("synced", (e) => toast(`Synced ${e.detail} thing${e.detail === 1 ? "" : "s"} you did offline`));
+window.addEventListener("synced", (e) => toast(`${e.detail} change${e.detail === 1 ? "" : "s"} you made offline ${e.detail === 1 ? "is" : "are"} saved`));
 
 // Theme: follow the system unless the learner picked one.
-try {
-  const t = localStorage.getItem("theme");
-  if (t) document.documentElement.dataset.theme = t;
-} catch { /* storage may be blocked */ }
+wearMode();
 
 // Colours, wallpaper and layout the learner chose: applied now from this device, then settled once the account is known.
 startLook({});

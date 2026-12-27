@@ -1,6 +1,6 @@
 import { aiEnabled, config, webSearchEnabled } from "../config.js";
 import { db, now } from "../db.js";
-import { overBudget } from "../cost.js";
+import { costToFreeze, overBudget } from "../cost.js";
 import { reserveAudioUsage, reserveUsage, settleUsage } from "../usageWallet.js";
 import { HttpError } from "../http.js";
 import { alertAdmins } from "../notify/alerts.js";
@@ -25,23 +25,24 @@ export function ledgerTask(purpose = "general", task = "") {
   return t.startsWith(`${p}-`) ? t : `${p}-${t}`;
 }
 
-function logUsage({ userId, model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, walletHoldId = null, ms = null }) {
+function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, partial = false, walletHoldId = null, ms = null }) {
   try {
+    const [fToken, fGround, fImage] = costToFreeze({ model, input, cachedInput, output, searchRequests, imageCount });
     db.run(
-      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      userId || null, config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms),
+      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms, cost_token_usd, cost_ground_usd, cost_image_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms), fToken, fGround, fImage,
     );
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, cachedInput, output, searchRequests, imageCount, ok, error, ms });
-  try { settleUsage(walletHoldId, { model, input, cachedInput, output, searchRequests, imageCount, ok }); } catch { /* metering must not hide the AI reply */ }
+  try { settleUsage(walletHoldId, { model, input, cachedInput, output, searchRequests, imageCount, ok, partial, purpose }); } catch { /* metering must not hide the AI reply */ }
 }
 
 /** v2.41 shared with the streaming chat (src/engine/stream.js) so streamed answers land in the same ledger. */
 export const logAiUsage = (row) => logUsage(row);
 
 /** Logs a separate image endpoint in the same cost ledger as chat model usage. */
-export function logImageUsage({ userId, model = "muse-image-1.0", ok, images = 0, error = "", walletHoldId = null }) {
-  logUsage({ userId, model, purpose: "image-studio", imageCount: images, ok, error, walletHoldId });
+export function logImageUsage({ userId, model = "muse-image-1.0", provider = "", ok, images = 0, error = "", walletHoldId = null }) {
+  logUsage({ userId, provider, model, purpose: "image-studio", imageCount: images, ok, error, walletHoldId });
 }
 
 async function post(url, body, headers, timeoutMs = config.ai.timeoutMs, retryLimit = 2) {
@@ -89,11 +90,11 @@ function toProviderContent(provider, parts) {
         : p.pdf ? (() => { if (provider === "morph") throw new AiError("Morph cannot read scanned PDFs. Upload photos of the pages, or use a text PDF."); return { type: "document", source: { type: "base64", media_type: "application/pdf", data: p.pdf.data } }; })()
         : (() => { throw new AiError(`Audio is not supported by ${provider === "morph" ? "Morph" : "the Anthropic API"}. Use OpenAI or Gemini for lecture recordings.`); })(),
     );
-  if (provider === "openai" || provider === "github" || provider === "meta" || provider === "byteplus")
+  if (provider === "openai" || provider === "github" || provider === "meta" || provider === "byteplus" || provider === "alibaba")
     return parts.map((p) =>
       p.text != null ? { type: "text", text: p.text }
         : p.image ? { type: "image_url", image_url: { url: `data:${p.image.mime};base64,${p.image.data}` } }
-        : p.pdf ? (() => { if (provider === "github" || provider === "byteplus") throw new AiError(provider === "github" ? "GitHub Models cannot read scanned PDFs. Upload photos of the pages, or use a text PDF." : "The BytePlus engine cannot read PDF pages as pictures. Use photos of the pages instead (for course material, a PDF with real text also works)."); return { type: "file", file: { filename: "material.pdf", file_data: `data:application/pdf;base64,${p.pdf.data}` } }; })()
+        : p.pdf ? (() => { if (provider === "github" || provider === "byteplus" || provider === "alibaba") throw new AiError(provider === "github" ? "GitHub Models cannot read scanned PDFs. Upload photos of the pages, or use a text PDF." : provider === "alibaba" ? "Alibaba Qwen cannot read PDF pages as pictures here. Use photos of the pages instead, or a text PDF." : "The BytePlus engine cannot read PDF pages as pictures. Use photos of the pages instead (for course material, a PDF with real text also works)."); return { type: "file", file: { filename: "material.pdf", file_data: `data:application/pdf;base64,${p.pdf.data}` } }; })()
         : (() => { throw new AiError(provider === "github" ? "GitHub Models cannot transcribe audio. Use OpenAI or Gemini for lecture recordings." : provider === "meta" ? "Lecture recordings are not supported with the Meta Model API. Use OpenAI or Gemini for recordings." : provider === "byteplus" ? "Lecture recordings are not supported with BytePlus. Use OpenAI or Gemini for recordings." : "Use the transcription endpoint for audio with OpenAI."); })(),
     );
   return parts.map((p) =>
@@ -116,6 +117,19 @@ const arkSkips = new Set();
 // A compatible server (AI_BASE_URL) that fails JSON mode with a 500: "off" once leaving it out worked, "server" once
 // leaving it out failed too (the server itself is down, so later failures aren't asked twice).
 const jsonOff = new Map();
+// v2.74 Alibaba Cloud Model Studio (DashScope) in OpenAI-compatible mode. The international (Singapore) address is the
+// default; AI_BASE_URL switches region (China: https://dashscope.aliyuncs.com/compatible-mode/v1, US:
+// https://dashscope-us.aliyuncs.com/compatible-mode/v1). Keys only work in the region that issued them.
+export const ALIBABA_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+/** Qwen's hybrid models (Qwen3, qwen-plus/flash/turbo) can think before answering, billed as output. Thinking stays off
+ *  for everyday work and is switched on for Quick Solve or when AI_REASONING_EFFORT is set, with a budget to match. */
+export function qwenExtra(model, think = false) {
+  const m = String(model || "").toLowerCase();
+  if (!/^(qwen3|qwen-plus|qwen-flash|qwen-turbo)/.test(m) || /thinking|instruct|qwq|-vl|coder/.test(m)) return {};
+  const effort = config.ai.reasoningEffort;
+  if (!think && !effort) return { enable_thinking: false };
+  return { enable_thinking: true, thinking_budget: { minimal: 1024, low: 4096, medium: 12000, high: 24000, xhigh: 32000, max: 38000 }[effort || "medium"] };
+}
 const arkCaps = new Map();
 /** Room for thinking on top of the answer: Muse Spark's thinking is counted against the same output limit. */
 const META_THINKING_ROOM = { minimal: 1024, low: 4096, medium: 12000 };
@@ -211,15 +225,18 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
       input = data.usage?.input_tokens || 0;
       output = data.usage?.output_tokens || 0;
       if (data.stop_reason === "max_tokens") throw new AiError("The AI reply was cut off (max tokens).");
-    } else if (provider === "openai" || provider === "github") {
+    } else if (provider === "openai" || provider === "github" || provider === "alibaba") {
       // GitHub Models, and an OpenAI-compatible proxy such as OpenRouter set with AI_BASE_URL, speak the same
       // chat-completions dialect at their own address. Models differ on two details, so the request adapts if one
       // objects: some want max_completion_tokens instead of max_tokens (or the reverse, as OpenRouter's models do),
       // and some refuse a forced JSON reply (the JSON is then parsed from the text).
       const gh = provider === "github";
-      const custom = !gh && !!config.ai.baseUrl; // a compatible proxy, not api.openai.com itself
-      const url = gh ? `${config.ai.baseUrl || "https://models.github.ai/inference"}/chat/completions` : `${config.ai.baseUrl || "https://api.openai.com"}/v1/chat/completions`;
-      const headers = gh ? { authorization: `Bearer ${apiKey}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } : { authorization: `Bearer ${apiKey}` };
+      // v2.74 Alibaba Cloud Model Studio (Qwen) speaks the same dialect at its "compatible mode" address; see qwenExtra.
+      const ali = provider === "alibaba";
+      const custom = ali || (!gh && !!config.ai.baseUrl); // a compatible proxy, not api.openai.com itself
+      const url = gh ? `${config.ai.baseUrl || "https://models.github.ai/inference"}/chat/completions` : ali ? `${config.ai.baseUrl || ALIBABA_URL}/chat/completions` : `${config.ai.baseUrl || "https://api.openai.com"}/v1/chat/completions`;
+      const qx = ali ? qwenExtra(model, smart) : {};
+      const headers = gh ? { authorization: `Bearer ${apiKey}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } : { authorization: `Bearer ${apiKey}`, ...config.attribution(config.ai.baseUrl) };
       const opt = { limitKey: gh || custom ? "max_tokens" : "max_completion_tokens", json: json && jsonOff.get(model) !== "off" };
       let droppedJson = false;
       // A custom proxy can be routing to a model that always reasons before answering (Muse Spark, o-series,
@@ -235,7 +252,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
             {
               model,
               [opt.limitKey]: limits[limitIndex],
-              ...(opt.json ? { response_format: { type: "json_object" } } : {}),
+              ...(opt.json ? { response_format: { type: "json_object" } } : {}), ...qx,
               messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: toProviderContent(provider, m.parts) }))],
             },
             headers,
@@ -249,6 +266,8 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
           // Some OpenAI-compatible servers (NVIDIA's, for one) answer JSON mode they can't do with a 500, not a 400.
           if (custom && tries < 2 && opt.json && jsonOff.get(model) !== "server" && /API error 500/.test(error.message)) { opt.json = false; droppedJson = true; continue; }
           if (droppedJson && /API error 5\d\d/.test(error.message)) jsonOff.set(model, "server");
+          // Some Qwen models think only when streamed, or not at all: ask again with thinking off, then without the field.
+          if (ali && tries < 3 && "enable_thinking" in qx && /API error 400/.test(error.message) && /enable_thinking|thinking|stream/i.test(error.message)) { if (qx.enable_thinking) { qx.enable_thinking = false; delete qx.thinking_budget; } else delete qx.enable_thinking; continue; }
           if (!(gh || custom) || tries >= 2 || !/API error 400/.test(error.message)) throw error;
           if (opt.limitKey === "max_tokens" && /max_completion_tokens/i.test(error.message)) opt.limitKey = "max_completion_tokens";
           else if (opt.limitKey === "max_completion_tokens" && /\bmax_tokens\b/i.test(error.message)) opt.limitKey = "max_tokens";
@@ -432,10 +451,11 @@ export const complete = async (opts) => (await completeFull(opts)).text;
 async function listModels() {
   const { provider, apiKey, baseUrl } = config.ai;
   const url = provider === "meta" ? `${baseUrl || "https://api.meta.ai"}/v1/models`
-    : provider === "openai" ? `${baseUrl || "https://api.openai.com"}/v1/models` : "";
+    : provider === "openai" ? `${baseUrl || "https://api.openai.com"}/v1/models`
+    : provider === "alibaba" ? `${baseUrl || ALIBABA_URL}/models` : "";
   if (!url) return { ids: null, error: "" };
   try {
-    const res = await fetch(url, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(url, { headers: { authorization: `Bearer ${apiKey}`, ...config.attribution(url) }, signal: AbortSignal.timeout(20_000) });
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch { /* reported below */ }
@@ -525,6 +545,38 @@ export async function diagnoseAi() {
   return out;
 }
 
+/**
+ * v2.80.3 Check model names before they are saved (Voice & rules → AI engine): lists the models the key can use and
+ * sends a one-word request to each name given, so a typo is caught before it stops lessons for everyone. Nothing is
+ * saved and the live engine is not touched. `models` is { role: name }; empty names are skipped.
+ */
+export async function checkModels(models = {}) {
+  const out = { enabled: aiEnabled(), provider: config.ai.provider || null, available: null, listError: "", tests: [] };
+  if (!out.enabled) return { ...out, ok: true };
+  const listed = await listModels();
+  out.available = listed.ids;
+  out.listError = listed.error;
+  const byModel = new Map();
+  for (const [role, raw] of Object.entries(models)) {
+    const model = String(raw || "").trim();
+    if (!model) continue;
+    if (!byModel.has(model)) byModel.set(model, []);
+    byModel.get(model).push(role);
+  }
+  for (const [model, roles] of [...byModel].slice(0, 6)) {
+    const started = Date.now();
+    try {
+      const { text } = await completeFull({ system: "Reply with the single word OK.", messages: [{ role: "user", content: "Say OK." }], maxTokens: 2000, purpose: "test", model, test: true });
+      out.tests.push({ model, roles, ok: true, ms: Date.now() - started, reply: String(text).slice(0, 40) });
+    } catch (error) {
+      const unknown = out.available && !out.available.includes(model);
+      out.tests.push({ model, roles, ok: false, ms: Date.now() - started, error: unknown ? `This key can't use "${model}".` : String(error.message || error).slice(0, 300) });
+    }
+  }
+  out.ok = out.tests.every((t) => t.ok);
+  return out;
+}
+
 /** Parses JSON from a model reply, tolerating code fences or surrounding prose. */
 export function parseJsonReply(text) {
   const cleaned = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -563,7 +615,7 @@ export async function completeJsonFull(opts, attempts = 2) {
 
 /** Reads text from a photo of notes or a textbook page. */
 export async function readImage(buf, mime, userId) {
-  if (["anthropic", "morph", "meta", "byteplus"].includes(config.ai.provider) && !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(mime))
+  if (["anthropic", "morph", "meta", "byteplus", "alibaba"].includes(config.ai.provider) && !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(mime))
     throw new AiError("This photo format isn't supported by the configured AI. Please upload JPG or PNG.");
   if (["openai", "github"].includes(config.ai.provider) && mime === "image/heic") throw new AiError("HEIC photos aren't supported by the configured AI. Please upload JPG or PNG.");
   return complete({
@@ -587,7 +639,7 @@ export async function transcribe(buf, mime, filename, userId) {
   if (!aiEnabled()) throw new AiError("Recordings need the AI engine. Ask your administrator to configure it.");
   if (overBudget()) throw new AiError("This month's AI budget has been used up.");
   // (Meta has a transcription service, but it only takes ten-minute WAV files, which is not what a phone records.)
-  if (["anthropic", "github", "morph", "meta", "byteplus"].includes(provider)) throw new AiError(`Recordings need an OpenAI or Gemini key — ${{ github: "GitHub Models", morph: "Morph", meta: "the Meta Model API", byteplus: "BytePlus" }[provider] || "the Anthropic API"} cannot transcribe lecture recordings.`);
+  if (["anthropic", "github", "morph", "meta", "byteplus", "alibaba"].includes(provider)) throw new AiError(`Recordings need an OpenAI or Gemini key — ${{ github: "GitHub Models", morph: "Morph", meta: "the Meta Model API", alibaba: "Alibaba Qwen", byteplus: "BytePlus" }[provider] || "the Anthropic API"} cannot transcribe lecture recordings.`);
   if (provider === "openai") {
     if (buf.length > 25 * 1048576) throw new AiError("Recordings must be under 25 MB for transcription. Split the lecture into parts.");
     const model = config.ai.transcribeModel || "whisper-1";

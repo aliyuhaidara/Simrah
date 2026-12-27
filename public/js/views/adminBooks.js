@@ -95,7 +95,7 @@ export async function adminBooks({ main, setTitle, onCleanup }) {
       : r.writing ? `Simrah is writing ${plural(r.waiting, "chapter")}, once, for every reader.` : "The AI is switched off or over this month's budget, so nothing could be written now.");
   });
   const remove = async (b) => {
-    if (!(await confirmDialog("Delete this book?", b.entry ? "Its build is removed. The Library entry stays (with copies learners added) until you remove it from the Library." : "The book and its file are removed.", "Delete", true))) return;
+    if (!(await confirmDialog("Delete this book?", b.entry ? "Its build is removed. The Library entry stays (with copies learners added) until you remove it from the Library." : "The book and its file are removed.", "Delete", "hold"))) return;
     act(b, () => api.del(`/api/admin/books/${b.id}`), "Book deleted");
   };
 

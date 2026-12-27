@@ -3,6 +3,7 @@
 // (Administration → Features → Business & Research access) and arrives with /api/config as `envApps`.
 import { state, go } from "./main.js";
 import { h, icon, sheet, toast } from "./ui.js";
+import { seesChristian, seesIslamic } from "./profileRules.js";
 import { APP_GROUPS, SIMRAH_APPS, appForPath, envOf } from "./simrahFeatures.js";
 
 const TONES = { deen: ["#0b6b4f", "#c9a227"], create: ["#6d28d9", "#ec4899"], study: ["#1f6fb2", "#38a3d1"], grow: ["#b45309", "#f59e0b"] };
@@ -22,7 +23,9 @@ export function appAllowed(id) {
   if (apps[id] === undefined) return SIMRAH_APPS.find((a) => a.id === id)?.env?.[env] ?? false;
   return !!apps[id];
 }
-export const allowedApps = () => SIMRAH_APPS.filter((a) => appAllowed(a.id));
+// v2.92 each person sees their own faith's place only (administrators see both).
+const myFaithOnly = (a) => (a.id === "pro" ? state.user?.profile?.role !== "secondary" || state.user?.role === "admin" : a.id === "faith" ? seesChristian(state.user?.profile, state.user?.role) : a.group === "deen" ? seesIslamic(state.user?.profile, state.user?.role) : true);
+export const allowedApps = () => SIMRAH_APPS.filter((a) => appAllowed(a.id) && myFaithOnly(a));
 
 /** For Business / Research users: may this address be opened? Unlisted addresses keep their usual rules. */
 export function pathAllowed(path) {

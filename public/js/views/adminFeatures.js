@@ -1,27 +1,109 @@
+// Administration → Apps and features. v3.0 every app in the launcher is listed under its own heading with its own switch
+// (Live TV, Writer and Notes had none before), then the features inside the apps, then the Business and Research lists.
+// A switch here is for everyone. One person is given or refused an app on their own page (Administration → Users).
 import { api } from "../api.js";
 import { superAdmin } from "../navroles.js";
-import { h, icon, toast } from "../ui.js";
+import { APP_PARTS, partsOf } from "../appSwitches.js";
+import { confirmDialog, h, icon, toast } from "../ui.js";
+import { appCatalogue } from "./apps.js";
+
+const ONLY = { student: "students", secondary: "secondary school", uni: "university and college", adult: "everyone except secondary school", business: "business owners", research: "researchers", christian: "Christians", muslim: "Muslims" };
+/** The features that are not apps: [heading, what they are, ids]. Anything new and unlisted falls under the last heading. */
+const INSIDE = [
+  ["Simrah AI", "What Simrah can do in the chat", ["work", "analystInChat", "pocketAi", "unrestrictedChat", "talk", "myLanguage", "knowMe", "askNotes", "links", "whatsapp"]],
+  ["Lessons and exams", "Inside courses, School hub and the exam pages", ["tutor", "photos", "recordings", "pastQuestions", "watch", "videos", "summary", "viva", "mistakes", "certificates", "futureReady", "checkIn"]],
+  ["Faith and brain training", "Inside My Deen and Games", ["islamicBooks", "deenStories", "aiGames"]],
+  ["Messages and sharing", "What Simrah sends, and what people share", ["dailyBriefLearners", "nudges", "welcomeMail", "parentReports", "invites", "challenges", "share"]],
+  ["The app itself", "Profile, support and administrators' tools", ["requiredProfile", "support", "adminFab", "docsImageAi"]],
+];
+/** Switching these off changes what people can do so much that it asks first. */
+const BIG = { chat: "Everyone loses the chat with Simrah. Administrators keep it.", library: "Learners can no longer open their courses or add a new one until you switch it on again.", businessApp: "Business owners can no longer open their sales, stock and money pages until you switch it on again.", research: "Researchers can no longer open their projects until you switch it on again." };
 
 export async function adminFeatures({ main, setTitle }) {
-  setTitle("Simrah features & services", "/admin"); main.className="main wide admin-features";
-  if(!document.querySelector("#admin-features-style"))document.head.append(h("link",{id:"admin-features-style",rel:"stylesheet",href:"/css/admin-features.css?v=2.3.3"}));
-  if(!superAdmin()){main.replaceChildren(h("div",{class:"empty"},h("h2",null,"Super admin access required"),h("p",{class:"muted"},"Switch back to your administrator account to manage Simrah features.")));return;}
-  let data;try{data=await api.get("/api/admin/control");}catch(e){main.replaceChildren(h("div",{class:"empty"},h("h2",null,"Couldn’t load feature controls"),h("p",{class:"muted"},e.message)));return;}
-  const groups=[{title:"Study & learning",keys:["school","uniCourses","tutor","photos","recordings","pastQuestions","watch","summary","certificates","threeDLab"]},{title:"Career & professional tools",keys:["career","promotion","growth","coding","images"]},{title:"Community & engagement",keys:["nudges","invites","challenges","share"]},{title:"Faith & library services",keys:["myDeen","islamicBooks"]}];
-  const save=async(key,value,input)=>{input.disabled=true;try{data=await api.put("/api/admin/control",{features:{[key]:value}});toast(`${data.featureList.find(x=>x.id===key)?.label||key} ${value?"enabled":"disabled"}`);draw();}catch(e){input.checked=!value;input.disabled=false;toast(e.message);}};
-  function draw(){const assigned=new Set(groups.flatMap(g=>g.keys));const extras=data.featureList.filter(f=>!assigned.has(f.id));main.replaceChildren(h("header",{class:"admfeat-head"},h("p",{class:"eyebrow"},"Super admin · Administration"),h("h2",null,"Simrah features, modules & services"),h("p",{class:"muted"},"Manage which learner-facing features are available across the app. Changes apply immediately; administrators retain access for support.")),...groups.map(g=>{const entries=g.keys.map(key=>data.featureList.find(f=>f.id===key)).filter(Boolean);return h("section",{class:"card admfeat-group"},h("h3",null,g.title),...entries.map(renderSwitch));}),extras.length?h("section",{class:"card admfeat-group"},h("h3",null,"Other features"),...extras.map(renderSwitch)):null,h("section",{class:"card admfeat-group"},h("h3",null,"Platform services"),h("p",{class:"muted"},"AI availability, maintenance, sign-ups, payments and connected providers use their dedicated controls."),h("a",{class:"btn ghost",href:"/admin/control","data-link":""},icon("settings"),"Open command centre"),h("a",{class:"btn ghost",href:"/admin/settings","data-link":""},icon("sliders"),"Open app settings")));}
-  // v2.22 Business & Research access: which Simrah features their "All Simrah features" drawer offers.
-  function envSection(){
-    const cat=data.envCatalogue,apps=cat?.apps||[];if(!apps.length)return null;
-    let env=sessionStorage.getItem("admfeat-env")||"business";
-    const body=h("div",{class:"admfeat-env-body"});
-    const tabs=h("div",{class:"admfeat-env-tabs",role:"tablist"},...Object.entries(cat.environments).map(([id,label])=>h("button",{type:"button",role:"tab",class:"chip"+(id===env?" on":""),"aria-selected":String(id===env),onclick:(e)=>{env=id;sessionStorage.setItem("admfeat-env",id);for(const b of tabs.children){b.classList.toggle("on",b===e.currentTarget);b.setAttribute("aria-selected",String(b===e.currentTarget));}paint();}},label)));
-    const setAll=async(on)=>{const patch={[env]:Object.fromEntries(apps.map(a=>[a.id,on]))};try{data=await api.put("/api/admin/control",{envApps:patch});toast(on?"Every feature is now available here.":"Every feature is now hidden here.");paint();}catch(e){toast(e.message);}};
-    function paint(){const now=data.envApps?.[env]||{};body.replaceChildren(h("div",{class:"row wrap",style:{gap:"8px",margin:"4px 0 12px"}},h("button",{type:"button",class:"btn ghost small",onclick:()=>setAll(true)},icon("check"),"Allow all"),h("button",{type:"button",class:"btn ghost small",onclick:()=>setAll(false)},icon("close"),"Hide all")),...cat.groups.map(([gid,gl,gs])=>{const list=apps.filter(a=>a.group===gid);return list.length?h("div",{class:"admfeat-env-group"},h("h4",null,gl,h("small",{class:"muted"}," · ",gs)),...list.map(a=>{const input=h("input",{type:"checkbox",role:"switch",checked:now[a.id]!==false,"aria-label":`${a.label} for ${cat.environments[env]}`});input.onchange=async()=>{input.disabled=true;try{data=await api.put("/api/admin/control",{envApps:{[env]:{[a.id]:input.checked}}});toast(`${a.label} ${input.checked?"available":"hidden"} in the ${cat.environments[env]}`);}catch(e){input.checked=!input.checked;toast(e.message);}input.disabled=false;};return h("label",{class:"admfeat-row"},h("span",null,h("b",null,a.label),h("small",{class:"muted"},a.sub)),input);})):null;}));}
-    paint();
-    return h("section",{class:"card admfeat-group admfeat-env"},h("h3",null,icon("apps")," Business & Research access"),h("p",{class:"muted"},"Business owners and academic researchers have their own environments. Choose which Simrah features appear in their “All Simrah features” drawer and which addresses they may open. A feature switched off for everyone above stays off here too."),tabs,body);
+  setTitle("Apps and features", "/admin");
+  main.className = "main wide admin-features";
+  if (!document.querySelector("#admin-features-style")) document.head.append(h("link", { id: "admin-features-style", rel: "stylesheet", href: "/css/admin-features.css?v=300" }));
+  const empty = (title, text) => main.replaceChildren(h("div", { class: "empty" }, h("h2", null, title), h("p", { class: "muted" }, text)));
+  if (!superAdmin()) return empty("Super admin access required", "Switch back to your administrator account to manage apps and features.");
+  let data; try { data = await api.get("/api/admin/control"); } catch (e) { return empty("The switches did not load", e.message); }
+
+  const apps = appCatalogue(), listed = new Set(apps.map((a) => a.flag).filter(Boolean)), byId = new Map(data.featureList.map((f) => [f.id, f]));
+  const isOn = (k) => data.features[k] !== false, nameOf = (k) => apps.find((a) => a.flag === k)?.label || byId.get(k)?.label || k;
+  /** The app above this one that is off, so this one is closed too. */
+  const closedBy = (k) => { for (let p = APP_PARTS[k]?.part; p; p = APP_PARTS[p]?.part) if (!isOn(p)) return p; return null; };
+  let show = "all"; const opened = new Set();
+  const q = h("input", { class: "input", type: "search", placeholder: "Find an app or feature", "aria-label": "Find an app or feature" });
+  const list = h("div", { class: "af-list" }), count = h("p", { class: "af-count", role: "status" });
+
+  const put = async (body, done) => { data = { ...data, ...(await api.put("/api/admin/control", body)) }; if (done) toast(done); };
+  const toggle = (label, checked, onchange) => { const el = h("input", { type: "checkbox", role: "switch", class: "af-sw", checked, "aria-label": label }); el.addEventListener("change", () => onchange(el)); return el; };
+  const flip = (k) => async (el) => {
+    const want = el.checked, name = nameOf(k), parts = want ? [] : partsOf(k).map(nameOf);
+    if (!want && (BIG[k] || parts.length) && !(await confirmDialog(`Switch off ${name}?`, [BIG[k], parts.length ? `This also closes ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]}.` : "", "People you gave it to on their own page keep it."].filter(Boolean).join(" "), "Switch off"))) { el.checked = true; return; }
+    el.disabled = true;
+    try { await put({ features: { [k]: want } }, `${name} is ${want ? "on" : "off"} for everyone`); } catch (e) { toast(e.message); }
+    draw();
+  };
+
+  const fits = (k, words) => { const t = q.value.trim().toLowerCase(), on = !k || (isOn(k) && !closedBy(k)); return (!t || words.toLowerCase().includes(t)) && (show === "all" || (show === "on" ? on : show === "off" ? !on : !!byId.get(k)?.aiRequired)); };
+  const state = (k) => { const up = closedBy(k); return up ? h("em", { class: "af-off" }, `Closed because ${nameOf(up)} is off`) : isOn(k) ? null : h("em", { class: "af-off" }, "Off for everyone"); };
+
+  function appRow(a) {
+    const f = byId.get(a.flag), screen = data.appsScreen || { hidden: [], featured: [] }, shown = !screen.hidden.includes(a.id), star = screen.featured.includes(a.id);
+    const setScreen = async (patch) => { try { await put({ appsScreen: patch }, "Saved"); } catch (e) { toast(e.message); } draw(); };
+    const more = h("details", { class: "af-more", open: opened.has(a.id) }, h("summary", null, "Options"),
+      h("p", null, f?.note || a.sub),
+      h("label", null, h("span", null, "Show it on the Apps screen"), toggle(`Show ${a.label} on the Apps screen`, shown, (el) => setScreen({ hidden: el.checked ? screen.hidden.filter((x) => x !== a.id) : [...screen.hidden, a.id] }))),
+      h("label", null, h("span", null, "Feature it at the top (up to 8)"), toggle(`Feature ${a.label}`, star, (el) => { if (el.checked && screen.featured.length >= 8) { el.checked = false; return toast("Eight apps are featured already. Take one off first."); } setScreen({ featured: el.checked ? [...screen.featured, a.id] : screen.featured.filter((x) => x !== a.id) }); })),
+      h("div", { class: "af-links" }, h("a", { href: a.href, "data-link": "" }, "Open it"), h("a", { href: "/admin/learners", "data-link": "" }, "Give it to one person"), h("a", { href: "/admin/dev?tab=ops", "data-link": "" }, "Choose who sees it")));
+    more.addEventListener("toggle", () => opened[more.open ? "add" : "delete"](a.id));
+    const about = [APP_PARTS[a.flag]?.part ? `Part of ${nameOf(APP_PARTS[a.flag].part)}` : "", a.only ? `For ${ONLY[a.only] || a.only}` : "", f?.aiRequired ? "Uses AI" : "", shown ? "" : "Not on the Apps screen", star ? "Featured" : ""].filter(Boolean).join(". ");
+    return h("article", { class: "af-row" + (isOn(a.flag) && !closedBy(a.flag) ? "" : " off") },
+      h("span", { class: "af-ic", style: { "--c": a.tone } }, icon(a.icon)),
+      h("div", { class: "af-tx" }, h("b", null, a.label), h("small", null, a.sub), about ? h("small", null, `${about}.`) : null, state(a.flag)),
+      toggle(`${a.label} for everyone`, isOn(a.flag), flip(a.flag)), more);
   }
-  const _draw=draw;draw=function(){_draw();const s=envSection();if(s)main.insertBefore(s,main.children[1]||null);};
-  function renderSwitch(f){const input=h("input",{type:"checkbox",role:"switch",checked:data.features[f.id]!==false,"aria-label":`${f.label} enabled`});input.onchange=()=>save(f.id,input.checked,input);return h("label",{class:"admfeat-row"},h("span",null,h("b",null,f.label),h("small",{class:"muted"},f.note)),input);}
+  const featRow = (f) => h("article", { class: "af-row plain" + (isOn(f.id) ? "" : " off") }, h("div", { class: "af-tx" }, h("b", null, f.label), h("small", null, f.note), f.aiRequired ? h("small", null, "Uses AI.") : null, state(f.id)), toggle(`${f.label} for everyone`, isOn(f.id), flip(f.id)));
+  const block = (title, sub, rows, all) => h("section", { class: "af-group" }, h("header", null, h("h3", null, title), h("small", null, sub), h("span", null, `${all.filter((k) => isOn(k) && !closedBy(k)).length} of ${all.length} on`)), rows);
+
+  function draw() {
+    const out = [], real = apps.filter((a) => a.only !== "admin");
+    for (const section of new Set(real.map((a) => a.section))) {
+      const here = real.filter((a) => a.section === section), rows = here.filter((a) => fits(a.flag, `${a.label} ${a.sub} ${byId.get(a.flag)?.note || ""}`));
+      const t = q.value.trim().toLowerCase(); if (t) rows.sort((a, b) => b.label.toLowerCase().includes(t) - a.label.toLowerCase().includes(t)); // names first
+      if (rows.length) out.push(block(section, here[0].sectionSub, rows.map(appRow), here.map((a) => a.flag)));
+    }
+    const placed = new Set(INSIDE.flatMap(([, , ids]) => ids)), rest = data.featureList.filter((f) => !listed.has(f.id));
+    INSIDE.forEach(([title, sub, ids], i) => {
+      const here = [...ids.map((k) => byId.get(k)).filter((f) => f && !listed.has(f.id)), ...(i === INSIDE.length - 1 ? rest.filter((f) => !placed.has(f.id)) : [])], rows = here.filter((f) => fits(f.id, `${f.label} ${f.note}`));
+      if (rows.length) out.push(block(title, sub, rows.map(featRow), here.map((f) => f.id)));
+    });
+    const keys = real.map((a) => a.flag), on = keys.filter((k) => isOn(k) && !closedBy(k)).length;
+    count.textContent = `${on} of ${keys.length} apps are on for everyone.${rest.length ? ` ${rest.filter((f) => isOn(f.id)).length} of ${rest.length} features are on.` : ""}`;
+    list.replaceChildren(...(out.length ? out : [h("p", { class: "af-none" }, show === "off" && !q.value.trim() ? "Nothing is switched off." : "Nothing matches that. Try a shorter word.")]));
+  }
+
+  /** Business owners and researchers have their own list of apps. */
+  function envSection() {
+    const cat = data.envCatalogue; if (!cat?.apps?.length) return null;
+    let env = "business"; const body = h("div");
+    const save = async (patch, done) => { try { await put({ envApps: { [env]: patch } }, done); } catch (e) { toast(e.message); } paint(); };
+    const tabs = h("div", { class: "af-chips", role: "group", "aria-label": "Workspace" }, Object.entries(cat.environments).map(([id, label]) => h("button", { type: "button", "aria-pressed": String(id === env), onclick: (e) => { env = id; for (const b of tabs.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); paint(); } }, label)));
+    function paint() {
+      const now = data.envApps?.[env] || {};
+      body.replaceChildren(h("div", { class: "af-links" }, h("button", { type: "button", onclick: () => save(Object.fromEntries(cat.apps.map((a) => [a.id, true])), "Every app is allowed here") }, "Allow all"), h("button", { type: "button", onclick: () => save(Object.fromEntries(cat.apps.map((a) => [a.id, false])), "Every app is closed here") }, "Close all")),
+        ...cat.groups.map(([gid, label]) => { const here = cat.apps.filter((a) => a.group === gid); return here.length ? h("div", null, h("h4", null, label), here.map((a) => h("label", { class: "af-row plain" }, h("div", { class: "af-tx" }, h("b", null, a.label), h("small", null, a.sub)), toggle(`${a.label} in the ${cat.environments[env]}`, now[a.id] !== false, (el) => save({ [a.id]: el.checked }, `${a.label} is ${el.checked ? "allowed" : "closed"} here`))))) : null; }).filter(Boolean));
+    }
+    paint();
+    return h("details", { class: "af-group af-env" }, h("summary", null, h("b", null, "Apps for business owners and researchers"), h("small", null, "They have their own workspaces. Choose which other apps they may open. An app that is off above stays off here.")), tabs, body);
+  }
+
+  const chips = h("div", { class: "af-chips", role: "group", "aria-label": "Show" }, [["all", "All"], ["on", "On"], ["off", "Off"], ["ai", "Uses AI"]].map(([id, label]) => h("button", { type: "button", "aria-pressed": String(id === show), onclick: (e) => { show = id; for (const b of chips.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); draw(); } }, label)));
+  q.addEventListener("input", draw);
+  main.replaceChildren(
+    h("header", { class: "af-head" }, h("h2", null, "Apps and features"), h("p", null, "Switch any app on or off for everyone. To give an app to one person, or take it away, open that person under Users. Administrators always see everything."), count),
+    h("div", { class: "af-find" }, q, chips), list,
+    ...[envSection()].filter(Boolean),
+    h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Simrah Work"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
   draw();
 }

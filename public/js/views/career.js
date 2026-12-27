@@ -7,7 +7,7 @@
 import { api } from "../api.js";
 import { isSecondary, state } from "../main.js";
 import { online } from "../offline.js";
-import { bar, h, icon, mdEl, toast } from "../ui.js";
+import { bar, h, icon, mdEl, toast, skeleton } from "../ui.js";
 import { exportButton, nodesBlocks } from "../export.js";
 import { askCompanion } from "../companion.js";
 import { listen, Recognition } from "../listen.js";
@@ -74,7 +74,8 @@ function credCard(c, who, p) {
     price.note ? h("p", { class: "tiny muted cred-price-note" }, price.note) : null,
     c.reasons?.length ? h("div", { class: "chip-pick" }, c.reasons.slice(0, 3).map((r) => h("span", { class: "chip" }, r))) : null,
     h("div", { class: "row wrap", style: { gap: "8px", marginTop: "12px" } },
-      c.url ? h("a", { class: "btn soft small", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), "Official site") : null,
+      state.config?.features?.proCentre === false ? null : h("a", { class: "btn small", href: `/pro/find?q=${encodeURIComponent(c.name)}`, "data-link": "" }, icon("target"), "Prepare for it"), // v2.93
+      c.url ? h("a", { class: "btn soft small", href: c.url, target: "_blank", rel: "noopener" }, icon("globe"), /placng\.org/.test(c.url) ? "The law behind it" : "Official site") : null,
       price.sourceUrl && price.sourceUrl !== c.url ? h("a", { class: "btn ghost small", href: price.sourceUrl, target: "_blank", rel: "noopener" }, icon("globe"), "Fee details") : null,
       h("button", { class: "btn ghost small", type: "button", onclick: () => askCompanion(`I'm ${who || "a working professional"}${p.qualification ? ` with a ${p.qualification}${p.discipline ? ` in ${p.discipline}` : ""}` : ""}. Is the ${c.name} from ${c.body} right for me, and how would I prepare for it alongside work?`) }, icon("chat"), `Ask ${state.config.assistantName}`)));
 }
@@ -315,7 +316,7 @@ export async function career({ main, setTitle, query, only = "" }) {
   const certsOn = state.config.features?.career !== false;
   const futureOn = state.config.features?.futureReady !== false;
   main.className = "main wide";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "180px" } }));
+  main.replaceChildren(skeleton("page", { height: 180 }));
   const [d, f] = await Promise.all([
     certsOn ? api.get("/api/career").catch(() => null) : null,
     futureOn ? api.get("/api/future").catch((e) => ({ error: e.message })) : null,
@@ -323,13 +324,14 @@ export async function career({ main, setTitle, query, only = "" }) {
   const fOk = f && !f.error ? f : null;
   const group = fOk?.group || (isSecondary() ? "school" : "work");
   const [eyebrow, title, baseLead] = HERO[group];
-  setTitle(only || eyebrow, only ? "" : "/");
+  setTitle(only || eyebrow, "/");
   const p = { ...(state.user.profile || {}), ...(d?.profile || {}) };
   const pathway = pathwayForProfile(p);
   const lead = group === "work" && pathway ? `Your My Path is set up for ${pathway.focus}. It brings your next steps, study materials, matched lessons and tools together.` : baseLead;
   const who = [p.jobTitle, p.employer && `at ${p.employer}`].filter(Boolean).join(" ") || (group === "campus" ? `${p.programme || "university"} student` : "");
   const parts = fOk ? futureParts(fOk, p) : null;
   const tabs = TABS[group].filter(([id]) => (id === "route" ? !!pathway : id === "certs" ? !!d?.suggestions : id === "jobs" ? certsOn && !!fOk : id === "overview" ? true : !!fOk));
+  if (only && query.get("tab") === "cgpa" && !tabs.some(([id]) => id === "cgpa")) tabs.push(["cgpa", "CGPA planner"]); // anyone may plan a CGPA, a worker on a part-time degree too
   let tab = tabs.some(([id]) => id === query.get("tab")) ? query.get("tab") : only ? (tabs.find(([id]) => id !== "overview")?.[0] || "overview") : group === "work" && pathway ? "route" : "overview";
   const body = h("div", { class: "studio-body" });
   const seg = h("div", { class: "studio-tabs", role: "tablist" });
@@ -399,7 +401,7 @@ export async function career({ main, setTitle, query, only = "" }) {
       button.disabled = true;
       button.replaceChildren(icon("refresh"), " Searching current adverts…");
       status.textContent = "Starting a live search in the background. This page will stay responsive.";
-      results.replaceChildren(h("div", { class: "skeleton", style: { height: "220px" } }));
+      results.replaceChildren(skeleton("card", { height: 220 }));
       try {
         const started = await api.post("/api/career/jobs", { search: search.value, category: category.value, region: region.value, location: location.value }, { noOffline: true });
         if (started.state === "done") { draw(started.data); return; }
@@ -559,7 +561,7 @@ export async function career({ main, setTitle, query, only = "" }) {
   }
 
   main.replaceChildren(
-    only ? h("header", { class: "studio-hero g-" + group + " slim" }, h("h2", null, only), h("a", { class: "small", href: "/grow", "data-link": "" }, "← Home")) : null,
+    only ? h("header", { class: "studio-hero g-" + group + " slim" }, h("h2", null, only)) : null,
     only ? null : h("header", { class: `studio-hero g-${group}` },
       h("p", { class: "eyebrow" }, eyebrow),
       h("h2", null, title),

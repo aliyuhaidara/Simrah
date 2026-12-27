@@ -8,6 +8,7 @@ import { mailEnabled, sendMail } from "../notify/mailer.js";
 import { graph, waConfigured } from "../whatsapp.js";
 import { googleCheck, googleKeySet } from "../googleAi.js";
 import { GROUPS, saveServices, servicesView } from "../services.js";
+import { ownImageCheck } from "../ownImage.js";
 
 /*
  * v1.41 Administration → Developer → Keys & services (see services.js):
@@ -67,6 +68,7 @@ async function test(group, admin) {
     return { ok: true, message: `The speech service answered (${Math.round(c.buf.length / 1024)} KB of audio).` };
   }
   if (group === "google") return googleCheck();
+  if (group === "own-ai") { const r = await ownImageCheck(); return r; }
   if (group === "business-ai") {
     const b = config.businessAi;
     if (b.mode === "meta") return aiEnabled() ? { ok: true, message: "Business AI uses the app's main AI, which is on. Its cost is counted in the main AI ledger." } : { ok: false, message: "Business AI is set to use the app's main AI, but the main AI is off. Add its key under AI." };

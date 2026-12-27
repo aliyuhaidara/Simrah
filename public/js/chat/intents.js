@@ -97,6 +97,8 @@ const OPEN = [
   ["signature", /\b(my signature|save (my )?signature|upload (my )?signature)\b/, "/docs?sig=1", "Here you can draw, type or upload your signature and keep it on this phone."],
   ["cv", /\b(cv|resume|résumé|curriculum vitae|cover letter)\b/, "/cv", "CV Studio builds a professional CV, tailored to the job, with a cover letter."],
   ["gizmo", /\b(flash ?cards?|quiz me|gizmo|test me on)\b/, "/recall", "Simrah Gizmo turns any topic or notes into flashcards and quizzes."],
+  ["pro", /\b(pro cent(re|er)|professional exams?|my certification|exam readiness|cpd (hours|points)|career map|licen[cs]e renewal)\b/, "/pro", "Opening the Professional Center."],
+  ["faith", /\b(my faith|open (the |my )?bible|read (the |my )?bible|daily devotion|prayer journal)\b/, "/faith", "Opening My Faith."],
   ["deen", /\b(prayer times?|salah times?|qibla|azkar|adhkar|my deen)\b/, "/deen", "Opening My Deen."],
   ["quran", /\b(open|read) (the )?qur'?an\b/, "/deen/quran", "Opening the Qur'an."],
   ["imagegen", /\b(generate|create|draw|make|design) (an? |me an? )?(image|picture|logo|flyer|poster|illustration)\b/, null, null],
@@ -109,6 +111,16 @@ const OPEN = [
   ["timetable", /\b(timetable|study plan|reminders?)\b/, "/timetable", "Opening your timetable and reminders."],
   ["research", /\b(find (research )?papers|literature search|research project)\b/, "/research/discover", "Research Discover searches millions of papers."],
   ["medical", /\bopen (the )?(medical|health) desk\b/, "/health", "Opening the Medical Desk."],
+  ["safe", /\b(open (simrah )?safe|safe journey|emergency card|share my (trip|journey)|fake call)\b/, "/safe", "Opening Simrah Safe."],
+  ["scam", /\b(scam (shield|check(er)?)|open scam shield|check (this|a) (message|link|offer) for (a )?scams?|is this (message |link |offer |job )?a scam)\b/, "/scam", "Paste it into Scam Shield. The check happens on your phone."],
+  ["handshake", /\b(open handshake|loan agreement|sign an agreement|iou)\b/, "/handshake", "Opening Handshake, where both of you sign."],
+  ["ajo", /\b(ajo|esusu|adashe|adashi|savings circle)\b/, "/ajo", "Opening Ajo."],
+  ["power", /\b(power planner|solar calculator|what size (of )?(inverter|solar|battery))\b/, "/power", "Opening Power Planner."],
+  ["classcount", /\b(class count|(my )?(lecture|class) attendance|how many (classes|lectures) can i (still )?miss)\b/, "/classes", "Opening Class Count."],
+  ["logbook", /\b((siwes|nysc|teaching practice|it) log ?book|open (my )?log ?book|work diary)\b/, "/logbook", "Opening your Logbook."],
+  ["fieldwork", /\b(open fieldwork|(create|make|build) (a |my )?(questionnaire|survey))\b/, "/fieldwork", "Opening Fieldwork, where you make it and collect answers."],
+  ["payslip", /\b(payslip( check)?|check my (paye|salary tax)|paye calculator|take[- ]home pay)\b/, "/payslip", "Opening Payslip Check."],
+  ["recorder", /\b(open (the )?recorder|record (a|my|this|the) (lecture|class|meeting))\b/, "/recorder", "Opening the Recorder."],
   ["law", /\bopen (simrah )?law\b/, "/law", "Opening Simrah Law."],
   ["chef", /\bopen chef\b/, "/chef", "Opening Chef Simrah."],
   ["translate", /\bopen translate\b|\btranslate (a |this )?(photo|picture|sign)\b/, "/translate", "Opening Simrah Translate."],
@@ -151,6 +163,9 @@ export function route(text, ctx = {}) {
     return null; // questions about the attachment go to the AI
   }
   // v2.42.6 "search my notes for photosynthesis", "find invoice in my documents": the phone's own search (MiniSearch)
+  // v2.90.4 Simrah Maps: directions, "take me to", "nearest pharmacy", "where is"
+  const mp = /^(?:please\s+)?(?:(?:give me |show me |get me )?(?:the )?directions? (?:to|for) (.+)|navigate (?:me )?to (.+)|take me to (.+)|how (?:do|can) i (?:get|go|drive|walk) to (.+)|route to (.+)|(?:find|show|where(?:'s| is)) (?:me )?(?:the )?(nearest|closest|nearby) (.+)|where is (.+) on (?:the )?map|open (?:the )?map|show (?:me )?(?:the )?map|map of (.+))\??$/.exec(t);
+  if (mp) { const place = (mp[1] || mp[2] || mp[3] || mp[4] || mp[5] || (mp[6] ? `${mp[6]} ${mp[7]}` : "") || mp[8] || mp[9] || "").replace(/[?.!]+$/, "").trim(); const near = !!mp[6]; return { kind: "answer", md: `${place ? (near ? `Here is what is ${place.replace(/^(nearest|closest|nearby)\s+/i, "")} around you.` : `Finding the way to **${place}**. Tap Directions to start.`) : "Here is the map."}\n\n[[map${place ? `: ${near ? "near " : ""}${place.replace(/^(nearest|closest|nearby)\s+/i, "").replace(/[\]\[]/g, "")}` : ""}]]` }; }
   const fm = /^(?:search|find|look for|look up)\s+(?:my\s+(?:notes|courses|lessons|docs|documents|files|chats|phone|flashcards)\s+for\s+(.+)|(.+?)\s+in\s+my\s+(?:notes|courses|lessons|docs|documents|files|chats|phone|flashcards))\??$/.exec(t);
   if (fm) { const what = (fm[1] || fm[2]).replace(/^["'“]|["'”]$/g, "").trim(); if (what) return { kind: "open", path: `/find?q=${encodeURIComponent(what)}`, say: `Searching your phone for “${what}”: courses, documents and chats.`, id: "find", auto: true }; }
   const q = sampleSize(t) || profit(t) || calc(t) || convert(t) || datetime(t);

@@ -64,7 +64,7 @@ export async function videoStatus(store,user,id,cfg){
    store.tx(()=>{const current=getJob(store,user,id);if(current.state!=='queued')return;store.run("UPDATE v2_business_media_jobs SET state='complete',media_url=?,updated_at=? WHERE id=?",url,now(),id);store.run('INSERT INTO v2_business_ai_calls(id,user_id,provider,model,purpose,input_tokens,output_tokens,cost_usd,cost_ngn,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',id,user.id,'fal',VIDEO,'video',0,0,job.cost_usd,job.cost_ngn,'ok',now());store.audit(user.id,'business.ai.video.complete',id,'fal video generated',{estimatedCostUsd:job.cost_usd});});
   }
  }catch{throw new Fault(502,'Video status is temporarily unavailable. Check again shortly.');}
- job=getJob(store,user,id);return view(job);
+ job=getJob(store,user,id);if(job.state==='complete')globalThis.__simrahPasses?.videoDone(user.id,id,job.cost_ngn);return view(job);
 }
 export function videoDownload(store,user,id){const job=getJob(store,user,id);if(job.state!=='complete')throw new Fault(409,'Video is not ready.');return mediaUrl(job.media_url);}
 export function pendingMediaNgn(store,since){return Number(store.get("SELECT COALESCE(SUM(cost_ngn),0) n FROM v2_business_media_jobs WHERE created_at>=? AND state IN('submitting','queued')",since)?.n||0);}

@@ -132,7 +132,7 @@ export function registerSchool(router, { requireUser, requireAdmin, assertBudget
     if (user.role !== "admin") {
       const count = db.get("SELECT COUNT(*) AS n FROM packs WHERE user_id=? AND syllabus IS NOT NULL", user.id).n;
       if (count >= MAX_SCHOOL_COURSES) throw new HttpError(409, `You have ${count} school courses. Delete one you've finished before starting another.`);
-      assertSchoolAllowance(user);
+      assertSchoolAllowance(user, { ready: !!entry });
     }
     if (entry && forCatalogue) return { packId: null, already: true };
     if (entry) {
@@ -749,8 +749,8 @@ export function registerSchool(router, { requireUser, requireAdmin, assertBudget
     const status = b.status === "open" ? "open" : "closed";
     db.run("UPDATE support_tickets SET status=?, reply=COALESCE(?, reply), replied_by=COALESCE(?, replied_by), replied_at=COALESCE(?, replied_at) WHERE id=?", status, reply || null, reply ? admin.id : null, reply ? now() : null, t.id);
     if (reply) {
-      if (t.user_id) notifyUser(t.user_id, { kind: "support", title: "We've replied to your message", body: reply.slice(0, 300), url: "/support" }).catch(() => {});
-      if (mailEnabled() && t.email) sendMail({ to: t.email, subject: `${config.appName}: reply to your message`, text: `${reply}\n\nYour message:\n${t.message}` }).catch(() => {});
+      if (t.user_id) notifyUser(t.user_id, { kind: "support", title: "We've replied to your message", body: reply.slice(0, 300), url: "/support" }, { email: false }).catch(() => {});
+      if (mailEnabled() && t.email) import("../notify/adminMail.js").then((m) => m.supportReply(t, reply, admin)).catch(() => {}); // v2.98 the designed email, kept and retried if it can't go now
     }
     adminLog(admin, reply ? "support-reply" : `support-${status}`, t.id, t.topic);
     return { ok: true };

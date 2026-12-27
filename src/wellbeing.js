@@ -23,10 +23,10 @@ export function moodToday(userId) {
   return r ? { mood: r.mood, label: MOODS[r.mood]?.label || r.mood, lighter: !!r.lighter, heavy: !!MOODS[r.mood]?.heavy } : null;
 }
 
-export function saveMood(userId, mood, lighter = null) {
+export function saveMood(userId, mood, lighter = null, at = null) {
   if (!MOODS[mood]) throw new Error("Choose how you feel from the list.");
   const light = lighter == null ? MOODS[mood].heavy : !!lighter;
-  db.run("INSERT OR REPLACE INTO moods (user_id, day, mood, lighter, at) VALUES (?,?,?,?,?)", userId, localDay(), mood, light ? 1 : 0, now());
+  db.run("INSERT OR REPLACE INTO moods (user_id, day, mood, lighter, at) VALUES (?,?,?,?,?)", userId, localDay(at ? new Date(at) : undefined), mood, light ? 1 : 0, at || now()); // v3.4 a check-in made offline belongs to its own day
   return moodToday(userId);
 }
 
@@ -40,15 +40,15 @@ export function moodBrief(userId) {
 }
 
 /** Ends a focus session (1 to 120 minutes) and keeps it. */
-export function logFocus(userId, { minutes, packId = null, startedAt = null }) {
+export function logFocus(userId, { minutes, packId = null, startedAt = null, at = null }) {
   const m = Math.round(Number(minutes));
   if (!Number.isFinite(m) || m < 1 || m > 120) throw new Error("A focus session is between 1 and 120 minutes.");
   const pack = packId ? db.get("SELECT id FROM packs WHERE id=? AND user_id=?", String(packId), userId) : null;
-  const end = Date.now();
+  const end = at ? Date.parse(at) : Date.now(); // v3.4 when it ended, for one finished offline
   let start = Date.parse(startedAt || "");
   if (!Number.isFinite(start) || start > end || end - start > 3 * 3600_000) start = end - m * 60_000;
   const id = "f_" + randomUUID();
-  db.run("INSERT INTO focus_sessions (id, user_id, pack_id, minutes, started_at, created_at) VALUES (?,?,?,?,?,?)", id, userId, pack?.id || null, m, new Date(start).toISOString(), now());
+  db.run("INSERT INTO focus_sessions (id, user_id, pack_id, minutes, started_at, created_at) VALUES (?,?,?,?,?,?)", id, userId, pack?.id || null, m, new Date(start).toISOString(), at || now());
   return { id, minutes: m };
 }
 
@@ -148,10 +148,10 @@ export function examKit(user, { mistakes = [] } = {}) {
 }
 
 export const REFLECTIONS = ["well", "unsure", "hard"];
-export function saveReflection(user, how, note = "") {
+export function saveReflection(user, how, note = "", at = null) {
   if (!REFLECTIONS.includes(how)) throw new Error("Choose how it went.");
   const exam = nearestExam(user);
-  const value = { how, note: String(note || "").slice(0, 500), at: now(), exam: exam?.title || null };
+  const value = { how, note: String(note || "").slice(0, 500), at: at || now(), exam: exam?.title || null };
   db.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", `examReflect:${user.id}`, JSON.stringify(value));
   return value;
 }

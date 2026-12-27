@@ -11,14 +11,14 @@
 // Administration → Control → Search engines.
 import { config } from "./config.js";
 import { db, parse } from "./db.js";
-import { getSetting, putSetting } from "./settings.js";
+import { getSetting, linkCard, putSetting } from "./settings.js";
 import { companyName } from "./control.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const slugify = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "course";
 const brand = () => config.appName || "Simrah";
 const LOGO = "/brand/portrait-circle-512.png";
-const CARD = "/brand/og-simrah-best-1200x630-v2452.jpg";
+const cardPath = () => linkCard().path; // the link card the administrator chose
 
 /** Search settings an administrator can change (verification codes, social profiles). */
 export function seoSettings() {
@@ -57,11 +57,11 @@ export function saveSeoSettings(b = {}) {
  * what it does, questions people ask, address in the app]
  */
 export const FEATURES = [
-  { slug: "ai-chat", name: "Simrah Chat", title: "Simrah Chat: free AI assistant and tutor in English and Hausa", app: "/chat",
+  { slug: "ai-chat", name: "Simrah AI Chat", title: "Simrah AI Chat: free AI assistant and tutor in English and Hausa", app: "/chat",
     description: "Ask Simrah anything in English or Hausa: homework, exam questions, letters, business and research. Attach files and photos, talk by voice, and let her open the right tool for you.",
     keywords: ["AI chat Nigeria", "AI assistant", "Hausa AI", "AI tutor", "ChatGPT alternative Nigeria", "ask AI questions"],
     points: ["Answers in English or Hausa, by text or voice", "Reads your PDFs, Word files, slides and photos", "Opens Simrah's tools for you: lessons, quizzes, CVs, documents", "Remembers what you are studying so answers fit your level", "Many tools on your phone work without the AI and without data"],
-    faqs: [["Is Simrah Chat free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Can Simrah answer in Hausa?", "Yes. Write in Hausa or English and Simrah answers in the same language."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
+    faqs: [["Is Simrah AI free?", "Yes. You can start free, with a daily number of questions. Plans give more."], ["Can Simrah answer in Hausa?", "Yes. Write in Hausa or English and Simrah answers in the same language."], ["Can I send a file or photo?", "Yes. Attach a PDF, Word file, slides or a photo and ask about it."]] },
   { slug: "waec-neco-jamb", name: "WAEC, NECO and JAMB prep", title: "WAEC, NECO and JAMB preparation: lessons, past questions and CBT practice", app: "/school",
     description: "Prepare for WAEC, NECO, BECE and JAMB by subject: short lessons from the official syllabus, past questions, timed CBT mock exams and an AI tutor for every topic.",
     keywords: ["WAEC past questions", "JAMB CBT practice", "NECO preparation", "BECE", "JAMB past questions", "WAEC syllabus lessons"],
@@ -96,6 +96,21 @@ export const FEATURES = [
     description: "Write memos, letters and reports, build budgets and tables, and make presentations, with Simrah helping draft, fix and design. Save as Word, Excel, PowerPoint or PDF.",
     keywords: ["write letter app", "presentation maker", "budget spreadsheet", "Word on phone", "Excel on phone", "PowerPoint maker AI"],
     points: ["Writer: letters, memos, reports and applications", "Sheets: budgets, tables and formulas", "Slides: presentations from a topic or your notes", "Export to Word, Excel, PowerPoint and PDF"], faqs: [] },
+  { slug: "insight-studio", name: "Insight Studio", title: "Insight Studio: data analysis, charts, forecasts and reports from your own spreadsheet", app: "/insight",
+    description: "Bring in Excel, CSV or survey data and say what you need. Insight Studio, an application by Haidar IT Solutions inside Simrah, cleans it, tests it, charts it and presents it, on your phone and without a connection.",
+    keywords: ["data analysis app", "SPSS alternative", "analyse Excel on phone", "ANOVA and regression", "sales forecast", "dashboard maker", "KoboToolbox analysis", "Chapter Four data analysis"],
+    points: ["Ask in your own words and get tables, tests and charts", "Regression, ANOVA, t tests, chi square and forecasts", "Dashboards, maps and 3D charts", "Reports in Word, slides in PowerPoint, data in Excel", "Your data stays on your device"],
+    faqs: [["Does it need the internet?", "The built-in engine works on your device without a connection or AI. Bringing in online sheets needs a connection."], ["Can I use it for my project?", "Yes. It runs the tests a results chapter needs and writes what each one means."]] },
+  { slug: "audit-house", name: "Audit House", title: "Audit House: audit working papers, trial balance, sampling and reports for accountants", app: "/audit",
+    description: "Audit House, an application by Haidar IT Solutions inside Simrah, takes an engagement from planning to the signed report: trial balance, materiality, sampling, evidence, findings and financial statements.",
+    keywords: ["audit software Nigeria", "audit working papers", "trial balance", "materiality calculator", "audit sampling", "financial statements IFRS for SMEs"],
+    points: ["Engagements, trial balance and lead schedules", "Materiality, risk and sampling", "Evidence matching, client requests and a findings register", "Financial statements and audit reports", "Share one file with partners and staff"],
+    faqs: [["Can several people work on one file?", "Yes. Invite partners and staff to the practice and their work comes together."], ["Does the audit file leave my phone?", "Only when you choose to share it with your practice."]] },
+  { slug: "office-desk", name: "Office Desk", title: "Office Desk: letters, approvals, tasks, staff, messages and video meetings for your office", app: "/office",
+    description: "Office Desk, an application by Haidar IT Solutions inside Simrah, runs the whole office from a phone or a computer: letters on your letterhead, documents that go round for approval and signature, tasks, leave and pay, messages, and video meetings with a calendar.",
+    keywords: ["office management app", "document approval workflow", "e-signature Nigeria", "video meeting app", "task management", "payslip and leave", "letterhead maker"],
+    points: ["Letters, memos and forms on your own letterhead", "Review, approval, signature, stamp and seal, in order", "Tasks, ready-made workflows and automations", "Messages, voice notes, and video or audio meetings with guests", "Staff, leave and pay records"],
+    faqs: [["Do guests need an account to join a meeting?", "No. They open the link, write their name, and the host lets them in."], ["How do colleagues join my office?", "Give them your office code. They enter it once in Office Desk."]] },
   { slug: "cv-studio", name: "CV Studio", title: "CV Studio: professional CV and cover letter maker with interview practice", app: "/cv",
     description: "Build a professional or academic CV from beautiful templates, write cover letters for each job, and practise interview questions with feedback. Download as PDF or Word.",
     keywords: ["CV maker Nigeria", "resume builder", "cover letter generator", "academic CV", "interview practice", "CV template"],
@@ -130,17 +145,17 @@ export const FEATURES = [
     description: "Accurate prayer times for your town, morning and evening azkar, duas, the Qibla, a Zakat calculator, fasting and the Hijri calendar, with gentle reminders.",
     keywords: ["prayer times Nigeria", "azkar", "duas", "Qibla direction", "Zakat calculator", "Hijri calendar"],
     points: ["Prayer times and adhan reminders", "Azkar and duas, with audio", "Qibla, Zakat and tasbih", "Ramadan and fasting"], faqs: [] },
-  { slug: "quran", name: "The Qur'an", title: "Read and listen to the Qur'an: Uthmani and IndoPak script, 44 reciters", app: "/deen/quran",
-    description: "Read the Qur'an in Uthmani or IndoPak script with translation, and listen with any of 44 reciters, verse by verse.",
+  { slug: "quran", name: "The Qur'an", title: "Read and listen to the Qur'an: Uthmani and IndoPak script, 100+ reciters", app: "/deen/quran",
+    description: "Read the Qur'an in Uthmani or IndoPak script with translation, and listen with 100+ reciters, verse by verse or whole surahs.",
     keywords: ["Quran app", "Quran audio", "IndoPak Quran", "Quran with translation", "Quran reciters"],
-    points: ["Uthmani and IndoPak script", "44 reciters, verse by verse", "Translation and tafsir"], faqs: [] },
+    points: ["Uthmani and IndoPak script", "100+ reciters, verse by verse or whole surahs", "Translation and tafsir"], faqs: [] },
   { slug: "islamic-library", name: "Islamic Library and Hadith", title: "Islamic Library: hadith collections, books, tafsir and Islamic videos", app: "/deen/library",
     description: "Sahih al-Bukhari, Sahih Muslim, the Sunan, the Muwatta, Riyad as-Salihin and the Forty Hadith, with Islamic books by subject, tafsir, lectures and Deen Academy courses with certificates.",
     keywords: ["hadith collection", "Sahih Bukhari", "Riyad as-Salihin", "40 hadith Nawawi", "Islamic books", "Islamic course certificate"],
     points: ["The major hadith collections in Arabic and English", "Books on every subject, with tafsir", "Deen Academy: structured learning with certificates", "Lectures and reminders to share"], faqs: [] },
-  { slug: "translate", name: "Simrah Translate", title: "Translate English, Hausa, Yoruba, Igbo and Pidgin by typing, speaking or a photo", app: "/translate",
-    description: "Translate between English, Hausa, Yoruba, Igbo, Pidgin and many more languages: type, speak or snap a photo of the text.",
-    keywords: ["English to Hausa translation", "Hausa translator", "Yoruba translator", "Igbo translation", "Pidgin translator"],
+  { slug: "translate", name: "Simrah Translate", title: "Translate English, Hausa, Yoruba, Igbo, Igala and Pidgin by typing, speaking or a photo", app: "/translate",
+    description: "Translate between English, Hausa, Yoruba, Igbo, Igala, Pidgin and many more languages: type, speak or snap a photo of the text.",
+    keywords: ["English to Hausa translation", "Hausa translator", "Yoruba translator", "Igbo translation", "Igala translator", "Pidgin translator"],
     points: ["Type, speak or snap a photo", "Nigerian languages and many more", "Save phrases you use often"], faqs: [] },
   { slug: "image-video-studio", name: "Image and Video Studio", title: "AI Image and Video Studio: create, edit and enhance pictures and short videos", app: "/image-studio",
     description: "Generate pictures and short videos from a description, edit and enhance photos, and make posters and posts.",
@@ -166,12 +181,12 @@ function ld(obj) { return `<script type="application/ld+json">${JSON.stringify(o
 function orgLd(origin) {
   const s = seoSettings();
   return { "@type": "Organization", "@id": `${origin}/#org`, name: brand(), alternateName: ["Learn with Simrah", `${brand()} AI`], url: `${origin}/`,
-    logo: { "@type": "ImageObject", url: `${origin}${LOGO}`, width: 512, height: 512 }, image: `${origin}${CARD}`,
+    logo: { "@type": "ImageObject", url: `${origin}${LOGO}`, width: 512, height: 512 }, image: `${origin}${cardPath()}`,
     parentOrganization: { "@type": "Organization", name: companyName() }, ...(s.sameAs.length ? { sameAs: s.sameAs } : {}) };
 }
 function appLd(origin) {
   return { "@type": "SoftwareApplication", "@id": `${origin}/#app`, name: brand(), applicationCategory: "EducationalApplication", applicationSubCategory: "AI assistant",
-    operatingSystem: "Android, iOS, Windows, macOS, Web", url: `${origin}/`, image: `${origin}${CARD}`, inLanguage: ["en", "ha"],
+    operatingSystem: "Android, iOS, Windows, macOS, Web", url: `${origin}/`, image: `${origin}${cardPath()}`, inLanguage: ["en", "ha"],
     offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" }, publisher: { "@id": `${origin}/#org` },
     description: "One app with an AI tutor and assistant, WAEC, NECO and JAMB prep, university courses from a course code, past questions and mock exams, PDF and document tools, CV Studio, research and business tools, the Qur'an and My Deen.",
     featureList: FEATURES.map((f) => f.name).join(", ") };
@@ -189,7 +204,7 @@ function verifyTags() {
   return `${s.google ? `<meta name="google-site-verification" content="${esc(s.google)}">\n` : ""}${s.bing ? `<meta name="msvalidate.01" content="${esc(s.bing)}">\n` : ""}`;
 }
 
-function page({ origin, path, title, description, keywords = [], body, graph = [], image = CARD, noindex = false }) {
+function page({ origin, path, title, description, keywords = [], body, graph = [], image = cardPath(), noindex = false }) {
   const url = `${origin}${path}`;
   return `<!doctype html>
 <html lang="en">
@@ -217,7 +232,7 @@ ${noindex ? "" : `<link rel="canonical" href="${esc(url)}">\n`}${verifyTags()}<m
 <link rel="icon" type="image/png" sizes="192x192" href="/brand/favicon-192.png?v=7">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=6">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/css/seo.css?v=2.48.0">
+<link rel="stylesheet" href="/css/seo.css?v=3.0.0">
 ${ld({ "@context": "https://schema.org", "@graph": [orgLd(origin), ...graph] })}
 </head>
 <body>
@@ -271,7 +286,7 @@ ${f.faqs.length ? `<section class="sx-block"><h2>Questions people ask</h2>${f.fa
 <section class="sx-block"><h2>Part of ${esc(brand())}</h2><p>${esc(f.name)} is one of ${FEATURES.length}+ tools in ${esc(brand())}, a single app with an AI tutor and assistant. Install it on Android, iPhone or a computer from your browser, start free, and keep studying offline.</p></section>
 <section class="sx-block"><h2>Also in ${esc(brand())}</h2><div class="sx-grid small">${related.map((x) => `<a class="sx-card" href="/features/${x.slug}"><h3>${esc(x.name)}</h3><p>${esc(x.description.slice(0, 140))}…</p></a>`).join("")}</div></section>`;
   const graph = [crumbs(origin, [[brand(), "/"], ["Features", "/features"], [f.name, `/features/${f.slug}`]]),
-    { "@type": "WebPage", "@id": `${origin}/features/${f.slug}`, name: f.title, description: f.description, isPartOf: { "@id": `${origin}/#site` }, about: { "@id": `${origin}/#app` }, primaryImageOfPage: `${origin}${CARD}` },
+    { "@type": "WebPage", "@id": `${origin}/features/${f.slug}`, name: f.title, description: f.description, isPartOf: { "@id": `${origin}/#site` }, about: { "@id": `${origin}/#app` }, primaryImageOfPage: `${origin}${cardPath()}` },
     { ...appLd(origin), "@id": undefined, name: `${brand()}: ${f.name}`, description: f.description, featureList: f.points.join(", ") }];
   if (f.faqs.length) graph.push({ "@type": "FAQPage", mainEntity: f.faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
   return page({ origin, path: `/features/${f.slug}`, title: `${f.title} | ${brand()}`, description: f.description, keywords: [brand(), ...f.keywords], body, graph });

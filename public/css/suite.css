@@ -1,0 +1,56 @@
+/* v3.0 Insight Studio, Audit House and (v3.4) Office Desk inside Simrah: Simrah's bar on top, the application's page below it (views/suites.js). */
+.main.suite { position: fixed; inset: 0; z-index: 30; max-width: none; margin: 0; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.suite-bar { display: flex; align-items: center; gap: 4px; padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--border); position: relative; }
+.suite-bar.under::after { content: ""; position: absolute; inset: 0; background: rgba(3, 17, 28, .6); }
+.suite-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px; border: 0; border-radius: 12px; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.suite-name img, .suite-wait img { flex: none; padding: 2px; border-radius: 9px; background: #fff; }
+.suite-name span { min-width: 0; display: grid; }
+.suite-name b { font: 800 17px/1.15 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.01em; }
+.suite-name small { color: var(--muted); font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suite-line { display: flex; }
+.suite-line .icon-btn { position: relative; }
+.suite-line b { position: absolute; top: 3px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #c62839; color: #fff; font: 700 12px/19px "Red Hat Text", system-ui, sans-serif; text-align: center; }
+/* a phone has room for the name and three buttons: Back leads to all applications too */
+@media (max-width: 480px) { .suite-line:not(:empty) ~ .suite-all { display: none; } .suite-bar .icon-btn { flex: none; } }
+.suite-stage { position: relative; min-height: 0; overflow: hidden; }
+.suite-stage > .empty { padding-top: 20vh; }
+.suite-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); opacity: 0; transition: opacity .28s ease; }
+.is-open .suite-frame { opacity: 1; }
+.is-turning .suite-frame { opacity: .55; transition-duration: .12s; }
+.suite-wait { position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 8px; color: var(--muted); transition: opacity .25s; }
+.suite-wait b { font: 800 24px/1.2 "Red Hat Display", system-ui, sans-serif; color: var(--text); }
+.is-open .suite-wait { opacity: 0; pointer-events: none; }
+.suite-run { width: 130px; height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--teal, #18cbc4) 24%, transparent); }
+.suite-run::before { content: ""; display: block; width: 45%; height: 100%; border-radius: 4px; background: var(--teal, #18cbc4); animation: suite-run 1.1s ease-in-out infinite; }
+@keyframes suite-run { from { transform: translateX(-110%); } to { transform: translateX(240%); } }
+@media (prefers-reduced-motion: reduce) { .suite-run::before { animation: none; width: 100%; } .suite-frame { transition: none; } }
+:root[data-lite] .suite-run::before { animation: none; width: 100%; }
+body.suite-on { overflow: hidden; }
+body.suite-on :is(.chat-fab, .admin-fab, .fav-widget, .data-pill) { display: none !important; }
+
+.suite-saved { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 460px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 16px; background: #062a4a; color: #fff; box-shadow: 0 14px 40px rgba(2, 20, 36, .4); }
+.suite-saved span { flex: 1; min-width: 0; display: grid; }
+.suite-saved b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.suite-saved small { color: #c4d6e2; }
+.suite-saved button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 11px; background: #18cbc4; color: #04263c; font: 700 15px/1 inherit; cursor: pointer; }
+
+.suite-pr, .suite-pr form { display: grid; gap: 12px; }
+.suite-pr h4 { margin: 10px 0 0; }
+.suite-pr p { margin: 0; }
+.suite-f { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
+.suite-f input[type="color"] { height: 46px; padding: 4px; }
+.suite-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.suite-logo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.suite-logo img { object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--border); padding: 4px; }
+.suite-people { list-style: none; margin: 0; padding: 0; }
+.suite-people li { display: flex; align-items: center; gap: 10px; min-height: 54px; border-top: 1px solid var(--border); }
+.suite-people li > span { flex: 1; min-width: 0; display: grid; }
+.suite-people small, .suite-sw small { color: var(--muted); overflow-wrap: anywhere; }
+.suite-code { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--teal, #18cbc4) 14%, var(--surface)); }
+.suite-code > span { width: 100%; font-size: 14px; }
+.suite-code b { flex: 1; font: 800 22px/1.2 ui-monospace, monospace; letter-spacing: .08em; }
+.suite-sw { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.suite-sw > span { flex: 1; display: grid; }
+.suite-join > div { display: flex; gap: 8px; }
+.suite-join .input { flex: 1; min-width: 0; text-transform: uppercase; }
+@media (max-width: 400px) { .suite-2 { grid-template-columns: 1fr; } }

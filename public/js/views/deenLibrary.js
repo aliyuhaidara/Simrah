@@ -6,7 +6,7 @@
 // libraryForLesson() adds "From the Library" under Deen Academy lessons. Reading uses no AI.
 import { api } from "../api.js";
 import { state } from "../main.js";
-import { h, icon, toast } from "../ui.js";
+import { h, icon, toast, skeleton } from "../ui.js";
 
 const css = () => { if (!document.getElementById("v224-style")) document.head.append(h("link", { id: "v224-style", rel: "stylesheet", href: "/css/v224.css?v=2.24.0" })); };
 const KIND = { collection: "Hadith collection", tafsir: "Tafsir", topic: "Topic book", book: "Book · Deen Academy" };
@@ -44,8 +44,15 @@ export async function deenLibrary({ main, setTitle }) {
   css();
   setTitle("Islamic Library", "/deen");
   main.className = "main deen-main lb-main";
-  main.replaceChildren(h("div", { class: "skeleton", style: { height: "260px", borderRadius: "26px" } }));
-  const d = await api.get("/api/deen/library");
+  main.replaceChildren(skeleton("page", { height: 260 }));
+  // v2.65 the Encyclopedia of Islam lives on the phone: shown first, and still there when the shelves can't be fetched.
+  const { encyclopediaBlock } = await import("./islamicEncyclopedia.js");
+  let d;
+  try { d = await api.get("/api/deen/library"); }
+  catch (e) {
+    main.replaceChildren(h("header", { class: "lb-hero" }, h("p", { class: "lb-hero-ar", dir: "rtl", lang: "ar" }, "المكتبة الإسلامية"), h("h1", null, "The Islamic Library"), h("p", null, navigator.onLine === false ? "You're offline, so the books on the shelves will open when you're back. The Encyclopedia of Islam works right now." : e.message)), encyclopediaBlock());
+    return;
+  }
   const q = h("input", { class: "input lb-search", type: "search", placeholder: "Search every book, chapter and video: wudu, Badr, zakat, patience…", "aria-label": "Search the Islamic Library" });
   const results = h("div", { class: "lb-results", hidden: true });
   let timer;
@@ -54,15 +61,18 @@ export async function deenLibrary({ main, setTitle }) {
     const text = q.value.trim();
     if (text.length < 3) { results.hidden = true; return; }
     results.hidden = false; results.replaceChildren(h("p", { class: "muted small" }, "Searching the library…"));
+    const { searchEncyclopedia } = await import("../deen/encyclopedia.js");
+    const enc = searchEncyclopedia(text, 6).filter((x) => x.kind === "entry");
+    const encBox = enc.length ? h("section", null, h("h3", { class: "section-title" }, "Encyclopedia of Islam"), h("div", { class: "lb-chapters" }, enc.map((x) => h("a", { class: "lb-chap", href: `/deen/library/learn/${x.entry.science}/${x.entry.id}`, "data-link": "" }, h("b", null, x.entry.t), h("small", null, x.entry.scienceTitle), icon("next"))))) : null;
     try {
       const r = await api.get(`/api/deen/library/search?q=${encodeURIComponent(text)}`);
       const none = !r.books.length && !r.chapters.length && !r.videos.length;
-      results.replaceChildren(
-        none ? h("p", { class: "muted small" }, "Nothing on the shelves matches that. Try another word, or search inside the hadith with the Hadith Collections search.") : null,
+      results.replaceChildren(encBox,
+        none && !encBox ? h("p", { class: "muted small" }, "Nothing on the shelves matches that. Try another word, or search inside the hadith with the Hadith Collections search.") : null,
         r.books.length ? h("section", null, h("h3", { class: "section-title" }, "Books"), h("div", { class: "lb-row" }, r.books.map((b) => bookCover(b, d.shelves.find((s) => s.title === b.shelf)?.tone)))) : null,
         r.chapters.length ? h("section", null, h("h3", { class: "section-title" }, "Chapters"), h("div", { class: "lb-chapters" }, r.chapters.map((c) => h("a", { class: "lb-chap", href: c.href, "data-link": "" }, h("b", null, c.title), h("small", null, `${c.collection} · ${c.count} hadith`), icon("next"))))) : null,
         r.videos.length ? h("section", null, h("h3", { class: "section-title" }, "Videos"), h("div", { class: "lb-vrow" }, r.videos.map(videoCard))) : null);
-    } catch (e) { results.replaceChildren(h("p", { class: "muted small" }, e.message)); }
+    } catch (e) { results.replaceChildren(encBox || h("p", { class: "muted small" }, e.message)); }
   }
   const chips = h("nav", { class: "lb-chips", "aria-label": "Shelves" }, d.shelves.map((s) => h("a", { class: `lb-chip tone-${s.tone}`, href: `/deen/library/${s.id}`, "data-link": "" }, icon(s.ic || "book"), s.title.split(":")[0])));
   main.replaceChildren(
@@ -78,6 +88,7 @@ export async function deenLibrary({ main, setTitle }) {
         h("span", null, h("b", null, String(d.stats.videos)), h("small", null, "videos"))),
       q),
     results, chips,
+    encyclopediaBlock(),
     !d.loaded ? notReady() : null,
     ...d.shelves.map((s) => h("section", { class: "lb-shelf" }, shelfHead(s),
       h("p", { class: "lb-shelf-blurb" }, s.blurb),

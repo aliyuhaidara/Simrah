@@ -3,7 +3,7 @@
 // they are written, and lessons another learner already has arrive straight away.
 import { api } from "../api.js";
 import { go, state } from "../main.js";
-import { bar, h, icon, modal, plural, toast } from "../ui.js";
+import { bar, h, icon, modal, plural, toast, skeleton } from "../ui.js";
 import { stageSteps } from "./book.js";
 import { videoShelf } from "./videos.js";
 import { practicalHub, supportsPractical, typeFor } from "../practicals/hub.js";
@@ -27,6 +27,7 @@ async function start(btn, body) {
     go(`/pack/${r.packId}`);
   } catch (e) {
     if (btn) btn.disabled = false;
+    if (e.pass) return; // the passes sheet is open
     if (e.status === 402 || e.extra?.upgrade) {
       const see = await modal("Your plan is full", h("p", null, e.message), [{ label: "Not now", class: "ghost", value: false }, { label: "See plans", value: true }]);
       if (see) go("/plans");
@@ -122,7 +123,7 @@ export async function practicalLabsPage({ main, setTitle, query }) {
   if (wanted && subjects.some((s) => s.id === wanted)) select.value = wanted;
   const panel = h("div", { class: "lab-catalogue-panel" });
   const render = async () => {
-    panel.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+    panel.replaceChildren(skeleton());
     const s = await api.get(`/api/school/subjects/${encodeURIComponent(select.value)}`);
     const hub = practicalHub({ subject: s, profile: schoolData.profile || {}, courses: s.courses || [], preferredTier: exam });
     if (hub) hub.open = true;
