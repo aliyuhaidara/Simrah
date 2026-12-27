@@ -104,6 +104,25 @@ export function voice(x, kind) {
 }
 /** The voice made clearer: rumble out, words forward, even in loudness. */
 export function clearer(x) { const y = biquad(biquad(biquad(Float32Array.from(x), "high", 85), "peak", 260, { gain: -2.5, q: 1 }), "peak", 3400, { gain: 3.5, q: 0.9 }); return even(y); }
+/* ---------- shaping (v3.6, for the Player's own editor) ---------- */
+/** The five parts of the equaliser: deep, low, middle, high, top. Each is turned up or down in decibels. */
+export const BANDS = [["Deep", 70, "lowshelf"], ["Low", 240, "peak"], ["Middle", 1000, "peak"], ["High", 3800, "peak"], ["Top", 10000, "highshelf"]];
+export function shape(x, gains) { let y = Float32Array.from(x); gains.forEach((g, i) => { if (g) y = biquad(y, BANDS[i][2], BANDS[i][1], { gain: g, q: 0.8 }); }); return y; }
+/** Turns down (k > 0) or keeps only (k < 0) what sits in the middle of a stereo recording between 130 and 9000 beats a second: in most songs, the singer. */
+export function centre(L, R, k) {
+  if (!k || L === R) return [L, R]; const N = 2048, H = 512, w = win(N), B = N / 2, lo = Math.round((130 * N) / SR), hi = Math.round((9000 * N) / SR), oL = new Float32Array(L.length), oR = new Float32Array(L.length), a = new Float32Array(N), b = new Float32Array(N), q = Math.abs(k);
+  for (let i = -N + H; i < L.length; i += H) {
+    // both sides in one go: the left as the real part, the right as the imaginary part
+    for (let j = 0; j < N; j++) { a[j] = (L[i + j] || 0) * w[j]; b[j] = (R[i + j] || 0) * w[j]; } fft(a, b);
+    for (let m = 0; m <= B; m++) {
+      const n = (N - m) % N, lr = (a[m] + a[n]) / 2, li = (b[m] - b[n]) / 2, rr = (b[m] + b[n]) / 2, ri = (a[n] - a[m]) / 2, e = lr * lr + li * li + rr * rr + ri * ri, d = (lr - rr) ** 2 + (li - ri) ** 2, in_ = m >= lo && m <= hi, s = in_ && e > 1e-12 ? Math.max(0, 1 - d / e) ** 1.5 : 0, cr = ((lr + rr) / 2) * s, ci = ((li + ri) / 2) * s;
+      let xr, xi, yr, yi; if (k > 0) { xr = lr - q * cr; xi = li - q * ci; yr = rr - q * cr; yi = ri - q * ci; } else { xr = lr * (1 - q) + q * cr; xi = li * (1 - q) + q * ci; yr = rr * (1 - q) + q * cr; yi = ri * (1 - q) + q * ci; }
+      a[m] = xr - yi; b[m] = xi + yr; if (m && m < B) { a[n] = xr + yi; b[n] = yr - xi; }
+    }
+    fft(a, b, true); for (let j = 0; j < N; j++) { const t = i + j; if (t >= 0 && t < L.length) { oL[t] += (a[j] * w[j]) / 1.5; oR[t] += (b[j] * w[j]) / 1.5; } }
+  } return [oL, oR];
+}
+
 /** Keeps the finished sound below the top, with no crackle. State is kept from piece to piece. */
 export class Limiter { constructor(top = 0.94) { this.top = top; this.g = 1; } run(L, R) { const re = Math.exp(-1 / (SR * 0.12)), A = 96, n = L.length; let g = this.g; for (let i = 0; i < n; i++) { let m = 0; for (let j = i; j < Math.min(n, i + A); j += 8) { const v = Math.max(Math.abs(L[j]), Math.abs(R[j])); if (v > m) m = v; } const m0 = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (m0 > m) m = m0; const want = m > this.top ? this.top / m : 1; g = want < g ? Math.max(want, g - (g - want) * 0.08) : 1 - (1 - g) * re; if (m0 * g > this.top) g = this.top / m0; L[i] *= g; R[i] *= g; } this.g = g; } }
 export function wav(L, R, sr = SR) { const n = L.length, b = new DataView(new ArrayBuffer(44 + n * 4)), s = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); }; s(0, "RIFF"); b.setUint32(4, 36 + n * 4, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 4, true); b.setUint16(32, 4, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 4, true); for (let i = 0; i < n; i++) { b.setInt16(44 + i * 4, clamp(L[i], -1, 1) * 32767, true); b.setInt16(46 + i * 4, clamp(R[i], -1, 1) * 32767, true); } return b.buffer; }

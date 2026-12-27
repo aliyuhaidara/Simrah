@@ -21,7 +21,7 @@ export class Mixer {
   /** The sound of one clip from a to b seconds after it begins, with speed, cleaning and voice already in it. */
   async part(c, a, b) {
     const n = Math.round((b - a) * SR); if (c.make) { const m = await maker(c.make, c.seed || 1), N = m.L.length, L = new Float32Array(n), R = new Float32Array(n), off = Math.round(((c.from || 0) + a) * SR); for (let i = 0; i < n; i++) { const k = off + i; if (!m.loop && k >= N) break; const q = k % N; L[i] = m.L[q]; R[i] = m.R[q]; } return [L, R]; }
-    const m = this.shelf.media(c.media); if (!m) return null; const v = c.voice || {}, plain = !v.fx && !v.clean && !v.clear && !c.rev && !c.curve && (c.speed || 1) === 1;
+    const m = this.shelf.media(c.media); if (!m) return null; const v = c.voice || {}, eq = v.eq?.some((g) => g), plain = !v.fx && !v.clean && !v.clear && !v.pitch && !v.mid && !eq && !c.rev && !c.curve && (c.speed || 1) === 1;
     if (plain) { if (!c.loop) return this.shelf.read(c.media, (c.from || 0) + a, n); const L = new Float32Array(n), R = new Float32Array(n), D = m.dur - 0.02; let i = 0; while (i < n) { const t = ((c.from || 0) + a + i / SR) % D, k = Math.min(n - i, Math.max(1, Math.round((D - t) * SR))); const [x, y] = await this.shelf.read(c.media, t, k); L.set(x, i); R.set(y, i); i += k; } return [L, R]; }
     // with changes: in stretches of four seconds, each worked out once, with a little before and after so that they join without a seam
     const S = 4, name = hash(JSON.stringify([c.media, c.from, c.dur, c.speed, c.curve, c.rev, v, c.tone])), L = new Float32Array(n), R = new Float32Array(n), A = Math.round(a * SR), J = Math.round(0.02 * SR);
@@ -31,7 +31,7 @@ export class Mixer {
     const key = name + k; let r = this.done.get(key); if (r) return r; r = (async () => {
       const v = c.voice || {}, a = k * S, b = Math.min(c.dur, a + S + 0.02); if (a >= c.dur) return null; const pre = 0.1 + tail(v.fx), t0 = Math.max(0, a - pre), t1 = Math.min(c.dur, b + 0.08), u = (t) => c.dur * ramp(c, t / c.dur), whole = used(c), from = c.from || 0, s0 = u(t0), s1 = u(t1), lo = c.rev ? from + whole - s1 : from + s0, len = Math.max(0.02, s1 - s0) + 0.06, x = await this.shelf.read(c.media, lo - 0.03, Math.round(len * SR)), one = x[0] === x[1], n = Math.round((t1 - t0) * SR);
       const straight = !c.curve && (c.speed || 1) === 1, map = straight ? null : Array.from({ length: 41 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / 40; return [(t - t0) * SR, (u(t) - s0 + 0.03) * SR]; }), noise = v.clean ? await noiseOf(this.shelf, c.media) : null, off = straight ? Math.round(0.03 * SR) : 0;
-      return ear("work", { x: (one ? [x[0]] : x).map((y) => Float32Array.from(y)), n, map, rev: !!c.rev, noise, clean: v.clean || 0, clearer: !!v.clear, voice: v.fx || "", tone: c.tone !== false, cut: [off + Math.round((a - t0) * SR), off + Math.round((b - t0) * SR)] });
+      return ear("work", { x: (one ? [x[0]] : x).map((y) => Float32Array.from(y)), n, map, rev: !!c.rev, noise, clean: v.clean || 0, clearer: !!v.clear, voice: v.fx || "", pitch: v.pitch || 0, mid: v.mid || 0, eq: v.eq?.some((g) => g) ? v.eq : null, tone: c.tone !== false, cut: [off + Math.round((a - t0) * SR), off + Math.round((b - t0) * SR)] });
     })().catch((e) => { this.done.delete(key); throw e; }); this.done.set(key, r); while (this.done.size > 24) this.done.delete(this.done.keys().next().value); return r;
   }
   /** Seconds t0 to t0 + n/48000 of the whole video: [left, right]. */

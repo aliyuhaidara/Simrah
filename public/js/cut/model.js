@@ -12,9 +12,10 @@ const r3 = (n) => Math.round(n * 1000) / 1000, clamp = (v, a, b) => Math.min(b, 
 let seq = 0;
 export const uid = (p = "c") => p + (Date.now() % 1e9).toString(36) + (seq = (seq + 1) % 1296).toString(36).padStart(2, "0") + Math.floor(Math.random() * 1296).toString(36);
 
-/** The size of the picture in pixels, always even, because video coders need that. The number is the short side. */
+/** The size of the picture in pixels, always even, because video coders need that. The number is the short side. A shape
+ *  that is not in the list is given as its two sides, such as "1280:544" (the Player keeps the shape a video came with). */
 export function sizeOf(ratio, q = 1080) {
-  const [a, b] = RATIOS[ratio] || RATIOS["9:16"], k = q / Math.min(a, b), even = (n) => Math.max(2, Math.round((n * k) / 2) * 2);
+  const own = /^(\d{1,5}):(\d{1,5})$/.exec(ratio || ""), [a, b] = RATIOS[ratio] || (own && +own[1] && +own[2] ? [+own[1], +own[2]] : RATIOS["9:16"]), k = q / Math.min(a, b), even = (n) => Math.max(2, Math.round((n * k) / 2) * 2);
   return { w: even(a), h: even(b) };
 }
 

@@ -15,15 +15,17 @@ export const modern = () => typeof VideoDecoder === "function" && typeof VideoEn
 /* ---------- taking a file in ---------- */
 const kindOf = (f) => (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name) ? "pic" : /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|amr)$/i.test(f.name) ? "sound" : "video");
 const held = new Map(); // files that were too large to keep: used for this visit only
+export const letGo = (id) => held.delete(id);
 export async function fileOf(id) { return held.get(id) || (await store.get("files", id)); }
 /** Reads what a file is, and keeps it on the phone. Gives { id, kind, name, w, h, dur, audio, fps, size, held }. */
-export async function takeIn(file, id) {
+export async function takeIn(file, id, { hold = false } = {}) {
   if (!file?.size) throw new Error("This file is empty."); const m = { id, kind: kindOf(file), name: String(file.name || "Recording").replace(/\.[^.]+$/, "").slice(0, 80), size: file.size };
   if (m.kind === "pic") { let b; try { b = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { throw new Error(`${file.name || "This picture"} could not be opened. Save it as JPG or PNG, then add it again.`); } m.w = b.width; m.h = b.height; m.dur = 0; b.close(); }
   else {
     let ok = false; try { const r = await openInput(file); if (r) { const { input, vt, at } = r; m.dur = await input.computeDuration(); if (vt) { m.w = await vt.getDisplayWidth(); m.h = await vt.getDisplayHeight(); m.fps = Math.round((await vt.computePacketStats(120).catch(() => null))?.averagePacketRate || 30); m.first = Math.max(0, await vt.getFirstTimestamp().catch(() => 0)); if (!(await vt.canDecode().catch(() => false))) m.old = true; } else m.kind = "sound"; m.audio = !!at; if (at && !(await at.canDecode().catch(() => false))) m.oldSound = true; ok = m.dur > 0 && (!!vt || !!at); input.dispose(); } } catch (e) { console.warn("[simcut]", e); }
     if (!ok || m.old) { const e = await byElement(file, m.kind).catch(() => null); if (!e && !ok) throw new Error(`${file.name || "This file"} could not be opened. Try a video in MP4, or a sound in MP3 or M4A.`); if (e) Object.assign(m, { dur: m.dur || e.dur, w: m.w || e.w, h: m.h || e.h, audio: m.audio ?? true, old: m.kind === "video", oldSound: m.oldSound || !ok }); else throw new Error(`This phone can't show the picture of ${file.name || "this video"}. Record in the ordinary format (H.264), or change it to MP4 first.`); }
   }
+  if (hold) { held.set(id, file); return m; } // the Player's editor: read from where it is, with no second copy on the phone
   try { const s = await navigator.storage?.estimate?.(); if (s?.quota && s.quota - s.usage < file.size * 1.1) throw new Error("full"); await store.put("files", id, new Blob([file], { type: file.type })); navigator.storage?.persist?.().catch(() => {}); } catch { held.set(id, file); m.held = true; }
   if (held.has(id) && !m.held) held.delete(id); return m;
 }
