@@ -1,6 +1,6 @@
 # Learn with Simrah 3.5.0 — Simcut, a video editor with no watermark that works without AI and without internet
 
-Send one file under Administration → Developer. The smallest one is for 3.4.0, the middle one for 3.1.0 up to 3.3.0, the full one for any version from 2.90.14. There are no new settings. Simcut is on for everybody from the start; its optional AI is off until you switch on "AI in Simcut" under Apps and features.
+Send one file under Administration → Developer. Each file is named after the version it starts from: take the one for the version you have now (it also fits any version after it), or the full one for any version from 2.90.14. There are no new settings. Simcut is on for everybody from the start; its optional AI is off until you switch on "AI in Simcut" under Apps and features.
 
 - **Simcut is a new application inside Simrah,** at Apps → Create → Simcut. It was planned from a review of CapCut and of what its users complain about: tools that turn out to be paid when the video is ready, a watermark, exports that fail and lose the work, and videos that go to a company's servers.
 - **Nothing is locked and nothing is added.** No watermark, no paid tools, no account elsewhere. Videos stay on the phone: they are opened, edited and exported there, also with no internet.
