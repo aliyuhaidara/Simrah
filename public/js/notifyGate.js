@@ -15,6 +15,7 @@ export async function notifyGate() {
   if (shown) return;
   if (document.documentElement.classList.contains("sc-root-off")) { clearTimeout(timer); timer = setTimeout(notifyGate, 60_000); return; } // v3.5 never over a video that is being cut or recorded; it asks later
   let st; try { st = await api.get("/api/push/state", { quiet: true, noOffline: true }); } catch { return; }
+  if (window.SimrahAndroid?.schedule) st = { ...st, on: (await import("./androidAlarms.js")).phoneAlarmsOn() }; // v3.6 this phone rings by itself, so another device being on says nothing about it
   if (!st.required || st.on) return;
   if (document.documentElement.classList.contains("sc-root-off")) return notifyGate(); // opened while the answer was on its way
   try { const f = Number(localStorage.getItem("simrah.pushfail") || 0); if (f && Date.now() - f < 6 * 3600_000) return; } catch {}

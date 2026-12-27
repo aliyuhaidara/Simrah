@@ -652,6 +652,7 @@ async function render() {
   setTimeout(() => import("./faithGate.js").then((m) => m.faithGate()).catch(() => {}), 1200); // v2.89 everyone chooses a faith, and Muslims set their prayer place
   setTimeout(() => import("./notifyGate.js").then((m) => m.notifyGate()).catch(() => {}), 4000); // v2.88 ask everyone to turn on notifications
   { const who = state.user?.id; if (who) setTimeout(() => { if (state.user?.id === who) import("./chat/convos.js").then((m) => m.convos(who).sync()).catch(() => {}); }, 3500); } // v2.95 Simrah AI chats come back after a cleared browser
+  if (window.SimrahAndroid) import("./androidAlarms.js").then((m) => m.keepAlarms()).catch(() => {}); // v3.6 the standalone Android app rings by itself
   import("./calls.js").then((m) => m.initCalls()).catch(() => {}); // v2.86 voice and video calls
   import("./reminderRing.js").then((m) => m.initReminderRing()).catch(() => {}); // v2.90.4 reminders you ask Simrah for ring
   import("./pocket/background.js").then((m) => m.bgResume()).catch(() => {}); // v2.90.4 a Pocket Simrah download that finished in the background is saved
@@ -768,6 +769,8 @@ async function signOut() {
     if (n && !(await confirmDialog("Sign out before these are sent?", `${n} change${n === 1 ? "" : "s"} you made offline ${n === 1 ? "has" : "have"} not been sent. Signing out removes ${n === 1 ? "it" : "them"} from this phone.`, "Sign out anyway", true))) return;
   }
   await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
+  if (window.SimrahAndroid) await import("./androidAlarms.js").then((m) => m.clearAlarms()).catch(() => {});
+  try { localStorage.removeItem("simrah.who"); } catch { /* storage blocked */ } // v3.6 the name on the sign-in page
   // Nothing of this person's stays on the device.
   await clearOffline();
   navigator.serviceWorker?.controller?.postMessage("clear-data");

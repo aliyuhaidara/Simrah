@@ -15,6 +15,15 @@ export async function enablePush(pushKey) {
     await api.post("/api/push/native", { platform: "ios", token: await nativePushToken() });
     return api.get("/api/timetable");
   }
+  // v3.6 the standalone Android app: no web push in its web view; alarms are set on the phone itself (androidAlarms.js).
+  if (window.SimrahAndroid?.schedule) {
+    if (!window.SimrahAndroid.canNotify()) throw new Error("Notifications are off for Simrah. Open Android Settings → Apps → Simrah → Notifications, allow them, then try again.");
+    const id = localStorage.getItem("simrah-android-id") || Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("simrah-android-id", id);
+    await api.post("/api/push/native", { platform: "android", token: id });
+    window.dispatchEvent(new Event("simrah:reminders"));
+    return api.get("/api/timetable");
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     const ios = /iphone|ipad/i.test(navigator.userAgent);
     throw new Error(ios ? "On iPhone, first add the app to your Home Screen (Share → Add to Home Screen), then open it from there and turn this on." : "This browser can't show notifications. Try Chrome, or use email reminders.");

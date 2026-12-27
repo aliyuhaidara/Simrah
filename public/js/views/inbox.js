@@ -74,7 +74,8 @@ export async function inbox({ main, setTitle }) {
   const pushCard = () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
     const slot = h("div", { hidden: true });
-    api.get("/api/push/state", { quiet: true, noOffline: true }).then((st) => {
+    api.get("/api/push/state", { quiet: true, noOffline: true }).then(async (st) => {
+      if (window.SimrahAndroid?.schedule) st = { ...st, key: "phone", on: (await import("../androidAlarms.js")).phoneAlarmsOn() }; // v3.6
       if (st.on || !st.key) return;
       const denied = Notification.permission === "denied";
       const btn = h("button", { type: "button", class: "btn small" }, icon("bell"), "Turn on");

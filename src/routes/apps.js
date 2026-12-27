@@ -8,7 +8,7 @@ import { removeAccount } from "./control.js";
 
 /*
  * v1.41 The Android and iPhone apps (see nativeApps.js):
- *   POST   /api/push/native        { platform: "ios", token } the iPhone app's Apple push token, for reminders and alarms
+ *   POST   /api/push/native        { platform: "ios"|"android", token } the iPhone app's Apple push token, or the Android app's own id, for reminders and alarms
  *   GET    /api/admin/apps         settings, fingerprints, how many phones have each app's notifications on
  *   PUT    /api/admin/apps         { androidSha256, iosTeam, apnsKeyId, apnsKey, sellInIos, … }
  *   POST   /api/admin/apps/test    a test notification to the administrator's own iPhones
@@ -19,8 +19,9 @@ export function registerApps(router, { requireUser, requireAdmin, adminLog, dele
     const user = requireUser(ctx);
     const b = await readJson(ctx.req);
     const token = String(b.token || "").toLowerCase();
-    if (b.platform !== "ios" || !/^[0-9a-f]{64,200}$/.test(token)) throw new HttpError(400, "That notification registration isn't valid.");
-    const endpoint = `apns:${token}`;
+    if (!["ios", "android"].includes(b.platform) || !/^[0-9a-f]{64,200}$/.test(token)) throw new HttpError(400, "That notification registration isn't valid.");
+    // v3.6 the standalone Android app rings its alarms itself (no push is sent); the row only marks that this phone has reminders on.
+    const endpoint = b.platform === "android" ? `android:${token}` : `apns:${token}`;
     if (db.get("SELECT COUNT(*) AS n FROM push_subs WHERE user_id=?", user.id).n >= 10) db.run("DELETE FROM push_subs WHERE endpoint=(SELECT endpoint FROM push_subs WHERE user_id=? ORDER BY created_at LIMIT 1)", user.id);
     // A phone passed to someone else: the token now belongs to whoever signed in last.
     db.run("INSERT OR REPLACE INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)", endpoint, user.id, "", "", now());

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Simrah" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">#062A4A</item>
+        <item name="android:navigationBarColor">#062A4A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+</resources>

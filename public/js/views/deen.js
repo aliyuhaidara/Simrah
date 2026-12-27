@@ -26,6 +26,7 @@ export async function deenData({ fresh = false } = {}) {
   if (cache && !fresh) return cache;
   try {
     cache = await api.get("/api/deen" + (fresh ? "?fresh=" + Date.now() : ""));
+    if (window.SimrahAndroid) import("../androidAlarms.js").then((m) => m.syncAndroidAlarms(cache)).catch(() => {});
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ settings: cache.settings, gender: cache.gender, admin: cache.admin, places: cache.places, methods: cache.methods, madhhabs: cache.madhhabs })); } catch { /* full */ }
   } catch (e) {
     // Offline with nothing saved: the times, azkar and duas still work from the last settings on this phone.
