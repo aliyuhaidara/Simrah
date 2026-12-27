@@ -20,7 +20,8 @@ import { flushDeen } from "./deenOffline.js";
 import { applyCustom, navLabel } from "./custom.js";
 import { sellsHere, startNative } from "./native.js";
 import { initEffects } from "./effects.js";
-import { initCraft } from "./craft.js";
+import { calm, initCraft } from "./craft.js";
+import { initFine, pullToRefresh } from "./fine.js"; // v3.6
 import { appAllowed, featureHubButton, guardPath, currentEnv } from "./featureHub.js";
 import { appForPath, SIMRAH_APPS } from "./simrahFeatures.js";
 import { switchFor } from "./appSwitches.js";
@@ -1190,9 +1191,21 @@ window.addEventListener("signedout", async () => {
   clearingSignedOut = false;
 });
 initCraft();
+// v3.6 the small designs of fine.js, and pulling a page down to load it again. Not where something is being written, drawn or played.
+initFine({ calm, host: document.getElementById("toast"), numbers: ".stat-tile .st-value, .stat > b, .big-num, .adm-learner-stats b, .hh-stats b" });
+try { if (localStorage.getItem("side-folded") === "1") document.documentElement.classList.add("side-folded"); } catch { /* private window */ }
+const again = async () => { if (navigator.onLine) await syncNow().catch(() => {}); await render(); };
+pullToRefresh({ run: again, can: (t) => { const m = document.getElementById("main"); return !!m && !!state.user && !document.querySelector(".modal-back, .cxs-panel, .sc, .is-full, .immersive") && !document.body.matches(".ch-on, .of-on, .smp-immersed") && !t.closest?.("input, select, canvas, video, iframe, [data-nopull]") && !m.querySelector("textarea, [contenteditable=true], canvas:not([hidden]), video, iframe") && ![...m.querySelectorAll("input")].some((i) => i.value && !/checkbox|radio|range|hidden|color/.test(i.type)); } });
+addEventListener("simrah:again", again);
+const searchButton = () => [".sn-find", ".topbar .cxs-open"].map((s) => document.querySelector(s)).find((x) => x?.getClientRects().length);
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.defaultPrevented || !state.user || document.querySelector(".modal-back, .cxs-panel, .sc")) return; const k = e.key.toLowerCase(), typing = e.target.closest?.("[contenteditable=true], textarea, .od, .dw");
+  if (k === "k" && !typing) { const b = searchButton(); if (b) { e.preventDefault(); import("./searchPop.js").then((m) => m.openSearch(b, { middle: true })); } }
+  if (k === "b" && !typing && document.querySelector(".side-v3")?.getClientRects().length && innerWidth >= 900) { e.preventDefault(); import("./searchPop.js").then((m) => m.foldSide()); }
+});
 document.addEventListener("keydown", (e) => {
   if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".modal-back")) return;
-  const b = document.querySelector(".topbar .cxs-open"); if (b?.getClientRects().length) { e.preventDefault(); b.click(); }
+  const b = searchButton(); if (b) { e.preventDefault(); b.click(); }
 });
 window.addEventListener("scroll", () => { document.querySelector(".topbar")?.classList.toggle("scrolled", scrollY > 4); if (!restoring) keepScroll(); tuckOnScroll(); }, { passive: true });
 // v2.38 the phone's bottom bar gets out of the way: it slides down while you scroll down or type, and comes back when

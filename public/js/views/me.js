@@ -203,7 +203,7 @@ export async function me({ main, setTitle, query }) {
   const at = (k) => PF_TABS.findIndex(([x]) => x === k);
   const open = (k, focus) => { const from = Math.sign(at(k) - at(tab)); tab = k; term = find.value = ""; draw(from); history.replaceState(history.state, "", `${location.pathname}?tab=${k}`); if (focus) strip.children[at(k)].focus(); };
   strip.append(...PF_TABS.map(([k, label, ic]) => h("button", { type: "button", role: "tab", "data-tab": k, "aria-controls": "pf-list", onclick: () => open(k) }, icon(ic), h("span", null, label))));
-  strip.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); open(PF_TABS[(at(tab) + d + PF_TABS.length) % PF_TABS.length][0], true); } });
+  strip.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); open(PF_TABS[(at(tab) + d + PF_TABS.length) % PF_TABS.length][0], true); } });
   find.addEventListener("input", () => { term = find.value.trim().toLowerCase(); draw(); });
 
   const logout = h("button", { class: "btn ghost block" }, icon("logout"), "Sign out");

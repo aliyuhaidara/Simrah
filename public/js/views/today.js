@@ -125,7 +125,7 @@ function firstCourse(d) {
   const steps = [["upload", "Upload one module", "PDF, Word, slides or photos of your notes."], ["sparkle", `${who} writes the lessons`, "Short and clear, with examples and practice."], ["play", "Start lesson 1", "Usually ready in under a minute."]];
   return h("section", { class: "first-card" },
     h("div", { class: "fc-head" }, companionFace(56), h("div", null, h("h3", null, "Let's build your first course"), h("p", null, d.coach?.message || `Upload your material and ${who} turns it into lessons you can actually follow.`))),
-    h("ol", { class: "fc-steps" }, steps.map(([ic, t, sub]) => h("li", null, h("span", { class: "fc-ico" }, icon(ic)), h("span", null, h("b", null, t), h("small", null, sub))))),
+    h("ol", { class: "fn-steps" }, steps.map(([ic, t, sub], i) => h("li", { class: i ? "" : "on" }, h("span", null, icon(ic)), h("span", null, h("b", null, t), h("small", null, sub))))),
     h("a", { class: "btn big block", href: "/new", "data-link": "" }, icon("upload"), "Upload study material"),
     catalogueLink(),
     allowanceMeter(d.quota, "courses", { compact: true }));

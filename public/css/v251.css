@@ -76,12 +76,12 @@
 .smp-mini-open svg { width: 18px; height: 18px; color: #7dd3fc; flex: none; }
 .smp-mini-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .9rem; }
 .smp-park { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-.smp-viewer { position: fixed; inset: 0; z-index: 200; background: rgba(2, 8, 12, .96); color: #fff; display: grid; grid-template-rows: auto 1fr; outline: none; }
+.smp-viewer { --dim: 1; position: fixed; inset: 0; z-index: 200; background: rgb(2 8 12 / calc(.96 * var(--dim))); color: #fff; display: grid; grid-template-rows: auto 1fr; outline: none; }
 .smp-vtop { display: flex; align-items: center; gap: 2px; padding: 8px 10px; }
 .smp-vcap { font-size: .85rem; color: #b8cfdd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .smp-vstage { position: relative; overflow: hidden; display: grid; place-items: center; touch-action: none; }
 .smp-pic { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .18s ease; user-select: none; -webkit-user-drag: none; }
-.smp-viewer.zoomed .smp-pic { cursor: grab; transition: none; }
+.smp-viewer.zoomed .smp-pic { cursor: grab; transition: none; } .smp-viewer.held .smp-pic { transition: none; } .smp-vtop { transition: opacity .16s; } .smp-viewer.held .smp-vtop { opacity: calc((var(--dim) - .9) * 10); } .smp-viewer.one .smp-show { display: none; } .smp-viewer.one .smp-vnav { display: none; } .smp-vtop .smp-btn { width: 44px; height: 44px; border: 0; border-radius: 14px; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; } .smp-vtop .smp-btn:hover { background: rgb(255 255 255 / .12); } .smp-vtop .smp-btn svg { width: 21px; height: 21px; } .smp-gap { flex: 1; }
 .smp-vnav { position: absolute; top: 50%; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .12); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .smp-vnav.l { left: 10px } .smp-vnav.r { right: 10px }
 .smp-vnav svg { width: 22px; height: 22px; }

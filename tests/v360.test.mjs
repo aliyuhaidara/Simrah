@@ -72,3 +72,15 @@ test("the Player: gestures, tools, two sound paths, and kept with the app for us
   const made = new Set([...`${stage}${rd("public/js/player/library.js")}`.matchAll(/class: [`"]([^`"$]*)/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => /^pl-[a-z0-9]+$/.test(c))); for (const c of made) if (!["pl-play"].includes(c)) assert.ok(css.includes(`.${c}`), `a style for ${c}`);
   assert.match(rd("src/app.v1.99.14.js"), /player\\\/\(edit\|cuts\|strip\|save\|copy\)/); for (const f of ["edit", "cuts", "strip", "save", "copy"]) assert.ok(existsSync(new URL(`../public/js/player/${f}.js`, import.meta.url)));
 });
+
+/* ---------- the new designs ---------- */
+test("notices say how it went: a tick, a warning or neither", async () => {
+  const { kindOfNotice, pullPast } = await import("../public/js/fine.js"); for (const [m, k, want] of [["Saved", "", "good"], ["Link copied", "", "good"], ["Couldn't save", "bad", "bad"], ["Done", "good", "good"], ["Your turn", "", ""], ["Choose a file first.", "", ""], ["Not saved yet, still sending", "", ""]]) assert.equal(kindOfNotice(m, k), want, m); assert.ok(pullPast > 60);
+  const src = rd("public/js/fine.js"); assert.doesNotMatch(src, /^import /m, "other apps use the file as it is"); assert.doesNotMatch(src, /innerHTML/, "words from people are never read as a page");
+});
+test("the command bar, the folded menu and Home's own parts are wired in, with nothing moving for those who ask", () => {
+  const css = rd("public/css/fine.css"), bar = rd("public/js/searchPop.js"), main = rd("public/js/main.js"), dock = rd("public/js/dock.js"), home = rd("public/js/homeToday.js"); assert.match(rd("public/index.html"), /css\/fine\.css\?v=/);
+  assert.match(css, /prefers-reduced-motion/); for (const w of ["New chat", "Sign out", "Sign-in and devices", "Make it yours"]) assert.ok(bar.includes(w), w); assert.match(bar, /canSeeAdmin\(href\)/, "an administrator finds only the pages they may open"); assert.match(bar, /!flag \|\| on\(flag\)/, "a part that is off is not offered");
+  assert.match(main, /side-folded/); assert.match(dock, /Used lately/); assert.match(home, /hrefOn\(x\.href/, "work from an app that is off is not shown"); assert.match(home, /seesIslamic/);
+  assert.match(main, /textarea, \[contenteditable=true\]/, "a page being written on is never loaded again by a pull");
+});

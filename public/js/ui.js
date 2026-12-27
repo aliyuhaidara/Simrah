@@ -5,6 +5,7 @@ export { keptScene, scene, sceneFor };
 import { tidyMath } from "./mathText.js";
 import { canSpeak, say, stop as stopVoice } from "./voice.js";
 import { calm, growFrom, holdToConfirm } from "./craft.js";
+import { clearNotices, notice, pullSheet } from "./fine.js";
 
 // Let views pass arrays and conditional (null/false) children straight to append/replaceChildren.
 for (const proto of [Element.prototype, DocumentFragment.prototype]) {
@@ -125,6 +126,7 @@ const ICONS = {
   shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10",
   calendar: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12m10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+  layout: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16",
   refresh: "M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5",
   flag: "M4 22V4m0 0h13l-2 4 2 4H4",
   bookmark: "M6 3h12v18l-6-4-6 4z",
@@ -375,13 +377,9 @@ export const mdEl = (src, cls = "prose") => h("div", { class: cls, html: md(src)
 export const mdInline = (src) => h("span", { html: inline(escapeHtml(tidyMath(src))).replace(/\n/g, "<br>") });
 
 /* ---------- feedback ---------- */
-let toastTimer;
-export function toast(msg, kind = "") {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.className = "show " + kind;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = kind), 2600);
+/** A short message at the foot of the screen (fine.js). `opts.act`: { label, run } adds a button, for example to undo. */
+export function toast(msg, kind = "", opts) {
+  const el = document.getElementById("toast"); if (el) notice(el, msg, kind, opts);
 }
 export const isPro = () => document.documentElement.dataset.role === "professional";
 /** Points were taken out in 1.5 (they read as a game to university students and professionals). Kept as no-ops. */
@@ -419,6 +417,7 @@ function dialogOpened(back, close) {
   // v2.99 on a computer the dialog grows out of the control that opened it
   if (dialog && !calm() && matchMedia("(min-width: 700px)").matches && growFrom(dialog)) dialog.classList.add("cx-grow");
   if (dialog && !dialog.querySelector(".modal-grip")) dialog.prepend(h("span", { class: "modal-grip", "aria-hidden": "true" }));
+  if (dialog) pullSheet(dialog, ".modal-grip, .modal-head", () => close(null), { veil: back }); // v3.6 on a phone it is pulled down to close
   const trap = (e) => {
     if (dialogStack[dialogStack.length - 1] !== back) return;
     if (e.key === "Escape") { e.stopPropagation(); close(null); return; }
@@ -510,7 +509,7 @@ export function sheet(title, build, { cls = "" } = {}) {
       release();
       resolve(v);
     };
-    document.getElementById("toast")?.classList.remove("show"); // an old message must not cover the sheet
+    clearNotices(); // an old message must not cover the sheet
     let content;
     try { content = build(close); }
     catch (e) { console.error("[sheet]", e); content = h("p", { class: "muted" }, "This couldn't be opened. Please try again."); }

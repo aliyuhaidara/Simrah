@@ -317,9 +317,9 @@ export function sideNav(activeTab, { brandEl = null, footer = null } = {}) {
   const item = (x) => {
     const here = x.id === activeId;
     const [t1, t2] = TONES[x.id] || x.colors || TONES.default;
-    if (x.action) return h("button", { type: "button", class: `sn-item t-${x.id}${x.tone ? ` tone-${x.tone}` : ""}`, title: x.sub || x.label, style: { "--t1": t1, "--t2": t2 }, onclick: x.action },
+    if (x.action) return h("button", { type: "button", class: `sn-item t-${x.id}${x.tone ? ` tone-${x.tone}` : ""}`, title: x.sub || x.label, "data-tip": x.label, style: { "--t1": t1, "--t2": t2 }, onclick: x.action },
       h("span", { class: "icon sn-ico" }, icon(x.ic)), h("span", { class: "tab-label" }, x.label));
-    return h("a", { class: `sn-item t-${x.id}${here ? " active" : ""}${x.tone ? ` tone-${x.tone}` : ""}`, href: x.href, "data-link": "", "aria-current": here ? "page" : null, title: x.sub || x.label, style: { "--t1": t1, "--t2": t2 } },
+    return h("a", { class: `sn-item t-${x.id}${here ? " active" : ""}${x.tone ? ` tone-${x.tone}` : ""}`, href: x.href, "data-link": "", "aria-current": here ? "page" : null, title: x.sub || x.label, "data-tip": x.label, style: { "--t1": t1, "--t2": t2 } },
       h("span", { class: "icon sn-ico" }, icon(x.ic), x.badge ? h("b", { class: "badge-dot" }, x.badge > 99 ? "99+" : x.badge) : null),
       h("span", { class: "tab-label" }, x.label));
   };
@@ -339,9 +339,14 @@ export function sideNav(activeTab, { brandEl = null, footer = null } = {}) {
     manage.push(...admin);
   }
   if (manage.length) groups.push(h("div", { class: "sn-group sn-admin" }, h("div", { class: "sn-head static" }, h("span", null, "Manage")), h("div", { class: "sn-list" }, manage.map(item))));
+  // v3.6 a search row (Ctrl K), what was used lately, and a button that folds the menu to its icons (Ctrl B; searchPop.js)
+  const folded = document.documentElement.classList.contains("side-folded"), key = /mac|iphone|ipad/i.test(navigator.platform || "") ? "⌘ K" : "Ctrl K";
+  const find = state.user ? h("button", { type: "button", class: "sn-find", title: `Search (${key})`, "aria-haspopup": "dialog", onclick: (e) => { const b = e.currentTarget; import("./searchPop.js").then((m) => m.openSearch(b, { middle: true })); } }, icon("search"), h("span", { class: "tab-label" }, "Search"), h("kbd", null, key)) : null;
+  const fold = h("button", { type: "button", class: "sn-fold", "aria-label": folded ? "Open the menu (Ctrl B)" : "Fold the menu (Ctrl B)", title: folded ? "Open the menu (Ctrl B)" : "Fold the menu (Ctrl B)", "aria-expanded": String(!folded), onclick: () => import("./searchPop.js").then((m) => m.foldSide()) }, icon("layout"));
+  const late = h("div", { class: "sn-late" }), uid = state.user?.id; if (uid && innerWidth >= 900) import("./views/apps.js").then((A) => { let ids = []; try { ids = JSON.parse(localStorage.getItem(`simrah.apps.recent.${uid}`)) || []; } catch { /* nothing kept */ } if (!ids.length || !late.isConnected) return; const by = new Map(A.visibleApps().flatMap(([, , items]) => items).map((x) => [x[0], x])), there = new Set(flat.map((x) => x.href)); const L = ids.map((id) => by.get(id)).filter((x) => x && !there.has(x[4])).slice(0, 5); if (L.length) late.replaceChildren(h("div", { class: "sn-head static" }, h("span", null, "Used lately")), h("div", { class: "sn-list" }, L.map(([id, label, sub, ic, href, , tone]) => h("a", { class: `sn-item sn-small${path === href ? " active" : ""}`, href, "data-link": "", title: sub || label, "data-tip": label, style: { "--t1": tone || "var(--primary)", "--t2": tone || "var(--primary)" }, onclick: () => A.noteAppUse(id) }, h("span", { class: "icon sn-ico" }, icon(ic)), h("span", { class: "tab-label" }, label))))); }).catch(() => {});
   return h("nav", { class: "tabbar nav side-v3", "aria-label": "Main" },
-    brandEl,
-    h("div", { class: "sn-scroll" }, groups),
+    h("div", { class: "sn-top" }, brandEl, fold), find,
+    h("div", { class: "sn-scroll" }, groups, late),
     h("div", { class: "sn-foot" }, me ? item(me) : null, footer));
 }
 

@@ -1,12 +1,15 @@
 // v2.51 Simrah Player: pictures. Swipe, pinch or wheel zoom, drag to look around, turn, slideshow.
-import { h, icon } from "../ui.js";
+// v3.6 also for the pictures of a chat: it grows out of the picture that was tapped, the picture follows the finger to the next one, pulling it down
+// closes it, and so does the phone's Back button.
+import { h, icon, layerOpened } from "../ui.js";
+import { calm } from "../craft.js";
 
 /* picture viewer: swipe, pinch or wheel zoom, drag to look around, rotate, slideshow */
-export function viewer(pics, start = 0, slideshow = false) {
-  let i = start, zoom = 1, x = 0, y = 0, rot = 0, show = 0;
+export function viewer(pics, start = 0, slideshow = false, from = null) {
+  let i = start, zoom = 1, x = 0, y = 0, rot = 0, show = 0, shut = false; const was = document.activeElement;
   const img = h("img", { class: "smp-pic", alt: "", draggable: "false" });
   const cap = h("span", { class: "smp-vcap" });
-  const playB = h("button", { type: "button", class: "smp-btn", "aria-label": "Slideshow" }, icon("play"));
+  const playB = h("button", { type: "button", class: "smp-btn smp-show", "aria-label": "Slideshow" }, icon("play"));
   const veil = h("div", { class: "smp-viewer", role: "dialog", "aria-modal": "true", "aria-label": "Picture", tabindex: "-1" },
     h("div", { class: "smp-vtop" }, cap, h("span", { class: "smp-gap" }),
       h("button", { type: "button", class: "smp-btn", "aria-label": "Zoom in", onclick: () => setZoom(zoom * 1.5) }, icon("plus")),
@@ -20,9 +23,15 @@ export function viewer(pics, start = 0, slideshow = false) {
     h("button", { type: "button", class: "smp-vnav r", "aria-label": "Next picture", onclick: () => step(1) }, icon("next")));
   const paint = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${zoom}) rotate(${rot}deg)`; veil.classList.toggle("zoomed", zoom > 1); };
   const setZoom = (z) => { zoom = Math.max(1, Math.min(6, z)); if (zoom === 1) { x = 0; y = 0; } paint(); };
-  const load = () => { const p = pics[i]; img.src = p.url; cap.textContent = `${i + 1} / ${pics.length} · ${p.name}`; zoom = 1; x = 0; y = 0; rot = 0; paint(); };
-  const step = (d) => { i = (i + d + pics.length) % pics.length; load(); };
-  const close = () => { clearInterval(show); veil.remove(); document.removeEventListener("keydown", key); };
+  const load = () => { const p = pics[i]; img.src = p.url; cap.textContent = pics.length > 1 ? `${i + 1} of ${pics.length}, ${p.name}` : p.name; zoom = 1; x = 0; y = 0; rot = 0; paint(); };
+  const move = (keys, ms, easing = "cubic-bezier(.2, .9, .25, 1)") => (calm() ? null : img.animate(keys, { duration: ms, easing }));
+  const step = (d) => { if (pics.length < 2) return; i = (i + d + pics.length) % pics.length; load(); move([{ transform: `translateX(${d > 0 ? 60 : -60}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 240); };
+  /** Where the picture that was tapped stands, as a move from here to there. */
+  const back = () => { const a = from?.isConnected && i === start ? from.getBoundingClientRect() : null, b = img.getBoundingClientRect(); if (!a?.width || !b.width) return null; const k = Math.max(a.width / b.width, a.height / b.height); return `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})`; };
+  const close = (pull = 0) => {
+    if (shut) return; shut = true; clearInterval(show); document.removeEventListener("keydown", key); leave(); pull = Number(pull) || 0; const end = () => { veil.remove(); was?.isConnected && was.focus?.({ preventScroll: true }); }; if (calm()) return end();
+    const to = zoom === 1 && !rot ? back() : null; veil.style.pointerEvents = "none"; veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" }).onfinish = end; if (to || pull) img.animate([{ transform: `translateY(${pull}px)` }, { transform: to || `translateY(${pull > 0 ? 70 : -70}vh)` }], { duration: 200, easing: "ease-in", fill: "forwards" });
+  }, leave = layerOpened(() => close());
   const toggleShow = () => { if (show) { clearInterval(show); show = 0; playB.replaceChildren(icon("play")); } else { show = setInterval(() => step(1), 3500); playB.replaceChildren(icon("pause")); } };
   playB.addEventListener("click", toggleShow);
   const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "+" || e.key === "=") setZoom(zoom * 1.5); else if (e.key === "-") setZoom(zoom / 1.5); else if (e.key === " ") { e.preventDefault(); toggleShow(); } };
@@ -37,13 +46,18 @@ export function viewer(pics, start = 0, slideshow = false) {
     if (!pts.has(e.pointerId) || !start0) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) { if (!start0.d) start0.d = dist(); setZoom(start0.zoom * (dist() / start0.d)); return; }
-    if (zoom > 1) { x = start0.x + (e.clientX - start0.px); y = start0.y + (e.clientY - start0.py); paint(); }
+    if (zoom > 1) { x = start0.x + (e.clientX - start0.px); y = start0.y + (e.clientY - start0.py); return paint(); }
+    const dx = e.clientX - start0.px, dy = e.clientY - start0.py; start0.way ||= Math.abs(dx) > 8 ? "x" : Math.abs(dy) > 8 ? "y" : ""; veil.classList.add("held");
+    if (start0.way === "x") img.style.transform = `translateX(${pics.length > 1 ? dx : dx * 0.2}px) rotate(${rot}deg)`; if (start0.way === "y") { img.style.transform = `translateY(${dy}px) scale(${1 - Math.min(0.25, Math.abs(dy) / 1600)}) rotate(${rot}deg)`; veil.style.setProperty("--dim", String(Math.max(0.25, 1 - Math.abs(dy) / 460))); }
   });
   stageEl.addEventListener("pointerup", (e) => {
     pts.delete(e.pointerId);
-    if (start0 && zoom === 1 && pts.size === 0) { const dx = e.clientX - start0.px; if (Math.abs(dx) > 50 && Date.now() - start0.t < 600) step(dx < 0 ? 1 : -1); }
+    veil.classList.remove("held"); veil.style.removeProperty("--dim");
+    if (start0 && zoom === 1 && pts.size === 0) { const dx = e.clientX - start0.px, dy = e.clientY - start0.py, quick = Date.now() - start0.t < 600; if (start0.way === "y" && (Math.abs(dy) > 130 || (quick && Math.abs(dy) > 60))) return close(dy); if (start0.way === "x" && Math.abs(dx) > (quick ? 50 : 140)) step(dx < 0 ? 1 : -1); else paint(); }
     if (!pts.size) start0 = null;
   });
-  document.body.append(veil); veil.focus(); load();
+  stageEl.addEventListener("pointercancel", (e) => { pts.delete(e.pointerId); if (!pts.size) { start0 = null; veil.classList.remove("held"); veil.style.removeProperty("--dim"); paint(); } });
+  veil.classList.toggle("one", pics.length < 2); document.body.append(veil); veil.focus(); load();
+  if (!calm()) { veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); if (from) (img.decode?.() || Promise.resolve()).catch(() => {}).then(() => { const k = !shut && back(); if (k) move([{ transform: k }, { transform: "none" }], 280); }); }
   if (slideshow) toggleShow();
 }

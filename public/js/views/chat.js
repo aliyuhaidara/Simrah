@@ -243,6 +243,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   // v2.41 carry on where you left off: the chat in the address, else the one open last time (still in memory if
   // Simrah is mid-answer), else for Business and Research the latest one from the last 6 hours.
   const wanted = params?.id || getOpen(envOverride);
+  if (new URLSearchParams(location.search).get("new") === "1") { startFresh = true; history.replaceState(history.state, "", location.pathname); } // v3.6 from the command bar
   let gone = false; const own = {}, anew = startFresh; startFresh = false; // v2.97 "New chat" never brings an older one back
   let convo = anew ? fresh() : wanted && desks.get(wanted) ? desks.get(wanted).convo : wanted && current?.id === wanted ? current : wanted ? await C.get(wanted).catch(() => null) : null;
   // v2.95 a chat that isn't on this phone (a cleared browser, a new phone): fetched from the account first
@@ -363,20 +364,25 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
   sendBtn.addEventListener("click", () => { if (sendBtn.classList.contains("stop") && streaming()) { stopNow(); haptic(14); return; } send(); });
 
-  const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close"))))); chips.hidden = !attach.length; };
+  let reading = [], held = null; // v3.6 files being copied into memory: shown at once, with a ring, so a big one doesn't look ignored
+  const drawChips = () => { chips.replaceChildren(...attach.map((a) => h("span", { class: "ch-chip" }, a.preview ? h("img", { src: a.preview, alt: "" }) : icon(a.kind === "image" ? "image" : "file"), h("span", null, a.name), h("button", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => { attach = attach.filter((x) => x !== a); drawChips(); fit(); } }, icon("close")))), ...reading.map((n) => h("span", { class: "ch-chip fn-reading", "aria-busy": "true" }, h("i", { class: "fn-ring" }), h("span", null, n)))); chips.hidden = !attach.length && !reading.length; };
   const kindOf = (f) => (f.type.startsWith("image/") ? "image" : /pdf$/i.test(f.name) || f.type === "application/pdf" ? "pdf" : /\.(docx?|xlsx?|pptx?|odt|ods|odp|csv)$/i.test(f.name) ? "office" : "doc");
   const addFiles = async (files) => {
-    for (let f of files.slice(0, 6 - attach.length)) {
-      if (f.size > 60 * 1048576) { toast(`${f.name} is over 60 MB.`); continue; }
+    const taken = files.slice(0, 6 - attach.length); if (files.length > taken.length) toast("Six files at a time. The rest were left out."); reading = [...reading, ...taken.map((f) => f.name || "file")]; drawChips(); fit();
+    for (let f of taken) {
+      const done = f.name || "file"; try { await addOne(f); } finally { const k = reading.indexOf(done); if (k >= 0) reading.splice(k, 1); drawChips(); }
+    }
+    drawChips(); fit(); input.focus(); if (held && !reading.length) { const [t, o] = held; held = null; send(t, o); }
+  };
+  const addOne = async (f) => {
+      if (f.size > 60 * 1048576) { toast(`${f.name} is over 60 MB.`); return; }
       // v2.89.3 phones hand over a window onto the gallery file that can stop working a moment later (blank thumbnails,
       // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
       try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
-      catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); continue; }
+      catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); return; }
       const a = { name: f.name || "file", file: f, kind: kindOf(f) };
       if (a.kind === "image") { try { const { decode, toCanvas } = await import("../docs/imaging.js"); a.preview = toCanvas(await decode(f), 160).toDataURL("image/jpeg", 0.6); } catch { /* heic etc. */ } }
       attach.push(a);
-    }
-    drawChips(); fit(); input.focus();
   };
   // v2.41 paste a picture or drop files straight into the chat
   input.addEventListener("paste", (e) => { const fl = [...(e.clipboardData?.files || [])]; if (fl.length) { e.preventDefault(); addFiles(fl); } });
@@ -413,10 +419,11 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   /** v2.50.3 a preview of what was made or sent: a picture you can tap to enlarge, or the start of a text file. */
   const isImg = (name, blob) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(name || "") || /^image\//.test(blob?.type || "");
   const isTxt = (name, blob) => /\.(txt|md|csv|json|html?)$/i.test(name || "") || /^text\//.test(blob?.type || "");
-  const zoom = (name, url) => sheet(name, () => h("img", { class: "ch-zoom", src: url, alt: name }));
+  // v3.6 a picture opens over the whole screen, with the other pictures of the chat a swipe away
+  const zoom = (name, url, from) => import("../player/viewer.js").then(({ viewer }) => { const L = [...new Map([...list.querySelectorAll(".ch-prev > img, .ch-pics a > img")].map((i) => { const u = i.parentElement.href || i.src; return [u, { name: i.alt || "Picture", url: u }]; })).values()], at = L.findIndex((x) => x.url === new URL(url, location.href).href); viewer(at < 0 ? [{ name, url }] : L, Math.max(0, at), false, from); }).catch(() => sheet(name, () => h("img", { class: "ch-zoom", src: url, alt: name })));
   const preview = (name, blob, url) => {
     if (!blob) return null;
-    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: () => zoom(name, url) }, h("img", { src: url, alt: name, loading: "lazy", onerror: (e) => { e.target.closest("button")?.replaceWith(h("span", { class: "ch-chip" }, icon("image"), h("span", null, name))); } }));
+    if (isImg(name, blob)) return h("button", { type: "button", class: "ch-prev", "aria-label": `Enlarge ${name}`, onclick: (e) => zoom(name, url, e.currentTarget) }, h("img", { src: url, alt: name, loading: "lazy", onerror: (e) => { e.target.closest("button")?.replaceWith(h("span", { class: "ch-chip" }, icon("image"), h("span", null, name))); } }));
     if (isTxt(name, blob) && blob.size < 2_000_000) { const pre = h("pre", { class: "ch-prev-txt" }, "…"); blob.slice(0, 1200).text().then((t) => { pre.textContent = t.trim() + (blob.size > 1200 ? "\n…" : ""); }).catch(() => pre.remove()); return pre; }
     return null;
   };
@@ -471,7 +478,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         m.askAi && isLast && m.status === "done" && navigator.onLine !== false ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => askAiInstead(m) }, icon("sparkle"), m.office ? "Write it fully with AI" : "Ask the AI instead")) : null,
         m.files?.length ? h("div", { class: "ch-files" }, m.files.map(fileCard)) : null,
         m.office ? h("div", { class: "ch-files" }, [m.office, ...(m.offices || [])].map(officeCard)) : null,
-        m.pics?.length ? h("div", { class: "ch-pics" }, m.pics.slice(0, 4).map((p) => h("figure", null, h("a", { href: p.full || p.url, target: "_blank", rel: "noopener" }, h("img", { src: p.url, alt: p.title || "", loading: "lazy", decoding: "async" })), h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit) : p.credit)))) : null,
+        m.pics?.length ? h("div", { class: "ch-pics" }, m.pics.slice(0, 4).map((p) => h("figure", null, h("a", { href: p.full || p.url, target: "_blank", rel: "noopener", onclick: (e) => { if (e.ctrlKey || e.metaKey || e.button) return; e.preventDefault(); zoom(p.title || "Picture", p.full || p.url, e.currentTarget); } }, h("img", { src: p.url, alt: p.title || "", loading: "lazy", decoding: "async" })), h("figcaption", null, p.source ? h("a", { href: p.source, target: "_blank", rel: "noopener" }, p.credit) : p.credit)))) : null,
         m.note ? h("small", { class: "ch-note-in" }, m.note) : null,
         m.deeper && isLast ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: () => deeper(m) }, icon("sparkle"), "Deeper review")) : null,
         m.analysis?.names.length && isLast ? h("div", { class: "ch-acts" }, h("button", { class: "btn small soft", type: "button", onclick: async () => { const f = (convo.files || []).find((x) => m.analysis.names.includes(x.name)); if (!f) return toast("Attach the table again to open it there."); (await import("./suites.js")).openInInsight(f.blob instanceof File ? f.blob : new File([f.blob], f.name, { type: f.blob.type })); } }, icon("chart"), "Open in Insight Studio")) : null,
@@ -604,6 +611,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   // v2.51.1 a message queue: while Simrah is still answering, new messages wait in line (shown above the box, where
   // they can be edited or removed) and go one after another, in order, as soon as she finishes.
   const send = (text = input.value.trim(), opts = {}) => {
+    if (reading.length) { held = [text, opts]; toast("Your file is still being read. The message goes as soon as it is ready."); return; } // v3.6
     if (!text && !attach.length) return; if (note.single()) opts = { ...opts, one: true }; note.clear();
     const files = attach; attach = []; input.value = ""; clearTimeout(draftT); keepDraft(envOverride, convo.id, ""); keepDraft(envOverride, "", ""); fit(); drawChips();
     if (desk.working) { desk.queue.push({ id: ++desk.seq, text, files, opts }); haptic(); drawQueue(); return; }
