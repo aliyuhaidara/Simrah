@@ -48,15 +48,15 @@ export const FEATURES = {
   gist: { label: "Simchat (messages and calls)", note: "Chat, share files, send money and call people on Simrah and the Simrah team. Choose who sees it under Who sees what, and by plan. The hard switch for messages and calls is in Administration → People → Chats." }, // v2.88
   wallet: { label: "Simrah Wallet", note: "Top up, pay bills and send money. Choose who sees it under Who sees what, and by plan. Limits and bill payments are in Administration → Wallet." }, // v2.88
   chat: { label: "Simrah AI", note: "The all-in-one chat: tools first (no AI), Simrah's AI when nothing fits; memory, files and pictures, offline queue. Rules in Administration → Simrah AI." },
-  // v2.59 both are off for everyone until an administrator switches them on (for everyone here, or for chosen people in
-  // Administration → Learners → a person → Access). Administrators always have both.
-  work: { label: "Simrah Work (in chat)", off: true, note: "A Work mode in Simrah AI: give Simrah several jobs at once and she does them side by side, using her built-in tools and installed plugins first (no AI) and the AI only for what is left. Off by default. Set it up in Administration → Simrah Work." },
-  pocketAi: { label: "Pocket Simrah (offline model on the phone)", off: true, note: "A small language model (SmolLM2 360M) that learners can download to their own phone and use with no connection and no AI request: short answers, rewrites and summaries. It runs in the learner's browser, so it costs the server nothing but the one-off download (about 390 MB). Off by default. Download the model to the server in Administration → Simrah Work → Pocket Simrah." },
+  // v2.59 per-person access: Administration → Learners → a person → Access. Administrators always have all of these.
+  // v3.6 Chat and Work are one chat: Simrah sees for herself when a message holds several jobs.
+  work: { label: "Several jobs at once in Simrah AI", note: "One message can hold several jobs. Simrah does them side by side, with her built-in tools and installed plugins first (no AI) and the AI only for what is left. AI requests count towards the person's daily messages. Off: she answers a list as one message. Settings: Administration → Jobs and data in Simrah AI." },
+  pocketAi: { label: "Pocket Simrah (offline model on the phone)", off: true, note: "A small language model (SmolLM2 360M) that learners can download to their own phone and use with no connection and no AI request: short answers, rewrites and summaries. It runs in the learner's browser, so it costs the server nothing but the one-off download (about 390 MB). Off by default. Download the model to the server in Administration → Jobs and data in Simrah AI → Pocket Simrah." },
   unrestrictedChat: { label: "Unrestricted chat", off: true, note: "Simrah AI without the everyday limits: no daily message cap, no plan limits on files, web or documents, no blocked-topic list, full-length answers, much more conversation and file context, and the main model. Simrah's own safety rules still apply. Off by default; the monthly AI budget cap still applies." },
   docsImageAi: { label: "AI in Image tools", off: true, note: "Off by default: every image tool works on the phone with no AI. Switch on to add Simrah's optional picture actions (describe a picture, read its text) to the Image tools." },
   // v3.0 apps that had no switch of their own (Live TV, Writer, Notes, Calculator and more)
   ...APP_PARTS,
-  analystInChat: { label: "Data analysis in ordinary chat", off: true, note: "Simrah analyses sheets, makes charts, forecasts, audit checks and presentations inside Simrah Work. Switch on to allow the same in ordinary chat, for everyone here or for one person on their own page. Works offline and uses no AI." },
+  analystInChat: { label: "Data analysis in Simrah AI", note: "Attach a sheet and Simrah analyses it: findings, charts, forecasts, reconciliation, audit checks, and Excel, Word and PowerPoint files. Works offline and uses no AI." },
   insight: { label: "Insight Studio", note: "Data analysis on the phone, by Haidar IT Solutions: open Excel, CSV, Google Sheets, KoboToolbox or DHIS2, clean the data, get findings, charts, forecasts and statistical tests, and make dashboards, PowerPoint and Word reports. The built-in engine works without internet and uses no AI; an optional question to the AI counts as one of the day's questions." },
   audit: { label: "Audit House", note: "Audit and accounting work, by Haidar IT Solutions: engagements, working papers, evidence, bookkeeping, reconciliation, cash flow, tax audit, supervision and an audit assistant. Records stay on the phone, or are shared inside a practice when its owner turns sharing on. The built-in engine uses no AI." },
   office: { label: "Office Desk", note: "The office on the phone, by Haidar IT Solutions: letters on the office's letterhead, documents that go round for review, approval, signature and stamp, tasks and automations, staff, leave and pay, messages, and video and audio meetings with a calendar. People join an office with its code. Work is shared only after the person who set the office up turns sharing on. News comes to the phone, and by email." }, // v3.4
@@ -143,6 +143,12 @@ const AI_REQUIRED_FEATURES = new Set([
   "aiGames", "identify", "chef", "encyclopedia", "coding", "images", "unrestrictedChat",
 ]);
 for (const [id, feature] of Object.entries(FEATURES)) feature.aiRequired = AI_REQUIRED_FEATURES.has(id);
+/** v3.6 Chat and Work became one. An app that saved its switches before then holds "off" for both, so they are switched on once. */
+export function oneChat() {
+  if (getSetting("oneChat", 0)) return; const saved = getSetting("features", null);
+  if (saved && (saved.work === false || saved.analystInChat === false)) putSetting("features", { ...saved, work: true, analystInChat: true });
+  putSetting("oneChat", 360);
+}
 export function getFeatures() {
   const saved = getSetting("features", {}) || {};
   // v2.35 a feature marked `off: true` stays off until an administrator switches it on.

@@ -6,7 +6,8 @@ export const n = (x) => String(Math.round(x * 100) / 100);
 const EASE = { io: ".45 0 .25 1", out: ".15 .7 .3 1", in: ".6 0 .9 .4", lin: "0 0 1 1" };
 const ctx = { T: 4, live: true, still: 0 };
 /** T: the length of the loop in seconds. still: the second that the resting picture shows. */
-export const begin = (T, still = 0, live = true) => Object.assign(ctx, { T, still, live });
+/** `from`: the second of the loop a page opens on (the badge opens lit, v3.6). */
+export const begin = (T, still = 0, live = true, from = 0) => Object.assign(ctx, { T, still, live, from });
 export const loop = () => ctx.T;
 const nums = (v) => (Array.isArray(v) ? v : typeof v === "number" ? [v] : null);
 const str = (v) => (Array.isArray(v) ? v.map(n).join(" ") : typeof v === "number" ? n(v) : v);
@@ -19,7 +20,7 @@ export function at(frames, t = ctx.still) {
 }
 function anim(attr, frames, type = "") {
   if (!ctx.live) return ""; const f = full(frames); if (f.every((x) => str(x[1]) === str(f[0][1]))) return "";
-  return `<animate${type ? `Transform attributeName="transform" type="${type}"` : ` attributeName="${attr}"`} dur="${ctx.T}s" repeatCount="indefinite" calcMode="spline" values="${f.map((x) => str(x[1])).join(";")}" keyTimes="${f.map((x) => String(Math.round((x[0] / ctx.T) * 1e4) / 1e4)).join(";")}" keySplines="${f.slice(1).map((x) => EASE[x[2] || "io"]).join(";")}"/>`;
+  return `<animate${type ? `Transform attributeName="transform" type="${type}"` : ` attributeName="${attr}"`} dur="${ctx.T}s"${ctx.from ? ` begin="-${ctx.from}s"` : ""} repeatCount="indefinite" calcMode="spline" values="${f.map((x) => str(x[1])).join(";")}" keyTimes="${f.map((x) => String(Math.round((x[0] / ctx.T) * 1e4) / 1e4)).join(";")}" keySplines="${f.slice(1).map((x) => EASE[x[2] || "io"]).join(";")}"/>`;
 }
 const isFrames = (v) => Array.isArray(v) && Array.isArray(v[0]);
 /** el("rect", { x: 3, width: [[0, 10], [1, 40]] }, ...inside): a value may be a list of [second, value, ease]. */

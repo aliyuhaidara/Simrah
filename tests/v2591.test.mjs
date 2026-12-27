@@ -139,7 +139,7 @@ test("a presentation and a Word document are made from the AI's description", as
 
 test("the daily AI allowance also stops file building", async () => {
   const ai = { text: async () => ({ text: "x" }), json: async () => ({ title: "T", markdown: "# T\n\nSome longer body text here for the document." }) };
-  await assert.rejects(runWork({ message: "Write a word document about leadership", deps: { ai, aiLeft: () => 0 } }), /allowance/);
+  await assert.rejects(runWork({ message: "Write a word document about leadership", deps: { ai, aiLeft: () => 0 } }), /today's AI messages/);
 });
 
 /* ---------------- the route ---------------- */
@@ -158,7 +158,7 @@ test("the Work endpoint streams a workbook for an administrator, with the file i
 });
 
 /* ---------------- the screens ---------------- */
-test("the mode switch is in the chat header, the placeholder is plain, and files made by Work are saved to Simrah Docs", () => {
+test("how Simrah works is in the chat header, the placeholder is plain, and files made by a job are saved to Simrah Docs", () => {
   const chat = readFileSync(new URL("../public/js/views/chat.js", import.meta.url), "utf8");
   assert.ok(!/class: "ch-modes"/.test(chat) && !/Give Simrah work to do/.test(chat) && !/ch-modehint/.test(chat));
   assert.match(chat, /openModes/); assert.match(chat, /ch-who/); assert.match(chat, /buildWorkFiles/); assert.match(chat, /m\.offices/);

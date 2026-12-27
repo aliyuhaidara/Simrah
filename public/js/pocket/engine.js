@@ -51,7 +51,7 @@ export async function pocketDownload(onProgress, id = "big") {
   if (!s.on) throw new Error("Pocket Simrah isn't switched on for your account.");
   id = id === "small" ? "small" : "big";
   const m = s.models?.[id] || (id === "big" ? s : null);
-  if (!m?.ready) throw new Error("That pocket model isn't on the server yet. Ask your administrator to download it (Administration → Simrah Work → Pocket Simrah).");
+  if (!m?.ready) throw new Error("That pocket model isn't on the server yet. Ask your administrator to download it (Administration → Jobs and data → Pocket Simrah).");
   if (!pocketPossible()) throw new Error("This phone can't run Pocket Simrah (it needs a newer browser or more memory).");
   if (pocketInstalled() && pocketChosen() !== id) await pocketRemove(); // switching size: free the other copy
   await boot(m.updated, { onProgress, allowOffline: false, id });

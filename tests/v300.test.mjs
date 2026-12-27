@@ -115,10 +115,10 @@ test("every app has a switch, a part follows its app, and a person can be given 
   saveFeatures({ docs: true, radio: true });
 });
 
-test("data analysis stays in Simrah Work until an administrator allows it in ordinary chat", async () => {
+test("data analysis is in the chat (v3.6), and an administrator can switch it off", async () => {
   const { featureOn, saveFeatures } = await import("../src/control.js"); const u = db.get("SELECT * FROM users WHERE id=?", chidi.id);
-  assert.equal(featureOn("analystInChat", u), false); saveFeatures({ analystInChat: true }); assert.equal(featureOn("analystInChat", u), true); saveFeatures({ analystInChat: false });
-  assert.match(rd("public/js/views/chat.js"), /!workOn\(\) && !server\.analystInChat/);
+  assert.equal(featureOn("analystInChat", u), true); saveFeatures({ analystInChat: false }); assert.equal(featureOn("analystInChat", u), false); saveFeatures({ analystInChat: true });
+  assert.match(rd("public/js/views/chat.js"), /server\.analystInChat === false/);
 });
 
 /* ---------- the analyst, with no AI ---------- */

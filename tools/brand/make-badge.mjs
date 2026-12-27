@@ -1,5 +1,5 @@
 // The animated Haidar IT Solutions badge: the H from the logo with its three lines out, and Haidar repairing them until the
-// whole badge lights up, in a ten second loop. He is his own caricature (man/); everything else is drawn here as shapes.
+// whole badge lights up, in a fourteen second loop. v3.6 A page opens on the lit badge, and it stays lit for longer. He is his own caricature (man/); everything else is drawn here as shapes.
 //   node tools/brand/make-badge.mjs OUT_DIR
 //   haidar-live.svg, haidar-live-dark.svg     the moving badge, for white pages and for dark ones
 //   haidar-still.svg, haidar-still-dark.svg   the same badge lit and at rest: documents, print, "reduce motion"
@@ -7,10 +7,10 @@
 // so it also plays inside <img> and under a strict content policy. An app that can't play it shows the lit badge.
 import { readFileSync, writeFileSync } from "node:fs";
 import { begin, dot, DRIVER, el, g, grow, HAND, HANGS, line, man, MID, FEET, move, path, pose, reach, toward } from "./motion.mjs";
-const T = 10, W = JSON.parse(readFileSync(new URL("./badge-words.json", import.meta.url), "utf8")), OUT = process.argv[2] || ".";
+const T = 14, OPEN = 6.3, W = JSON.parse(readFileSync(new URL("./badge-words.json", import.meta.url), "utf8")), OUT = process.argv[2] || ".";
 
 /* ---------- when things happen (seconds) ---------- */
-const FIX = [1.75, 2.95, 4.05], FLOW = 4.1, ALL = 4.95, NAME = 5.05, SAY = 5.75, OFF = 9.2, STILL = 8.8;
+const FIX = [1.75, 2.95, 4.05], FLOW = 4.1, ALL = 4.95, NAME = 5.05, SAY = 5.75, OFF = 13.2, STILL = 8.8;
 const out = [[OFF, 1], [OFF + 0.08, 0.35, "lin"], [OFF + 0.18, 1, "lin"], [OFF + 0.28, 0.2, "lin"], [OFF + 0.36, 0.7, "lin"], [OFF + 0.5, 0, "lin"]];
 /** Lit from `at` until the lights fail at OFF: with a stutter when a lamp is mended, gently for the rest. */
 const lit = (at) => [[at, 0], [at + 0.06, 0.9, "lin"], [at + 0.12, 0.35, "lin"], [at + 0.25, 1], ...out], calm = (at, d) => [[at, 0], [at + d, 1], ...out];
@@ -43,7 +43,7 @@ const wring = (i, p, a, b) => { const f = []; for (let t = a, k = 0; t < b - 0.0
 const SWAP = 4.62, BACK = OFF + 0.42, UP = pose(...at(998, 372), 104), low = pose(262, 1176, 2, "out"), side = (h) => pose(214, 1040, h, "out"), near = [[0.2, low], [0.85, atLamp(0, 14)], ...wring(0, atLamp(0), 0.98, FIX[0]), [1.95, atLamp(0, 16)], [2.25, atLamp(1, 14)], ...wring(1, atLamp(1), 2.36, FIX[1]), [3.12, atLamp(1, 16)], [3.42, atLamp(2, 14)], ...wring(2, atLamp(2), 3.52, FIX[2]), [4.2, atLamp(2, 18)], [SWAP - 0.16, side(50)], [SWAP, low, "in"], [SWAP + 0.17, side(80), "out"], [5.05, { ...UP, y: UP.y - 34 }, "out"], [5.25, UP], [OFF + 0.05, UP], [OFF + 0.24, side(80)], [BACK, low, "in"], [T, low]];
 const first = [[0, 1], [SWAP - 0.02, 1], [SWAP + 0.02, 0, "lin"], [BACK - 0.02, 0], [BACK + 0.02, 1, "lin"], [T, 1]], then = first.map(([t, v, e]) => [t, 1 - v, e]), both = (i) => [g({ opacity: first }, HAND.grip()[i]), g({ opacity: then }, HAND.thumb([[SWAP, 0.4], [5.05, 1.12, "out"], [5.25, 1], [OFF, 1], [BACK, 0.4]])[i])];
 const haidar = () => man({ near, held: { under: g({ opacity: first }, DRIVER.under) }, hand: [both(0), both(1)],
-  look: [[0, 1], [4.3, 1], [4.75, 0], [OFF + 0.1, 0], [OFF + 0.4, 1]], mouth: [[0, "calm"], [4.4, "calm"], [4.75, "smile"], [OFF + 0.1, "smile"], [OFF + 0.35, "calm"]], brow: [[0.2, 0], [0.5, 6], [0.9, 0], [4.4, 0], [4.8, 7, "out"], [5.4, 3], [OFF, 3], [OFF + 0.3, 9], [T, 0]], blink: [0.45, 3, 6.4, 8.2],
+  look: [[0, 1], [4.3, 1], [4.75, 0], [OFF + 0.1, 0], [OFF + 0.4, 1]], mouth: [[0, "calm"], [4.4, "calm"], [4.75, "smile"], [OFF + 0.1, "smile"], [OFF + 0.35, "calm"]], brow: [[0.2, 0], [0.5, 6], [0.9, 0], [4.4, 0], [4.8, 7, "out"], [5.4, 3], [OFF, 3], [OFF + 0.3, 9], [T, 0]], blink: [0.45, 3, 6.4, 8.2, 11.4],
   nod: [[0.3, 0], [0.8, -2], [2, -2], [3.2, -6], [4.2, -6], [4.7, 0], [5.05, 5], [6.6, 4], [7.4, -1], [8.6, 1], [OFF + 0.35, -4], [T, 0]],
   sway: [[0, 0], [0.98, -1.8], [FIX[0], -1.8], [2.36, -0.8], [FIX[1], -0.8], [3.52, -1.3], [4.2, -1.1], [4.95, 0.8, "out"], [6.6, 0], [8, 0.6], [T, 0]],
   bob: [[0, [0, 0]], [4.5, [0, 0]], [4.7, [0, 10]], [4.98, [0, -8], "out"], [5.3, [0, 0], "in"], [T, [0, 0]]] });
@@ -73,7 +73,7 @@ function badge(theme, part = "") {
     on(lit(FIX[0]), path("M766 254C805 222 838 192 862 171L876 184C850 207 800 257 768 287Z", "url(#d)"), ring(NODE[0], c.d[4])), on(lit(FIX[1]), path("M766 308C790 289 810 272 838 253L906 250V267L846 270C815 296 790 318 768 337Z", "url(#e)"), ring(NODE[1], c.e[1])), on(lit(FIX[2]), path(L3, "url(#f)"), ring(NODE[2], c.f[1])),
     // then the current runs back through the ribbon and into the H
     on(calm(FLOW, 0.02), clip("r", path(RIB, "url(#d)"), path(RB2, "url(#e)"), path(L3, "url(#f)"))), on(calm(FLOW + 0.25, 0.35), path(RT + RB, "url(#c)")), on(calm(FLOW + 0.6, 0.35), path(LT, "url(#a)"), path(LB, "url(#b)")),
-    PATHS.map((d, i) => { const L = 230, runs = [[FIX[i] + 0.1, 0.55], [FLOW, 0.45], [6.2 + i * 0.12, 0.7], [7.8 + i * 0.12, 0.7]]; return line(d, "#fff6cf", 6, { opacity: 0.95, "stroke-dasharray": `26 ${L * 2}`, "stroke-dashoffset": [[0, L], ...runs.flatMap(([a, k]) => [[a, L, "lin"], [a + k, -L, "lin"], [a + k + 0.01, L, "lin"]])] }); }),
+    PATHS.map((d, i) => { const L = 230, runs = [[FIX[i] + 0.1, 0.55], [FLOW, 0.45], [6.2 + i * 0.12, 0.7], [7.8 + i * 0.12, 0.7], [10 + i * 0.12, 0.7], [11.8 + i * 0.12, 0.7]]; return line(d, "#fff6cf", 6, { opacity: 0.95, "stroke-dasharray": `26 ${L * 2}`, "stroke-dashoffset": [[0, L], ...runs.flatMap(([a, k]) => [[a, L, "lin"], [a + k, -L, "lin"], [a + k + 0.01, L, "lin"]])] }); }),
     NODE.map(([x, y, r], i) => on(lit(FIX[i]), dot(x, y, r * 0.58, "#fff3c4"))),
     el("path", { d: WINDOW, fill: "url(#q)" }), g({ "clip-path": "url(#z)" }, move([CX - MID * K, TOP], g({ transform: `scale(${K})` }, haidar()))), LAMP.map(([x, y], i) => sparks(x, y, [0.98, 2.36, 3.52][i], FIX[i]))];
   const m = c.haloMax, big = (d) => ({ transform: `scale(${d})` }), px = (1075 - W.powered.w * 1.32) / 2, sx = (1075 - W.slogan.w * 1.16) / 2, odd = { "fill-rule": "evenodd" };
@@ -85,7 +85,7 @@ function badge(theme, part = "") {
     move([0, 72], path(NAME_D, c.off, odd), path(TRI + RULES + W.sub, c.off, odd), on(calm(NAME - 0.05, 0.05), clip("s", path(NAME_D, c.name, odd), path(TRI + RULES, c.tri), path(W.sub, c.sub, odd))))],
     part ? "" : [move([sx, 1062], g(big(1.16), path(W.slogan.d, c.off))), on(calm(SAY - 0.05, 0.05), clip("t", move([sx, 1062], g(big(1.16), path(W.slogan.d, c.slogan)))))], "</svg>"].flat(9).join("");
 }
-const save = (file, live, theme, part) => { begin(T, STILL, live); const s = badge(theme, part); writeFileSync(`${OUT}/${file}.svg`, s); console.log(file, (s.length / 1024).toFixed(1) + " KB"); };
+const save = (file, live, theme, part) => { begin(T, STILL, live, OPEN); const s = badge(theme, part); writeFileSync(`${OUT}/${file}.svg`, s); console.log(file, (s.length / 1024).toFixed(1) + " KB"); };
 for (const theme of Object.keys(THEMES)) {
   for (const part of ["", "plain"]) for (const live of [true, false]) save(`haidar${part && "-" + part}${live ? "" : "-still"}${theme}`, live, theme, part);
   for (const part of ["mark", "name"]) save(`haidar-${part}${theme}`, false, theme, part);

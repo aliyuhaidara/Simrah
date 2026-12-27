@@ -443,6 +443,7 @@ export function start() {
   try { applyServices(); } catch (e) { console.error("[services]", e.message); } // v1.41 keys and services set in the app
   try { applyEngine(); } catch (e) { console.error("[engine]", e.message); } // v1.21: the AI models an administrator chose
   loadSwitches();
+  try { oneChat(); } catch (e) { console.error("[one chat]", e.message); } // v3.6 Chat and Work are one
   try { loadSubjects(); } catch (e) { console.error("[deen subjects]", e.message); } // v1.54 the administrator's own Deen Academy subjects
   const server = createServer({ requestTimeout: 15 * 60_000, headersTimeout: 60_000 }, handle);
   server.listen(config.port, config.host, () => console.log(`[${config.appName}] v${VERSION} listening on http://${config.host}:${config.port}`));

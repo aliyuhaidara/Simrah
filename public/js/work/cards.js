@@ -5,7 +5,7 @@
 import { keptScene } from "../scenes.js";
 
 export const VIA = { tool: ["bolt", "Tool"], plugin: ["puzzle", "Plugin"], free: ["globe", "Free source"], ai: ["sparkle", "AI"] };
-const STATE = { waiting: "Waiting", running: "Working…", done: "Done", error: "Couldn't do this one" };
+const STATE = { waiting: "Waiting", later: "Waiting for a connection", running: "Working…", done: "Done", error: "Couldn't do this one" };
 const FILE = { sheet: "Excel", doc: "Word", deck: "PowerPoint" };
 
 /** "under a second", "3s", "1m 05s" */
@@ -33,7 +33,7 @@ export function workStrip(m, { h, icon }) {
   if (finished && tasks.length === 1 && tasks[0].status === "done" && !files && !w.unrestricted) return h("small", { class: "wk-one" }, icon(VIA[tasks[0].via]?.[0] || "bolt"), ` ${VIA[tasks[0].via]?.[1] || "AI"}${w.stats.aiCalls ? "" : " · no AI used"}`);
   const nDone = tasks.filter((t) => t.status === "done" || t.status === "error").length;
   const row = (t) => h("li", { class: `wk-task wk-${t.status || "waiting"}`, title: t.error || STATE[t.status] || "" },
-    h("span", { class: "wk-mark", "aria-hidden": "true" }, t.status === "done" ? icon("check") : t.status === "error" ? icon("close") : t.status === "running" ? h("i", { class: "wk-spin" }) : h("i", { class: "wk-dot" })),
+    h("span", { class: "wk-mark", "aria-hidden": "true" }, t.status === "done" ? icon("check") : t.status === "error" ? icon("close") : t.status === "later" ? icon("clock") : t.status === "running" ? h("i", { class: "wk-spin" }) : h("i", { class: "wk-dot" })),
     h("span", { class: "wk-body" }, h("b", null, t.label), t.status === "error" ? h("small", { class: "wk-err" }, t.error) : t.summary && t.status === "done" ? h("small", null, t.summary) : h("small", null, t.status === "running" && t.file ? `Building your ${FILE[t.file] || "file"}…` : STATE[t.status] || "")),
     t.status === "done" || t.status === "running" ? h("span", { class: `wk-via via-${t.via}` }, icon(VIA[t.via]?.[0] || "bolt"), VIA[t.via]?.[1] || "") : null);
   const list = h("ul", { class: "wk-list" }, tasks.map(row));
@@ -44,7 +44,7 @@ export function workStrip(m, { h, icon }) {
       h("div", { class: "wk-head" }, h("i", { class: "wk-spin" }), h("b", null, tasks.length === 1 ? "Working on it" : `Working · ${nDone} of ${tasks.length} done`)),
       h("div", { class: "wk-bar", "aria-hidden": "true" }, bar), list);
   }
-  const failed = tasks.filter((t) => t.status === "error").length;
+  const failed = tasks.filter((t) => t.status === "error" || t.status === "later").length;
   return h("details", { class: "wk wk-fin", ...(failed ? { open: "" } : {}) },
     h("summary", null, h("span", { class: "wk-sicon" }, icon(failed === tasks.length ? "close" : "check")), h("span", { class: "wk-stext" }, h("b", null, `Worked for ${elapsed(w.stats.ms)}`), h("small", null, workSummary(w.stats), w.unrestricted ? h("span", { class: "wk-unr" }, "Unrestricted") : null)), h("span", { class: "wk-chev", "aria-hidden": "true" })),
     list);

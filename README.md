@@ -4,20 +4,20 @@ An AI study companion for students and working professionals. **Simrah** — the
 
 See `PLAN.md` for the product thinking and roadmap, and `MONETIZATION.md` for plans and pricing.
 
-## Simrah Work, plugins and Unrestricted chat (v2.59)
+## One chat: several jobs, data, plugins and Unrestricted chat (v2.59, joined in v3.6)
 
-Choose the mode by tapping "Simrah" in the chat header. Work can also build Excel, Word and PowerPoint files (v2.59.1): `src/work/files.js` has the workbook templates and the file description format, `src/work/moreTools.js` the extra built-in tools.
+There is no Chat or Work mode. `severalJobs` (`public/js/work/planner.js`, shared with the server) decides whether a message is several separate jobs; those go to the job engine, and everything else is answered as before. With no connection the phone does the jobs it can (`public/js/chat/jobs.js`). Sheets are analysed on the phone. The job engine can also build Excel, Word and PowerPoint files (v2.59.1): `src/work/files.js` has the workbook templates and the file description format, `src/work/moreTools.js` the extra built-in tools.
 Administrators can watch AI use live (v2.60.0): Administration → Live AI usage shows calls running now, finished calls as they happen, and totals by person and by task (`src/aiLive.js`, `src/routes/aiLive.js`). In Research, Simrah's notes are filed one per place (a section, a tool, or general notes) and sections are matched by what they are, with repeats left out (`src/researchFiling.js`).
 
 Simrah Next (v2.64): everyday-assistant features (voice chat in Nigerian languages, WhatsApp chat, local knowledge, the trader's book, routines, bills and transfers, family accounts, passes, the new chat screen) are built in but not live. Administration → Simrah Next has one switch that makes them live for everyone (administrators can try them first), a switch per feature, the local facts, pass prices and the VTpass keys (stored encrypted). Server `src/simrahNext.js` and `src/routes/next.js`, phone `public/js/next/`.
 
-Pocket Simrah (v2.62): a small on-phone language model with no AI request. In Administration → Simrah Work → Pocket Simrah, download the model to the server (or put a `.gguf` at `DATA_DIR/pocket/model.gguf`) and switch it on; learners then download it from Simrah mode in the chat. Runtime `public/vendor/wllama` (MIT), phone code `public/js/pocket/`, server `src/pocket.js` and `src/routes/pocket.js`.
+Pocket Simrah (v2.62): a small on-phone language model with no AI request. In Administration → Jobs and data → Pocket Simrah, download the model to the server (or put a `.gguf` at `DATA_DIR/pocket/model.gguf`) and switch it on; learners then download it by tapping Simrah at the top of the chat. Runtime `public/vendor/wllama` (MIT), phone code `public/js/pocket/`, server `src/pocket.js` and `src/routes/pocket.js`.
 
-Writing on documents (v2.61): attach a PDF or photo in the chat and say *"add my name and signature as no. 4 in handwriting"*. The AI plans the edits from page pictures (`POST /api/docs/plan-edits`, `public/js/docs/editplan.js`), the phone writes them in (`public/js/docs/docedit.js`, handwriting font `public/fonts/simrah-hand-caveat.woff2`), and Simrah checks the result once. Work mode now shows attached pictures and scanned pages to the AI.
+Writing on documents (v2.61): attach a PDF or photo in the chat and say *"add my name and signature as no. 4 in handwriting"*. The AI plans the edits from page pictures (`POST /api/docs/plan-edits`, `public/js/docs/editplan.js`), the phone writes them in (`public/js/docs/docedit.js`, handwriting font `public/fonts/simrah-hand-caveat.woff2`), and Simrah checks the result once. The job engine shows attached pictures and scanned pages to the AI.
 
-Both switches are **off** for everyone until an administrator turns them on in Administration → Simrah Work.
+Several jobs at once and data analysis are on; Unrestricted chat is **off** for everyone until an administrator turns it on in Administration → Jobs and data in Simrah AI.
 
-- **Work** (chat): several jobs at once; built-in tools first, then plugins, then free sources, then one batched AI request. Endpoint `POST /api/chat/work/stream` (needs the `work` feature). Code: `src/work/` (`planner.js`, `builtins.js`, `engine.js`, `plugins.js`, `policy.js`) and `src/routes/work.js`.
+- **Several jobs at once**: built-in tools first, then plugins, then free sources, then one batched AI request. Endpoint `POST /api/chat/work/stream` (needs the `work` feature). Code: `src/work/` (`planner.js`, `builtins.js`, `engine.js`, `plugins.js`, `policy.js`) and `src/routes/work.js`.
 - **Unrestricted chat** lifts the app's chat limits for the people it is given to (feature `unrestrictedChat`). The monthly AI budget and the model's own safety rules still apply.
 - **Plugins**: `owner/repo[@ref]` from GitHub (`codeload.github.com` only, no redirects to other hosts). Put a `simrah-plugin.json` in the project root:
 

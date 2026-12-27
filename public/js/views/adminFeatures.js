@@ -104,6 +104,6 @@ export async function adminFeatures({ main, setTitle }) {
     h("header", { class: "af-head" }, h("h2", null, "Apps and features"), h("p", null, "Switch any app on or off for everyone. To give an app to one person, or take it away, open that person under Users. Administrators always see everything."), count),
     h("div", { class: "af-find" }, q, chips), list,
     ...[envSection()].filter(Boolean),
-    h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Simrah Work"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
+    h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Jobs and data"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
   draw();
 }

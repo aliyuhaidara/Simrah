@@ -4,7 +4,7 @@ import { state } from "../main.js";
 import { askCompanion, toggle } from "../companion.js";
 import { brand, h, icon, productOf } from "../ui.js";
 import { downloadButtons, installApp, isStandalone, platform } from "../install.js";
-import { COMPANY, SITE } from "../poweredBy.js";
+import { COMPANY, SITE, slogan } from "../poweredBy.js";
 
 /* The board. key: [who, icon, colour, dark icon?, title, text, [button, href], shot, tasks [[text, href, words to find it by]], also [[name, text, href]]] */
 const PLACES = [
@@ -25,7 +25,7 @@ const PLACES = [
     [["Audit House", "Books and bank reconciliation when the business grows.", "/audit"], ["Open a Business account", "Free to start, on your phone or computer.", "/join?type=business"]]],
   ["data", "Accounts, audit and data", "chart", "#0b6b6b", "Insight Studio and Audit House", "Two applications by Haidar IT Solutions, inside Simrah. Their built-in engine reads your files on your own device, so they work with no internet and without AI.", ["Open Insight Studio", "/insight"],
     [["Turn a spreadsheet into a report", "/insight", "excel csv dashboard chart data analysis powerpoint"], ["Forecast the next months", "/insight", "predict trend sales"], ["Reconcile a bank statement", "/audit", "bank reconciliation cashbook"], ["Test a ledger for unusual entries", "/audit", "journal benford fraud audit"], ["Prepare accounts from a trial balance", "/audit", "financial statements ifrs bookkeeping"], ["Work out company tax and VAT", "/audit", "tax vat wht firs"]],
-    [["Simrah Work", "Say what you need from a file, and get the finished paper.", "/features/ai-chat"], ["Sheets", "Open, edit and save Excel files on your phone.", "/features/office"]]],
+    [["Several jobs at once", "Say what you need from a file, and get the finished paper.", "/features/ai-chat"], ["Sheets", "Open, edit and save Excel files on your phone.", "/features/office"]]],
   ["home", "Health, law and home", "heart", "#16c9c2", "Help for the day in front of you", "Understand a symptom, a medicine or a letter from a lawyer. Plan a meal from what is in the kitchen. Watch free television on little data.", ["See the Medical Desk", "/features/medical-desk"],
     [["Understand a symptom or a lab result", "/health", "sick medicine drug doctor hospital"], ["Know my rights before I sign", "/law", "contract tenancy legal letter lawyer"], ["Cook with what I have", "/chef", "food recipe meal"], ["Watch live TV and football", "/player?tab=tv", "television sports arewa24 radio"], ["Translate by typing, speaking or a photo", "/translate", "hausa yoruba igbo english language"], ["Edit a video for my status", "/simcut", "video editor cut join music captions capcut tiktok reels"], ["Message and call people", "/messages", "simchat chat call friends"]],
     [["Image and Video Studio", "Make, edit and improve pictures and clips.", "/features/image-video-studio"], ["Simrah Player", "Your own music and videos, with live radio.", "/player"]]],
@@ -154,8 +154,7 @@ export async function landing({ main, onCleanup }) {
   const foot = h("footer", { class: "fp-foot" }, h("div", null,
     h("nav", { "aria-label": "More pages" }, ...[["/features/ai-chat", "AI chat in Hausa"], ["/features/waec-neco-jamb", "WAEC and JAMB prep"], ["/features/university-courses", "Course code lessons"], ["/features/docs-pdf", "PDF tools"], ["/features/cv-studio", "CV maker"], ["/features/research", "Research"], ["/plans", "Plans"], ["/support", "Help"], ["/privacy", "Privacy"], ["/join?org=1", "Join your organisation"]].map(([href, t]) => h("a", inside(href), t)),
       support.phone && h("a", { href: `tel:${support.phone.replace(/[^\d+]/g, "")}` }, support.phone), support.email && h("a", { href: `mailto:${support.email}` }, support.email)),
-    productOf(state.config.company, { cls: "fp-foot-by", size: 128 }),
-    h("small", null, `© ${new Date().getFullYear()} ${state.config.company || COMPANY}. `, h("a", { href: `https://${SITE}`, target: "_blank", rel: "noopener" }, SITE))));
+    h("small", null, `© ${new Date().getFullYear()} ${state.config.company || COMPANY}. ${slogan()} `, h("a", { href: `https://${SITE}`, target: "_blank", rel: "noopener" }, SITE))));
 
   /* the bar under the thumb, and the pill on a wide screen */
   const to = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); if (id === "find") setTimeout(() => input.focus({ preventScroll: true }), 350); };

@@ -2,12 +2,13 @@
 //   POST /api/chat/work/stream      one message → tasks run side by side (tools and plugins first, the AI for the rest)
 //   GET  /api/work/status           what this person can do here (the phone shows the Work switch from it)
 //   /api/admin/work…                the switches, the policy, who has access, plugins installed from GitHub
-// Work and Unrestricted chat are off for everyone until an administrator switches them on (for everyone, or for chosen
-// people: the same three-state Access switches as every other feature). Administrators always have both.
+// v3.6 There is one chat. A message that holds several jobs comes here by itself, and it follows the chat's own rules: the
+// words an administrator blocked, the plan's daily messages, files with a plan, and the person's answer language and style.
+// Unrestricted chat stays off until an administrator switches it on (for everyone, or for chosen people).
 import { db } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { aiEnabled, config } from "../config.js";
-import { FEATURES, featureOn, getFeatures, saveFeatures } from "../control.js";
+import { billingOn, FEATURES, featureOn, getFeatures, saveFeatures } from "../control.js";
 import { readAccess, unlimited } from "../access.js";
 import { completeFull, completeJsonFull } from "../engine/ai.js";
 import { freeAnswer } from "../chatFree.js";
@@ -15,7 +16,8 @@ import { builtinCatalogue } from "../work/builtins.js";
 import { runWork } from "../work/engine.js";
 import { PluginError, searchGithub } from "../work/plugins.js";
 import { noteWorkRun, pluginManager, saveWorkPolicy, workAiToday, workPolicy, workSummary } from "../work/policy.js";
-import { chatPolicy } from "./chat.js";
+import { chatPolicy, prefsOf, replyLang, styleLine } from "./chat.js";
+import { planOf } from "../plans.js";
 import { workDeny } from "../envAccess.js";
 import { pageImage } from "./docs.js";
 
@@ -26,7 +28,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   const gate = (ctx) => {
     const user = requireUser(ctx);
     if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator.");
-    if (!featureOn("work", user)) throw new HttpError(403, "Work isn't switched on for your account. Ask your administrator.");
+    if (!featureOn("work", user)) throw new HttpError(403, "Several jobs at once isn't switched on for your account. Send one job at a time, or ask your administrator.");
     return user;
   };
 
@@ -42,6 +44,10 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const unr = b.unrestricted === true && featureOn("unrestrictedChat", user);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 8000) })).filter((m) => m.content.trim());
     const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Tell me what to do.");
+    const rules = chatPolicy(), lower = last.content.toLowerCase();
+    if (!unr && (rules.blocked || []).some((w) => w && lower.includes(w))) throw new HttpError(400, "I can't help with that here. Is there something else I can do for you?");
+    const plan = planOf(user), unl = unr || unlimited(user) || user.role === "admin" || !!(plan.unlimited || plan.organizationWallet), allow = plan.allow || {};
+    if (!unl && !allow.chatFiles && aiEnabled() && Array.isArray(b.attachments) && b.attachments.length) throw new HttpError(402, "Simrah reading your files and photos comes with a Simrah pass. Phone tools (compress, convert, PDF) still work without one.", { upgrade: billingOn() });
     const files = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && a.text).slice(0, unr ? 10 : 4).map((a) => ({ name: clip(a.name, 120), text: String(a.text).slice(0, unr ? 300_000 : 60_000) }));
     // v2.61 photos and scanned pages: the AI looks at the picture itself
     for (const a of (Array.isArray(b.attachments) ? b.attachments : []).filter((x) => x && !x.text && x.image).slice(0, unr ? 8 : 4)) { const image = pageImage(a.image); if (image) files.push({ name: clip(a.name, 120), image }); }
@@ -54,8 +60,10 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     line({ t: "s", v: "Planning the work…" });
 
     // The AI step, only when a task needs it. The person's own daily Work allowance and the app's monthly budget both apply.
-    const cap = unlimited(user) || user.role === "admin" || unr ? 0 : pol.dailyAiCalls;
-    const usedBefore = workAiToday(user.id); let spentNow = 0;
+    // v3.6 the plan's daily messages count here too, so a list of jobs is never a way round them.
+    const asks = db.get("SELECT asks FROM chat_daily WHERE day=? AND user_id=?", new Date().toISOString().slice(0, 10), user.id)?.asks || 0;
+    const left = Math.min(unl || !pol.dailyAiCalls ? Infinity : pol.dailyAiCalls - workAiToday(user.id), unl ? Infinity : (allow.chatDay ?? 15) - asks, unr || !(rules.dailyLimit > 0) ? Infinity : rules.dailyLimit - asks);
+    let spentNow = 0;
     const ai = aiEnabled() ? {
       text: async (o) => {
         assertBudget();
@@ -71,7 +79,8 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const deps = {
       ai, who: { name: user.name, email: user.email, phone: user.profile?.phone || user.phone || "", org: user.profile?.businessName || "" }, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
       free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
-      aiLeft: () => (cap ? cap - usedBefore - spentNow : Infinity), spend: (n) => { spentNow += n; },
+      aiLeft: () => left - spentNow, spend: (n) => { spentNow += n; },
+      manner: [styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n"),
     };
     try {
       const out = await runWork({ message: last.content, files, history: msgs.slice(0, -1), deps, policy: pol, emit: (e) => line(e), signal: stop.signal });

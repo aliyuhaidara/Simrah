@@ -7,7 +7,7 @@ export const BADGE = { 128: `/brand/haidar-badge-128.webp${V}`, 256: `/brand/hai
 /** The repaired H with him beside it, on white, for the head and foot of a document, where the name stands next to it. */
 export const MARK = { png: `/brand/haidar-mark-400.png${V}`, webp: `/brand/haidar-mark-400.webp${V}`, ratio: 260 / 400 };
 /** The badge as a drawing that plays by itself. `plain` has no slogan, for a company that wrote its own; `still` does not move. */
-export const liveBadge = ({ dark = false, still = false } = {}) => `/brand/live/haidar${line === SLOGAN ? "" : "-plain"}${still ? "-still" : ""}${dark ? "-dark" : ""}.svg${V}`;
+export const liveBadge = ({ dark = false, still = false } = {}) => `/brand/live/haidar${line === SLOGAN ? "" : "-plain"}${still ? "-still" : ""}${dark ? "-dark" : ""}.svg?v=360`;
 /** The name alone. `wide` has a clear background, for white pages; `tab` is the same on a white tab, for dark ones. */
 export const LOGO = { webp: `/brand/haidar-logo-wide.webp${V}`, wide: `/brand/haidar-logo-wide.png${V}`, ratio: 183 / 760, tab: `/brand/haidar-logo-tab.png${V}`, tabRatio: 220 / 847 };
 export const SLOGAN = "Solve it right. Live it well."; // drawn inside the badge, so another slogan is set in type below it

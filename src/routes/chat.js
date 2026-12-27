@@ -87,7 +87,7 @@ const TOOLS = [
 ];
 
 const memoryOf = (userId) => memoryItems(userId); // v2.42 the compact profile (src/chatMemory.js)
-function prefsOf(userId) { return db.get("SELECT memory, ui, style FROM chat_prefs WHERE user_id=?", userId) || { memory: 1, ui: "", style: "" }; }
+export function prefsOf(userId) { return db.get("SELECT memory, ui, style FROM chat_prefs WHERE user_id=?", userId) || { memory: 1, ui: "", style: "" }; }
 function bump(userId, field) { db.run(`INSERT INTO chat_daily (day, user_id, ${field}) VALUES (?,?,1) ON CONFLICT(day, user_id) DO UPDATE SET ${field}=${field}+1`, today(), userId); }
 
 /* v2.39 Simrah's portrait design. Older settings (glasses for everyone) are not carried over: no glasses by default. */
