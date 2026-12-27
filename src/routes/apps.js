@@ -4,6 +4,7 @@ import * as auth from "../auth.js";
 import { readNotify } from "../reminders.js";
 import { sendPush } from "../notify/webpush.js";
 import { appSettings, iosPushReady, publicAppSettings, saveAppSettings } from "../nativeApps.js";
+import { fcmReady as androidPushReady } from "../notify/fcm.js";
 import { removeAccount } from "./control.js";
 
 /*
@@ -18,16 +19,21 @@ export function registerApps(router, { requireUser, requireAdmin, adminLog, dele
   router.post("/api/push/native", async (ctx) => {
     const user = requireUser(ctx);
     const b = await readJson(ctx.req);
-    const token = String(b.token || "").toLowerCase();
-    if (!["ios", "android"].includes(b.platform) || !/^[0-9a-f]{64,200}$/.test(token)) throw new HttpError(400, "That notification registration isn't valid.");
-    // v3.6 the standalone Android app rings its alarms itself (no push is sent); the row only marks that this phone has reminders on.
-    const endpoint = b.platform === "android" ? `android:${token}` : `apns:${token}`;
+    // An FCM token (the Android app with Firebase) has letters of both cases, digits, : _ - . ; an Android app id or an Apple token is hex.
+    const raw = String(b.token || "");
+    const fcm = b.platform === "android" && b.kind === "fcm";
+    const token = fcm ? raw : raw.toLowerCase();
+    if (!["ios", "android"].includes(b.platform) || !(fcm ? /^[\w:.\-]{60,400}$/ : /^[0-9a-f]{64,200}$/).test(token)) throw new HttpError(400, "That notification registration isn't valid.");
+    // v3.6 the standalone Android app: "fcm:<token>" when Firebase gave it one (the server sends through Firebase), else "android:<id>"
+    // (it rings its prayer alarms itself and nothing is pushed).
+    const endpoint = fcm ? `fcm:${token}` : b.platform === "android" ? `android:${token}` : `apns:${token}`;
+    if (b.platform === "android") db.run("DELETE FROM push_subs WHERE user_id=? AND endpoint LIKE 'android:%' AND endpoint!=?", user.id, endpoint);
     if (db.get("SELECT COUNT(*) AS n FROM push_subs WHERE user_id=?", user.id).n >= 10) db.run("DELETE FROM push_subs WHERE endpoint=(SELECT endpoint FROM push_subs WHERE user_id=? ORDER BY created_at LIMIT 1)", user.id);
     // A phone passed to someone else: the token now belongs to whoever signed in last.
     db.run("INSERT OR REPLACE INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)", endpoint, user.id, "", "", now());
     const row = db.get("SELECT * FROM users WHERE id=?", user.id);
     db.run("UPDATE users SET notify=? WHERE id=?", json({ ...readNotify(row), push: true }), user.id);
-    return { ok: true, ready: iosPushReady() };
+    return { ok: true, ready: b.platform === "android" ? androidPushReady() : iosPushReady() };
   });
 
   router.get("/api/admin/apps", (ctx) => {
@@ -35,7 +41,7 @@ export function registerApps(router, { requireUser, requireAdmin, adminLog, dele
     const count = (where) => db.get(`SELECT COUNT(DISTINCT user_id) AS n FROM push_subs WHERE ${where}`).n;
     return {
       settings: publicAppSettings(),
-      phones: { ios: count("endpoint LIKE 'apns:%'"), web: count("endpoint NOT LIKE 'apns:%'") },
+      phones: { ios: count("endpoint LIKE 'apns:%'"), android: count("endpoint LIKE 'fcm:%' OR endpoint LIKE 'android:%'"), web: count("endpoint NOT LIKE 'apns:%' AND endpoint NOT LIKE 'fcm:%' AND endpoint NOT LIKE 'android:%'") },
       origin: ctx.url.origin,
     };
   });
@@ -45,15 +51,17 @@ export function registerApps(router, { requireUser, requireAdmin, adminLog, dele
     const b = await readJson(ctx.req);
     let s;
     try { s = saveAppSettings(b); } catch (e) { throw new HttpError(400, e.message); }
-    adminLog(admin, "phone-apps", "", Object.keys(b).filter((k) => k !== "apnsKey").join(", ") + (b.apnsKey ? ", push key" : ""));
+    adminLog(admin, "phone-apps", "", Object.keys(b).filter((k) => k !== "apnsKey" && k !== "fcmServiceAccount").join(", ") + (b.apnsKey ? ", push key" : "") + (b.fcmServiceAccount ? ", firebase key" : ""));
     return { settings: s };
   });
 
   router.post("/api/admin/apps/test", async (ctx) => {
     const admin = requireAdmin(ctx);
-    if (!iosPushReady()) throw new HttpError(400, "Add the Team ID, the push Key ID and the .p8 key first.");
-    const subs = db.all("SELECT * FROM push_subs WHERE user_id=? AND endpoint LIKE 'apns:%'", admin.id);
-    if (!subs.length) throw new HttpError(400, "Open the iPhone app, sign in as yourself and turn on notifications (My Deen or Timetable), then try again.");
+    const b0 = await readJson(ctx.req).catch(() => ({}));
+    const android = b0.platform === "android";
+    if (android ? !androidPushReady() : !iosPushReady()) throw new HttpError(400, android ? "Paste the Firebase service-account file first." : "Add the Team ID, the push Key ID and the .p8 key first.");
+    const subs = db.all("SELECT * FROM push_subs WHERE user_id=? AND endpoint LIKE ?", admin.id, android ? "fcm:%" : "apns:%");
+    if (!subs.length) throw new HttpError(400, android ? "Open the Android app, sign in as yourself and turn on notifications (My Deen), then try again." : "Open the iPhone app, sign in as yourself and turn on notifications (My Deen or Timetable), then try again.");
     let sent = 0, gone = 0, error = "";
     for (const s of subs) {
       try {

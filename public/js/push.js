@@ -18,9 +18,17 @@ export async function enablePush(pushKey) {
   // v3.6 the standalone Android app: no web push in its web view; alarms are set on the phone itself (androidAlarms.js).
   if (window.SimrahAndroid?.schedule) {
     if (!window.SimrahAndroid.canNotify()) throw new Error("Notifications are off for Simrah. Open Android Settings → Apps → Simrah → Notifications, allow them, then try again.");
-    const id = localStorage.getItem("simrah-android-id") || Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-    localStorage.setItem("simrah-android-id", id);
-    await api.post("/api/push/native", { platform: "android", token: id });
+    // With Firebase the app has a token and the server sends the reminders; without it the app rings the prayer alarms itself.
+    let fcm = ""; for (let i = 0; i < 20 && !fcm; i++) { fcm = window.SimrahAndroid.pushToken?.() || ""; if (!fcm) await new Promise((r) => setTimeout(r, 300)); }
+    if (fcm) {
+      await api.post("/api/push/native", { platform: "android", kind: "fcm", token: fcm });
+      localStorage.setItem("simrah-android-fcm", "1"); localStorage.setItem("simrah-android-fcm-token", fcm);
+    } else {
+      const id = localStorage.getItem("simrah-android-id") || Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("simrah-android-id", id);
+      localStorage.removeItem("simrah-android-fcm");
+      await api.post("/api/push/native", { platform: "android", token: id });
+    }
     return api.get("/api/timetable");
   }
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {

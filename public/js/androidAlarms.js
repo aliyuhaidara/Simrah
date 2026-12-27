@@ -11,8 +11,14 @@ export const inAndroidApp = () => !!(window.SimrahAndroid && typeof window.Simra
 export function syncAndroidAlarms(d) {
   if (!inAndroidApp() || !d?.settings) return;
   const B = window.SimrahAndroid;
+  // Firebase gives the app a new token now and then: tell the server, which sends to the newest.
+  const tok = B.pushToken?.() || "";
+  if (tok && localStorage.getItem("simrah-android-fcm") === "1" && localStorage.getItem("simrah-android-fcm-token") !== tok) {
+    import("./api.js").then(({ api }) => api.post("/api/push/native", { platform: "android", kind: "fcm", token: tok })).then(() => localStorage.setItem("simrah-android-fcm-token", tok)).catch(() => {});
+  }
   for (let i = 0; i < DAYS * 5; i++) B.cancel(BASE + i);
   const s = d.settings, place = s.place;
+  if (localStorage.getItem("simrah-android-fcm") === "1") return; // Firebase sends them instead
   if (!d.subscribed || s.notify?.prayers === false || !place || !isFinite(place.lat) || !B.canNotify()) return;
   const names = Object.fromEntries(PRAYERS.map((p) => [p.id, p.name]));
   const now = Date.now();

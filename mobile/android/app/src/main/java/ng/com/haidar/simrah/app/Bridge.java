@@ -23,6 +23,9 @@ public class Bridge {
 
     @JavascriptInterface public String version() { return "1"; }
 
+    /** The Firebase token of this phone, or "" when the app was built without Firebase or the token hasn't arrived yet. */
+    @JavascriptInterface public String pushToken() { return PushService.token(a); }
+
     @JavascriptInterface public boolean canNotify() { return Notifier.allowed(a); }
 
     /** Shows a notification now. `path` is the page to open when it is tapped. */

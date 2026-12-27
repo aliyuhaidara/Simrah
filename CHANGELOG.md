@@ -1,6 +1,6 @@
 ## Unreleased — Simrah for Android (standalone app)
 
-- **A standalone Android app** (mobile/android) shows Simrah in its own web view, so Chrome is not needed. In it, prayer alarms are set on the phone itself for the next 14 days (public/js/androidAlarms.js), set again when My Deen opens and after a restart. The server only records that the phone has reminders on (`android:` rows in push_subs; nothing is pushed to them).
+- **A standalone Android app** (mobile/android) shows Simrah in its own web view, so Chrome is not needed. In it, prayer alarms are set on the phone itself for the next 14 days (public/js/androidAlarms.js), set again when My Deen opens and after a restart. The server only records that the phone has reminders on (`android:` rows in push_subs; nothing is pushed to them). With Firebase (Administration → Phone apps → Android app notifications) the server sends through Firebase Cloud Messaging instead (`fcm:` rows, src/notify/fcm.js), so every reminder reaches the phone with the app closed.
 
 ## 3.3.0 — The caricature, animated, in the badge and every scene
 
