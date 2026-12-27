@@ -286,6 +286,7 @@ function writer(ctx) {
       }
     };
     const putHtml = (md, range) => {
+      if (emptyDoc()) { adopt(page, mdToHtml(md)); return; } // v3.4 a blank page takes the new document as it is, not in the style of its starter title
       page.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(range);
       if (/\n|^#|\*\*|^\s*[-*|]\s|^\d+\.\s/m.test(md)) { const tmp = h("div"); adopt(tmp, mdToHtml(md)); document.execCommand("insertHTML", false, tmp.innerHTML); } else document.execCommand("insertText", false, md);
     };
