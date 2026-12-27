@@ -11,6 +11,7 @@ import { config } from "../config.js";
 import { getSetting, putSetting } from "../settings.js";
 import { signupMode } from "../control.js";
 import { hashPassword, normalizeEmail, startSession } from "../auth.js";
+import { addCookie } from "../devices.js";
 
 const PROVIDERS = {
   google: { label: "Google", auth: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", scope: "openid email profile", iss: (i) => i === "https://accounts.google.com" || i === "accounts.google.com", extra: { prompt: "select_account" } },
@@ -21,7 +22,8 @@ const ready = (p) => { const c = cfg()[p]; return !!(c?.enabled && c.clientId &&
 const origin = (req) => (config.origin || `${req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted ? "https" : "http"}://${req.headers.host}`).replace(/\/$/, "");
 const redirectUri = (req, p) => `${origin(req)}/api/auth/${p}/callback`;
 const cookies = (req) => Object.fromEntries(String(req.headers.cookie || "").split(";").map((c) => c.trim().split("=")).filter((x) => x[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join("="))]));
-const go = (ctx, to) => { ctx.res.writeHead(302, { Location: to, "Cache-Control": "no-store", "Set-Cookie": "sl_oauth=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax" }); ctx.res.end(); };
+// v3.6 the cookie is added beside the session's, not in its place: writeHead would have dropped the session just opened.
+const go = (ctx, to) => { addCookie(ctx.res, "sl_oauth=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax"); ctx.res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); ctx.res.end(); };
 const safeNext = (n) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && n.length < 300 ? n : "/");
 const b64json = (s) => JSON.parse(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
 
@@ -65,7 +67,7 @@ export function registerOAuth(router, { requireUser }) {
       db.run("INSERT INTO users (id, email, name, password_hash, role, plan, created_at) VALUES (?,?,?,?, 'learner', 'free', ?)", id, email, name, await hashPassword(randomBytes(24).toString("hex")), now());
       user = { id };
     }
-    startSession(ctx.res, ctx.req, user.id);
+    startSession(ctx.res, ctx.req, user.id, p);
     void join;
     go(ctx, safeNext(next));
   });

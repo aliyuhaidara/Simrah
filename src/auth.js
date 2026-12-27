@@ -8,11 +8,12 @@ import { organizationAdminForUser, organizationForUser } from "./organizationAcc
 import { db, memberId, now } from "./db.js";
 import { myAccess } from "./adminAccess.js";
 import { HttpError, cookie, isHttps, parseCookies } from "./http.js";
+import { SESSION_COOKIE, addCookie, createSession, endOthers } from "./devices.js";
+import { findAccount, finishPassword, open } from "./signin.js";
 import { alertAdmins, notifyAdmin, whoFacts } from "./notify/alerts.js";
 import { creditWalletTx, SEAT_PRICE_NGN } from "./usageWallet.js";
 
-export const SESSION_COOKIE = "sl_session";
-const SESSION_DAYS = 30;
+export { SESSION_COOKIE };
 
 const LIMITS = {
   failedPerEmail: { max: 5, windowMs: 15 * 60_000 },
@@ -56,14 +57,6 @@ export function validatePassword(password) {
     throw new HttpError(400, "Use a password between 8 and 128 characters.");
 }
 
-function createSession(res, req, userId) {
-  const token = randomBytes(32).toString("hex");
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  db.run("DELETE FROM sessions WHERE expires_at<=?", now());
-  db.run("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?,?,?,?)", sha256(token), userId, expires.toISOString(), now());
-  res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400, secure: isHttps(req) }));
-}
-
 /**
  * v1.24 Developer tools: an administrator signs in as a learner to see exactly what they see. The session remembers the
  * administrator (admin_id) and lasts two hours; "Back to my account" swaps it for a fresh session of the administrator.
@@ -74,7 +67,7 @@ export function actAs(res, req, admin, userId) {
   db.run("INSERT INTO sessions (token_hash, user_id, expires_at, created_at, admin_id) VALUES (?,?,?,?,?)", sha256(token), userId, expires.toISOString(), now(), admin.id);
   const old = parseCookies(req)[SESSION_COOKIE];
   if (old) db.run("DELETE FROM sessions WHERE token_hash=?", sha256(old));
-  res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, token, { maxAge: 2 * 3600, secure: isHttps(req) }));
+  addCookie(res, cookie(SESSION_COOKIE, token, { maxAge: 2 * 3600, secure: isHttps(req) }));
 }
 export function stopActing(res, req, user) {
   if (!user?.acting_admin) return false;
@@ -82,7 +75,7 @@ export function stopActing(res, req, user) {
   const token = parseCookies(req)[SESSION_COOKIE];
   if (token) db.run("DELETE FROM sessions WHERE token_hash=?", sha256(token));
   if (!admin) { res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, "", { clear: true, secure: isHttps(req) })); return false; }
-  createSession(res, req, admin.id);
+  createSession(res, req, admin.id, { method: "admin" });
   return true;
 }
 
@@ -134,35 +127,46 @@ function publicUserBase(u) {
   return { id: u.id, userId: memberId(u.member_no), email: u.email, name: u.name, role: u.role, dailyGoal: u.daily_goal, examDate: u.exam_date, avatarUrl: u.avatar_at ? `/api/me/avatar?v=${encodeURIComponent(u.avatar_at)}` : null, parentSet: !!u.parent, deenSetup: /"setupAt"/.test(u.deen || ""), profile, profileMissing, organizationProgram, organizationAdmin, knowMe: knownCount(u), actingAdmin: u.acting_admin ? db.get("SELECT name FROM users WHERE id=?", u.acting_admin)?.name || "An administrator" : undefined };
 }
 
-export async function login(req, res, { email, password }, ip) {
-  const e = normalizeEmail(email);
+/** Seconds until the oldest counted try falls out of the window, for "try again in 9 minutes". */
+function waitFor(bucket, windowMs) {
+  const at = db.get("SELECT MIN(at) AS at FROM auth_attempts WHERE bucket=? AND at>?", bucket, new Date(Date.now() - windowMs).toISOString())?.at;
+  return Math.max(60, Math.ceil((windowMs - (Date.now() - new Date(at || Date.now()).getTime())) / 1000));
+}
+
+/** Signs in with an email address, phone number or user ID and the password. May answer { step: "code" } (src/signin.js). */
+export async function login(req, res, { email, who, password, keep }, ip) {
+  const typed = normalizeEmail(who ?? email);
   const pw = String(password || "").slice(0, 256);
-  const emailBucket = "login:" + sha256(e);
   if (ip) {
     limit("ip:" + ip, LIMITS.attemptsPerIp);
     record("ip:" + ip);
   }
-  limit(emailBucket, LIMITS.failedPerEmail, "Too many sign-in attempts for this account. Please wait 15 minutes.");
-  const user = db.get("SELECT id, password_hash, suspended FROM users WHERE email=?", e);
+  const user = findAccount(typed);
+  const emailBucket = "login:" + sha256(user ? normalizeEmail(user.email) : typed), rule = LIMITS.failedPerEmail;
+  if (countSince(emailBucket, rule.windowMs) >= rule.max) {
+    const wait = waitFor(emailBucket, rule.windowMs), min = Math.ceil(wait / 60);
+    throw new HttpError(429, `Too many wrong passwords for this account. Try again in ${min} minute${min === 1 ? "" : "s"}.`, { wait });
+  }
   const ok = await passwordMatches(pw, user?.password_hash || DUMMY_HASH);
   if (!user || !ok) {
     record(emailBucket);
+    const fails = countSince(emailBucket, rule.windowMs), left = Math.max(0, rule.max - fails);
     // v2.22 repeated failures on one account are a security alert (once an hour per account at most).
     try {
-      const fails = countSince(emailBucket, LIMITS.failedPerEmail.windowMs);
-      if (user && fails >= Math.max(3, LIMITS.failedPerEmail.max - 1)) notifyAdmin("security", { title: "Repeated failed sign-ins", lines: [`${fails} wrong passwords were tried for one account in the last few minutes. Sign-in for it is paused for 15 minutes.`, "If this keeps happening, consider resetting the password from the learner's page."], facts: [["Account", e], ["From", ip ? ip.replace(/\.\d+$/, ".x") : "unknown"], ["Time", new Date().toISOString()]], href: "/admin/learners", key: `sec:${emailBucket}`, every: 3_600_000 });
+      if (user && fails >= Math.max(3, rule.max - 1)) notifyAdmin("security", { title: "Repeated failed sign-ins", lines: [`${fails} wrong passwords were tried for one account in the last few minutes. Sign-in for it is paused for 15 minutes.`, "If this keeps happening, consider resetting the password from the learner's page."], facts: [["Account", user.email], ["From", ip ? ip.replace(/\.\d+$/, ".x") : "unknown"], ["Time", new Date().toISOString()]], href: "/admin/learners", key: `sec:${emailBucket}`, every: 3_600_000 });
     } catch { /* never block sign-in */ }
-    throw new HttpError(400, "Email or password is incorrect.");
+    throw new HttpError(400, `Those details don't match an account. ${left ? `${left} ${left === 1 ? "try" : "tries"} left before a 15 minute wait.` : "Sign-in is paused for 15 minutes."}`, { left });
   }
   if (user.suspended) throw new HttpError(403, "This account is paused. Please contact support.");
   db.run("DELETE FROM auth_attempts WHERE bucket=?", emailBucket);
-  createSession(res, req, user.id);
+  const done = await finishPassword(req, res, user, { keep: keep !== false });
+  if (done.step) return done;
   // v2.22 sign-ins reach the administrators, at most once a day per person, after the answer is sent.
   try {
     const u = db.get("SELECT id, name, email, role, profile, plan FROM users WHERE id=?", user.id);
     if (u && u.role !== "admin") notifyAdmin("login", { title: `${u.name || u.email} signed in`, lines: [`${u.name || "A user"} signed in to ${config.appName}.`], facts: [...whoFacts(u), ["Time", new Date().toISOString()]], href: "/admin/learners", key: `login:${u.id}`, every: 24 * 3_600_000 });
   } catch { /* never block sign-in */ }
-  return user.id;
+  return done;
 }
 
 /** Sign in with a programme ID; enrolled learners and scoped organization admins share this form. */
@@ -193,7 +197,7 @@ export async function loginOrganization(req, res, { organization, username, pass
   if (!user || !ok) { record(bucket); throw new HttpError(400, "Organization ID, username or password is incorrect."); }
   if (user.suspended) throw new HttpError(403, "This account is paused. Please contact support.");
   db.run("DELETE FROM auth_attempts WHERE bucket=?", bucket);
-  createSession(res, req, user.id);
+  open(req, res, user, { method: "organisation" });
   return { portal: !!user.portal_access };
 }
 
@@ -268,7 +272,7 @@ export async function signup(req, res, { email, name, password, confirm, invite,
       else db.run("INSERT OR IGNORE INTO usage_wallets (user_id,balance_kobo,updated_at) VALUES (?,0,?)", id, now());
     }
   });
-  createSession(res, req, id);
+  createSession(res, req, id, { method: "signup" });
   const total = db.get("SELECT COUNT(*) AS n FROM users WHERE role='learner'").n;
   emitEvent("learner.signup", { id, name: n, email: e, invited: !!inviteHash }); // v1.34 webhooks
   alertAdmins("signup", { title: `New learner: ${n}`, lines: [`${n} (${e}) has just joined ${config.appName}.`, inviteHash ? "They used an invitation code." : "They signed up on their own.", `You now have ${total} learner${total === 1 ? "" : "s"}.`], href: "/admin" });
@@ -364,7 +368,7 @@ export async function completeOrganizationSignup(req, res, { reference, password
     db.run("UPDATE organization_signup_orders SET status='completed',completed_at=? WHERE reference=?", at, ref);
     db.run("UPDATE payments SET user_id=? WHERE reference=?", id, ref);
   });
-  createSession(res, req, id);
+  createSession(res, req, id, { method: "signup" });
   emitEvent("learner.signup", { id, name: order.name, email: order.email, invited: false, organization: order.organization });
   alertAdmins("signup", { title: `New organization learner: ${order.name}`, lines: [`${order.name} (${order.email}) joined ${order.organization} · ${order.programme_name}.`, `Their one-off ₦${SEAT_PRICE_NGN.toLocaleString("en-NG")} fee covers this full programme${/IJMB/i.test(order.programme_name) ? " and the entire IJMB period" : ""}.`], href: "/admin/training-programs" });
   return id;
@@ -376,12 +380,13 @@ export function logout(req, res) {
   res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, "", { clear: true, secure: isHttps(req) }));
 }
 
-export async function changePassword(user, { current, next, confirm }) {
+export async function changePassword(user, { current, next, confirm }, req = null) {
   const row = db.get("SELECT password_hash FROM users WHERE id=?", user.id);
   if (!(await passwordMatches(String(current || ""), row.password_hash))) throw new HttpError(400, "Your current password is incorrect.");
   validatePassword(next);
   if (confirm !== undefined && confirm !== next) throw new HttpError(400, "The two new passwords don't match.");
   db.run("UPDATE users SET password_hash=? WHERE id=?", await hashPassword(next), user.id);
+  return req ? endOthers(user.id, req) : 0; // v3.6 a changed password signs every other device out
 }
 
 /** v1.41 Checks a signed-in learner's password before something that can't be undone (deleting the account). */
@@ -417,4 +422,4 @@ export async function temporaryPassword(userId) {
 }
 
 /** v1.29: signs someone in (after they set a new password from a reset link). */
-export const startSession = (res, req, userId) => createSession(res, req, userId);
+export const startSession = (res, req, userId, method = "reset") => open(req, res, { id: userId }, { method });

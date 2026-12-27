@@ -11,6 +11,7 @@ import { loadSubjects } from "./deenSubjects.js";
 import { confirmReminderEmail, readNotify, startReminderTimer } from "./reminders.js";
 import { timetableIcs, zoneOf } from "./timetable.js";
 import { prayerIcs } from "./deen.js";
+import { touchSession } from "./devices.js";
 import { HttpError, requestOrigin, sameOrigin, securityHeaders, send, serveStatic } from "./http.js";
 import { currentUser } from "./auth.js";
 import { router } from "./routes.js";
@@ -308,8 +309,9 @@ export async function handle(req, res) {
       // v2.65 each administrator only reaches the admin areas their access includes (src/adminAccess.js).
       if (path.startsWith("/api/admin/")) assertAdminPath(ctx.user, path);
       if (!ctx.user?.acting_admin) touchSeen(ctx.user);
+      if (ctx.user) touchSession(req, res); // v3.6 when this device was last used
       // v1.24: an administrator signed in as a learner can look and try things, but not touch their account or money.
-      if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
+      if (ctx.user?.acting_admin && req.method !== "GET" && /^\/api\/(me\/(password|email|delete|sessions|passkeys|twostep)|auth\/(?!logout)|billing|paystack|parents|whatsapp|connect)/.test(path))
         throw new HttpError(403, "You're signed in as this learner to look around. Their password, email, payments and connections stay theirs.");
       // Maintenance mode: everyone but administrators gets a "back soon" answer (sign-in and the app's settings still work, so admins can get in).
       if (ctx.user?.role !== "admin" && !/^\/api\/(config|auth\/|files\/|v1(\/|$))/.test(path)) { const m = maintenance(); if (m.on) throw new HttpError(503, m.message || "We're making a quick improvement. Please check back shortly.", { maintenance: true }); }
@@ -360,7 +362,7 @@ function errorAnswer(error, req, path, user = null) {
       return { status: 402, body: { error: passSettings().sellPlans ? `${lock.label} is part of ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "a higher plan"}. See Plans to upgrade.` : `${lock.label} comes with a Simrah pass.`, upgrade: true, pass: "auto", feature: lock.feature } };
     }
   }
-  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}) } };
+  if (error instanceof HttpError) return { status: error.status, body: { error: error.message, ...(error.extra?.upgrade ? { upgrade: true } : {}), ...(error.extra?.pass || (error.extra?.upgrade && error.status === 402 && billingOn()) ? { pass: error.extra.pass || "auto" } : {}), ...(error.extra?.schoolTime ? { schoolTime: error.extra.schoolTime } : {}), ...(error.extra?.quota ? { quota: error.extra.quota } : {}), ...(error.extra?.budget ? { budget: true } : {}), ...(error.extra?.maintenance ? { maintenance: true } : {}), ...(error.extra?.wait ? { wait: error.extra.wait } : {}), ...(Number.isInteger(error.extra?.left) ? { left: error.extra.left } : {}), ...(error.extra?.password ? { password: true } : {}) } };
   console.error("[request]", req.method, path, error);
   noteServerError(req.method, path, error);
   alertAdmins("error", { title: "A server error", lines: [`${req.method} ${path} failed: ${String(error?.message || error).slice(0, 300)}`, "The learner was told something went wrong. If it keeps happening, send this email to whoever looks after the app."], href: "/admin/live", key: `err:${path.replace(/[0-9a-f-]{8,}/gi, ":id")}:${String(error?.message).slice(0, 60)}`, every: 6 * 3_600_000 });

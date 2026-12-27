@@ -1,6 +1,7 @@
 import { db, now } from "../db.js";
 import { randomUUID } from "node:crypto";
 import { HttpError, clientIp, readJson } from "../http.js";
+import { twoStepOf } from "../signin.js";
 import { hashPassword, normalizeEmail, sha256, startSession, validatePassword } from "../auth.js";
 import { FEATURES, featuresFor, getFeatures } from "../control.js";
 import { readAccess, saveAccess } from "../access.js";
@@ -125,6 +126,7 @@ export function registerLearnerAdmin(router, { requireAdmin, adminLog }) {
       modules: whoForLearner(u.id),
       sessions: n("SELECT COUNT(*) AS n FROM sessions WHERE user_id=? AND expires_at>? AND admin_id IS NULL", u.id, now()),
       locked: n("SELECT COUNT(*) AS n FROM auth_attempts WHERE bucket=? AND at>?", "login:" + sha256(normalizeEmail(u.email)), new Date(Date.now() - 15 * 60_000).toISOString()) >= 5,
+      twoStep: twoStepOf(u.id).on, passkeys: n("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?", u.id), // v3.6
       mail: mailEnabled(),
       // Reset & Rise: only whether they asked and whether they have access, never their private records
       recovery: { has: hasRecovery(u), request: requestOf(u.id) },

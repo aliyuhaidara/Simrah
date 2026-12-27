@@ -107,7 +107,7 @@ function activityOf(userId, range) {
   const practice = safe(() => db.get("SELECT COUNT(*) AS answered, COALESCE(SUM(correct),0) AS correct FROM attempts WHERE user_id=? AND created_at>=? AND created_at<?", userId, range.sinceIso, range.untilIso), {});
   const reviews = safe(() => db.get("SELECT COUNT(*) AS n FROM recall_reviews WHERE user_id=? AND last>=? AND last<?", userId, range.sinceIso, range.untilIso)?.n, 0);
   const xp = safe(() => db.get("SELECT COALESCE(SUM(amount),0) AS n FROM xp_events WHERE user_id=? AND day>=? AND day<=?", userId, day0, day1)?.n, 0);
-  const signIns = safe(() => db.get("SELECT COUNT(*) AS n FROM sessions WHERE user_id=? AND created_at>=? AND created_at<?", userId, range.sinceIso, range.untilIso)?.n, 0);
+  const signIns = safe(() => Math.max(...["sessions WHERE user_id=? AND created_at>=? AND created_at<?", "signin_log WHERE user_id=? AND at>=? AND at<?"].map((q) => db.get(`SELECT COUNT(*) AS n FROM ${q}`, userId, range.sinceIso, range.untilIso)?.n || 0)), 0);
   const hours = Array(24).fill(0);
   for (const r of safe(() => db.all("SELECT CAST(substr(created_at,12,2) AS INTEGER) AS h, COUNT(*) AS n FROM ai_usage WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY h", userId, range.sinceIso, range.untilIso), [])) if (r.h >= 0 && r.h < 24) hours[r.h] = r.n;
   const activeDays = new Set([...aiDays, ...chatDays]).size;

@@ -41,7 +41,7 @@ export async function removeAccount(u, { force = false, deletePack }) {
   let groups = [];
   db.tx(() => {
     groups = forgetSimchat(u.id); // v2.94
-    for (const t of ["sessions", "sources", "jobs", "cards", "quiz_sessions", "attempts", "topic_progress", "xp_events", "tutor_messages", "study_slots", "push_subs", "reminder_log", "past_sets", "solves", "catalogue_adds", "quota_events", "quota_requests", "notifications", "moods", "focus_sessions", "module_entries", "module_views", "growth_plans"])
+    for (const t of ["sessions", "signin_devices", "signin_codes", "signin_prefs", "signin_log", "passkeys", "sources", "jobs", "cards", "quiz_sessions", "attempts", "topic_progress", "xp_events", "tutor_messages", "study_slots", "push_subs", "reminder_log", "past_sets", "solves", "catalogue_adds", "quota_events", "quota_requests", "notifications", "moods", "focus_sessions", "module_entries", "module_views", "growth_plans"])
       db.run(`DELETE FROM ${t} WHERE user_id=?`, u.id);
     db.run("DELETE FROM settings WHERE key=?", `examReflect:${u.id}`); // v1.32
     // v2.42 Simrah Chat's memory, preferences and daily counts go with the account

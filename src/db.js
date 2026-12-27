@@ -505,6 +505,16 @@ function migrate(c) {
   CREATE TABLE IF NOT EXISTS usrah_leave (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, user_id TEXT NOT NULL, reason TEXT, status TEXT NOT NULL, decided_by TEXT, created_at TEXT NOT NULL, decided_at TEXT);
   CREATE TABLE IF NOT EXISTS usrah_notes (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS usrah_notes_group ON usrah_notes(group_id, created_at);`);
+  // v3.6 signed-in devices, codes by email, two-step sign-in and passkeys (src/devices.js, src/signin.js, src/passkeys.js)
+  for (const [col, def] of [["sid", "TEXT"], ["device", "TEXT"], ["dev_hash", "TEXT"], ["method", "TEXT"], ["last_at", "TEXT"], ["keep", "INTEGER"]]) add("sessions", col, def);
+  c.exec(`CREATE TABLE IF NOT EXISTS signin_devices (user_id TEXT NOT NULL, dev_hash TEXT NOT NULL, label TEXT, first_at TEXT NOT NULL, last_at TEXT NOT NULL, trusted_until TEXT, PRIMARY KEY (user_id, dev_hash));
+  CREATE TABLE IF NOT EXISTS signin_codes (ticket TEXT PRIMARY KEY, user_id TEXT NOT NULL DEFAULT '', purpose TEXT NOT NULL, code_hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, keep INTEGER NOT NULL DEFAULT 1, expires_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS signin_prefs (user_id TEXT PRIMARY KEY, two_step INTEGER NOT NULL DEFAULT 0, backup TEXT, updated_at TEXT);
+  CREATE TABLE IF NOT EXISTS signin_log (user_id TEXT NOT NULL, at TEXT NOT NULL, method TEXT, device TEXT);
+  CREATE INDEX IF NOT EXISTS signin_log_user ON signin_log(user_id, at);
+  CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, label TEXT, alg INTEGER NOT NULL, jwk TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, transports TEXT, created_at TEXT NOT NULL, last_at TEXT);
+  CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);
+  CREATE TABLE IF NOT EXISTS passkey_challenges (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', expires_at TEXT NOT NULL);`);
   add("sessions", "admin_id", "TEXT"); // set when an administrator is signed in as this learner (Developer tools)
   add("study_slots", "activity", "TEXT"); // v1.24.1: what the session is for (a course, Deen Academy, a mock exam…); null = a course
   // v1.34 the module builder (pages an administrator makes without code), what learners send from them, and webhooks.
