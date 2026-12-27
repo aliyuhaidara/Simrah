@@ -49,6 +49,9 @@ class Backwards { constructor(r, m, w, h) { this.f = new Frames(r, m, w, h); thi
 /** For phones and files the quick way can't read: an ordinary hidden video player. */
 class Element { constructor(url, m) { this.m = m; const v = (this.v = document.createElement("video")); v.muted = v.playsInline = true; v.preload = "auto"; v.src = url; this.url = url; this.line = Promise.resolve(); this.ready = new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("This video could not be shown.")); }); } at(t) { return (this.line = this.line.catch(() => {}).then(async () => { await this.ready; const v = this.v; t = Math.min(t, this.m.dur - 0.05); if (Math.abs(v.currentTime - t) > 0.012) await new Promise((ok) => { const z = setTimeout(ok, 1500); v.onseeked = () => { clearTimeout(z); ok(); }; v.currentTime = t; }); return { src: v, ts: v.currentTime }; })); } free() { this.v.removeAttribute("src"); this.v.load(); URL.revokeObjectURL(this.url); } }
 
+/** A plain card in one or two colours, for words that need no picture. It is an ordinary picture in the project. */
+export async function makeCard(p, [a, b = a] = ["#0f3d3e", "#062122"], id) { const have = Object.values(p.media).find((m) => m.card === a + b); if (have) return have.id; const c = document.createElement("canvas"); c.width = 720; c.height = 1280; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 300, 1280); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 720, 1280); const f = await new Promise((r) => c.toBlob(r, "image/png")), m = await takeIn(new File([f], "Plain card.png", { type: "image/png" }), id); m.card = a + b; p.media[id] = m; return id; }
+
 /** All that is read from the files of a project, shared by the preview, the line and the export. */
 export class Shelf {
   constructor(p) { this.p = p; this.inputs = new Map(); this.pics = new Map(); this.readers = new Map(); this.pcm = new Map(); this.max = 4; }

@@ -47,3 +47,7 @@ export class Mixer {
   /** Where a change joins two main clips, the sound of one goes down and the next comes up, quickly enough not to lose a word. */
   soft(p, c) { const i = p.main.indexOf(c), q = (x) => (x?.tr ? Math.min(0.12, x.tr.d / 2) : 0); return [q(p.main[i - 1]), p.main[i + 1] ? q(c) : 0]; }
 }
+/** The voices of the video as they are heard along the line, music left out: for pauses, captions and loudness. */
+export async function hearLine(p, shelf, { from = 0, to = Infinity, only = null, tell, signal } = {}) {
+  const q = { ...p, items: p.items.filter((x) => x.kind === "sound" && !x.bed && !x.make), master: { duck: false } }, end = Math.min(to, voices(q).reduce((m, v) => Math.max(m, v.at + v.dur), 0)), n = Math.max(1, Math.round((end - from) * SR)), out = new Float32Array(n), mix = new Mixer(shelf); for (let k = 0; k < n; k += 2 * SR) { if (signal?.aborted) return null; const m = Math.min(2 * SR, n - k), [L, R] = await mix.render(q, from + k / SR, m, { solo: only }); for (let i = 0; i < m; i++) out[k + i] = (L[i] + R[i]) / 2; tell?.((k + m) / n); } return out;
+}
