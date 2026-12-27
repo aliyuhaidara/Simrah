@@ -67,7 +67,7 @@ async function S(input,o={}){
 S.limits=async()=>({tools:true});
 /* ---- the choice on the page ---- */
 const set=v=>{pref=v;try{localStorage.setItem(KEY,v?'on':'off')}catch(e){}draw()};
-let tm;function toast(t){let d=D.querySelector('.hai-t');if(!d){d=D.createElement('div');d.className='hai-t';d.setAttribute('role','status');D.body.append(d)}d.textContent=t;d.hidden=false;clearTimeout(tm);tm=setTimeout(()=>d.hidden=true,7000)}
+let tm;function toast(t){if(window.HSAY)return HSAY(t);let d=D.querySelector('.hai-t');if(!d){d=D.createElement('div');d.className='hai-t';d.setAttribute('role','status');D.body.append(d)}d.textContent=t;d.hidden=false;clearTimeout(tm);tm=setTimeout(()=>d.hidden=true,7000)}
 function draw(){if(!bar&&!own.length&&!need.length)return;const ok=can(),yes=on();
  if(bar){const[a,b]=bar.querySelectorAll('button');a.setAttribute('aria-pressed',String(!yes));b.setAttribute('aria-pressed',String(yes));b.disabled=!ok;bar.querySelector('p').textContent=WHY()}
  own.forEach(([b,t,base])=>{if(!b.disabled)b.textContent=base+(yes?' with AI':'');t.textContent=!admin()?'AI is switched off':yes?'AI: on':'AI: off';t.setAttribute('aria-pressed',String(yes));t.disabled=!ok;t.title=WHY()});

@@ -92,7 +92,7 @@ function share(f, body) { if (files.has(f) && files.get(f) !== body) throw new E
 /** v3.3 the moving badge and scenes are Simrah's own copies (public/brand), light or dark as the page needs. simrah.js tells scenes.js the same. */
 const DRAWN = "?v=330";
 function badge(s) {
-  return s.replace(/\.\.\/assets\/live\/haidar(-dark)?\.svg\?v=[\w.]+/g, (m, dark) => `/brand/live/haidar${dark || ""}.svg${DRAWN}`)
+  return s.replace(/\.\.\/assets\/live\/haidar(-dark)?\.svg\?v=[\w.]+/g, (m, dark) => `/brand/live/haidar${dark || ""}.svg?v=360`)
     .replace(/\.\.\/assets\/live\/scenes\/([a-z]+)\.svg\?v=[\w.]+/g, (m, n) => `/brand/scenes/${n}.svg${DRAWN}`);
 }
 
@@ -103,6 +103,7 @@ for (const p of PAGES) {
   let h = read(`${p}.html`);
   for (const re of HEAD_OUT) h = h.replace(re, "");
   h = h.replace(/<script src="getapp\.js[^>]*><\/script>|<link[^>]*getapp\.css[^>]*>/g, ""); // Simrah is the application that is saved, so its parts have no button of their own
+  h = h.replace(/<script src="(?:fine|bar)\.js[^>]*><\/script>|<link[^>]*"fine\.css[^>]*>/g, ""); // Simrah has a search bar and notices of her own
   if (p === "file-connect") h = swap(p, h, "$('sv').hidden=self!==top;", ""); // always in a frame here, and saving works in it
   if (p === "connect") {
     h = swap(p, h, '<a href="../developers.html">Read the full API guide</a>, with examples in Python, Node.js and PHP.', "Give this page to whoever looks after your partner’s system.");
