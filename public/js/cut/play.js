@@ -1,7 +1,7 @@
 // v3.5 Simcut: puts the picture together for any moment, and plays the project. The export asks the same Painter for every picture.
 import { drawCaption, drawSticker, drawText, fonts, standing } from "./ink.js";
 import { SR } from "./dsp.js";
-import { Stage } from "./gl.js";
+import { Stage, standOf } from "./gl.js";
 import { Mixer, maker } from "./mix.js";
 import { duration, sceneAt, sizeOf, srcAt, starts } from "./model.js";
 
@@ -35,6 +35,8 @@ export class Painter {
     const S = sceneAt(p, t), [a, b, over] = await Promise.all([S.a && this.clip(S.a), S.b && this.clip(S.b), Promise.all(S.over.filter((x) => x.c.id !== hide).map((x) => this.clip(x)))]), bg = { ...p.bg }; if (bg.kind === "pic") { const m = this.shelf.media(bg.media); if (m) try { const k = await this.shelf.pic(bg.media); bg.tex = this.stage.load("p" + bg.media, k, 1); bg.w = k.width; bg.h = k.height; } catch { bg.kind = "color"; } else bg.kind = "color"; }
     if (this.gone) return; this.stage.draw({ t, bg, a, b, tr: S.tr, k: S.k, top: [...over.filter(Boolean), ...S.text.filter((x) => x.c.id !== hide).map((x) => this.words(x, p))], fx: S.fx.map((x) => ({ ...x, place: standing(x.c, x.rel), beat: this.beat(p, t) })), last: S.caps.map((x) => this.words(x, p)) });
   }
+  /** Where something stands on the screen now: { x, y, w, h, r } in points of the stage, r in radians. */
+  box(p, c, t, at) { const W = this.stage.w, H = this.stage.h, rel = t - at; if (c.kind === "cap") { const I = this.ink.get(c.id); return I && { x: W / 2, y: H * (0.5 + (p.cap.y ?? 0.33)), w: I.w, h: I.h, r: 0 }; } const q = standing(c, rel); if (c.kind === "text" || c.kind === "sticker") { const I = this.ink.get(c.id); return I && { x: W * (0.5 + q.x), y: H * (0.5 + q.y), w: I.w * q.s, h: I.h * q.s, r: (q.r * Math.PI) / 180 }; } if (c.kind === "fx") return c.fx === "hide" || c.fx === "spot" ? { x: W * (0.5 + q.x), y: H * (0.5 + q.y), w: 2 * (c.w ?? 0.16) * q.s * H, h: 2 * (c.h ?? c.w ?? 0.16) * q.s * H, r: (q.r * Math.PI) / 180 } : null; const m = this.shelf.media(c.media); return m && c.kind !== "sound" ? standOf(c, q, m.w, m.h, W, H) : null; }
   /** How near the last beat of the music is: 1 on the beat, going down to 0. */
   beat(p, t) { let near = 9; for (const x of p.items) if (x.kind === "sound" && x.beats?.length && t >= x.at && t < x.at + x.dur) { const s = (t - x.at) * (x.speed || 1) + (x.from || 0), L = x.make && x.loop0 ? s % x.loop0 : s; for (const b of x.beats) { const d = L - b; if (d >= 0 && d < near) near = d; } } return near === 9 ? 0.5 + 0.5 * Math.cos(t * 2 * Math.PI * 1.8) : Math.exp(-near * 6); }
   size(p, q) { const { w, h } = sizeOf(p.ratio, q); this.stage.size(w, h); }
