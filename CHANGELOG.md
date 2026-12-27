@@ -1,3 +1,21 @@
+## 3.4.0 — Office Desk inside Simrah, her own mind without the AI, and work that goes on offline
+
+- **Simrah thinks for herself.** With the AI off, or with no internet, she answers from her own knowledge: school subjects, meanings of words, sums and problems worked out step by step, spelling and grammar, everyday advice, and questions about the app. She says so when she does not know, and keeps the question (without the person's name) so that she can be taught.
+- **She learns, and you decide.** Administration → Simrah → Her mind: teach her an answer, bring in a list, see what she did not know, approve or refuse what she has learned, and try her with the AI off.
+- **More languages, not only Hausa.** Chat, voice, recipes, Reset & Rise and the family pages offer Hausa, Yoruba, Igbo, Pidgin, Fulfulde, Igala, French, Arabic, Swahili and more. Some languages need the AI for a full answer.
+- **When somebody may be in danger,** the help lines and the call buttons come first, at once, also with no internet.
+- **Simrah Work without the AI.** Ask a table a plain question ("total for Kano", "and Jos?", "who owes me the most", "best month", "how many failed maths") and get the figure with the rows it counted. She writes finished memos, letters, leave applications, minutes, invoices, quotations, receipts, budgets, work plans, proposals, essays, messages and slides from the facts you give, in Word, Excel or PowerPoint. What you did not tell her stays in [brackets]; tell her and she fills it in. Sheets above 120,000 rows no longer stop her.
+- **Office Desk is an application inside Simrah,** with documents on letterhead, review, signature and stamp, tasks, **messages**, and **video and voice meetings with a calendar**: invite by link, waiting room, shared screen, chat and recording. A document that needs you, a new task and a planned meeting come as a notification and by email. Calls go directly between the people in them: about 8 with video, 16 at most.
+- **Compress files** in Docs: PDF, photos, Word, PowerPoint and Excel are made smaller on the phone itself, by quality or under a size you choose. ZIP files too.
+- **User IDs follow the order of registration:** SIM-00001 is the first account. Everybody's ID is given again once, by the date and time they registered.
+- **Alerts open in the app.** An administrator taps an alert or incident and sees all of it, with what to do about it, and can mark it as dealt with.
+- **The link card can be chosen** under Administration → App → Link card: six designs with small cards for the apps and the new badge, your own picture, and your own words.
+- **Switches show when they are on:** a green track with a lit lamp, in every page.
+- **Profile is simpler.** Five tabs (You, Plan, Simrah, Device, Help), a search box, and one page for each thing. The administrator's page about a user follows the same way.
+- **Storage.** Administration → Developer → Storage shows where the space goes. Tidy up packs long texts, compresses backups, stores repeated files once and gives back the space, by hand or by itself every week. Nothing a person wrote or uploaded is removed.
+- **Stronger offline.** Profile → Device → My data and offline makes every part ready in one tap. Changes made with no internet are kept and sent once when it is back, and a check repairs what is missing.
+- **Fixed.** Debts by age counted money already paid. A budget in naira was answered with the dollar rate. A new document on a blank page took the look of its title. The message box in Reset & Rise was covered by floating buttons.
+
 ## 3.3.0 — The caricature, animated, in the badge and every scene
 
 - **Haidar's own caricature is now the man in the badge and in all twenty scenes.** He was cut into parts and rigged, so he breathes, blinks, looks at what he is doing, smiles or frowns, and uses natural arms, in the same ink and colours as the original drawing.
