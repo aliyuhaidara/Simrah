@@ -4,6 +4,7 @@
 // the results are written up in plain words. Pure functions: no page, no network, so Node can test them.
 //
 // The engines: T tables, summaries, findings, forecasts (Insight Studio); M statistics and audit tests; R matching two lists.
+import { askTable, follow } from "./ask.js";
 let engines = null;
 export async function loadEngines() {
   if (engines) return engines;
@@ -47,7 +48,7 @@ const moneyOf = (v) => (typeof v === "number" ? v : 0);
 export function tablesFrom(E, sheets) {
   const out = [];
   for (const s of sheets) {
-    const rows = (s.rows || []).filter((r) => r.some((c) => String(c ?? "").trim())); if (rows.length < 2 || Math.max(...rows.map((r) => r.length)) < 2) continue;
+    const rows = (s.rows || []).filter((r) => r.some((c) => String(c ?? "").trim())); if (rows.length < 2 || rows.reduce((m, r) => Math.max(m, r.length), 0) < 2) continue;
     try { let t = E.T.makeTable(s.name, rows.map((r) => r.map((c) => String(c ?? "")))); t = tidy(E, t); if (t.rows.length && t.cols.length > 1) out.push(Object.assign(t, { raw: rows })); } catch { /* not a table */ }
   }
   return out;
@@ -87,6 +88,8 @@ const JOBS = {
   linked: /\blink\w*|\brelat\w*|\bassociat\w*|\bcorrelat\w*|\bconnect\w*|\btogether\b/i, clusters: /\bsegment\w*|\bcluster\w*|\bnatural groups?\b|\bkinds of\b|\btypes of\b/i, unusual: /\bunusual\b|\bodd\b|\bstrange\b|\boutliers?\b|\banomal\w*|\bwrong\b|\berrors?\b|\bmistakes?\b/i,
   whole: /\boverview\b|\bsummar\w*|\breport\b|\bdashboard\b|\bpresentation\b|\bpresent\b|\bslides?\b|\beverything\b|\banaly\w*|\bfull\b|\binsights?\b|\btell me about\b|\breview\b|\bfindings?\b/i,
 };
+/** A short follow-up ("and Kaduna?") after an earlier question about the same tables → the whole question. */
+export const followed = (E, tables, before, text) => { for (const t of tables) { const q = follow(E, t, before, text); if (q) return q; } return ""; };
 /** A request → the jobs to do on these tables. guess: the words said nothing about these tables, so this is a first look. */
 export function plan(E, tables, text) {
   const { T } = E, s = String(text || ""), l = low(s);
@@ -106,18 +109,21 @@ export function plan(E, tables, text) {
   if (has("clean")) add("clean");
   if (has("repeats")) add("repeats");
   // the plain question: "total sales by branch", "monthly trend of amount", "top 5 customers by revenue"
-  for (const x of s.split(/[.;\n?]|,? and then | also /i).map((v) => v.trim()).filter((v) => v.length > 3)) {
+  for (const x of s.split(/[.;\n?](?!\d)|,? and then | also |,? and (?=(?:who|what|which|how|list|show|why|when)\b)/i).map((v) => v.trim()).filter((v) => v.length > 3)) {
+    // v3.4 a plain question gets its answer, not a first look at the whole table
+    if (shape !== "trial" && !jobs.some((j) => j.kind !== "answer") && !(shape === "debts" && JOBS.ageing.test(x)) && !has("whole") && !JOBS.forecast.test(x)) { let r = null; try { r = askTable(E, t, x); } catch (e) { console.warn("[work] ask", e.message); } if (r) { add("answer", { a: x, r }); continue; } }
     let z = null; try { z = T.ask(t, x); } catch { z = null; }
     if (z && (!z.guessed || by.length || /trend|month|week|year|quarter|daily/i.test(x))) { delete z.guessed; if (!(z.how === "count" && z.kind === "line" && JOBS.forecast.test(x))) add("chart", { q: z }); }
   }
   if (has("forecast") && d && mm) { const a = /next (\d+) (month|week|quarter)/i.exec(s) || /(\d+)[- ](month|week|quarter)s?\b/i.exec(s), per = a ? a[2].toLowerCase() : /week/i.test(s) ? "week" : /quarter/i.test(s) ? "quarter" : "month"; add("forecast", { a: { value: mm, date: d, per, ahead: Math.max(1, Math.min(12, a ? +a[1] : 3)) } }); }
-  if (has("drivers") && mm && rest.length) add("model", { m: "drivers", a: { y: mm, xs: rest.slice(0, 8) } });
-  if (has("groups") && mm && (by[0] || small[0]) && !jobs.some((j) => j.kind === "reconcile")) add("model", { m: "groups", a: { y: mm, by: by[0] || small[0] } });
-  if (has("linked")) { if (by.length > 1) add("model", { m: "crosstab", a: { y: by[0], by: by[1] } }); else if (nums.length > 1) add("model", { m: "matrix", a: { xs: nums.slice(0, 10) } }); }
-  if (has("clusters") && nums.length > 1) add("model", { m: "clusters", a: { xs: nums.slice(0, 6) } });
-  if (has("unusual") && nums.length) add("model", { m: "unusual", a: { xs: nums.filter((c) => !BAL.test(c)).slice(0, 5) } });
-  if (has("journal") && mm && shape !== "trial") { const lim = /\blimit\w*\b\D{0,20}([\d,]{4,})/i.exec(s); add("model", { m: "journal", a: { y: mm, by: named(t, /name|vendor|supplier|payee|staff|beneficiary|customer|narration|description/i, "text"), date: d, ref: named(t, /ref|voucher|invoice|receipt|cheque/i), ...(lim ? { limit: lim[1].replace(/,/g, "") } : {}) } }); add("repeats"); }
-  if ((has("benford") || has("journal")) && mm && t.rows.length >= 100) add("model", { m: "benford", a: { y: mm } });
+  const told = jobs.some((j) => j.kind === "answer"); // v3.4 the answer stands alone: no second, more general one under it
+  if (!told && has("drivers") && mm && rest.length) add("model", { m: "drivers", a: { y: mm, xs: rest.slice(0, 8) } });
+  if (!told && has("groups") && mm && (by[0] || small[0]) && !jobs.some((j) => j.kind === "reconcile")) add("model", { m: "groups", a: { y: mm, by: by[0] || small[0] } });
+  if (!told && has("linked")) { if (by.length > 1) add("model", { m: "crosstab", a: { y: by[0], by: by[1] } }); else if (nums.length > 1) add("model", { m: "matrix", a: { xs: nums.slice(0, 10) } }); }
+  if (!told && has("clusters") && nums.length > 1) add("model", { m: "clusters", a: { xs: nums.slice(0, 6) } });
+  if (!told && has("unusual") && nums.length) add("model", { m: "unusual", a: { xs: nums.filter((c) => !BAL.test(c)).slice(0, 5) } });
+  if (!told && has("journal") && !(has("sample") && !/fraud|vouch|suspicious|red flag|journal/i.test(s)) && mm && shape !== "trial") { const lim = /\blimit\w*\b\D{0,20}([\d,]{4,})/i.exec(s); add("model", { m: "journal", a: { y: mm, by: named(t, /name|vendor|supplier|payee|staff|beneficiary|customer|narration|description/i, "text"), date: d, ref: named(t, /ref|voucher|invoice|receipt|cheque/i), ...(lim ? { limit: lim[1].replace(/,/g, "") } : {}) } }); add("repeats"); }
+  if ((has("benford") || (has("journal") && !has("sample"))) && mm && t.rows.length >= 100) add("model", { m: "benford", a: { y: mm } });
   if (has("sample") && mm) { const lim = /\b(?:error|limit|materiality|tolerable)\b\D{0,24}([\d,]{3,})/i.exec(s), lv = /\b(80|85|90|95|99) ?%/.exec(s); add("sample", { a: { y: mm, limit: lim ? +lim[1].replace(/,/g, "") : 0, level: lv && +lv[1] !== 85 ? +lv[1] : 95 } }); }
   const whole = !s || has("whole"); let guess = false;
   if (!jobs.length || (whole && !jobs.some((j) => ["reconcile", "trial", "combine"].includes(j.kind)))) {
@@ -131,7 +137,7 @@ export function plan(E, tables, text) {
     if (nums.length && t.rows.length >= 40) add("model", { m: "unusual", a: { xs: nums.filter((c) => !BAL.test(c)).slice(0, 5) }, quiet: 1 });
   }
   if (jobs.some((j) => j.kind === "findings")) jobs.sort((a, b) => (b.kind === "findings") - (a.kind === "findings"));
-  return { t, shape, jobs: jobs.slice(0, 10), guess };
+  return { t, shape, jobs: jobs.slice(0, 10), guess, asked: !!s.trim() };
 }
 /** Which of the two lists is the bank's: the one with a running balance, or with "bank"/"statement" in its name. */
 function sides(two) {
@@ -143,6 +149,7 @@ function sides(two) {
 const OTHER = { sum: "total", mean: "average", median: "middle value", count: "number of rows", distinct: "different values", min: "lowest", max: "highest" };
 const perWord = { day: "day", week: "week", month: "month", quarter: "quarter", year: "year" };
 const DO = {
+  answer: (E, j) => j.r,
   findings(E, j) {
     const { T } = E, t = j.t, facts = [`${plural(t.rows.length, "row")} and ${plural(t.cols.length, "column")}`], v = j.a.value, d = j.a.date;
     const P = T.profile(t), F = v ? T.findings(t, v, d).slice(0, 6) : [], q = T.issues(t).slice(0, 4), p = P.find((x) => x.name === v), when = P.find((x) => x.name === d);
@@ -179,7 +186,8 @@ const DO = {
     return { title: rows.length ? `${plural(rows.length, "entry", "entries")} may be repeated` : "No repeated entry was found", lead: rows.length ? `They fall into ${plural(seen.size, "set")}.${v ? ` Together they are worth ${T.fmt(extra)}.` : ""}` : `Every row was compared on ${[who, v, d, ref].filter(Boolean).join(", ") || "all its columns"}.`, care: rows.length ? "Some repeats are true, such as rent paid each month. Look at the document before you call it a double payment." : "", table: rows.length ? { cols: ["Row", "Reason", ...show], rows: rows.slice(0, 300).map(([i, why]) => [i + 1, why, ...show.map((c) => t.rows[i][T.col(t, c)] ?? "")]) } : null, rows: rows.map((x) => x[0]), check: true };
   },
   clean(E, j) {
-    const { T } = E; let t = { ...(j.t.asRead || j.t), notes: [] }; const did = [], left = [];
+    const { T } = E; const from = j.t.asRead || j.t; let t = { name: from.name, cols: from.cols, rows: from.rows, notes: [] }; // (rows of a big table are not the object's own, so they are named)
+    const did = [], left = [];
     for (let k = 0; k < 40; k++) { const x = T.issues(t).find((i) => i.step); if (!x) break; const r = T.applyStep(t, x.step), n = r.table.rows.length; did.push([x.text, x.why]); if (JSON.stringify(r.table.rows) === JSON.stringify(t.rows) && n === t.rows.length) break; t = r.table; }
     for (const x of T.issues(t)) left.push([x.text, x.why]);
     return { title: did.length ? `${plural(did.length, "problem")} put right` : "The table is clean", lead: did.length ? `The table went from ${plural(j.t.rows.length, "row")} to ${plural(t.rows.length, "row")}. Your own file was not changed.` : "No repeated rows, hidden spaces or mixed spellings were found.", table: did.length ? { cols: ["Put right", "Why it matters"], rows: did } : null, points: left.map(([a, b]) => `**${a}.** ${b}`), pointsTitle: "For you to decide", cleaned: t };
@@ -223,12 +231,12 @@ const DO = {
       chart: { kind: "line", keys: ["Now", ...names.slice(keys.length).map(T.periodName)], series: [{ name: "Cash at the end of the week", values: [now, ...line.map(Math.round)] }], y: "Cash", zero: true }, table: { cols: ["Week of", "Change", "Cash left"], rows: f.points.map((p, i) => [T.periodName(names[keys.length + i]), Math.round(p.value), Math.round(line[i])]) } };
   },
   ageing(E, j) {
-    const { T } = E, t = j.t, due = named(t, /due/i, "date"), d = due || named(t, /date/i, "date"), v = named(t, /outstanding|balance|unpaid|owed|amount due/i, "number") || (T.mainMeasure(t) || {}).name, who = named(t, /customer|client|debtor|supplier|vendor|creditor|name|account/i, "text"), paid = named(t, /^(status|paid)/i, "text");
+    const { T } = E, t = j.t, due = named(t, /due/i, "date"), d = due || named(t, /date/i, "date"), v = named(t, /outstanding|balance|unpaid|owed|amount due/i, "number") || (T.mainMeasure(t) || {}).name, who = named(t, /customer|client|debtor|supplier|vendor|creditor|name|account/i, "text"), paid = named(t, /^(status|paid)/i, "text"), part = /outstanding|balance|unpaid|owed|amount due/i.test(v || "") ? "" : named(t, /^(amount )?paid\b|\bpaid$|payment|received/i, "number"), bill = part && part === v ? named(t, /amount|total|bill|invoice|fee|value/i, "number") : v; // v3.4 what was already paid is taken off
     if (!d || !v) throw new Error("Ageing needs a date column and an amount column.");
-    const D = T.col(t, d), V = T.col(t, v), W = who ? T.col(t, who) : -1, S = paid ? T.col(t, paid) : -1, now = j.now || new Date().toISOString().slice(0, 10), B = ["Not yet due", "1 to 30 days", "31 to 60 days", "61 to 90 days", "Over 90 days"], tot = B.map(() => 0), by = new Map(), rows = [];
-    t.rows.forEach((r, i) => { if (!r[D] || !moneyOf(r[V]) || (S >= 0 && /^(paid|yes|settled|cleared)$/i.test(String(r[S]).trim()))) return; const n = Math.round((Date.parse(now) - Date.parse(r[D])) / 864e5), b = n <= 0 ? 0 : n <= 30 ? 1 : n <= 60 ? 2 : n <= 90 ? 3 : 4, w = W < 0 ? "All" : r[W] || "(blank)"; tot[b] += r[V]; (by.get(w) || by.set(w, B.map(() => 0)).get(w))[b] += r[V]; if (b > 0) rows.push(i); });
+    const D = T.col(t, d), V = T.col(t, bill || v), Q = part && part !== (bill || v) ? T.col(t, part) : -1, owed = (r) => moneyOf(r[V]) - (Q >= 0 ? moneyOf(r[Q]) : 0), W = who ? T.col(t, who) : -1, S = paid ? T.col(t, paid) : -1, now = j.now || new Date().toISOString().slice(0, 10), B = ["Not yet due", "1 to 30 days", "31 to 60 days", "61 to 90 days", "Over 90 days"], tot = B.map(() => 0), by = new Map(), rows = [];
+    t.rows.forEach((r, i) => { if (!r[D] || !owed(r) || (S >= 0 && /^(paid|yes|settled|cleared)$/i.test(String(r[S]).trim()))) return; const n = Math.round((Date.parse(now) - Date.parse(r[D])) / 864e5), b = n <= 0 ? 0 : n <= 30 ? 1 : n <= 60 ? 2 : n <= 90 ? 3 : 4, w = W < 0 ? "All" : r[W] || "(blank)"; tot[b] += owed(r); (by.get(w) || by.set(w, B.map(() => 0)).get(w))[b] += owed(r); if (b > 0) rows.push(i); });
     const all = tot.reduce((a, b) => a + b, 0); if (!all) throw new Error("Nothing is owed in this table."); const late = all - tot[0], P = [...by].map(([w, x]) => [w, ...x, x.reduce((a, b) => a + b, 0)]).sort((a, b) => b[6] - a[6]);
-    return { title: `${T.fmt(late)} of ${T.fmt(all)} is ${due ? "overdue" : "older than today"}`, lead: `${T.pct(tot[4] / all)} has waited more than 90 days.${W >= 0 ? ` ${P[0][0]} owes the most, ${T.fmt(P[0][6])}.` : ""}`, sure: `Counted from "${d}" to ${nice(now)}.`, care: due ? "" : `There is no due date column, so the age is counted from "${d}".`, chart: { kind: "bar", keys: B, series: [{ name: v, values: tot }], y: v }, table: { cols: [who || "All", ...B, "Total"], rows: P.slice(0, 200) }, rows };
+    return { title: `${T.fmt(late)} of ${T.fmt(all)} is ${due ? "overdue" : "older than today"}`, lead: `${T.pct(tot[4] / all)} has waited more than 90 days.${W >= 0 ? ` ${P[0][0]} owes the most, ${T.fmt(P[0][6])}.` : ""}`, sure: `Counted from "${d}" to ${nice(now)}.${Q >= 0 ? ` "${part}" was taken off "${bill || v}".` : ""}`, care: due ? "" : `There is no due date column, so the age is counted from "${d}".`, chart: { kind: "bar", keys: B, series: [{ name: v, values: tot }], y: v }, table: { cols: [who || "All", ...B, "Total"], rows: P.slice(0, 200) }, rows };
   },
   materiality(E, j) {
     const { T } = E, t = j.t, A = shapeOf(E, t) === "trial" ? accounts(E, t) : null, v = (T.mainMeasure(t) || {}).name, base = [];
@@ -260,7 +268,7 @@ export function accounts(E, t) {
 export function work(E, P) {
   const items = [], left = [];
   for (const j of P.jobs) { try { items.push({ kind: j.kind, m: j.m, ...DO[j.kind](E, j) }); } catch (e) { if (!j.quiet && P.jobs.length < 12) left.push(e.message.replace(/\.?$/, ".")); } }
-  return { items, left: [...new Set(left)], table: P.t, guess: P.guess, title: titleOf(P, items) };
+  return { items, left: [...new Set(left)], table: P.t, guess: P.guess, asked: P.asked, title: titleOf(P, items) };
 }
 const titleOf = (P, items) => { const k = items.find((x) => x.kind !== "findings" && x.kind !== "chart")?.kind, n = String(P.t.name || "Your table").replace(/\.[a-z]{3,4}$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim(); return { reconcile: `Bank reconciliation`, trial: `${n}: accounts`, statement: `${n}: statement review`, ageing: `${n}: ageing`, clean: `${n}: cleaned` }[k] || `${n}: analysis`; };
 
@@ -270,6 +278,7 @@ export const mdTable = (cols, rows, max = 12) => `| ${cols.map(cell).join(" | ")
 /** svg(item) → the drawing of an item's chart, or "". */
 export function toMarkdown(W, svg = () => "") {
   const out = [];
+  if (W.guess && W.asked && W.items.length) { const t = W.table, one = (y) => t.cols.find((c) => c.type === y)?.name, m = one("number"), c = one("text"), d = one("date"); out.push(`I couldn't tell which figure you want, so here is a first look at the table. You can ask, for example: ${[m && c && `"total ${m} by ${c}"`, m && c && `"top 5 ${c} by ${m}"`, m && d && `"${m} in March ${String(t.rows.find((r) => r[t.cols.findIndex((x) => x.name === d)])?.[t.cols.findIndex((x) => x.name === d)] || "2026").slice(0, 4)}"`].filter(Boolean).join(", ")}.`); }
   for (const it of W.items) {
     const pic = it.chart ? svg(it) : "", b = [`### ${it.title}`, it.lead];
     if (it.points?.length) b.push(`${it.pointsTitle ? `**${it.pointsTitle}**\n\n` : ""}${it.points.map((x) => `- ${x}`).join("\n")}`);

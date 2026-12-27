@@ -18,6 +18,7 @@ import { h, icon, toast, sheet, confirmDialog, layerOpened, mdEl, speak, stopSpe
 import { route, wantsWeb } from "../chat/intents.js";
 import { emergencyAdvice, emergencyReasons } from "./healthSafety.js";
 import { draftDoc, moreMath, notesToSlides, rewrite, smallTalk, whereFiles } from "../chat/local.js";
+import { fillDocument, ownDocument, saveDocument } from "../docs/drafted.js"; // v3.4
 import { aiContext, buildFromPrevious, titleFromAnswer, wantsDetail, looksLikeTask, makeRequest, rowsToSheet, slidesFromMarkdown, tableFromMarkdown } from "../chat/build.js";
 import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
@@ -458,7 +459,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
     return h("div", { class: "ch-row" + (m.live ? " live" : "") }, h("span", { class: "ch-av" + (m.live || m.status === "thinking" ? " on" : "") }, companionFace(30)),
       h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
-        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, rich(m.urgent), h("a", { class: "btn small", href: "tel:112" }, "Call 112"), m.care === "self" ? h("a", { class: "btn small", href: "tel:08000787746" }, "Call SURPIN, free") : null) : null,
+        m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, h("div", { class: "ch-urgent-call" }, m.care === "self" ? h("a", { class: "btn small", href: "tel:08000787746" }, "Call SURPIN, free") : null, h("a", { class: "btn small", href: "tel:112" }, "Call 112")), rich(m.urgent)) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
         m.status === "thinking" && !m.content && !m.work ? keptScene("thinking", { cls: "ch-scene", size: 200 }) : null, // v3.1 opens by itself (chat styles) when the answer takes over 3 seconds
         m.work ? workStrip(m, { h, icon }) : null,
@@ -619,7 +620,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (!workOn() && !server.analystInChat) return false; // its place is Simrah Work; Administration → Simrah Work can allow it in ordinary chat
     if (opts.ai || (convo.persona && P.personaById(convo.persona))) return false;
     const offline = navigator.onLine === false || server.ai === false, A = await import("../work/analyst.js").catch(() => null); if (!A) return false;
-    let q = text, list = files, want = A.wantsFiles(text), rows = null, again = false;
+    let q = text, list = files, want = A.wantsFiles(text), rows = null, again = false, last0 = "";
     if (files.length) {
       if (!A.forAnalyst(text, files)) return false;
       const r = route(text, { attachments: files, env: env.env }), op = r?.kind === "file" ? r.op : "";
@@ -630,7 +631,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       else { // "make the presentation", "now by branch", "forecast the next 6 months": the table worked on a moment ago
         const last = convo.messages.filter((m) => m.role === "assistant" && m !== bot && m.status === "done").slice(-3).reverse().find((m) => m.analysis); if (!last) return false;
         const files2 = (convo.files || []).filter((x) => x.from !== "simrah" && last.analysis.names.includes(x.name)); rows = last.analysis.rows || null; if (!files2.length && !rows) return false;
-        list = files2.map((x) => ({ name: x.name, file: x.blob })); again = true;
+        list = files2.map((x) => ({ name: x.name, file: x.blob })); again = true; last0 = last.analysis.q || "";
         if ((want.slides || want.report || want.sheet) && text.length < 90 && !/\b(by|per|forecast|compare|next|only|for each)\b/i.test(text)) q = last.analysis.q; else if (!A.forAnalyst(text, [{ name: "again.csv" }])) return false;
       }
     }
@@ -638,14 +639,14 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (workOn() && !offline && text.split(/\n+/).filter((l) => l.trim().length > 3).some((l) => !rows && !A.forAnalyst(l, list) )) return false;
     const say = (t) => { bot.say = t; paint(bot); };
     try {
-      const R = await A.analyse({ text: q, files: list, rows, sure: !!q && (again || (!offline && !workOn())) && q === text, say, width: Math.min(620, Math.max(360, (main.clientWidth || 420) - 90)) }); if (!R) { bot.say = ""; return false; }
+      const R = await A.analyse({ text: q, files: list, rows, sure: !!q && (again || (!offline && !workOn())) && q === text, before: again ? last0 : "", say, width: Math.min(620, Math.max(360, (main.clientWidth || 420) - 90)) }); if (!R) { bot.say = ""; return false; }
       const kinds = new Set(R.W.items.map((x) => x.kind)), whole = kinds.has("findings") || kinds.has("trial") || kinds.has("reconcile");
       if (workOn() && whole && !want.slides && !want.report && !want.sheet) want = { slides: true, report: true, sheet: true };
       let made = { files: [], office: null }; if ((want.slides || want.report || want.sheet) && !allowed("sheet")) made = await A.makeFiles(R, want, { by: String(state.user?.name || ""), say });
       const names = made.files.map((f) => ({ pptx: "PowerPoint presentation", docx: "Word report", xlsx: "Excel workbook" }[f.name.split(".").pop()]));
       Object.assign(bot, { status: "done", say: "", route: "tool", tool: true, engine: true, files: made.files, office: made.office,
         content: `${names.length ? `Your ${names.join(" and ").replace(/ and (?=.* and )/g, ", ")} ${names.length > 1 ? "are" : "is"} ready below.\n\n` : ""}${R.md}`,
-        analysis: { q, names: list.map((f) => f.name), ...(rows ? { rows: rows.slice(0, 2000) } : {}) },
+        analysis: { q: R.q || q, names: list.map((f) => f.name), ...(rows ? { rows: rows.slice(0, 2000) } : {}) },
         actions: ["reconcile", "statement", "trial", "sample", "ageing", "cash"].some((k) => kinds.has(k)) ? [{ label: "Audit House", path: "/audit" }] : [],
         ...(server.ai !== false && navigator.onLine !== false && list.length ? { deeper: { q: text || "Review this document in depth: what it is, the key points, anything unusual or risky, and what I should do next.", names: list.map((f) => f.name) } } : {}),
         followups: [...(want.slides ? [] : ["Make the presentation"]), ...(want.report ? [] : ["Make the Word report"]), ...(want.sheet ? [] : ["Put it in Excel"]), ...(kinds.has("forecast") || !R.W.table.cols.some((c) => c.type === "date") ? [] : ["Forecast the next 6 months"]), ...([...kinds].some((k) => ["repeats", "journal"].includes(k)) ? [] : ["Find anything suspicious"])].slice(0, 4) });
@@ -678,6 +679,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     // v3.0 a table was attached (or typed), or the message is about the one just worked on: the built-in engines of Insight
     // Studio and Audit House answer it here with no AI and with no connection: in Work mode, and in ordinary chat when allowed.
     if (await analyst(text, files, bot, opts)) { api.post("/api/chat/tool", { id: "analyst" }, { noOffline: true }).catch(() => {}); return done(); }
+
+    // v3.4 the names, dates or places still missing from the document she has just written
+    if (text && !files.length && !opts.ai) { const filled = await fillDocument(text, convo.messages.slice(0, -2)).catch(() => null); if (filled) { Object.assign(bot, { status: "done", tool: true, ...filled }); return done(); } }
 
     // v2.59 Work mode: the whole message goes to the Work engine (tools and plugins first, the AI for what is left)
     // (v2.61 writing on an attached document is done by the phone with Simrah's eyes, in Work mode too)
@@ -731,6 +735,18 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       if (st) return done0({ content: st.md, followups: st.followups || [], id: "smalltalk" });
       const wf = whereFiles(text);
       if (wf) return done0({ content: wf.md, actions: [{ label: "Open Simrah Docs", path: "/docs" }], id: "where-files" });
+      const research = env.env === "research";
+      const plain = research || opts.ai || convo.persona || unrOn() || /^\s*(?:remind|set|translate|how|what|why|who|when|where|which|should|is|are|does|explain|define)\b/i.test(text), dd = plain ? null : draftDoc(text);
+      // v3.4 she writes the whole document from the facts given. With the AI at hand she still does what needs only the facts.
+      const alone = navigator.onLine === false || server.ai === false || aiOnTap(), od = plain ? null : await ownDocument(text, { user: state.user, own: !!dd || alone, bills: alone || envOk("business") }).catch(() => null);
+      if (od) {
+        const block = allowed(od.kind === "deck" ? "slides" : od.kind === "sheet" ? "sheet" : "write"); if (block && od.kind !== "text") { Object.assign(bot, { status: "done", content: block }); return done(); }
+        try { return done0({ ...(await saveDocument(od)), askAi: server.ai !== false && navigator.onLine !== false, id: "document" }); } catch (e) { fail(e); return done(); }
+      }
+      if (dd) {
+        const block = allowed("write"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
+        try { const O = await import("../docs/office.js"), { mdToHtml } = await import("../docs/officeio.js"), { fillIn } = await import("../docs/author.js"), { writer } = await import("../docs/drafted.js"); dd.md = fillIn(dd.md, { who: writer(state.user) }); const f = await O.createOfficeFile("write", { title: dd.title, html: mdToHtml(dd.md) }); return done0({ content: `Here's your **${dd.title.toLowerCase()}**. ${dd.say}\n\n${dd.md.length < 1800 ? dd.md : `${dd.md.slice(0, 1200)}…`}`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "draft" }); } catch (e) { fail(e); return done(); }
+      }
       // v3.4 Simrah's own mind: she works sums and problems out step by step, and answers what she knows or was taught
       if (await mine()) return done();
       const mm = moreMath(text);
@@ -762,18 +778,12 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       try { const W = await import("../chat/when.js"); if (W.mayBeWhen(text) && !(await N.claimsRoutine(text))) { const w = await W.whenAnswer(text); if (w) return done0({ content: w.md, id: w.kind === "remind" ? "reminder" : "dates", files: w.ics ? [{ name: w.file, blob: new Blob([w.ics], { type: "text/calendar" }) }] : [] }); } } catch { /* the AI answers */ }
       try { const MS = await import("../chat/mathsolve.js"); if (MS.looksMath(text)) { const ms = await MS.solveMath(text); if (ms) return done0({ content: ms.md, id: "maths", followups: ms.kind === "equation" ? ["Explain each step", "Give me a similar one to practise"] : [] }); } } catch { /* the AI answers */ }
       // Research writing, slides and paper work go to the research agent (it has the research tools and the project).
-      const research = env.env === "research";
       const rw = research ? null : rewrite(text);
       if (rw) return done0({ content: `${rw.say ? `*${rw.say}*\n\n` : ""}${rw.md}`, askAi: true, id: "rewrite" });
       const deck = research ? null : notesToSlides(text);
       if (deck) {
         const block = allowed("slides"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
         try { const O = await import("../docs/office.js"); const f = await O.createOfficeFile("slides", { title: deck.topic, deck: { theme: deck.theme, slides: deck.slides } }); return done0({ content: `Your presentation **${f.title}** is ready: ${deck.slides.length} slides made from your notes, with speaker notes.`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "slides-notes" }); } catch (e) { fail(e); return done(); }
-      }
-      const dd = research ? null : draftDoc(text);
-      if (dd) {
-        const block = allowed("write"); if (block) { Object.assign(bot, { status: "done", content: block }); return done(); }
-        try { const O = await import("../docs/office.js"), { mdToHtml } = await import("../docs/officeio.js"); const f = await O.createOfficeFile("write", { title: dd.title, html: mdToHtml(dd.md) }); return done0({ content: `Here's your **${dd.title.toLowerCase()}**. ${dd.say}\n\n${dd.md.length < 1800 ? dd.md : `${dd.md.slice(0, 1200)}…`}`, office: { id: f.id, kind: f.kind, title: f.title }, askAi: true, id: "draft" }); } catch (e) { fail(e); return done(); }
       }
     }
     // v2.56 "convert ppt to PDF" on a file Simrah made in this chat: the phone converts it, the AI isn't asked

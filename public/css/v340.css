@@ -147,3 +147,7 @@
 .nl-talk-lang.lgp { height: 38px; }
 .mm-form .input { min-width: 0; }
 .mm-form .btn { flex: none; }
+
+/* the numbers first, then the words */
+.ch-urgent-call { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ch-urgent-call .btn { margin-top: 0; min-height: 44px; }

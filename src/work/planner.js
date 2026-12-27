@@ -10,6 +10,7 @@ const TASKY = new RegExp(`^(?:and\\s+|then\\s+|also\\s+|please\\s+|next\\s+)*(?:
 const BULLET = /^\s*(?:[-*•–]|\d{1,2}[.)]|\(\d{1,2}\)|[a-z][.)])\s+(\S.*)$/;
 
 /** A job that points back at the one before it ("then make it shorter"): it must wait for that one's answer. */
+const OWN_TEXT = /^[^:\n]{3,60}[:：]\s*["“]?[\s\S]{25,}$/; // v3.4 "Summarise this: …" brings its own text
 const POINTS_BACK = /^(?:and\s+|then\s+|also\s+)?(?:(?:make|turn|put|convert|translate|summari[sz]e|shorten|expand|rewrite|format|sort|send|save|improve|polish)\s+(?:it|that|this|them|those|these)\b|(?:it|that|this|them)\b)|\b(?:the above|the result|the previous (?:answer|one|result)|the answer above|from (?:step|task) \d+|the (?:total|sum|answer|figure|amount|difference|outcome|new (?:price|amount|total)))\b/i;
 
 /** A line that starts like a question is a job of its own ("what is 15% of 2400", "how many days until…"). */
@@ -26,7 +27,7 @@ export function splitTasks(message, { max = 10, isJob = null } = {}) {
   if (!text) return [];
   const make = (parts) => {
     const clean = parts.map((p) => p.replace(/^\s*(?:and|then|also|next)\s+/i, "").replace(/[;,]\s*$/, "").trim()).filter((p) => p.length >= 3).slice(0, Math.max(1, max));
-    return clean.map((p, i, a) => ({ id: `t${i + 1}`, text: p, label: label(p), after: i > 0 && POINTS_BACK.test(p) ? a.length && `t${i}` : "" }));
+    return clean.map((p, i, a) => ({ id: `t${i + 1}`, text: p, label: label(p), after: i > 0 && POINTS_BACK.test(p) && !OWN_TEXT.test(p) ? a.length && `t${i}` : "" }));
   };
   // text handed over for a job stays whole: a fenced block, or a colon followed by a line break and more than one line
   const subject = /```/.test(text) || /:\s*\n[\s\S]*\S[\s\S]*\n/.test(text);

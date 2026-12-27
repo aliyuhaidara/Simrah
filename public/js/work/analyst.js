@@ -2,7 +2,7 @@
 // built-in engines of Insight Studio and Audit House (core.js), draws the charts (charts.js), and makes the presentation,
 // the report and the workbook. Everything happens on this device, with no AI and no connection.
 import { chartSvg } from "./charts.js";
-import { forAnalyst, loadEngines, mdTable, plan, tablesFrom, toMarkdown, toSheets, toSlides, wantsFiles, work } from "./core.js";
+import { followed, forAnalyst, loadEngines, mdTable, plan, tablesFrom, toMarkdown, toSheets, toSlides, wantsFiles, work } from "./core.js";
 export { forAnalyst, wantsFiles };
 
 const base = (n) => String(n || "Table").replace(/\.[^.]+$/, "").replace(/\s*\(\d+\)$/, "").replace(/[_-]+(?=\S)/g, " ").replace(/\s+/g, " ").trim().replace(/^[a-z]/, (c) => c.toUpperCase()) || "Table";
@@ -30,15 +30,16 @@ export function pasted(text) {
  * Works a request out. Returns null when there is no table to work on, or when `sure` is asked for and the words say
  * nothing about it (so the AI, where it is on, can have a go). Otherwise { W, md, title }.
  */
-export async function analyse({ text = "", files = [], rows = null, sure = false, say = () => {}, width = 460 }) {
+export async function analyse({ text = "", files = [], rows = null, sure = false, before = "", say = () => {}, width = 460 }) {
   say("Opening your table…");
   const E = await loadEngines(), sheets = rows ? [{ name: "Your table", rows }] : [], bad = [];
   for (const f of files) { try { sheets.push(...await sheetsOf(f, E)); } catch (e) { bad.push(`${f.name}: ${e.message}`); } }
   const tables = tablesFrom(E, sheets); if (!tables.length) { if (bad.length && !sure) throw new Error(bad[0]); return null; }
-  const P = plan(E, tables, text); if (sure && P.guess) return null;
+  const full = before ? followed(E, tables, before, text) : "", q = full || text; // v3.4 "and Kaduna?"
+  const P = plan(E, tables, q); if (sure && P.guess) return null;
   say("Working out the figures…"); await new Promise((r) => setTimeout(r, 20));
   const W = work(E, P); if (!W.items.length) { if (sure) return null; throw new Error(W.left[0] || "Nothing in this table could be worked out."); }
-  W.left.push(...bad); return { E, W, title: W.title, md: toMarkdown(W, (it) => chartSvg(it.chart, { width, title: it.title })) };
+  W.left.push(...bad); return { E, W, q, title: W.title, md: toMarkdown(W, (it) => chartSvg(it.chart, { width, title: it.title })) };
 }
 
 /* ---------- the files ---------- */

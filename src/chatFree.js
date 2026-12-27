@@ -35,8 +35,10 @@ export function fxAnswer(text) {
   const usd = new RegExp(`(?:\\$\\s*${amt}|${amt}\\s*(?:usd|dollars?|\\$))`).exec(t);
   const ngn = new RegExp(`(?:₦\\s*${amt}|${amt}\\s*(?:ngn|naira))`).exec(t);
   const toNaira = /\b(to|in|into)\s+(naira|ngn)\b|naira equivalent/.test(t), toUsd = /\b(to|in|into)\s+(dollars?|usd)\b/.test(t);
-  if (usd && (toNaira || !toUsd)) { const v = num(usd[1] || usd[2]); if (Number.isFinite(v)) return `**$${v.toLocaleString("en-US")} ≈ ${naira(v * rate)}**\n\nAt ₦${rate.toLocaleString("en-NG")} per US$1${when}. Banks and bureaux de change differ a little.`; }
-  if (ngn) { const v = num(ngn[1] || ngn[2]); if (Number.isFinite(v)) return `**${naira(v)} ≈ $${(v / rate).toLocaleString("en-US", { maximumFractionDigits: 2 })}**\n\nAt ₦${rate.toLocaleString("en-NG")} per US$1${when}. Banks and bureaux de change differ a little.`; }
+  // v3.4 an amount on its own is not a question about the rate: "a wedding budget of 2 million naira", "I owe him 5,000 naira"
+  const asks = /\b(convert|exchange|rate|worth|equivalent|equal|how much (?:is|are|in)|what(?:'s| is)|today|nawa)\b/.test(t) || t.split(/\s+/).length <= 3;
+  if (usd && (toNaira || !toUsd && (asks || /\bnaira|ngn|₦/.test(t)))) { const v = num(usd[1] || usd[2]); if (Number.isFinite(v)) return `**$${v.toLocaleString("en-US")} ≈ ${naira(v * rate)}**\n\nAt ₦${rate.toLocaleString("en-NG")} per US$1${when}. Banks and bureaux de change differ a little.`; }
+  if (ngn && (toUsd || /\b(dollars?|usd)\b|\$/.test(t) || t.split(/\s+/).length <= 3)) { const v = num(ngn[1] || ngn[2]); if (Number.isFinite(v)) return `**${naira(v)} ≈ $${(v / rate).toLocaleString("en-US", { maximumFractionDigits: 2 })}**\n\nAt ₦${rate.toLocaleString("en-NG")} per US$1${when}. Banks and bureaux de change differ a little.`; }
   if (/\b(rate|price of (the )?dollar|dollar (rate|price|today|now)|how much is (a |one |1 )?dollar|exchange)\b/.test(t)) return `**US$1 ≈ ₦${rate.toLocaleString("en-NG")}**${when}.\n\nBanks, apps and bureaux de change differ a little, and the parallel market can be higher.`;
   return null;
 }

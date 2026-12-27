@@ -69,7 +69,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
       },
     } : null;
     const deps = {
-      ai, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
+      ai, who: { name: user.name, email: user.email, phone: user.profile?.phone || user.phone || "", org: user.profile?.businessName || "" }, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
       free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
       aiLeft: () => (cap ? cap - usedBefore - spentNow : Infinity), spend: (n) => { spentNow += n; },
     };

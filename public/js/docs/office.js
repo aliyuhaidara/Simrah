@@ -52,6 +52,8 @@ export async function deckPdf(f) {
   for (const s of flatDeck(f.data).slides) pages.push({ jpeg: new Uint8Array(await (await toBlob(renderSlide({ ...s, _img: null }, T, 1600, 900), "image/jpeg", 0.88)).arrayBuffer()), size: "fit", text: `${s.title || ""}\n${s.body || ""}` });
   return new Blob([makePdf({ pages, title: f.title })], { type: "application/pdf" });
 }
+/** v3.4 a changed file, saved from outside the editor. */
+export async function saveOffice(f) { await save(store(), f); return f; }
 export async function loadOffice(id) { return load(store(), id); }
 export async function removeOffice(id) { const S = store(); await S.dropBlobs([`office:${id}`]); const idx = (await readIndex(S)).filter((x) => x.id !== id); await S.putBlob("office:index", new Blob([JSON.stringify(idx)], { type: "application/json" })); }
 const css = () => { if (!document.getElementById("office-style")) document.head.append(h("link", { id: "office-style", rel: "stylesheet", href: `/css/office.css?v=${V}` })); };
