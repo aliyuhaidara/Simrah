@@ -16,6 +16,9 @@ jobs:
         env: { KEY_B64: "${{ secrets.ANDROID_STANDALONE_KEY_B64 }}" }
         run: |
           if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/simrah.jks"; echo "CM_KEYSTORE_PATH=$RUNNER_TEMP/simrah.jks" >> "$GITHUB_ENV"; fi
+      - name: Firebase config (repository secret ANDROID_GOOGLE_SERVICES_B64; without it the app builds with no server push)
+        env: { GS_B64: "${{ secrets.ANDROID_GOOGLE_SERVICES_B64 }}" }
+        run: if [ -n "$GS_B64" ]; then echo "$GS_B64" | base64 -d > app/google-services.json; fi
       - name: Build
         env:
           CM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STANDALONE_KEY_PASSWORD }}

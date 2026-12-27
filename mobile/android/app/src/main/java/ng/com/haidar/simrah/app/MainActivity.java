@@ -89,6 +89,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         web.setDownloadListener((url, ua, cd, mime, len) -> Downloads.start(this, web, url, ua, cd, mime));
 
+        try {   // Firebase push: fetch this phone's token (does nothing in a build without google-services.json)
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t -> PushService.saveToken(this, t));
+        } catch (Throwable ignored) { /* built without Firebase */ }
         askNotificationsOnce();
         if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 43);

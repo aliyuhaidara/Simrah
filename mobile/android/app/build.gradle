@@ -46,3 +46,10 @@ android {
     lint { abortOnError false; checkReleaseBuilds false }
 }
 
+// Firebase push: only when google-services.json is next to this file (it is kept out of git; see README).
+if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}
+

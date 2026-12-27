@@ -1,6 +1,6 @@
 ## 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, and Simrah for Android
 
-- **A standalone Android app** (mobile/android) shows Simrah in its own web view, so Chrome is not needed. In it, prayer alarms are set on the phone itself for the next 14 days (public/js/androidAlarms.js), set again when Simrah opens and after a restart. Azkar, study sessions, reminders asked for in chat and My Faith ring by themselves too, a week ahead (src/upcoming.js). The server only records that the phone has reminders on (`android:` rows in push_subs; nothing is pushed to them).
+- **A standalone Android app** (mobile/android) shows Simrah in its own web view, so Chrome is not needed. In it, prayer alarms are set on the phone itself for the next 14 days (public/js/androidAlarms.js), set again when Simrah opens and after a restart. Azkar, study sessions, reminders asked for in chat and My Faith ring by themselves too, a week ahead (src/upcoming.js). The server only records that the phone has reminders on (`android:` rows in push_subs; nothing is pushed to them). With a Firebase key (Administration → Phone apps → Android app notifications) the server sends every reminder through Firebase Cloud Messaging instead (`fcm:` rows, src/notify/fcm.js), also with the app closed for weeks, and the phone's own alarms are taken away so nothing rings twice. Without the key, or if it is removed, the phone goes back to ringing by itself.
 
 ## 3.5.0 — Simcut, a video editor with no watermark that works without AI and without internet
 

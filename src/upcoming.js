@@ -3,9 +3,10 @@
 // The times and words are the ones the server would have sent: azkar, Friday's al-Kahf, Ramadan, study sessions, reminders
 // asked for in chat, and My Faith. Prayer times themselves are worked out on the phone, for two weeks.
 //
-//   GET /api/push/upcoming   → { list: [{ at, title, body, path }], deen: { settings, subscribed } | null }
+//   GET /api/push/upcoming   → { list: [{ at, title, body, path }], deen: { settings, subscribed } | null, firebase }   firebase: the server sends them itself
 import { db, parse } from "./db.js";
 import { featureOn } from "./control.js";
+import { fcmReady } from "./notify/fcm.js";
 import { dueNotices, readDeen } from "./deen.js";
 import { canFaith, dueReminders as faithDue, settingsOf as faithSettings } from "./faith.js";
 import { readNotify, reminderContent } from "./reminders.js";
@@ -59,5 +60,5 @@ export function upcoming(user, { from = Date.now(), days = 7 } = {}) {
   return { list: list.filter((x) => x.at > from).sort((a, b) => a.at - b.at).slice(0, MOST), deen: muslim ? { settings: readDeen(user), subscribed: 1 } : null };
 }
 export function registerUpcoming(router, { requireUser }) {
-  router.get("/api/push/upcoming", (ctx) => upcoming(db.get("SELECT * FROM users WHERE id=?", requireUser(ctx).id)));
+  router.get("/api/push/upcoming", (ctx) => ({ ...upcoming(db.get("SELECT * FROM users WHERE id=?", requireUser(ctx).id)), firebase: fcmReady() }));
 }

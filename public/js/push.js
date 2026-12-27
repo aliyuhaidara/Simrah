@@ -18,9 +18,8 @@ export async function enablePush(pushKey) {
   // v3.6 the standalone Android app: no web push in its web view; alarms are set on the phone itself (androidAlarms.js).
   if (window.SimrahAndroid?.schedule) {
     if (!window.SimrahAndroid.canNotify()) throw new Error("Notifications are off for Simrah. Open Android Settings → Apps → Simrah → Notifications, allow them, then try again.");
-    const id = localStorage.getItem("simrah-android-id") || Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-    localStorage.setItem("simrah-android-id", id);
-    await api.post("/api/push/native", { platform: "android", token: id });
+    // With Firebase the server sends the reminders; without it the app rings them itself (androidAlarms.js).
+    await (await import("./androidAlarms.js")).registerPhone(6000);
     window.dispatchEvent(new Event("simrah:reminders"));
     return api.get("/api/timetable");
   }

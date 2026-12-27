@@ -769,8 +769,8 @@ async function signOut() {
     const n = pending() + unsent();
     if (n && !(await confirmDialog("Sign out before these are sent?", `${n} change${n === 1 ? "" : "s"} you made offline ${n === 1 ? "has" : "have"} not been sent. Signing out removes ${n === 1 ? "it" : "them"} from this phone.`, "Sign out anyway", true))) return;
   }
-  await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
   if (window.SimrahAndroid) await import("./androidAlarms.js").then((m) => m.clearAlarms()).catch(() => {});
+  await api.post("/api/auth/logout", {}, { noOffline: true }).catch(() => {});
   try { localStorage.removeItem("simrah.who"); } catch { /* storage blocked */ } // v3.6 the name on the sign-in page
   // Nothing of this person's stays on the device.
   await clearOffline();
