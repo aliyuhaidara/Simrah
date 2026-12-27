@@ -156,3 +156,7 @@
 body:has(.nl-compose) .companion, body:has(.nl-compose) .chat-fab { display: none !important; }
 .nl-compose { z-index: 6; }
 .nl-compose::after { content: ""; position: absolute; inset: 100% -16px auto; height: calc(var(--nav-h, 64px) + 24px); background: var(--bg); pointer-events: none; }
+/* the jump links and section icons on Admin → Simrah and App settings keep their shape on a phone */
+.ctl-nav { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; margin-bottom: 10px; scrollbar-width: none; }
+.ctl-nav::-webkit-scrollbar { display: none; }
+.ctl-head > .tt-ico { flex: none; }
