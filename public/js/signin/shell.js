@@ -17,7 +17,7 @@ function lamp() {
 
 /** Builds the page. tabs: [{ label, href, on }]. Returns { body } where the steps are swapped. */
 export function shell(main, { title, lead, tabs = null, body, foot = null, words = ["Ask.", "Create.", "Done."], sub = "One chat. Every tool. Even offline.", env = "", trust = null }) {
-  if (!document.querySelector("#signin-style")) document.head.append(h("link", { id: "signin-style", rel: "stylesheet", href: "/css/signin.css?v=3.6.0" }));
+  if (!document.querySelector("#signin-style")) document.head.append(h("link", { id: "signin-style", rel: "stylesheet", href: "/css/signin.css?v=3.7.0" }));
   main.className = `si${env ? ` si-${env}` : ""}`;
   const slot = h("div", { class: "si-slot" }, body), head = h("div", { class: "si-head" }, h("h2", null, title), lead ? h("p", null, lead) : null);
   const net = h("p", { class: "si-net", role: "status", hidden: navigator.onLine }, icon("wifioff"), h("span", null, "You're offline. Signing in needs a connection; the form keeps what you type."));

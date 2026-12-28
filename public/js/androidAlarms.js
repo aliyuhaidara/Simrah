@@ -27,11 +27,17 @@ export function syncAndroidAlarms(d) {
     const midnightUtc = Date.UTC(dayIn(place.zone, at).y, dayIn(place.zone, at).m - 1, dayIn(place.zone, at).d) - offset * 60000;
     for (const id of FIVE) {
       const when = midnightUtc + Math.round(times[id] * 60000);
-      if (when > now + 1000) B.schedule(BASE + n, when, `Time for ${names[id]}`, `It's ${names[id]} time. Open Simrah to pray.`, "/deen");
+      const day = dayIn(place.zone, at), key = `${day.y}-${String(day.m).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
+      if (when > now + 1000) ring(B, BASE + n, when, `Time for ${names[id]}`, `It's ${names[id]} time. Tap "I've prayed" when you have.`, "/deen", prayerExtra(id, key));
       n++;
     }
   }
 }
+
+/** The prayer tick on the alarm itself. An older Android app has no buttons and takes the first five values only. */
+const prayerExtra = (id, key) => JSON.stringify({ kind: "prayer", done: `/api/deen/prayed/${id}/${key}`, doneTitle: "Alhamdulillah", doneBody: "Ticked in My Deen. May Allah accept it.",
+  actions: [{ action: "done", title: "I've prayed ✓" }, { action: "open", title: "Open My Deen" }] });
+const ring = (B, id, at, title, body, path, extra) => (B.scheduleWith ? B.scheduleWith(id, at, title, body, path, extra || "") : B.schedule(id, at, title, body, path));
 
 export const _test = { api: null };
 const net = async () => _test.api || (await import("./api.js")).api;
@@ -66,7 +72,7 @@ export async function syncAll() {
   if (byFirebase()) return 0;
   if (r.deen) syncAndroidAlarms(r.deen);
   for (let i = 0; i < MOST; i++) B.cancel(OTHERS + i);
-  r.list.slice(0, MOST).forEach((n, i) => B.schedule(OTHERS + i, n.at, n.title, n.body, n.path || "/"));
+  r.list.slice(0, MOST).forEach((n, i) => ring(B, OTHERS + i, n.at, n.title, n.body, n.path || "/", n.extra));
   return r.list.length;
 }
 /** Signing out: nothing of this person's rings on the phone afterwards. Call it while still signed in. */

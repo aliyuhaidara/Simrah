@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
-            try { startActivityForResult(p.createIntent(), REQ_FILE); }
+            try { startActivityForResult(filePicker(p), REQ_FILE); }
             catch (ActivityNotFoundException e) { fileCallback = null; return false; }
             return true;
         }
@@ -218,9 +218,40 @@ public class MainActivity extends Activity {
         if (customViewCallback != null) customViewCallback.onCustomViewHidden();
     }
 
+    /** The picker for a page's file input. FileChooserParams.createIntent() takes only the first kind of file and only one
+     *  file, so "several videos and pictures" has to be asked for here. */
+    private static Intent filePicker(WebChromeClient.FileChooserParams p) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        boolean any = false;
+        String[] accept = p.getAcceptTypes();
+        if (accept != null) for (String group : accept) for (String t : group.split(",")) {
+            t = t.trim().toLowerCase(java.util.Locale.ROOT);
+            if (t.isEmpty()) continue;
+            if (t.startsWith(".")) { String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1)); if (mime == null) any = true; else t = mime; }
+            if (t.contains("/") && !types.contains(t)) types.add(t);
+        }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(!any && types.size() == 1 ? types.get(0) : "*/*");
+        if (!any && types.size() > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+        if (p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return Intent.createChooser(i, "Choose");
+    }
+
+    /** Every file that was picked: several arrive as clip data, one as the intent's data. */
+    private static Uri[] chosen(int result, Intent data) {
+        if (result != RESULT_OK || data == null) return null;
+        android.content.ClipData c = data.getClipData();
+        if (c != null && c.getItemCount() > 0) {
+            Uri[] all = new Uri[c.getItemCount()];
+            for (int n = 0; n < all.length; n++) all[n] = c.getItemAt(n).getUri();
+            return all;
+        }
+        return data.getData() != null ? new Uri[] { data.getData() } : null;
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
         if (code == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback.onReceiveValue(chosen(result, data));
             fileCallback = null;
         } else super.onActivityResult(code, result, data);
     }

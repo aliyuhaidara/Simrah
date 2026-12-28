@@ -43,6 +43,19 @@ const LINES = [
   "Each lesson helps you understand the concept, see it in practice, and apply it with confidence.",
   "Revise with smart flashcards and mock exams, ask me questions anytime, and follow a study plan built around you.",
   "For students and professionals alike: learn with purpose. Learn with Simrah.",
+  "Ask me a question, or ask me for work. No internet? I still answer what I know.",
+  "Make videos in Simcut from several pictures and clips, and turn your figures into slides in Insight Studio.",
+  "On Android, I ring for prayers, study and reminders, and you can tick a prayer from the notification.",
+];
+const head = (kicker, title) => `${brand}<div class="kicker">${kicker}</div><div class="title">${title}</div>`;
+const item = (t, d) => `<div class="card" style="padding:14px 16px"><b style="font-size:17px">${t}</b><small style="display:block;margin-top:3px;font-size:13.5px">${d}</small></div>`;
+const stack = (items) => `<div class="stage"><div style="width:100%;display:grid;gap:10px">${items.map(([t, d]) => item(t, d)).join("")}</div></div>`;
+const NEW = [
+  [`${head("Simrah AI", "One chat, answers and work")}${stack([["Ask anything", "Lessons, homework, everyday questions"], ["Get work done", "Documents, tables, plans and web pages"], ["Works offline", "She answers from her own knowledge"], ["Office Desk", "Letters, signatures, messages and meetings"]])}${cap(LINES[5])}`],
+  [`${head("Create · Analyse", "Videos and dashboards")}${stack([["Simcut", "Several pictures and videos, no watermark"], ["Simrah Player", "Trim, subtitles and sound, on your phone"], ["Insight Studio", "Clean data, charts, dashboards and slides"], ["Docs and CV Studio", "Scan, sign, convert and apply"]])}${cap(LINES[6])}`],
+  [`${head("On your phone", "Reminders that ring")}<div class="stage"><div style="width:100%;display:grid;gap:12px">
+      <div class="card"><div class="row"><img class="face" src="${face}"><div><b style="font-size:17px">Time for Asr</b><small style="display:block">Simrah</small></div></div><div class="row" style="margin-top:14px"><span class="pill" style="background:#0f9d6b;color:#fff">✓ I've prayed</span><span class="pill" style="background:#eef5f9;color:#0879b9">Open My Deen</span></div></div>
+      ${item("My Deen and My Faith", "Qur'an, duas and prayer times, or Bible and devotions")}</div></div>${cap(LINES[7])}`],
 ];
 
 const SCENES = [
@@ -77,8 +90,9 @@ const SCENES = [
       <div style="margin-top:14px;font-size:12.5px;letter-spacing:.2em;color:#9fbcd2;font-weight:700">BY HAIDAR IT SOLUTIONS</div></div>
     ${cap(LINES[4])}`],
 ];
-// Seconds on screen per scene (≈30 s in total after the cross-fades), paced for reading the captions.
-const DUR = [5.4, 6.0, 7.2, 7.6, 5.6];
+SCENES.splice(4, 0, ...NEW); // v3.7 what Simrah does today, before the closing card
+// Seconds on screen per scene (≈50 s in total after the cross-fades), paced for reading the captions.
+const DUR = [5.4, 6.0, 7.2, 7.6, 7.4, 7.4, 7.4, 5.6];
 const FADE = 0.45;
 
 const work = join(tmpdir(), "lwm-video");

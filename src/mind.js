@@ -1,4 +1,5 @@
-// v3.4 What Simrah learns, on top of what ships with her (public/js/mind). An administrator stays in charge of all of it:
+// v3.4 What Simrah learns, on top of what ships with her (public/js/mind). v3.7: what she learns is used at once, without
+// waiting for approval, and administrators are emailed what was added. An administrator can still change all of it:
 //   • Taught: answers, formulas and words an administrator gives her. They win over everything else.
 //   • Lessons: the meanings and summaries in the lessons Simrah has already written for learners.
 //   • AI answers: a general question the AI answered can be kept, so nobody pays for it twice.
@@ -6,10 +7,13 @@
 // Each source is Off, Ask me first, or Use at once. Nothing personal is kept: a question about someone's own life, or one
 // whose answer changes with time, is never stored. Phones carry the most used part of this for offline (phonePack).
 import { randomUUID } from "node:crypto";
-import { aiEnabled } from "./config.js";
+import { aiEnabled, config } from "./config.js";
 import { db, now, parse } from "./db.js";
 import { completeJson } from "./engine/ai.js";
 import { HttpError, readJson } from "./http.js";
+import { letter } from "./notify/letter.js";
+import { mailEnabled } from "./notify/mailer.js";
+import { mailSettings, queueMail } from "./notify/outbox.js";
 import { overBudget } from "./cost.js";
 import { getSetting, putSetting } from "./settings.js";
 import { loadWords, mindAnswer, ready, tidy, tongueOf } from "../public/js/mind/index.js";
@@ -30,8 +34,8 @@ function table() {
     CREATE TABLE IF NOT EXISTS mind_undo (n INTEGER PRIMARY KEY AUTOINCREMENT, what TEXT NOT NULL, before TEXT NOT NULL, at TEXT NOT NULL);`);
 }
 export const SOURCES = { ai: "Answers the AI has given", lesson: "Lessons already written in Simrah", gap: "Questions she could not answer (the AI writes each one once)" };
-const DEFAULTS = { on: true, ai: "ask", lesson: "use", gap: "off", perDay: 10, off: [] };
-export function mindRules() { const s = getSetting("mind", {}) || {}, pick = (v, d) => (["off", "ask", "use"].includes(v) ? v : d); return { on: s.on !== false, ai: pick(s.ai, DEFAULTS.ai), lesson: pick(s.lesson, DEFAULTS.lesson), gap: pick(s.gap, DEFAULTS.gap), perDay: Math.max(0, Math.min(200, Number(s.perDay ?? 10) || 0)), off: Array.isArray(s.off) ? s.off.slice(0, 500) : [] }; }
+const DEFAULTS = { on: true, ai: "use", lesson: "use", gap: "use", perDay: 10, off: [], mail: true };
+export function mindRules() { const s = getSetting("mind", {}) || {}, pick = (v, d) => (["off", "ask", "use"].includes(v) ? v : d); return { on: s.on !== false, ai: pick(s.ai, DEFAULTS.ai), lesson: pick(s.lesson, DEFAULTS.lesson), gap: pick(s.gap, DEFAULTS.gap), perDay: Math.max(0, Math.min(200, Number(s.perDay ?? 10) || 0)), off: Array.isArray(s.off) ? s.off.slice(0, 500) : [], mail: s.mail !== false }; }
 const saveRules = (p) => { putSetting("mind", { ...mindRules(), ...p }); forget(); return mindRules(); };
 
 /* ---------- using it ---------- */
@@ -100,10 +104,37 @@ export async function fillGap(key, { userId = null, status } = {}) {
   if (!r?.ok || !r.answer) { db.run("UPDATE mind_gaps SET status='skip' WHERE key=?", key); return { id: "", skipped: true }; }
   const id = keep({ q: g.q, also: (r.also || []).map((x) => clean(x, 200)).filter(Boolean), a: String(r.answer).trim().slice(0, 4000), origin: "ai", status: status || statusFor(mindRules().gap), source: "Written by the AI for a question she could not answer", lang: g.lang }); db.run("UPDATE mind_gaps SET status='done' WHERE key=?", key); if (id) count("learned"); forget(); return { id };
 }
+/** v3.7, once: an install that was asking first now learns by herself, and what was waiting is used. Answers that
+ *  people marked wrong stay held. An administrator can choose "Ask me first" again afterwards. */
+export function learnByHerself() {
+  table(); if (getSetting("mindAuto", null)) return 0; const at = now();
+  saveRules({ ai: "use", lesson: "use", gap: "use" });
+  const n = db.run("UPDATE mind_entries SET status='on', updated_at=? WHERE status='wait' AND source NOT LIKE '%marked wrong%'", at).changes;
+  putSetting("mindAuto", { at, approved: n }); if (!getSetting("mindMail", null)) putSetting("mindMail", { at }); forget(); return n;
+}
+const FROM = { ai: "From the AI", lesson: "From a lesson", admin: "Taught by an administrator" };
+/** Emails administrators what was added to her mind since the last email. Returns how many entries it told them about. */
+export function mailLearned() {
+  table(); const r = mindRules(), mark = getSetting("mindMail", null), at = now();
+  if (!mark || !r.mail) { putSetting("mindMail", { at }); return 0; }
+  if (!mailEnabled()) return 0; // kept for when email is set up
+  const total = db.get("SELECT COUNT(*) n FROM mind_entries WHERE created_at > ?", mark.at).n; if (!total) return 0;
+  const rows = db.all("SELECT q, a, origin, status, source, created_at FROM mind_entries WHERE created_at > ? ORDER BY created_at DESC LIMIT 40", mark.at);
+  const title = `Simrah added ${total} ${total === 1 ? "thing" : "things"} to her knowledge`, link = config.origin ? `${config.origin}/admin/mind` : "";
+  const short = (a) => { const t = String(a).replace(/[*_#>`]+/g, "").replace(/\s+/g, " ").trim(); return t.length > 240 ? `${t.slice(0, 237)}...` : t; };
+  const lines = [rows.some((x) => x.status === "on") ? "These are now in use. Read them, and switch off or change any that are wrong in Administration, Her mind." : "These are waiting for you in Administration, Her mind.",
+    ...rows.flatMap((x) => [{ heading: x.q }, short(x.a), `${FROM[x.origin] || x.origin}${x.source && x.origin === "lesson" ? `, ${x.source}` : ""}${x.status === "on" ? "" : " (not in use)"}`]),
+    ...(total > rows.length ? [`And ${total - rows.length} more.`] : [])];
+  const text = [title, ...lines.map((l) => (l.heading ? l.heading : l)), link].join("\n\n");
+  const to = new Set([...db.all("SELECT email FROM users WHERE role='admin' AND COALESCE(suspended,0)=0").map((x) => x.email), ...mailSettings().alertsTo]);
+  for (const email of to) queueMail({ to: email, category: "mind", subject: `${config.appName}: ${title}`, text, html: letter({ title, lines, link, label: "Open Her mind" }), dedupe: `mind:${email}:${mark.at}` });
+  putSetting("mindMail", { at }); return total;
+}
 /** Once an hour: read new lessons and, when it is switched on, let the AI fill the most asked gaps. */
 export function startMind() {
   loadWords(); // the dictionary, read in the background
-  const go = async () => { try { learnFromLessons(); const r = mindRules(); if (r.on && r.gap !== "off" && aiEnabled() && !overBudget()) { const day = now().slice(0, 10), done = db.get("SELECT n FROM mind_days WHERE day=? AND how='written'", day)?.n || 0; for (const g of db.all("SELECT key FROM mind_gaps WHERE status='open' AND n > 1 ORDER BY n DESC LIMIT ?", Math.max(0, Math.min(3, r.perDay - done)))) { count("written"); await fillGap(g.key); } } } catch (e) { console.warn("[mind]", e.message); } };
+  try { learnByHerself(); } catch (e) { console.warn("[mind]", e.message); }
+  const go = async () => { try { learnFromLessons(); const r = mindRules(); if (r.on && r.gap !== "off" && aiEnabled() && !overBudget()) { const day = now().slice(0, 10), done = db.get("SELECT n FROM mind_days WHERE day=? AND how='written'", day)?.n || 0; for (const g of db.all("SELECT key FROM mind_gaps WHERE status='open' ORDER BY n DESC, last_at DESC LIMIT ?", Math.max(0, Math.min(3, r.perDay - done)))) { count("written"); await fillGap(g.key); } } } catch (e) { console.warn("[mind]", e.message); } try { mailLearned(); } catch (e) { console.warn("[mind mail]", e.message); } };
   setTimeout(go, 90_000).unref?.(); setInterval(go, 3600_000).unref?.();
 }
 /** 👍 and 👎. An answer she learned by herself that people keep marking wrong stops being used until someone looks at it. */
@@ -150,7 +181,7 @@ export function registerMind(router, { requireUser, requireAdmin, adminLog }) {
   router.post("/api/mind/log", async (ctx) => { requireUser(ctx); const b = await readJson(ctx.req, 60_000); for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 60)) { if (x.kind === "own") { count("own"); used(String(x.id || "")); } else if (x.kind === "gap") noteGap(x.q); else if (x.kind === "up" || x.kind === "down") vote(String(x.id || ""), x.kind === "up", x.q); } return { ok: true }; });
   router.get("/api/admin/mind", (ctx) => { requireAdmin(ctx); return overview(); });
   router.get("/api/admin/mind/list", (ctx) => { requireAdmin(ctx); return list(ctx.url.searchParams); });
-  router.put("/api/admin/mind", async (ctx) => { const ad = requireAdmin(ctx), b = await readJson(ctx.req), p = {}; for (const k of ["ai", "lesson", "gap"]) if (["off", "ask", "use"].includes(b[k])) p[k] = b[k]; if (typeof b.on === "boolean") p.on = b.on; if (b.perDay !== undefined) p.perDay = Math.max(0, Math.min(200, Number(b.perDay) || 0)); saveRules(p); adminLog(ad, "mind-rules", null, JSON.stringify(p)); return overview(); });
+  router.put("/api/admin/mind", async (ctx) => { const ad = requireAdmin(ctx), b = await readJson(ctx.req), p = {}; for (const k of ["ai", "lesson", "gap"]) if (["off", "ask", "use"].includes(b[k])) p[k] = b[k]; if (typeof b.on === "boolean") p.on = b.on; if (typeof b.mail === "boolean") p.mail = b.mail; if (b.perDay !== undefined) p.perDay = Math.max(0, Math.min(200, Number(b.perDay) || 0)); saveRules(p); adminLog(ad, "mind-rules", null, JSON.stringify(p)); return overview(); });
   router.post("/api/admin/mind/teach", async (ctx) => { const ad = requireAdmin(ctx), r = teach(await readJson(ctx.req, 60_000)); adminLog(ad, "mind-teach", r.id, r.q); return { item: r }; });
   router.post("/api/admin/mind/set", async (ctx) => {
     const ad = requireAdmin(ctx), b = await readJson(ctx.req, 60_000), ids = many(b), to = ["on", "wait", "off", "delete"].includes(b.to) ? b.to : ""; if (!to) throw new HttpError(400, "Choose what to do."); table(); const built = ids.filter((x) => /^[phqr]_[a-z0-9]{1,8}$/.test(x)), own = ids.filter((x) => /^m_/.test(x));
@@ -166,7 +197,7 @@ export function registerMind(router, { requireUser, requireAdmin, adminLog }) {
   });
   router.post("/api/admin/mind/try", async (ctx) => { requireAdmin(ctx); const b = await readJson(ctx.req), t0 = performance.now(), r = ownAnswer(text(b.q, 900), { prev: text(b.prev, 400), relaxed: !!b.relaxed, quiet: true }), loose = r || b.relaxed ? null : ownAnswer(text(b.q, 900), { prev: text(b.prev, 400), relaxed: true, quiet: true }); return { answer: r, loose, ms: Math.round((performance.now() - t0) * 10) / 10 }; });
   router.post("/api/admin/mind/learn", (ctx) => { requireAdmin(ctx); return { ...learnFromLessons({ limit: 3000 }), ...overview() }; });
-  router.post("/api/admin/mind/gap", async (ctx) => { const ad = requireAdmin(ctx), b = await readJson(ctx.req), key = String(b.key || ""); table(); if (b.act === "write") { const r = await fillGap(key, { userId: ad.id, status: "wait" }); return { ...r, item: r.id ? view(db.get("SELECT * FROM mind_entries WHERE id=?", r.id)) : null }; } db.run("UPDATE mind_gaps SET status='skip' WHERE key=?", key); return { ok: true }; });
+  router.post("/api/admin/mind/gap", async (ctx) => { const ad = requireAdmin(ctx), b = await readJson(ctx.req), key = String(b.key || ""); table(); if (b.act === "write") { const r = await fillGap(key, { userId: ad.id, status: mindRules().gap === "ask" ? "wait" : "on" }); return { ...r, item: r.id ? view(db.get("SELECT * FROM mind_entries WHERE id=?", r.id)) : null }; } db.run("UPDATE mind_gaps SET status='skip' WHERE key=?", key); return { ok: true }; });
   router.post("/api/admin/mind/import", async (ctx) => { const ad = requireAdmin(ctx), b = await readJson(ctx.req, 4_000_000); let rows; try { rows = readImport(b.text); } catch { throw new HttpError(400, "I couldn't read that file. Use two columns, question and answer, or a file exported from this page."); } if (!rows.length) throw new HttpError(400, "I found no questions with answers in it."); let n = 0; const bad = [], made = []; table(); for (const r of rows.slice(0, 5000)) { try { const q = text(r.q, 300), a = text(r.a, 8000); if (!q || !a) continue; if (r.kind === "formula") readSkill(a); const had = db.get("SELECT * FROM mind_entries WHERE kind=? AND key=?", r.kind || "answer", keyOf(q)); keep({ kind: ["formula", "word"].includes(r.kind) ? r.kind : "answer", q, a, also: (r.also || []).map((x) => text(x, 300)), topic: text(r.topic, 60), origin: "admin", status: "on", source: "Imported by an administrator", lang: tongueOf(q) }); made.push(had || { key: keyOf(q), kind: r.kind || "answer", gone: true }); n++; } catch (e) { bad.push(`${String(r.q).slice(0, 60)}: ${e.message}`); } } if (n) save(`Importing ${n} answers`, made); forget(); adminLog(ad, "mind-import", null, `${n}`); return { added: n, bad: bad.slice(0, 10), ...overview() }; });
   router.get("/api/admin/mind/export", (ctx) => { requireAdmin(ctx); table(); return { simrahMind: 1, at: now(), entries: db.all("SELECT * FROM mind_entries WHERE status<>'wait' ORDER BY created_at").map((r) => ({ kind: r.kind, q: r.q, also: parse(r.also, []), a: r.a, topic: r.topic, origin: r.origin, status: r.status })) }; });
 }

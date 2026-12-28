@@ -21,7 +21,7 @@ public class Bridge {
 
     Bridge(Activity a) { this.a = a; }
 
-    @JavascriptInterface public String version() { return "1"; }
+    @JavascriptInterface public String version() { return "2"; }
 
     /** The Firebase token of this phone, or "" when the app was built without Firebase or the token hasn't arrived yet. */
     @JavascriptInterface public String pushToken() { return PushService.token(a); }
@@ -32,18 +32,21 @@ public class Bridge {
     @JavascriptInterface public void notify(String title, String body, String path) { Notifier.show(a, title, body, path, (int) (System.currentTimeMillis() & 0x7fffffff)); }
 
     /** Schedules a notification (for example a prayer alarm) at an epoch time in milliseconds. Same id replaces the earlier one. */
-    @JavascriptInterface public void schedule(int id, double atMillis, String title, String body, String path) {
+    @JavascriptInterface public void schedule(int id, double atMillis, String title, String body, String path) { scheduleWith(id, atMillis, title, body, path, ""); }
+
+    /** The same, with `extra` (JSON) giving the portrait's kind and the buttons, such as the prayer tick. */
+    @JavascriptInterface public void scheduleWith(int id, double atMillis, String title, String body, String path, String extra) {
         AlarmManager am = (AlarmManager) a.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pi = alarmIntent(a, id, title, body, path);
+        PendingIntent pi = alarmIntent(a, id, title, body, path, extra);
         long at = (long) atMillis;
         if (at <= System.currentTimeMillis() || am == null) return;
         am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, pi), pi);   // exact, and needs no special permission
-        Alarms.remember(a, id, at, title, body, path);                   // so they come back after a restart
+        Alarms.remember(a, id, at, title, body, path, extra);            // so they come back after a restart
     }
 
     @JavascriptInterface public void cancel(int id) {
         AlarmManager am = (AlarmManager) a.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) am.cancel(alarmIntent(a, id, "", "", ""));
+        if (am != null) am.cancel(alarmIntent(a, id, "", "", "", ""));
         Alarms.forget(a, id);
     }
 
@@ -59,8 +62,8 @@ public class Bridge {
 
     @JavascriptInterface public void saveFailed(String why) { Downloads.toast(a, "Couldn't save that file."); }
 
-    static PendingIntent alarmIntent(Context c, int id, String title, String body, String path) {
-        Intent i = new Intent(c, AlarmReceiver.class).putExtra("title", title).putExtra("body", body).putExtra("path", path).putExtra("id", id);
+    static PendingIntent alarmIntent(Context c, int id, String title, String body, String path, String extra) {
+        Intent i = new Intent(c, AlarmReceiver.class).putExtra("title", title).putExtra("body", body).putExtra("path", path).putExtra("id", id).putExtra("extra", extra);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         return PendingIntent.getBroadcast(c, id, i, flags);
     }

@@ -3,10 +3,11 @@
 // The times and words are the ones the server would have sent: azkar, Friday's al-Kahf, Ramadan, study sessions, reminders
 // asked for in chat, and My Faith. Prayer times themselves are worked out on the phone, for two weeks.
 //
-//   GET /api/push/upcoming   → { list: [{ at, title, body, path }], deen: { settings, subscribed } | null, firebase }   firebase: the server sends them itself
+//   GET /api/push/upcoming   → { list: [{ at, title, body, path, extra }], deen: { settings, subscribed } | null, firebase }   firebase: the server sends them itself
 import { db, parse } from "./db.js";
 import { featureOn } from "./control.js";
-import { fcmReady } from "./notify/fcm.js";
+import { fcmReady, phoneExtra } from "./notify/fcm.js";
+import { polishPush } from "./notify/pushStyle.js";
 import { dueNotices, readDeen } from "./deen.js";
 import { canFaith, dueReminders as faithDue, settingsOf as faithSettings } from "./faith.js";
 import { readNotify, reminderContent } from "./reminders.js";
@@ -24,7 +25,7 @@ function deenAhead(user, from, days) {
     for (const n of dueNotices(user, new Date(t + (STEP - 1) * MIN), STEP)) {
       const key = `${n.day}:${n.kind}`; if (/^[pm]-/.test(n.kind) || out.has(key)) continue;
       let at = t; for (let m = 0; m < STEP; m++) if (dueNotices(user, new Date(t + m * MIN), 1).some((x) => x.kind === n.kind && x.day === n.day)) { at = t + m * MIN; break; }
-      out.set(key, { at, title: n.title, body: n.body, path: n.url });
+      out.set(key, { at, title: n.title, body: n.body, path: n.url, src: { ...n, tag: `deen-${n.kind}` } });
     }
   }
   return [...out.values()];
@@ -57,7 +58,10 @@ function faithAhead(user, from, days) {
 export function upcoming(user, { from = Date.now(), days = 7 } = {}) {
   const muslim = featureOn("myDeen", user) && inIslam(user), list = [];
   for (const part of [() => (muslim ? deenAhead(user, from, days) : []), () => studyAhead(user, from, days), () => askedAhead(user, from, days), () => faithAhead(user, from, days)]) try { list.push(...part()); } catch (e) { console.warn("[upcoming]", e.message); }
-  return { list: list.filter((x) => x.at > from).sort((a, b) => a.at - b.at).slice(0, MOST), deen: muslim ? { settings: readDeen(user), subscribed: 1 } : null };
+  // Each one carries its portrait kind and buttons, so a phone ringing by itself looks like one the server rang.
+  const dressed = list.filter((x) => x.at > from).sort((a, b) => a.at - b.at).slice(0, MOST)
+    .map(({ src, ...x }) => ({ ...x, extra: phoneExtra(polishPush(src || { title: x.title, body: x.body, url: x.path })) }));
+  return { list: dressed, deen: muslim ? { settings: readDeen(user), subscribed: 1 } : null };
 }
 export function registerUpcoming(router, { requireUser }) {
   router.get("/api/push/upcoming", (ctx) => ({ ...upcoming(db.get("SELECT * FROM users WHERE id=?", requireUser(ctx).id)), firebase: fcmReady() }));
