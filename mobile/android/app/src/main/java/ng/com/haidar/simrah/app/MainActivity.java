@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
 
-        web.addJavascriptInterface(new Bridge(this), "SimrahAndroid");
+        web.addJavascriptInterface(new Bridge(this, web), "SimrahAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.setDownloadListener((url, ua, cd, mime, len) -> Downloads.start(this, web, url, ua, cd, mime));

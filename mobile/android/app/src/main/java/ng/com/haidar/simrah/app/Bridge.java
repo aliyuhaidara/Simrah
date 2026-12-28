@@ -18,8 +18,14 @@ import java.util.Map;
 public class Bridge {
     private final Activity a;
     private final Map<String, ByteArrayOutputStream> parts = new HashMap<>();
+    private final Bio bio;
 
-    Bridge(Activity a) { this.a = a; }
+    Bridge(Activity a, android.webkit.WebView web) { this.a = a; this.bio = new Bio(a, web); }
+
+    /** Whether this phone has a fingerprint the app may use. */
+    @JavascriptInterface public boolean bioCan() { return bio.can(); }
+    /** kind "add" or "in"; the answer arrives at window.__simrahBio(request, …). */
+    @JavascriptInterface public void bio(String kind, String request, String challenge) { bio.run(kind, request, challenge); }
 
     @JavascriptInterface public String version() { return "2"; }
 

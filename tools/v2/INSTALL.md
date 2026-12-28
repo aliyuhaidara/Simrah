@@ -1,3 +1,11 @@
+# Learn with Simrah 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
+
+Install it like any update (Admin → Developer → Install an update), then restart. It goes over 3.6.0.
+
+After installing:
+- Share the Android app with **your-site-address/android**. The download button there gives the app, version 1.4.0.
+- On the phone, install 1.4.0 over the old app. Sign in with your password once, then open Profile, Sign-in and devices, and add your fingerprint.
+
 # Learn with Simrah 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 
 Send one file under Administration → Developer. Each file is named after the version it starts from: take the one for the version you have now (it also fits any version after it), or the full one for any version from 2.90.14. Nobody has to sign in again. Codes by email and two-step sign-in need the site's email to be set up (Administration → Keys & services). For notifications from the server to the Android application, save the Firebase service-account key under Administration → Phone apps → Android app notifications; without it the phone rings by itself.

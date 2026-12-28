@@ -66,7 +66,7 @@ function assetList() {
   };
   walk(resolve(publicDir, "js"), "/js");
   walk(resolve(publicDir, "css"), "/css");
-  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/live/haidar.svg?v=360", "/brand/live/haidar-dark.svg?v=360", "/brand/haidar-mark-400.png?v=330", "/brand/haidar-logo-tab.png?v=330", ...["offline", "loading", "processing", "problem", "searching", "writing"].map((n) => `/brand/scenes/${n}.svg?v=330`), "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
+  out.push("/manifest.webmanifest", "/brand/mark.svg?v=3", "/brand/favicon.png?v=6", "/brand/favicon-192.png?v=7", "/brand/portrait-circle-160.png?v=6", "/brand/portrait-circle-512.png?v=6", "/brand/portrait-circle-288.webp?v=1", "/brand/companion-128.jpg?v=6", "/brand/companion-256.jpg?v=6", "/brand/companion-512.jpg?v=6", "/brand/companion-portrait.jpg?v=3", "/brand/live/haidar.svg?v=360", "/brand/live/haidar-dark.svg?v=360", "/brand/haidar-mark-400.png?v=330", "/brand/haidar-logo-tab.png?v=330", ...["offline", "loading", "processing", "problem", "searching", "writing"].map((n) => `/brand/scenes/${n}.svg?v=330`), "/brand/simrah-portrait-doc.png?v=2730", "/icons/icon-192.png?v=6", "/icons/apple-touch-icon.png?v=6");
   return (assets = out);
 }
 /** v1.28 a fingerprint of each file, so a phone downloads only what changed in an update (see sw.js). */
@@ -88,6 +88,21 @@ function assetHash() {
 
 let template;
 const shells = new Map();
+/** v3.6.1 every script main.js needs before it can run, named in the page so a phone asks for them all at once instead of
+ *  finding them one layer at a time (several seconds on a slow line). */
+function preloads() {
+  const seen = new Set(), todo = ["/js/main.js"];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    let code = "";
+    try { code = readFileSync(resolve(publicDir, "." + f), "utf8"); } catch { continue; }
+    for (const m of code.matchAll(/^\s*(?:import|export)\s(?:[^"';]*?\sfrom\s)?["'](\.{1,2}\/[^"'?]+\.js)["']/gm)) todo.push(new URL(m[1], "http://x" + f).pathname);
+  }
+  seen.delete("/js/main.js");
+  return [...seen].sort().map((f) => `<link rel="modulepreload" href="${f}">`).join("\n");
+}
 /**
  * The app shell (index.html) with the link-preview card stamped in. `?card=study` (any id in SHARE_CARDS) on any address
  * forces that card: a different address per card, so each can be sent in WhatsApp without another's
@@ -95,7 +110,7 @@ const shells = new Map();
  */
 function appShell(url, req) {
   // index.html is small; cache it with the version stamped into asset URLs for cache-busting.
-  template ??= readFileSync(resolve(publicDir, "index.html"), "utf8").replaceAll("{{VERSION}}", VERSION).replaceAll("{{APP_NAME}}", config.appName).replaceAll("{{ORIGIN}}", config.origin || "");
+  template ??= readFileSync(resolve(publicDir, "index.html"), "utf8").replaceAll("{{VERSION}}", VERSION).replaceAll("{{APP_NAME}}", config.appName).replaceAll("{{ORIGIN}}", config.origin || "").replace("{{PRELOAD}}", preloads);
   const asked = url.searchParams.get("card") || "", card = linkCard(asked);
   const forced = asked && card.id === asked ? asked : null;
   // Preview images must be full addresses. APP_ORIGIN is the reliable source; without it, use the address asked for.
@@ -237,6 +252,11 @@ export async function handle(req, res) {
       const ok = confirmReminderEmail(url.searchParams.get("t"));
       res.writeHead(302, { Location: `/timetable?email=${ok ? "confirmed" : "invalid"}`, ...securityHeaders(req) });
       return res.end();
+    }
+    // v3.6.1 the Android app file, kept beside the code (it arrives in the update package, not in git)
+    if (path === "/download/simrah.apk" && (req.method === "GET" || req.method === "HEAD")) {
+      if (serveStatic(req, res, resolve(publicDir, "../tools/android"), "/simrah.apk", { cacheControl: "no-cache", headers: { "Content-Disposition": 'attachment; filename="Simrah.apk"' } })) return;
+      return send(res, 404, "The app file is not on this server yet.");
     }
     if (path === "/healthz") return send(res, 200, { ok: true, version: VERSION });
     // v1.41 the phone apps: Android checks assetlinks.json before opening the site full screen; iPhone checks the

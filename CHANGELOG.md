@@ -6,6 +6,14 @@
 - **Simrah learns without waiting for approval.** On first start, what was waiting is put to use, except answers people marked wrong. The AI also writes answers for questions she could not answer, up to the daily limit, which spends AI credit. Administrators get an email of what was added, at most once an hour. All of this can be changed under Administration, Her mind.
 - **The quick tour and the welcome video** show what Simrah does today.
 
+## 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
+
+- The first opening asks for all of the app's scripts at once, and the opening picture is far smaller.
+- Phones no longer blur behind the top and bottom bars, which made scrolling drag.
+- On a slow line, saved screens appear after a few seconds instead of after twelve (not straight after a change).
+- Android app 1.4.0: fingerprint sign-in (Android 9 and newer). Set it up under Profile, Sign-in and devices.
+- `/android` is a page to share: one button downloads the app file, with the install steps.
+
 ## 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 
 - **Chat and Work are one.** There is one Simrah AI chat. She sees by herself whether you want an answer or a piece of work (a document, a table worked out, a plan, a web page), also when one message asks for several things, and keeps the work beside the chat. Old Work jobs open from the same list. With the AI off, or with no internet, she still writes documents, answers questions about a table and answers from her own knowledge. The administrator's switches stay as they were set.

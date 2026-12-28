@@ -70,6 +70,7 @@ const routes = [
   ["/business", () => import("./views/business.js").then((m) => m.business), { tab: "business", bare: true, noCompanion: true }],
   ["/business/:page", () => import("./views/business.js").then((m) => m.business), { tab: "business", bare: true, noCompanion: true }],
   ["/guide", () => import("./guide.js").then((m) => m.guidePage), { public: true, any: true, tab: "me" }],
+  ["/android", () => import("./views/landing.js").then((m) => m.androidPage), { public: true, any: true, tab: "me" }],
   ["/install", () => import("./views/landing.js").then((m) => m.installPage), { public: true, any: true, tab: "me" }],
   ["/plans", () => import("./views/plans.js").then((m) => m.plans), { public: true, tab: "me", any: true }],
   ["/billing/return", () => import("./views/plans.js").then((m) => m.billingReturn), { tab: "me", noCompanion: true }],
