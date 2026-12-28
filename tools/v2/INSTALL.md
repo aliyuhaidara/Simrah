@@ -1,3 +1,11 @@
+# Learn with Simrah 3.7.0 — Notification buttons, several files in Simcut, an Insight Studio guide, and Simrah learning by herself
+
+Send the file under Administration → Developer → Install an update, then restart. It is the full package, so it goes over 3.6.0 or 3.6.1.
+
+After installing:
+- The new Android app is at **your-site-address/android**. **Uninstall the old app on the phone first**: this build has a different signature. Then sign in and add your fingerprint again under Profile, Sign-in and devices.
+- Simrah now uses what she learns without approval and emails administrators. Change this under Administration, Her mind.
+
 # Learn with Simrah 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
 
 Install it like any update (Admin → Developer → Install an update), then restart. It goes over 3.6.0.
