@@ -28,8 +28,8 @@ public class ActionReceiver extends BroadcastReceiver {
             try {
                 HttpURLConnection h = (HttpURLConnection) new URL(site + post).openConnection();
                 h.setRequestMethod("POST");
-                h.setConnectTimeout(8000);
-                h.setReadTimeout(8000);
+                h.setConnectTimeout(4000);
+                h.setReadTimeout(4000);
                 h.setDoOutput(true);
                 h.setRequestProperty("Content-Type", "application/json");
                 h.setRequestProperty("Origin", site);

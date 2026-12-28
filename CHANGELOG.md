@@ -2,6 +2,7 @@
 
 - **Simrah for Android notifications** now carry her picture and buttons. A prayer alarm can be ticked "I've prayed" from the notification. This needs the new APK.
 - **Simcut on Android** takes several pictures and videos at once. This needs the new APK.
+- **Android app 1.5.0:** the app icon shows her whole face on round and square launchers.
 - **Insight Studio** has a fuller guide, also as a PDF to download.
 - **Simrah learns without waiting for approval.** On first start, what was waiting is put to use, except answers people marked wrong. The AI also writes answers for questions she could not answer, up to the daily limit, which spends AI credit. Administrators get an email of what was added, at most once an hour. All of this can be changed under Administration, Her mind.
 - **The quick tour and the welcome video** show what Simrah does today.

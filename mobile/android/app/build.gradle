@@ -21,7 +21,7 @@ android {
         minSdk 24
         targetSdk 35
         versionCode((System.getenv('SIMRAH_VERSION_CODE') ?: '1') as int)
-        versionName (System.getenv('SIMRAH_VERSION_NAME') ?: '1.0.0')
+        versionName (System.getenv('SIMRAH_VERSION_NAME') ?: '1.5.0')
         resValue 'string', 'site_url', siteUrl
         resValue 'string', 'site_host', new URI(siteUrl).host
     }
