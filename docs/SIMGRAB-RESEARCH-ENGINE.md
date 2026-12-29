@@ -10,13 +10,13 @@ SIMGRAB is a researcher-only protocol and retrieval laboratory inside Learn with
 - Retrieval experiments: streaming, retry, cancellation, resume with validated byte ranges and validators, and segmented transfer experiments where the server demonstrably supports ranges.
 - Media research: HLS and DASH manifest parsing, variant/representation inventory, segment references, live/VOD indicators and protection metadata. No decryption or circumvention of protected streams.
 - Comparative runs: repeatable test profiles, captured request/response metadata, throughput and timing summaries, and exportable experiment records.
-- Browser compatibility: native browser mode with clear CORS limitations; controlled server-gateway mode for approved targets.
+- Browser compatibility: native browser mode with clear CORS limitations; an authenticated server gateway for public HTTP(S) targets where browser CORS prevents inspection.
 
 ## Access control
 
 The browser UI check is presentation only and is never an authorization boundary. Every gateway and experiment API must authenticate the session server-side and verify a trusted researcher entitlement stored or derived server-side. The server must not trust role fields supplied by the browser.
 
-Until an administrator-managed researcher entitlement is implemented and tested, the server gateway must remain disabled. Existing admin access may be used for administration, but must not silently grant broad network-fetch capability.
+The current gateway uses the same server-side researcher profile and research-feature checks as the existing Academic Research API. Administrators can inspect audit records. Administrator access is explicit and does not grant arbitrary network access: destination and transfer policies still apply.
 
 ## Network safety requirements
 
@@ -29,9 +29,9 @@ The gateway must not become an unrestricted proxy. Before any outbound connectio
 - reject ambiguous or unsafe IP representations;
 - avoid forwarding browser cookies or arbitrary credentials;
 - apply per-user concurrency, rate and byte quotas;
-- record the researcher, target, experiment ID, timestamps, outcome and byte counts.
+- record the researcher, target hostname, method, response status, elapsed time, outcome and byte count without storing request credentials or full query strings.
 
-A controlled-target allowlist should support private lab endpoints only when an administrator explicitly registers them and the gateway has a separately configured network policy. Public-target mode and private lab mode must be distinct.
+The current gateway intentionally supports public targets only. Private lab endpoints are not enabled. A future private-lab mode must use an administrator-managed allowlist and a separately configured network policy; it must never be inferred from a researcher-supplied URL.
 
 ## Transfer correctness
 
@@ -56,4 +56,4 @@ Persist experiment metadata and metrics, not downloaded content by default. Cont
 
 ## Current known limitations
 
-The existing SIMGRAB view is browser-only and its researcher check is client-side. Browser CORS rules still apply. Its queue, pause/resume and manifest parsing have not yet passed automated or browser integration tests. It must not be described as production-ready or exposed as a secure gateway until the delivery gates above pass.
+The server gateway is implemented but has not yet passed CI or live security testing. Quotas are process-local and therefore need shared enforcement if the deployment runs multiple Node workers. The gateway only supports public HTTP(S) destinations and a narrow request-header allowlist; it does not forward credentials. The browser queue, pause/resume and manifest parser also remain unverified in real browsers. Do not deploy this branch until the regression suite and staging checks pass.
