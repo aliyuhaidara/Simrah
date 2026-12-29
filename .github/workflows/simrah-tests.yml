@@ -1,7 +1,7 @@
-name: Simrah tests and SIMGRAB update package
+name: Simrah tests and 3.8.0 in-app update
 on:
   push:
-    branches: ["main", "feature/simgrab-ab-download-manager"]
+    branches: ["main", "feature/simgrab-ab-download-manager", "claude/codex-3.7.7-merge"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -20,26 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build cPanel overlay update
-        run: |
-          mkdir -p dist/update
-          git archive HEAD package.json public/js/main.js public/js/simrahFeatures.js public/js/views/adminResearch.js public/js/views/researchShell.js public/js/views/simgrab.js src/routes.js src/routes/simgrab.js | tar -x -C dist/update
-          cat > dist/update/INSTALL-SIMGRAB-3.6.1.txt <<'EOF'
-          LEARN WITH SIMRAH 3.6.1 — SIMGRAB UPDATE
-
-          1. Back up the current application files and database first.
-          2. Extract this ZIP into the existing Learn with Simrah application root, preserving the directory structure.
-          3. Do not replace or delete .env, data/, uploads/, storage/, or other user data.
-          4. Restart the Node.js application from cPanel.
-          5. The existing asset manifest and service worker will deliver the new PWA assets to installed clients.
-
-          This is a cPanel overlay package, not a standalone application. It must be applied to the matching Learn with Simrah codebase.
-          EOF
-          cd dist/update
-          zip -qr ../learn-with-simrah-3.6.1-simgrab-update.zip .
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Build 3.7.7 to 3.8.0 in-app update
+        env:
+          SIMRAH_UPDATE_BASE: 8dbd146211312c624b45c159bf49c2c1d4988446
+        run: node tools/build-in-app-update.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: learn-with-simrah-3.6.1-simgrab-update
-          path: dist/learn-with-simrah-3.6.1-simgrab-update.zip
+          name: simrah-3.8.0-in-app-update
+          path: simrah-3.8.0-in-app-update.tar.gz
           if-no-files-found: error
           retention-days: 30
