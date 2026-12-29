@@ -8,7 +8,7 @@ import { request as httpsRequest } from "node:https";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { HttpError, readJson, securityHeaders } from "../http.js";
-import { parse } from "../db.js";
+import { db, parse } from "../db.js";
 import { featureOn } from "../control.js";
 import { researchSettings } from "./researchAdmin.js";
 
@@ -20,6 +20,7 @@ const ALLOWED_HEADERS=new Set(["accept","accept-language","accept-encoding","ran
 const RESPONSE_HEADERS=["accept-ranges","cache-control","content-disposition","content-encoding","content-length","content-range","content-type","date","etag","expires","last-modified","server","vary"];
 const USER_DAY_BYTES=2*1024*1024*1024, TRANSFER_MAX=1024*1024*1024;
 const dayKey=()=>new Date().toISOString().slice(0,10);
+try{db.run("CREATE TABLE IF NOT EXISTS simgrab_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, target_host TEXT NOT NULL, method TEXT NOT NULL, status INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0, elapsed_ms INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL, created_at TEXT NOT NULL)");}catch(error){console.error("[SIMGRAB] audit table unavailable:",error.message);}
 function researcher(ctx){const user=ctx.user;if(!user)throw new HttpError(401,"Please sign in.");if(!researchSettings().on&&user.role!=="admin")throw new HttpError(403,"Academic research is switched off.");if(user.role!=="admin"){const profile=parse(user.profile||"{}",{});if(profile?.role!=="researcher")throw new HttpError(403,"SIMGRAB is available to authorised academic researchers.");if(!featureOn("research",user))throw new HttpError(403,"Academic research is not enabled for this account.");}return user;}
 export function isBlocked(address,family){try{return blocked.check(address,family===4?"ipv4":"ipv6");}catch{return true;}}
 async function pinPublicAddress(host){const clean=host.replace(/^\[|\]$/g,"").replace(/%.*$/,"");const family=isIP(clean);if(family){if(isBlocked(clean,family))throw new HttpError(403,"Private, reserved and non-public network destinations are blocked.");return {address:clean,family};}let rows;try{rows=await Promise.race([lookup(clean,{all:true,verbatim:true}),new Promise((_,reject)=>setTimeout(()=>reject(new Error("DNS timeout")),5000))]);}catch{throw new HttpError(502,"Could not safely resolve the target host.");}if(!rows?.length||rows.some(x=>isBlocked(x.address,x.family)))throw new HttpError(403,"The target resolves to a private, reserved or non-public address.");return rows[0];}
@@ -28,24 +29,24 @@ function cleanHeaders(input){if(!input||typeof input!=="object"||Array.isArray(i
 function remoteOnce(u,method,headers,pin,timeoutMs){return new Promise((resolve,reject)=>{const lib=u.protocol==="https:"?httpsRequest:httpRequest;const hostname=u.hostname.replace(/^\[|\]$/g,"");const opts={protocol:u.protocol,hostname,port:u.port||undefined,path:u.pathname+u.search,method,headers,agent:false,lookup(_host,options,cb){if(options?.all)cb(null,[pin]);else cb(null,pin.address,pin.family);}};if(u.protocol==="https:"&&!isIP(hostname))opts.servername=hostname;const req=lib(opts,res=>resolve({req,res}));req.setTimeout(timeoutMs,()=>req.destroy(new Error("Target response timed out.")));req.once("error",reject);req.end();});}
 async function remoteFetch(initial,method,headers,timeoutMs){let u=initial;for(let hop=0;hop<=5;hop++){const pin=await pinPublicAddress(u.hostname);const pair=await remoteOnce(u,method,headers,pin,timeoutMs);const res=pair.res;if([301,302,303,307,308].includes(res.statusCode)&&res.headers.location){const next=targetUrl(new URL(res.headers.location,u).href);res.resume();if(u.protocol==="https:"&&next.protocol!=="https:"){pair.req.destroy();throw new HttpError(403,"HTTPS-to-HTTP redirect downgrade is blocked.");}u=next;continue;}return {req:pair.req,res,url:u};}throw new HttpError(502,"The target exceeded the five-redirect research limit.");}
 function takeSlot(id){const n=active.get(id)||0;if(n>=2)throw new HttpError(429,"This researcher already has two gateway transfers running.");if([...active.values()].reduce((a,b)=>a+b,0)>=20)throw new HttpError(503,"The research gateway is busy. Try again shortly.");const minute=Math.floor(Date.now()/60000),old=usage.get(id),u=old?.day===dayKey()?old:{day:dayKey(),bytes:0,minute,requests:0};if(u.minute!==minute){u.minute=minute;u.requests=0;}if(u.requests>=30)throw new HttpError(429,"Research gateway request rate limit reached. Try again in a minute.");if(u.bytes>=USER_DAY_BYTES)throw new HttpError(429,"The daily research gateway transfer allowance has been reached.");u.requests++;usage.set(id,u);active.set(id,n+1);return u;}
-export function registerSimgrab(router){
+export function registerSimgrab(router,{requireAdmin}={}){
   router.get("/api/simgrab/access",(ctx)=>{researcher(ctx);return {allowed:true,environment:"research",engine:"browser-and-gateway",gateway:true,limits:{concurrent:2,perMinute:30,perTransferBytes:TRANSFER_MAX,perDayBytes:USER_DAY_BYTES}};});
-  router.post("/api/simgrab/retrieve",async(ctx)=>{
+  if(requireAdmin)router.get("/api/admin/simgrab/audit",(ctx)=>{requireAdmin(ctx);return {events:db.all("SELECT target_host,method,status,bytes,elapsed_ms,outcome,created_at FROM simgrab_audit ORDER BY id DESC LIMIT 100")};});\n  router.post("/api/simgrab/retrieve",async(ctx)=>{
     const user=researcher(ctx),u=takeSlot(user.id);let upstream=null,finished=false;
     const release=()=>{if(finished)return;finished=true;const n=active.get(user.id)||1;if(n<=1)active.delete(user.id);else active.set(user.id,n-1);};
     try{
-      const body=await readJson(ctx.req,16*1024),target=targetUrl(body.url),method=String(body.method||"GET").toUpperCase();
+      const body=await readJson(ctx.req,16*1024),target=targetUrl(body.url);targetHost=target.hostname;method=String(body.method||"GET").toUpperCase();
       if(!["GET","HEAD"].includes(method))throw new HttpError(405,"The research gateway supports GET and HEAD only.");
       const headers=cleanHeaders(body.headers||{}),maxBytes=Math.max(1,Math.min(TRANSFER_MAX,Number(body.maxBytes)||512*1024*1024,USER_DAY_BYTES-u.bytes)),timeoutMs=Math.max(3000,Math.min(600000,Number(body.timeoutMs)||120000));
-      upstream=await remoteFetch(target,method,headers,timeoutMs);const remote=upstream.res,declared=Number(remote.headers["content-length"]||0);
+      upstream=await remoteFetch(target,method,headers,timeoutMs);totalTimer=setTimeout(()=>upstream?.req?.destroy(new Error("SIMGRAB transfer time limit reached.")),timeoutMs);const remote=upstream.res,declared=Number(remote.headers["content-length"]||0);status=Number(remote.statusCode)||502;
       if(declared>maxBytes){remote.destroy();throw new HttpError(413,"The target resource exceeds this experiment transfer limit.");}
       const out={};for(const key of RESPONSE_HEADERS){const value=remote.headers[key];if(value!==undefined)out[key]=value;}
       out["Cache-Control"]="no-store";out["X-Simgrab-Gateway"]="1";out["X-Simgrab-Final-URL"]=upstream.url.href;
-      const status=Number(remote.statusCode)||502;ctx.res.writeHead(status,{...out,...securityHeaders(ctx.req)});
-      if(method==="HEAD"||[204,304].includes(status)){remote.resume();ctx.res.end();return;}
-      let sent=0;const meter=new Transform({transform(chunk,_enc,cb){sent+=chunk.length;u.bytes+=chunk.length;if(sent>maxBytes||u.bytes>USER_DAY_BYTES){cb(new Error("SIMGRAB gateway transfer quota exceeded."));return;}cb(null,chunk);}});
-      await pipeline(remote,meter,ctx.res);
+      ctx.res.writeHead(status,{...out,...securityHeaders(ctx.req)});
+      if(method==="HEAD"||[204,304].includes(status)){remote.resume();ctx.res.end();outcome=status<400?"completed":"http_error";return;}
+      let sent=0;const meter=new Transform({transform(chunk,_enc,cb){sent+=chunk.length;bytes+=chunk.length;u.bytes+=chunk.length;if(sent>maxBytes||u.bytes>USER_DAY_BYTES){cb(new Error("SIMGRAB gateway transfer quota exceeded."));return;}cb(null,chunk);}});
+      await pipeline(remote,meter,ctx.res);outcome=status<400?"completed":"http_error";
     }catch(error){if(upstream?.req&&!upstream.res?.complete)upstream.req.destroy();if(ctx.res.headersSent){if(!ctx.res.destroyed)ctx.res.destroy(error);return;}throw error instanceof HttpError?error:new HttpError(502,error?.message||"The research gateway could not retrieve this resource.");}
-    finally{release();}
+    finally{if(totalTimer)clearTimeout(totalTimer);try{db.run("INSERT INTO simgrab_audit (user_id,target_host,method,status,bytes,elapsed_ms,outcome,created_at) VALUES (?,?,?,?,?,?,?,?)",user.id,targetHost,method,status,bytes,Date.now()-started,outcome,new Date().toISOString());}catch(error){console.error("[SIMGRAB] audit write failed:",error.message);}release();}
   });
 }
