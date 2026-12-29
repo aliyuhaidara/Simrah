@@ -66,7 +66,8 @@ export async function simgrabResearch({main,setTitle}) {
     j.status="running";j.started=Date.now();j.controller=new AbortController();renderJobs();
     try{
       if(!j.handle){if(!window.showSaveFilePicker)throw new Error("This browser does not support direct-to-disk saving. Use Chrome or Edge on HTTPS for large-file streaming.");j.handle=await window.showSaveFilePicker({suggestedName:j.name});}
-      const writable=await j.handle.createWritable({keepExistingData:j.loaded>0});
+      const writable=j.writable||(await j.handle.createWritable({keepExistingData:j.loaded>0}));
+      j.writable=writable;
       if(j.loaded)await writable.seek(j.loaded);
       const hs={...j.headers};if(j.loaded){hs.Range="bytes="+j.loaded+"-";if(j.etag)hs["If-Range"]=j.etag;else if(j.lastModified)hs["If-Range"]=j.lastModified;}
       const response=await fetch(j.url,{method:"GET",headers:hs,mode:"cors",credentials:"omit",redirect:"follow",signal:j.controller.signal,cache:"no-store"});
@@ -77,8 +78,8 @@ export async function simgrabResearch({main,setTitle}) {
       const cr=response.headers.get("content-range"),cl=Number(response.headers.get("content-length"));j.total=cr?Number(cr.split("/").pop()):j.loaded+(Number.isFinite(cl)?cl:0);j.name=j.name||filename(new URL(response.url||j.url),response.headers.get("content-disposition"));
       const reader=response.body.getReader();
       while(true){const {done,value}=await reader.read();if(done)break;await writable.write(value);j.loaded+=value.byteLength;renderJobs();}
-      await writable.close();j.status="completed";j.error="";
-    }catch(e){if(j.pauseRequested||e.name==="AbortError"){j.status="paused";j.error="Paused. Resume is available if the server supports stable byte ranges.";}else{j.status="failed";j.error=e.message||"Download failed.";}}
+      await writable.close();j.writable=null;j.status="completed";j.error="";
+    }catch(e){if(j.pauseRequested||e.name==="AbortError"){j.status="paused";j.error="Paused. Resume is available if the server supports stable byte ranges.";}else{try{await j.writable?.abort();}catch{}j.writable=null;j.status="failed";j.error=e.message||"Download failed.";}}
     finally{j.controller=null;running--;renderJobs();pump();}
   };
   const pump=()=>{while(running<maxConcurrent){const j=queue.find(x=>x.status==="queued");if(!j)break;running++;runJob(j);}};
