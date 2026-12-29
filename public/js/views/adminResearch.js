@@ -262,7 +262,7 @@ export async function adminResearch({ main, setTitle, only = "" }) {
       try {
         const r = await api.get("/api/admin/research/simgrab-audit");
         box.replaceChildren(...(r.events || []).map((e) => h("div", { class: "ar-li" },
-          h("span", null, h("b", null, e.target_host), h("small", null, `${e.method} · HTTP ${e.status} · ${(Number(e.bytes || 0) / 1048576).toFixed(2)} MB · ${e.elapsed_ms} ms · ${e.outcome}`)),
+          h("span", null, h("b", null, e.target_host), h("small", null, `${e.name || e.email || "Researcher"} · ${e.method} · HTTP ${e.status} · ${(Number(e.bytes || 0) / 1048576).toFixed(2)} MB · ${e.elapsed_ms} ms · ${e.outcome}`)),
           h("small", null, new Date(e.created_at).toLocaleString("en-NG")))));
         if (!(r.events || []).length) box.replaceChildren(h("p", { class: "small muted" }, "No gateway activity recorded yet."));
       } catch (e) { box.replaceChildren(h("p", { class: "small bad" }, e.message)); }
