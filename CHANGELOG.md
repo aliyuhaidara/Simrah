@@ -1,3 +1,12 @@
+## 3.9.0 — The Coding Agent works on a project the way a coding assistant does
+
+- **Project tools in SIMCODE:** list, read by line, find files, search inside files, exact-text edits (one or several at once), write, rename, delete, a task list, changes view and undo.
+- **Project notes:** a `SIMRAH.md` file holds the rules of a project; the agent reads it first.
+- **Plan first:** start a message with `/plan` and nothing is changed until you approve.
+- **Up to 8 tool rounds** for a coding job, so it can read, edit, run and fix. A long job uses more AI than before.
+- **Free commands** in the SIMCODE terminal: `/files`, `/read`, `/grep`, `/glob`, `/diff`, `/undo`, `/todos`, `/init`, `/delete`, `/rename`.
+- The browser sandbox has no shell, git or package installer.
+
 ## 3.8.0 — The 3.7.x releases together with Android notifications, "Open with Simrah" and Simrah learning by herself
 
 - **SIMGRAB Research** (from pull request 3): protocol checks, resumable downloads and HLS/DASH analysis in the Research environment. Fixed before release: the server gateway refused every normal IPv4 website. The gateway is now off for researchers until an administrator switches it on (Administration → Research), and what it fetches is always saved as a file, never shown as a page of Simrah.

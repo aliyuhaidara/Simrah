@@ -1,5 +1,6 @@
 // Coding Studio: a multi-file, in-browser workshop. Dependency-free editor with syntax colours, live sandboxed preview,
 // console, templates, import (files, folders, .zip, project JSON, paste) and export (file, .zip, JSON, single HTML), plus the AI tutor.
+import { applyTool, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
 import { h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
@@ -456,12 +457,17 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   const panes = { code: null, preview: null, console: null, ai: null };
   const codePane = h("section", { class: "cs-pane cs-codepane" }, tabs, findBar, box, h("div", { class: "cs-status" }, pos, stamp));
   const previewPane = h("section", { class: "cs-pane cs-prevpane" }, h("div", { class: "cs-bar" }, h("span", { class: "row" }, backBtn, h("b", null, "Preview"), pageSel), device), frameWrap);
-  const terminalInput = h("input", { class: "input cs-terminal-input", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "help · files · run · test · python · sql · open · clear", "aria-label": "SIMCODE sandbox command" });
+  const terminalInput = h("input", { class: "input cs-terminal-input", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "help · /grep · /undo · files · run · test · python · sql · open · clear", "aria-label": "SIMCODE sandbox command" });
   function executeCommand() {
     const raw = terminalInput.value.trim(); if (!raw) return;
     const [cmd, ...args] = raw.split(/\s+/), arg = args.join(" "); terminalInput.value = "";
+    if (cmd.startsWith("/")) {
+      const input = slashInput(raw); if (!input) return log(cmd === "/help" ? "log" : "error", SLASH_HELP);
+      const r = applyTool(proj(), input); if (r.changed) { refresh(); save(); run(); } else if (input.action === "todo") save();
+      return log(r.ok ? "log" : "error", formatResult(r));
+    }
     if (cmd === "clear") { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; return; }
-    if (cmd === "help") return log("log", "Commands: help, files, open <file>, run, test, python <code|file.py>, sql <statement|file.sql>, clear. Python runs locally in an isolated Pyodide worker; SQL runs in temporary in-memory SQLite.");
+    if (cmd === "help") return log("log", "Commands: help, files, open <file>, run, test, python <code|file.py>, sql <statement|file.sql>, clear. Python runs locally in an isolated Pyodide worker; SQL runs in temporary in-memory SQLite. Also " + SLASH_HELP);
     if (cmd === "files") return log("log", proj().files.map((f) => `${f.name}${f.name === proj().active ? "  (active)" : ""}`).join("\n"));
     if (cmd === "open") { const f = proj().files.find((x) => x.name.toLowerCase() === arg.toLowerCase()); if (!f) return log("error", `No project file named ${arg || "(empty)"}.`); proj().active = f.name; refresh(); sel("code"); return log("log", `Opened ${f.name}.`); }
     if (cmd === "python" || cmd === "sql") {
@@ -533,15 +539,13 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   async function handleAgentJob(job) {
     const a = job.input || {}, action = String(a.action || "inspect");
     if (action === "open") { sel("console"); return { ok: true, opened: true, project: proj().name, files: proj().files.map((f) => ({ name: f.name, bytes: f.code.length })) }; }
-    if (action === "inspect") { const text = proj().files.map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n"); return { ok: true, project: proj().name, active: proj().active, files: text.slice(0, 24_000), truncated: text.length > 24_000 }; }
-    if (action === "write") {
-      const name = validName(String(a.file || "agent.js")), source = String(a.code || "").slice(0, 40_000);
-      if (!name || !source) return { ok: false, error: "Provide a valid file name and non-empty code." };
-      const existing = proj().files.find((f) => f.name.toLowerCase() === name.toLowerCase());
-      if (existing) existing.code = source; else proj().files.push({ name, code: source });
-      proj().active = name; refresh(); save(); let loaded = null;
-      if (a.run === true) { if (!pagesOf().length) return { ok: false, written: name, error: "The file was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; }
-      return { ok: loaded !== false, written: name, bytes: source.length, ran: loaded === true, errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
+    const done = applyTool(proj(), a);
+    if (done) {
+      if (!done.changed) { if (action === "todo") save(); return done; }
+      delete done.changed; refresh(); save(); let loaded = null;
+      if (a.run === true) { if (!pagesOf().length) return { ...done, ok: false, error: "The change was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); }
+      else run();
+      return { ...done, ok: loaded !== false, ran: loaded === true, ...(loaded === null ? {} : { errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5) }), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
     }
     if (action === "run" || action === "test") {
       const fileName = String(a.file || ""), target = fileName && proj().files.find((f) => f.name.toLowerCase() === fileName.toLowerCase());

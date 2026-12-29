@@ -1,0 +1,136 @@
+// Coding Agent project tools for SIMCODE. Pure: works on { files:[{name,code}], active, todos, history }. No DOM, no network, no AI.
+export const MEMORY_FILE = "SIMRAH.md";
+export const MUTATING = ["write", "edit", "multi_edit", "delete", "rename", "undo", "init"];
+const MAX_FILE = 200_000, MAX_HISTORY = 20, MAX_HISTORY_CHARS = 600_000, OUT = 11_000;
+
+export function safeName(n) {
+  const s = String(n || "").trim().replace(/^\/+/, "");
+  return !s || s.length > 80 || /[\\:*?"<>|\n]|\.\./.test(s) ? null : s;
+}
+const find = (p, n) => p.files.find((f) => f.name.toLowerCase() === String(n || "").trim().replace(/^\/+/, "").toLowerCase());
+const fail = (error) => ({ ok: false, error });
+const lines = (code) => code.split("\n");
+export const globRe = (glob) => new RegExp("^" + String(glob || "*").split(/(\*\*\/?|\*|\?)/).map((x) => x.startsWith("**") ? ".*" : x === "*" ? "[^/]*" : x === "?" ? "[^/]" : x.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("") + "$", "i");
+
+// Keeps the files as they were before a change, so any change can be undone.
+export function checkpoint(p, label) {
+  const h = (p.history ||= []);
+  h.push({ label: String(label).slice(0, 120), at: Date.now(), active: p.active, files: p.files.map((f) => ({ name: f.name, code: f.code })) });
+  const size = () => h.reduce((n, c) => n + c.files.reduce((m, f) => m + f.code.length, 0), 0);
+  while (h.length > MAX_HISTORY || (h.length > 1 && size() > MAX_HISTORY_CHARS)) h.shift();
+}
+
+export function lineDiff(a, b) {
+  const x = lines(a), y = lines(b);
+  let s = 0; while (s < x.length && s < y.length && x[s] === y[s]) s++;
+  let e = 0; while (e < x.length - s && e < y.length - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  if (s === x.length && s === y.length) return "";
+  return [`@@ line ${s + 1} @@`, ...x.slice(s, x.length - e).map((l) => "- " + l), ...y.slice(s, y.length - e).map((l) => "+ " + l)].join("\n");
+}
+
+function replaceOne(code, edit) {
+  const old = String(edit?.old ?? ""), neu = String(edit?.new ?? "");
+  if (!old) return fail("Provide the exact existing text in old.");
+  if (old === neu) return fail("old and new are the same.");
+  const count = code.split(old).length - 1;
+  if (!count) return fail("old was not found. Read the file again and copy the text exactly.");
+  if (count > 1 && !edit.all) return fail(`old appears ${count} times. Include more surrounding lines, or set all:true.`);
+  return { ok: true, count: edit.all ? count : 1, code: edit.all ? code.split(old).join(neu) : code.replace(old, () => neu) };
+}
+
+const INIT = (p) => `# Project notes for Simrah\n\nProject: ${p.name || "Untitled"}\n\n## Files\n${p.files.filter((f) => f.name !== MEMORY_FILE).map((f) => `- ${f.name} (${lines(f.code).length} lines)`).join("\n")}\n\n## Conventions\n- (add rules Simrah should follow here)\n`;
+
+// Returns a result object, or null when the action is not a file tool (open, run, test, python, sql).
+export function applyTool(p, a = {}) {
+  const action = String(a.action || "inspect");
+  if (action === "ls") return { ok: true, project: p.name, active: p.active, files: p.files.map((f) => ({ name: f.name, lines: lines(f.code).length, bytes: f.code.length })) };
+  if (action === "inspect") {
+    const mem = find(p, MEMORY_FILE);
+    const text = p.files.filter((f) => f !== mem).map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n");
+    return { ok: true, project: p.name, active: p.active, ...(mem ? { projectNotes: mem.code.slice(0, 3000) } : {}), todos: p.todos || [], files: text.slice(0, OUT), truncated: text.length > OUT, ...(text.length > OUT ? { hint: "Use grep, then read with offset and limit." } : {}) };
+  }
+  if (action === "read") {
+    const f = find(p, a.file); if (!f) return fail(`No project file named ${a.file || "(empty)"}.`);
+    const all = lines(f.code), from = Math.max(1, Math.floor(Number(a.offset)) || 1), n = Math.min(2000, Math.max(1, Math.floor(Number(a.limit)) || 400));
+    let out = "", i = from - 1;
+    for (; i < Math.min(all.length, from - 1 + n); i++) { const row = `${i + 1}\t${all[i]}\n`; if (out.length + row.length > OUT && out) break; out += row; }
+    return { ok: true, file: f.name, totalLines: all.length, content: out.slice(0, OUT), ...(i < all.length ? { nextOffset: i + 1 } : {}) };
+  }
+  if (action === "glob") { const re = globRe(a.pattern); return { ok: true, matches: p.files.map((f) => f.name).filter((n) => re.test(n)) }; }
+  if (action === "grep") {
+    const q = String(a.pattern || ""); if (!q) return fail("Provide a pattern to search for.");
+    // Model-written patterns run on the page, so anything that can backtrack badly is searched as plain text.
+    let re = null; if (q.length <= 100 && !/[+*}]\)?[+*{]|\([^)]*[+*|][^)]*\)[+*{]/.test(q)) try { re = new RegExp(q, "i"); } catch { re = null; }
+    const only = a.file ? globRe(a.file) : null, hits = []; let total = 0;
+    for (const f of p.files) { if (only && !only.test(f.name)) continue; lines(f.code).forEach((l, i) => { const s = l.slice(0, 2000); if (re ? re.test(s) : s.toLowerCase().includes(q.toLowerCase())) { total++; if (hits.length < 60) hits.push(`${f.name}:${i + 1}: ${s.trim().slice(0, 160)}`); } }); }
+    return { ok: true, total, matches: hits, truncated: total > hits.length };
+  }
+  if (action === "todo") {
+    if (Array.isArray(a.todos)) p.todos = a.todos.slice(0, 30).map((t) => ({ text: String(t?.text ?? t).slice(0, 200), status: ["pending", "in_progress", "done"].includes(t?.status) ? t.status : "pending" }));
+    return { ok: true, todos: p.todos || [] };
+  }
+  if (action === "diff") {
+    const last = p.history?.at(-1); if (!last) return { ok: true, diff: "", note: "No changes recorded yet." };
+    const names = [...new Set([...last.files, ...p.files].map((f) => f.name))];
+    const diff = names.map((n) => { const d = lineDiff(last.files.find((f) => f.name === n)?.code ?? "", p.files.find((f) => f.name === n)?.code ?? ""); return d ? `--- ${n}\n${d}` : ""; }).filter(Boolean).join("\n");
+    return { ok: true, since: last.label, diff: diff.slice(0, OUT), truncated: diff.length > OUT };
+  }
+  if (action === "undo") {
+    const last = p.history?.pop(); if (!last) return fail("Nothing to undo.");
+    p.files = last.files; p.active = find(p, last.active)?.name || p.files[0]?.name;
+    return { ok: true, undone: last.label, files: p.files.map((f) => f.name), changed: true };
+  }
+  if (action === "init") {
+    if (find(p, MEMORY_FILE)) return { ok: true, note: `${MEMORY_FILE} already exists.` };
+    checkpoint(p, `init ${MEMORY_FILE}`); p.files.push({ name: MEMORY_FILE, code: INIT(p) }); return { ok: true, written: MEMORY_FILE, changed: true };
+  }
+  if (action === "write") {
+    const name = safeName(a.file || "agent.js"), code = String(a.code ?? "");
+    if (!name || !code) return fail("Provide a valid file name and non-empty code.");
+    if (code.length > MAX_FILE) return fail("That file is too large.");
+    const f = find(p, name); checkpoint(p, `write ${name}`);
+    if (f) f.code = code; else p.files.push({ name, code });
+    p.active = f?.name || name; return { ok: true, written: p.active, bytes: code.length, changed: true };
+  }
+  if (action === "edit" || action === "multi_edit") {
+    const f = find(p, a.file); if (!f) return fail(`No project file named ${a.file || "(empty)"}.`);
+    const edits = action === "edit" ? [a] : Array.isArray(a.edits) ? a.edits : [];
+    if (!edits.length) return fail("Provide edits as a list of {old, new}.");
+    let code = f.code, count = 0;
+    for (const [i, e] of edits.entries()) { const r = replaceOne(code, e); if (!r.ok) return fail(edits.length > 1 ? `Edit ${i + 1}: ${r.error} No edit was applied.` : r.error); code = r.code; count += r.count; }
+    if (code.length > MAX_FILE) return fail("That file would become too large.");
+    const diff = lineDiff(f.code, code); checkpoint(p, `edit ${f.name}`); f.code = code; p.active = f.name;
+    return { ok: true, edited: f.name, replacements: count, diff: diff.slice(0, 2000), changed: true };
+  }
+  if (action === "delete") {
+    const f = find(p, a.file); if (!f) return fail(`No project file named ${a.file || "(empty)"}.`);
+    if (p.files.length < 2) return fail("A project must keep at least one file.");
+    checkpoint(p, `delete ${f.name}`); p.files.splice(p.files.indexOf(f), 1);
+    if (p.active === f.name) p.active = p.files[0].name;
+    return { ok: true, deleted: f.name, changed: true };
+  }
+  if (action === "rename") {
+    const f = find(p, a.file), to = safeName(a.to); if (!f) return fail(`No project file named ${a.file || "(empty)"}.`);
+    if (!to || (find(p, to) && find(p, to) !== f)) return fail("Provide a new file name that is valid and not already used.");
+    checkpoint(p, `rename ${f.name} → ${to}`); if (p.active === f.name) p.active = to; const from = f.name; f.name = to;
+    return { ok: true, renamed: from, to, changed: true };
+  }
+  return null;
+}
+
+// "/grep foo" typed in the SIMCODE terminal: same tools, no AI used.
+export const SLASH_HELP = "/files · /read <file> [line] · /grep <text> · /glob <pattern> · /diff · /undo · /todos · /init · /delete <file> · /rename <file> <new> (no AI used)";
+export function slashInput(line) {
+  const [cmd, ...args] = String(line).trim().slice(1).split(/\s+/);
+  const map = { files: { action: "ls" }, read: { action: "read", file: args[0], offset: args[1] }, grep: { action: "grep", pattern: args.join(" ") }, glob: { action: "glob", pattern: args[0] }, diff: { action: "diff" }, undo: { action: "undo" }, todos: { action: "todo" }, init: { action: "init" }, delete: { action: "delete", file: args[0] }, rename: { action: "rename", file: args[0], to: args[1] } };
+  return Object.hasOwn(map, cmd) ? map[cmd] : null;
+}
+export function formatResult(r) {
+  if (!r.ok) return r.error;
+  if (r.content !== undefined) return r.content;
+  if (r.diff !== undefined) return r.diff || r.note || "No differences.";
+  if (r.matches) return r.matches.join("\n") || "No matches.";
+  if (r.todos) return r.todos.map((t) => `${t.status === "done" ? "[x]" : t.status === "in_progress" ? "[~]" : "[ ]"} ${t.text}`).join("\n") || "No tasks yet.";
+  if (r.files) return r.files.map((f) => (typeof f === "string" ? f : `${f.name}  ${f.lines} lines`)).join("\n");
+  return r.note || "Done.";
+}

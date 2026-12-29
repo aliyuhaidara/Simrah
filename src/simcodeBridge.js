@@ -13,8 +13,11 @@ export function finishSimcodeWork(userId, id, result) {
 export function requestSimcode(userId, input, { signal, timeoutMs = 90_000 } = {}) {
   if (signal?.aborted) return Promise.reject(new Error("Coding Agent stopped."));
   const action = String(input?.action || "inspect");
-  if (!["open", "inspect", "write", "run", "test", "python", "sql"].includes(action)) return Promise.reject(new Error("That SIMCODE action is not supported."));
-  input = { action, file: String(input?.file || "").slice(0, 200), code: String(input?.code || "").slice(0, 40_000), language: ["python", "sql", "javascript", "html"].includes(input?.language) ? input.language : "", run: input?.run === true };
+  if (!["open", "inspect", "ls", "read", "glob", "grep", "edit", "multi_edit", "write", "delete", "rename", "todo", "diff", "undo", "init", "run", "test", "python", "sql"].includes(action)) return Promise.reject(new Error("That SIMCODE action is not supported."));
+  const str = (v, n) => String(v ?? "").slice(0, n), pair = (e) => ({ old: str(e?.old, 40_000), new: str(e?.new, 40_000), all: e?.all === true });
+  input = { action, file: str(input?.file, 200), code: str(input?.code, 40_000), language: ["python", "sql", "javascript", "html"].includes(input?.language) ? input.language : "", run: input?.run === true,
+    ...pair(input), edits: (Array.isArray(input?.edits) ? input.edits : []).slice(0, 20).map(pair), pattern: str(input?.pattern, 200), to: str(input?.to, 200), offset: Number(input?.offset) || 0, limit: Number(input?.limit) || 0,
+    ...(Array.isArray(input?.todos) ? { todos: input.todos.slice(0, 30).map((t) => ({ text: str(t?.text ?? t, 200), status: str(t?.status, 20) })) } : {}) };
   return new Promise((resolve, reject) => {
     const job = { id: randomUUID(), input, resolve, reject, timer: null };
     const q = forUser(userId); if (q.length >= 4) return reject(new Error("SIMCODE already has several agent tasks queued. Finish one before adding another."));
