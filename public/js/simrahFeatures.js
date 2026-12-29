@@ -80,6 +80,7 @@ export const SIMRAH_APPS = [
   { id: "games", group: "grow", label: "Brain training", sub: "Memory, reasoning and strategy games", href: "/games", icon: "puzzle", flag: "games", paths: ["/games"], env: { business: true, research: true } },
   { id: "circles", group: "grow", label: "Study Circles", sub: "Learn with people on your course", href: "/circles", icon: "group", flag: "circles", paths: ["/circles"], env: { business: false, research: true } },
   { id: "chef", group: "grow", label: "Chef Simrah", sub: "Recipes step by step", href: "/chef", icon: "flame", flag: "chef", paths: ["/chef"], env: { business: true, research: true } },
+  { id: "simgrab", group: "study", label: "SIMGRAB Research", sub: "HTTP retrieval and media protocol experiments for approved researchers", href: "/research/simgrab", icon: "download", paths: ["/research/simgrab"], env: { research: true } },
 ];
 
 export const APP_IDS = SIMRAH_APPS.map((a) => a.id);
