@@ -1,3 +1,16 @@
+## 3.8.0 — The 3.7.x releases together with Android notifications, "Open with Simrah" and Simrah learning by herself
+
+- **More that Simrah does herself, with no AI cost.** New desk skills: Excel and Google Sheets formulas, common regex and SQL, action items from notes, comparing two texts, a status report from your points, and starter documents (SWOT, risk assessment, incident report, project plan, password policy, account-opening checklist, reply to a query). They work on the phone, offline too.
+- **Her Work tools now answer in Chat.** Percentages, sums, averages, units, dates, loans, savings, break-even, GPA, time zones, passwords and more are answered by the tool, without first asking the AI what you meant.
+
+- **Android app 1.6.0:** Simrah appears under "Open with" and "Share" for documents, PDFs, pictures and videos, up to 250 MB a file. Words and links shared to her go to the chat. This needs the new APK.
+- **Simrah for Android notifications** now carry her picture and buttons. A prayer alarm can be ticked "I've prayed" from the notification. This needs the new APK.
+- **Simcut on Android** takes several pictures and videos at once. This needs the new APK.
+- **Android app 1.5.0:** the app icon shows her whole face on round and square launchers.
+- **Insight Studio** has a fuller guide, also as a PDF to download.
+- **Simrah learns without waiting for approval.** On first start, what was waiting is put to use, except answers people marked wrong. The AI also writes answers for questions she could not answer, up to the daily limit, which spends AI credit. Administrators get an email of what was added, at most once an hour. All of this can be changed under Administration, Her mind.
+- **The quick tour and the welcome video** show what Simrah does today.
+
 ## 3.7.7 — Editable Coding Agent model
 
 - **Coding Agent model:** administrators can now type a provider model ID directly instead of being limited to a dropdown of configured Main/Fast/Solve models. The saved selection is used for Coding Agent requests; leaving the field blank restores the configured main model.
@@ -42,6 +55,14 @@
 - **SIMFILES** adds a local file workspace for files and folders the user selects, with search, previews, sorting, favorites, rename, export, trash, restore and bulk actions.
 - **Search** now includes SIMFILES names, creator projects, saved workflows and SIMGRAB history.
 - **Simcut and Player** include the recent multi-file selection and viewer improvements.
+
+## 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
+
+- The first opening asks for all of the app's scripts at once, and the opening picture is far smaller.
+- Phones no longer blur behind the top and bottom bars, which made scrolling drag.
+- On a slow line, saved screens appear after a few seconds instead of after twelve (not straight after a change).
+- Android app 1.4.0: fingerprint sign-in (Android 9 and newer). Set it up under Profile, Sign-in and devices.
+- `/android` is a page to share: one button downloads the app file, with the install steps.
 
 ## 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 

@@ -184,5 +184,25 @@ export async function installPage({ main, setTitle }) {
       // v1.12.3: opened from "Download for Android" in another app's browser: one big button to finish installing.
       !isStandalone() && new URLSearchParams(location.search).has("get") ? h("button", { class: "btn big block", type: "button", style: { marginBottom: "14px" }, onclick: () => installApp() }, icon("download"), "Install the app now") : null,
       downloadButtons(),
+      h("a", { class: "btn ghost block", href: "/android", "data-link": "", style: { marginTop: "10px" } }, icon("download"), "Android app file, with fingerprint sign-in"),
       h("p", { class: "tiny muted", style: { marginTop: "14px" } }, "Computer: Chrome or Edge. Android: Chrome, Samsung Internet or Edge. iPhone and iPad: Safari (iOS 16.4+ for reminders)."))));
+}
+
+/** v3.6.1 /android, the address to share for the Android app file: one download button, and why the phone asks first. */
+export async function androidPage({ main, setTitle }) {
+  if (setTitle && document.querySelector(".topbar")) setTitle("Android app", "/me");
+  main.className = document.querySelector(".topbar") ? "main" : "landing";
+  const step = (n, t) => h("li", null, h("b", null, String(n)), h("span", null, t));
+  main.replaceChildren(h("div", { class: document.querySelector(".topbar") ? "" : "l-wrap", style: { padding: "28px 0 110px" } },
+    h("div", { class: "card install-card install-steps" },
+      h("img", { src: "/icons/icon-512.png?v=3", alt: "", width: 96, height: 96 }),
+      h("h2", null, `${state.config.appName} for Android`),
+      h("p", { class: "muted" }, "The app file from Haidar IT Solutions. It opens without a browser and lets you sign in with your fingerprint (Android 9 and newer)."),
+      h("a", { class: "btn big block", href: "/download/simrah.apk", download: "Simrah.apk" }, icon("download"), "Download the app"),
+      h("h3", null, "Installing it"),
+      h("ol", null,
+        step(1, "Tap Download, then open the file when it finishes."),
+        step(2, "If the phone says it can't install from this source, tap Settings, turn on Allow from this source for your browser, then go back."),
+        step(3, "Tap Install. If Play Protect asks, choose More details, then Install anyway.")),
+      h("p", { class: "tiny muted" }, "Why the phone asks: it says this for every app that does not come from the Play Store. It is not a fault in the app. Only install Simrah from this page."))));
 }

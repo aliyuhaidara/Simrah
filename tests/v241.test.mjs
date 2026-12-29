@@ -206,7 +206,7 @@ test("cost: a general question is answered by the AI once, then free for everyon
   // the opening is the same words every time (cached-input pricing)
   assert.ok(sent.indexOf("You are Simrah") < sent.indexOf("This is a general question"));
   const second = await ask(b, "explain how a suspension bridge stays up?");
-  assert.equal(second.free, "saved-answer");
+  assert.ok(["own", "saved-answer"].includes(second.free), second.free); // v3.7 she may already have learned it
   assert.equal(second.reply, first.reply);
   assert.equal(db.get("SELECT COUNT(*) n FROM ai_usage WHERE purpose='chat'").n, n0 + 1, "the AI answered once");
   // "Ask the AI instead" skips saved answers

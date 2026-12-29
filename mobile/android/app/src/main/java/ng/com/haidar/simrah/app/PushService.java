@@ -20,6 +20,6 @@ public class PushService extends FirebaseMessagingService {
         Map<String, String> d = m.getData();
         String tag = d.get("tag");
         int id = tag != null ? (tag.hashCode() & 0x7fffffff) : (int) (System.currentTimeMillis() & 0x7fffffff);
-        Notifier.show(this, d.get("title"), d.get("body"), d.get("url"), id);
+        Notifier.show(this, d.get("title"), d.get("body"), d.get("url"), id, d.get("extra"));
     }
 }

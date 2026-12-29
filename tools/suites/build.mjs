@@ -127,13 +127,15 @@ files.set("room.js", read("room.js")); files.set("room.css", read("room.css"));
 files.set("shell.js", files.get("shell.js").replace(/\n *if \('serviceWorker' in navigator[^\n]*navigator\.serviceWorker\.register\([^\n]*/, "")); // Simrah starts her own page keeper, with the version in its address
 if (/serviceWorker/.test(files.get("shell.js"))) throw new Error("shell.js still starts a page keeper");
 for (const [f, s] of files) files.set(f, badge(fit(f, s)));
-const version = mark([...files].map(([f, s]) => f + s).join("") + Object.values(pages).join("") + ["simrah.js", "simrah.css"].map((f) => (existsSync(join(out, f)) ? readFileSync(join(out, f), "utf8") : "")).join(""));
+const version = mark([...files].map(([f, s]) => f + s).join("") + Object.values(pages).join("") + ["simrah.js", "simrah.css", "insight-howto.js"].map((f) => (existsSync(join(out, f)) ? readFileSync(join(out, f), "utf8") : "")).join(""));
 for (const [f, s] of files) writeFileSync(join(out, f), s);
 for (const p of PAGES) {
   let h = pages[p].replace(/((?:src|href)=")([\w.-]+\.(?:js|css))(?:\?v=[\w.]+)?"/g, `$1$2?v=${version}"`);
   // simrah.js comes before every other script; simrah.css after every other style
   const at = h.search(/<script|<link rel="stylesheet"|<style/);
   h = `${h.slice(0, at)}<script src="simrah.js?v=${version}"></script>\n${h.slice(at)}`;
+  // Simrah's longer guide and its PDF, straight after the guide pages (public/suite/apps/insight-howto.js)
+  h = h.replace(/(<script src="insight-guide\.js[^"]*"><\/script>)/, `$1\n<script src="insight-howto.js?v=${version}"></script>`);
   h = h.replace(/<\/head>|(?=<body)/, `<link rel="stylesheet" href="simrah.css?v=${version}">\n$&`);
   writeFileSync(join(out, `${p}.html`), h);
 }
@@ -155,6 +157,7 @@ const all = readdirSync(out).sort();
 const list = { version, insight: [], audit: [], office: [] };
 const needs = (p) => [`/suite/apps/${p}.html`, ...[...readFileSync(join(out, `${p}.html`), "utf8").matchAll(/(?:src|href)="([\w.-]+\.(?:js|css)\?v=\w+)"/g)].map((m) => `/suite/apps/${m[1]}`)];
 list.insight = [...new Set([...needs("insight-studio"), `/suite/apps/haidar-pdf.js?v=${version}`])]; // the reader of PDF tables and photos is asked for only when it is needed
+list.insight.push("/suite/apps/insight-studio-guide.pdf");
 list.audit = [...new Set(PAGES.filter((p) => p !== "insight-studio" && !OFFICE.includes(p)).flatMap(needs))];
 list.office = [...new Set([...OFFICE, "oversight", "file-connect", "fileguard", "guide"].flatMap(needs)), ...LATE.map((f) => `/suite/apps/${f}`)];
 for (const k of ["insight", "audit", "office"]) list[k].push(...PICTURES.map((f) => `/suite/assets/${f}`));

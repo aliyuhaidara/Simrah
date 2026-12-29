@@ -21,6 +21,7 @@ const FONTS = "lwm-fonts-v1"; // v2.22 the Qur'an typefaces (served by /api/deen
 const VENDOR = "lwm-vendor-v1"; // v2.42.2 the PDF libraries Docs needs offline (2.3 MB), kept across releases
 const SUITE = "lwm-suite-v1"; // v3.0 Insight Studio and Audit House, saved whole the first time each is opened (views/suites.js)
 const SLOW = 4000; // on a slow line, show the saved copy after this long rather than a blank screen
+let wrote = 0; // v3.6.1 when this phone last changed something: after that a saved copy would look like the change was lost
 try { importScripts("/js/outboxSend.js?v=" + VERSION); } catch { /* v3.4 the page still sends what was done offline */ }
 const HEADERS = 350; // about what the request and response headers cost, on top of the body
 
@@ -205,6 +206,7 @@ self.addEventListener("fetch", (e) => {
       return Response.redirect(`${media ? "/player" : "/open"}?shared=1`, 303);
     })());
   }
+  if (req.method !== "GET" && url.origin === location.origin && url.pathname.startsWith("/api/")) wrote = Date.now();
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/api/")) {
     // The learner's own data: keep a copy so courses open offline. Admin pages, downloads and one-off calls are never kept.
@@ -220,7 +222,7 @@ self.addEventListener("fetch", (e) => {
         return res;
       }));
     }
-    return e.respondWith(networkFirst(req, DATA, url.pathname + url.search, { save: ok, mark: true, wait: 12000, clientId, kind }));
+    return e.respondWith(networkFirst(req, DATA, url.pathname + url.search, { save: ok, mark: true, wait: Date.now() - wrote < 60000 ? 12000 : 3500, clientId, kind }));
   }
   // v2.42.2 the PDF reader and PDF maker (Simrah Docs, scans, business tools): from the phone first, so Docs works
   // offline; refreshed quietly in the background while online, and kept through app updates (they rarely change).
@@ -256,7 +258,7 @@ self.addEventListener("fetch", (e) => {
       return res;
     }));
   }
-  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/media/") || url.pathname === "/sw.js" || url.pathname === "/asset-manifest.json" || url.pathname === "/healthz" || url.pathname === "/meeting") return; // v3.4 a meeting is a page of its own and needs the internet anyway
+  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/media/") || url.pathname.startsWith("/download/") || url.pathname === "/sw.js" || url.pathname === "/asset-manifest.json" || url.pathname === "/healthz" || url.pathname === "/meeting") return; // v3.4 a meeting is a page of its own and needs the internet anyway
   // Every page of the app is the same shell; code, styles, fonts and pictures are kept as they are fetched.
   // v2.48 the public pages for search engines are their own pages, not the app: never saved as the app's shell.
   if (/^\/(features|courses|passport)(\/|$)|^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname)) return;

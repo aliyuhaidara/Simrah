@@ -291,14 +291,15 @@ test("v2.88: Apps lists Simrah Chat (messages), Wallet and Simrah AI; Business a
 
 test("v2.88: an administrator chooses what shows on the Apps screen, and who may use Gist and the Wallet", async () => {
   const admin = await person({ admin: true }), p = await person();
-  assert.deepEqual((await p.call("GET", "/api/config")).data.appsScreen, { hidden: [], featured: [] });
+  const lists = ({ hidden, featured }) => ({ hidden, featured }); // v3.7.4 added app folders beside these two
+  assert.deepEqual(lists((await p.call("GET", "/api/config")).data.appsScreen), { hidden: [], featured: [] });
   assert.equal((await p.call("PUT", "/api/admin/control", { appsScreen: { hidden: ["gist"] } })).status, 403);
   const r = await admin.call("PUT", "/api/admin/control", { appsScreen: { hidden: ["gist", "bad id!", "chef"], featured: ["wallet", "chat"] } });
-  assert.equal(r.status, 200); assert.deepEqual(r.data.appsScreen, { hidden: ["gist", "chef"], featured: ["wallet", "chat"] });
+  assert.equal(r.status, 200); assert.deepEqual(lists(r.data.appsScreen), { hidden: ["gist", "chef"], featured: ["wallet", "chat"] });
   const cfg = (await p.call("GET", "/api/config")).data;
   assert.deepEqual(cfg.appsScreen.featured, ["wallet", "chat"]);
   // partial saves keep the other list
-  assert.deepEqual((await admin.call("PUT", "/api/admin/control", { appsScreen: { featured: [] } })).data.appsScreen, { hidden: ["gist", "chef"], featured: [] });
+  assert.deepEqual(lists((await admin.call("PUT", "/api/admin/control", { appsScreen: { featured: [] } })).data.appsScreen), { hidden: ["gist", "chef"], featured: [] });
   // Gist and the Wallet are feature switches with the same who-sees-what controls as every other feature
   const list = r.data.featureList.map((f) => f.id); assert.ok(list.includes("gist") && list.includes("wallet"));
   await admin.call("PUT", "/api/admin/control", { features: { gist: false } });

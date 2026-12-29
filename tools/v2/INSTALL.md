@@ -1,3 +1,23 @@
+# Learn with Simrah 3.7.1 — Open files with Simrah on Android
+
+Install under Administration → Developer → Install an update, then restart. It goes over 3.6.0, 3.6.1 or 3.7.0. Opening files also needs Android app 1.6.0.
+
+# Learn with Simrah 3.7.0 — Notification buttons, several files in Simcut, an Insight Studio guide, and Simrah learning by herself
+
+Send the file under Administration → Developer → Install an update, then restart. It is the full package, so it goes over 3.6.0 or 3.6.1.
+
+After installing:
+- The new Android app is at **your-site-address/android**. **Uninstall the old app on the phone first**: this build has a different signature. Then sign in and add your fingerprint again under Profile, Sign-in and devices.
+- Simrah now uses what she learns without approval and emails administrators. Change this under Administration, Her mind.
+
+# Learn with Simrah 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
+
+Install it like any update (Admin → Developer → Install an update), then restart. It goes over 3.6.0.
+
+After installing:
+- Share the Android app with **your-site-address/android**. The download button there gives the app, version 1.4.0.
+- On the phone, install 1.4.0 over the old app. Sign in with your password once, then open Profile, Sign-in and devices, and add your fingerprint.
+
 # Learn with Simrah 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 
 Send one file under Administration → Developer. Each file is named after the version it starts from: take the one for the version you have now (it also fits any version after it), or the full one for any version from 2.90.14. Nobody has to sign in again. Codes by email and two-step sign-in need the site's email to be set up (Administration → Keys & services). For notifications from the server to the Android application, save the Firebase service-account key under Administration → Phone apps → Android app notifications; without it the phone rings by itself.

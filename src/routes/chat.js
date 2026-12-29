@@ -28,7 +28,7 @@ import { archiveClear, archiveDelete, archiveGet, archiveList, archiveOn, archiv
 import { knowledgeEntries } from "../engine/knowledge.js";
 import { getUsdNgn, liveUsdNgn } from "../settings.js";
 import { phonePack } from "../mind.js"; // v3.4
-import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
+import { topSaved, clearSaved, answersAlone, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
@@ -432,6 +432,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.post("/api/chat/route", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 40_000);
     const text = clip(b.text, 800).trim(); if (!text) throw new HttpError(400, "Type a message.");
+    if (answersAlone(text)) return { tool: "ai", args: {}, why: "own", confidence: 0 }; // v3.8 she answers it herself: no AI call to decide
     if (!aiEnabled()) return { tool: "ai", args: {}, why: "ai-off" };
     const k = `${today()}:${user.id}`, n = (routeCount.get(k) || 0) + 1; routeCount.set(k, n); if (routeCount.size > 5000) routeCount.clear();
     if (n > 300) return { tool: "ai", args: {}, why: "limit" }; // a safety net, never felt in normal use

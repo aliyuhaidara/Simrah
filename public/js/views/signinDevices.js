@@ -14,7 +14,7 @@ const leave = async (el) => { if (matchMedia("(prefers-reduced-motion: reduce)")
 
 export async function signinDevices({ main, setTitle }) {
   setTitle("Sign-in and devices", "/me");
-  if (!document.querySelector("#signin-style")) document.head.append(h("link", { id: "signin-style", rel: "stylesheet", href: "/css/signin.css?v=3.6.0" }));
+  if (!document.querySelector("#signin-style")) document.head.append(h("link", { id: "signin-style", rel: "stylesheet", href: "/css/signin.css?v=3.8.0" }));
   main.className = "main";
   const page = h("div", { class: "sd" }); main.replaceChildren(page);
   let d; try { d = await api.get("/api/me/signin", { noOffline: true }); } catch (e) { page.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
@@ -43,7 +43,7 @@ export async function signinDevices({ main, setTitle }) {
       list(...d.passkeys.map((k) => { const el = row("fingerprint", k.label, k.last ? `Last used ${ago(k.last)}` : `Added ${ago(k.added)}`, small("Remove", async () => { if (!(await confirmDialog("Remove it?", `${k.label} will need the password or a code from now on.`, "Remove", true))) return; const r = await api.del(`/api/me/passkeys/${encodeURIComponent(k.id)}`); await leave(el); d.passkeys = r.passkeys; if (!r.passkeys.length) forgetHere(); drawKeys(); })); return el; }),
         add ? row("plus", d.passkeys.length ? "Another device" : "Not set up yet", d.passkeys.length ? "Set it up on the one you are holding" : "Takes a few seconds", add) : !d.passkeys.length ? row("info", "Not available here", "This phone or browser doesn't offer it to web pages. Try Chrome or Safari on a phone with a screen lock.") : null)));
   };
-  const name = async () => (await import("./auth.js?v=3.6.0")).deviceName();
+  const name = async () => (await import("./auth.js?v=3.8.0")).deviceName();
 
   /* ---------- two steps ---------- */
   const two = h("div");

@@ -16,9 +16,9 @@ final class Alarms {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
 
-    static void remember(Context c, int id, long at, String title, String body, String path) {
+    static void remember(Context c, int id, long at, String title, String body, String path, String extra) {
         try {
-            JSONObject o = new JSONObject().put("at", at).put("title", title).put("body", body).put("path", path);
+            JSONObject o = new JSONObject().put("at", at).put("title", title).put("body", body).put("path", path).put("extra", extra);
             prefs(c).edit().putString(String.valueOf(id), o.toString()).apply();
         } catch (Exception ignored) { /* nothing to keep */ }
     }
@@ -38,7 +38,7 @@ final class Alarms {
                 long at = o.getLong("at");
                 if (at <= now) { e.remove(en.getKey()); continue; }
                 int id = Integer.parseInt(en.getKey());
-                PendingIntent pi = Bridge.alarmIntent(c, id, o.optString("title"), o.optString("body"), o.optString("path"));
+                PendingIntent pi = Bridge.alarmIntent(c, id, o.optString("title"), o.optString("body"), o.optString("path"), o.optString("extra"));
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, pi), pi);
             } catch (Exception bad) { e.remove(en.getKey()); }
         }

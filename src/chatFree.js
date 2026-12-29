@@ -6,6 +6,8 @@
 //   • saved answers: a general first question (nothing personal in it) is answered by the AI once and then served
 //     to everyone who asks the same thing, at no cost.
 // The phone answers greetings, sums, dates, drafts and file jobs before any of this (public/js/chat/local.js).
+import { matchBuiltin, runBuiltin } from "./work/builtins.js";
+import { deskAnswer } from "../public/js/mind/desk.js";
 import { createHash } from "node:crypto";
 import { db, now } from "./db.js";
 import { getUsdNgn, liveUsdNgn } from "./settings.js";
@@ -152,17 +154,28 @@ async function recipe(text, user) {
 }
 
 /** The free answer for this message, or null when Simrah's AI is needed. */
+// v3.8 the exact Work tools that need no file, used from Chat too (they cost no AI). Tools that make files are left to Work.
+const CHAT_TOOLS = new Set(["percent", "calc", "stats", "units", "dates", "finance", "textstats", "textops", "data", "extract", "generate", "numbers", "gpa", "age", "timezone", "color", "textinsight", "lorem", "timestamp", "splitbill", "savings", "breakeven", "roi", "loansched"]);
+export function toolAnswer(text) {
+  const hit = matchBuiltin(text, { now: new Date(), files: [] });
+  if (!hit || !CHAT_TOOLS.has(hit.tool)) return null;
+  try { const r = runBuiltin(hit.tool, hit.args, { now: new Date(), files: [] }); return r.files?.length ? null : { reply: r.md, followups: [], actions: [], title: "", free: "own", how: `tool: ${hit.tool}` }; }
+  catch { return null; } // a tool that can't finish hands the question on
+}
+/** Can Simrah answer this herself? Asked before spending an AI call on working out what was meant. */
+export const answersAlone = (text) => !!(deskAnswer(text) || toolAnswer(text));
+
 export async function freeAnswer(text, { freeSources = true, user = null, budget = () => {}, prev = "", lang = "" } = {}) {
   // v3.4 Simrah's own mind first: sums and reasoning, what she knows, and what she has been taught or has learned
   const own = !lang || lang === "en" ? ownAnswer(text, { prev, first: String(user?.name || "").split(" ")[0] }) : null;
   if (own && dishAsk(text)) { const r = await recipe(text, user); if (r) return r; } // Chef Simrah's full recipe, with amounts and a cook-along
   const asMine = (o) => o && ({ reply: o.md, followups: o.followups || [], actions: o.actions || [], title: String(o.title || "").slice(0, 60), free: "own", mind: o.id || "", how: o.how });
   if (own && !/^(?:greeting|joke|riddle|quote)/.test(own.how) || own && !freeSources) return asMine(own);
-  if (!freeSources) return null;
+  if (!freeSources) return toolAnswer(text);
   const fx = fxAnswer(text);
   if (fx) return { reply: fx, followups: ["Convert $100 to naira", "Convert ₦50,000 to dollars"], title: "Dollar rate", free: "exchange-rate" };
   if (own) return asMine(own);
-  return knowledgeAnswer(text) || solvedAnswer(text) || (await translation(text, user, budget)) || (await recipe(text, user)) || (await news(text)) || (await hadith(text)) || (await encyclopedia(text));
+  return toolAnswer(text) || knowledgeAnswer(text) || solvedAnswer(text) || (await translation(text, user, budget)) || (await recipe(text, user)) || (await news(text)) || (await hadith(text)) || (await encyclopedia(text));
 }
 
 /* ---------- saved answers, shared ---------- */
