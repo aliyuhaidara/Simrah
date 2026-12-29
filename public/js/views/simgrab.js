@@ -21,6 +21,7 @@ export async function simgrabResearch({main,setTitle}) {
 
   const url=el("input",{class:"input",type:"url",placeholder:"https://example.org/resource",spellcheck:"false"});
   const method=el("select",{class:"input"},el("option",{value:"GET"},"GET"),el("option",{value:"HEAD"},"HEAD"));
+  const mode=el("select",{class:"input"},el("option",{value:"browser"},"Browser direct (CORS)"),el("option",{value:"gateway"},"Research gateway (server-side)"));
   const headers=el("textarea",{class:"input",rows:"4",placeholder:'Optional request headers as JSON, e.g. {"Accept":"*/*"}'});
   const timeout=el("input",{class:"input",type:"number",min:"3",max:"120",value:"20"});
   const probeOut=el("div",{class:"stack","aria-live":"polite"});
@@ -32,14 +33,14 @@ export async function simgrabResearch({main,setTitle}) {
   const button=(label,fn,cls="btn")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",fn);return b};
   const row=(k,v)=>el("div",{class:"row between",style:{gap:"12px",padding:"7px 0",borderBottom:"1px solid var(--border)"}},el("span",{class:"muted small"},k),el("strong",{class:"small",style:{textAlign:"right",overflowWrap:"anywhere"}},String(v??"Not exposed")));
   const parseHeaders=()=>{let obj={}; if(headers.value.trim()){obj=JSON.parse(headers.value);if(!obj||Array.isArray(obj)||typeof obj!=="object")throw new Error("Headers must be a JSON object.");} for(const [k,v] of Object.entries(obj))if(/[\r\n]/.test(k+String(v)))throw new Error("Header names and values cannot contain line breaks."); return obj;};
-  const req=async(u,opts={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),Math.max(3,Math.min(120,Number(timeout.value)||20))*1000);try{return await fetch(u,{...opts,signal:c.signal,credentials:"omit",mode:"cors",redirect:"follow",cache:"no-store"})}finally{clearTimeout(t)}};
+  const req=async(u,opts={})=>{const {noTimeout,...fetchOpts}=opts,controller=fetchOpts.signal?null:new AbortController(),signal=fetchOpts.signal||controller.signal,t=noTimeout?null:setTimeout(()=>controller?.abort(),Math.max(3,Math.min(120,Number(timeout.value)||20))*1000);try{if(mode.value==="gateway")return await fetch("/api/simgrab/retrieve",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({url:u,method:fetchOpts.method||"GET",headers:fetchOpts.headers||{},timeoutMs:Math.max(3,Math.min(120,Number(timeout.value)||20))*1000}),signal,cache:"no-store"});return await fetch(u,{...fetchOpts,signal,credentials:"omit",mode:"cors",redirect:"follow",cache:"no-store"})}finally{if(t)clearTimeout(t)}};
 
   const probe=button("Inspect HTTP",async()=>{
     probe.disabled=true;probeOut.replaceChildren(el("p",{class:"muted"},"Inspecting…"));
     try{const u=safeUrl(url.value),hs=parseHeaders(),start=performance.now();let head=null,range=null,he="",re="";
       try{head=await req(u.href,{method:"HEAD",headers:hs})}catch(e){he=e.name==="AbortError"?"Timed out":"Browser CORS/network blocked response";}
       try{range=await req(u.href,{method:"GET",headers:{...hs,Range:"bytes=0-0"}})}catch(e){re=e.name==="AbortError"?"Timed out":"Browser CORS/network blocked response";}
-      const r=range||head, data=[["Elapsed",((performance.now()-start)/1000).toFixed(2)+" s"],["HEAD",head?head.status+" "+head.statusText:he],["Range GET",range?range.status+" "+range.statusText:re],["Final URL",r?.url||u.href],["Content-Type",r?.headers.get("content-type")],["Content-Length",r?.headers.get("content-length")],["Accept-Ranges",r?.headers.get("accept-ranges")],["Content-Range",r?.headers.get("content-range")],["ETag",r?.headers.get("etag")],["Last-Modified",r?.headers.get("last-modified")],["Server",r?.headers.get("server")],["Range result",range?.status===206?"Byte ranges supported":range?.status===200?"Full response returned; range not honoured or not exposed":"Inconclusive"]];
+      const r=range||head, data=[["Elapsed",((performance.now()-start)/1000).toFixed(2)+" s"],["HEAD",head?head.status+" "+head.statusText:he],["Range GET",range?range.status+" "+range.statusText:re],["Final URL",r?.headers.get("x-simgrab-final-url")||r?.url||u.href],["Content-Type",r?.headers.get("content-type")],["Content-Length",r?.headers.get("content-length")],["Accept-Ranges",r?.headers.get("accept-ranges")],["Content-Range",r?.headers.get("content-range")],["ETag",r?.headers.get("etag")],["Last-Modified",r?.headers.get("last-modified")],["Server",r?.headers.get("server")],["Range result",range?.status===206?"Byte ranges supported":range?.status===200?"Full response returned; range not honoured or not exposed":"Inconclusive"]];
       probeOut.replaceChildren(el("section",{class:"card flat"},el("h3",null,"HTTP inspection"),...data.map(([k,v])=>row(k,v))));
       if(range?.body)await range.body.cancel().catch(()=>{});
     }catch(e){probeOut.replaceChildren(el("p",{class:"form-error"},e.message||"Inspection failed."))}finally{probe.disabled=false;}
@@ -69,7 +70,7 @@ export async function simgrabResearch({main,setTitle}) {
       j.writable=writable;
       if(j.loaded)await writable.seek(j.loaded);
       const hs={...j.headers};if(j.loaded){hs.Range="bytes="+j.loaded+"-";if(j.etag)hs["If-Range"]=j.etag;else if(j.lastModified)hs["If-Range"]=j.lastModified;}
-      const response=await fetch(j.url,{method:"GET",headers:hs,mode:"cors",credentials:"omit",redirect:"follow",signal:j.controller.signal,cache:"no-store"});
+      const response=await req(j.url,{method:"GET",headers:hs,signal:j.controller.signal,noTimeout:true});
       if(j.loaded&&response.status!==206){await writable.abort();j.writable=null;j.loaded=0;throw new Error("Server did not honour resume (HTTP "+response.status+"). Retry from the beginning.");}
       if(j.loaded){const m=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(response.headers.get("content-range")||"");if(!m||Number(m[1])!==j.loaded){await writable.abort();j.writable=null;j.loaded=0;throw new Error("The resumed Content-Range did not begin at the exact requested byte offset. Restart required.");}}
       if(!response.ok)throw new Error("Download returned HTTP "+response.status);
@@ -92,10 +93,10 @@ export async function simgrabResearch({main,setTitle}) {
   main.replaceChildren(
     el("section",{class:"card"},el("div",{class:"row between wrap"},el("div",null,el("h2",null,"SIMGRAB Research Laboratory"),el("p",{class:"muted small"},"Protocol inspection · streaming downloads · manifest analysis")),el("span",{class:"chip-xp"},icon("microscope")," Research access")),
       el("label",{class:"field"},el("span",null,"Resource URL"),url),
-      el("div",{class:"grid",style:{gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"10px"}},el("label",{class:"field"},el("span",null,"Probe method"),method),el("label",{class:"field"},el("span",null,"Request timeout (seconds)"),timeout)),
+      el("div",{class:"grid",style:{gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"10px"}},el("label",{class:"field"},el("span",null,"Retrieval mode"),mode),el("label",{class:"field"},el("span",null,"Probe method"),method),el("label",{class:"field"},el("span",null,"Request timeout (seconds)"),timeout)),
       el("label",{class:"field"},el("span",null,"Optional request headers (JSON)"),headers),
       el("div",{class:"row wrap"},probe,button("Analyse HLS/DASH manifest",inspectManifest),button("Queue download",addDownload)),
-      el("p",{class:"muted small"},"Downloads stream directly to a user-selected file on supported HTTPS browsers. Browser CORS rules still apply; credentials are omitted. The app does not defeat DRM, paywalls, login gates, CAPTCHA or other access controls.")),
+      el("p",{class:"muted small"},"Browser mode follows target CORS rules. Research gateway mode retrieves public HTTP(S) resources through a researcher-authenticated, rate-limited server gateway. Login credentials and cookies are never forwarded. Protected content is not decrypted or bypassed.")),
     el("section",{class:"card"},el("h3",null,"HTTP protocol findings"),probeOut),
     el("section",{class:"card"},el("h3",null,"Media manifest analysis"),manifestOut),
     el("section",{class:"card"},el("div",{class:"row between"},el("h3",null,"Download queue"),el("span",{class:"muted small"},"Up to 2 concurrent transfers")),jobsOut)
