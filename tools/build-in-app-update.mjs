@@ -36,6 +36,15 @@ const baselineEntries = readTarball(baselineArchive);
 for (const entry of baselineEntries) {
   if (entry.type === "file") baseline.set(entry.path.replace(/^\.\//, ""), entry.data);
 }
+const expectedBaseVersion = process.env.SIMRAH_UPDATE_EXPECTED_BASE_VERSION?.trim();
+if (expectedBaseVersion) {
+  const basePackage = baseline.get("package.json");
+  let actualBaseVersion = null;
+  try { actualBaseVersion = basePackage ? JSON.parse(basePackage.toString("utf8")).version : null; } catch { /* invalid baseline */ }
+  if (actualBaseVersion !== expectedBaseVersion) {
+    throw new Error(`Expected installed baseline ${expectedBaseVersion}, but the selected baseline contains ${actualBaseVersion || "no valid package version"}.`);
+  }
+}
 if (!baseRef) {
   for (const v of ["3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6"]) {
     const updatePath = resolve(root, `simrah-${v}-in-app-update.tar.gz`);
@@ -46,8 +55,16 @@ if (!baseRef) {
 }
 const changed = files.filter((f) => !baseline.has(f.path) || !baseline.get(f.path).equals(f.data));
 if (!changed.some((f) => f.path === "package.json") || !changed.some((f) => f.path === "CHANGELOG.md")) throw new Error("The release version and changelog must be included in the update.");
-const archive = writeTarball(changed), entries = readTarball(archive), packaged = entries.filter((e) => e.type === "file");
-if (entries.some((e) => e.type !== "file") || packaged.length !== changed.length || !packaged.some((f) => f.path === "package.json" && JSON.parse(f.data.toString("utf8")).version === pkgVersion)) throw new Error("The update archive did not pass its file and version checks.");
+if (!changed.some((f) => f.path.startsWith("src/")) || !changed.some((f) => f.path.startsWith("public/"))) throw new Error("The update must contain changed server and web-app files.");
+const archive = writeTarball(changed);
+if (archive[0] !== 0x1f || archive[1] !== 0x8b) throw new Error("The update output is not gzip-compressed.");
+const entries = readTarball(archive), packaged = entries.filter((e) => e.type === "file");
+const paths = packaged.map((f) => f.path);
+if (entries.length !== packaged.length || packaged.length !== changed.length || new Set(paths).size !== paths.length ||
+    !packaged.some((f) => f.path === "package.json" && JSON.parse(f.data.toString("utf8")).version === pkgVersion) ||
+    !packaged.some((f) => f.path === "CHANGELOG.md")) {
+  throw new Error("The update archive did not pass its file, uniqueness and version checks.");
+}
 const allow = /^(public|src|tools|vendor|tests)\/[^\\]+$|^(CHANGELOG\.md|MONETIZATION\.md|README\.md|PLAN\.md|package\.json|server\.js|\.env\.example)$/;
 if (packaged.some((f) => !allow.test(f.path) || f.path.split("/").some((part) => part === ".."))) throw new Error("The update includes a file the installed app will reject.");
 await writeFile(output, archive);
