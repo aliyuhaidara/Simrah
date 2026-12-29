@@ -1,5 +1,8 @@
 ## 3.8.0 — The 3.7.x releases together with Android notifications, "Open with Simrah" and Simrah learning by herself
 
+- **SIMGRAB Research** (from pull request 3): protocol checks, resumable downloads and HLS/DASH analysis in the Research environment. Fixed before release: the server gateway refused every normal IPv4 website. The gateway is now off for researchers until an administrator switches it on (Administration → Research), and what it fetches is always saved as a file, never shown as a page of Simrah.
+- **Simcut:** 14 more ready-made videos (now open, hiring, price list, services, savings offer, fraud alert, public notice, birthday, anniversary, condolences, Ramadan, admission, three tips, thank you). **Import from elsewhere:** Drive and other apps, clipboard, SIMFILES, a direct link, and free pictures.
+
 - **More that Simrah does herself, with no AI cost.** New desk skills: Excel and Google Sheets formulas, common regex and SQL, action items from notes, comparing two texts, a status report from your points, and starter documents (SWOT, risk assessment, incident report, project plan, password policy, account-opening checklist, reply to a query). They work on the phone, offline too.
 - **Her Work tools now answer in Chat.** Percentages, sums, averages, units, dates, loans, savings, break-even, GPA, time zones, passwords and more are answered by the tool, without first asking the AI what you meant.
 

@@ -56,6 +56,7 @@ const routes = [
   ["/research/setup", () => import("./views/researchShell.js").then((m) => m.inResearch("setup")), { tab: "research", noCompanion: true, any: true, bare: true }],
   ["/research/projects", () => import("./views/researchShell.js").then((m) => m.inResearch("projects")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/lab", () => import("./views/researchShell.js").then((m) => m.inResearch("lab")), { tab: "research", noCompanion: true, bare: true }],
+  ["/research/simgrab", () => import("./views/researchShell.js").then((m) => m.inResearch("simgrab")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/apps", () => import("./views/researchShell.js").then((m) => m.inResearch("apps")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/p/:id", () => import("./views/researchShell.js").then((m) => m.inResearch("project")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/p/:id/:tab", () => import("./views/researchShell.js").then((m) => m.inResearch("project")), { tab: "research", noCompanion: true, bare: true }],
