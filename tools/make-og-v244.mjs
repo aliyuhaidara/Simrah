@@ -7,7 +7,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 const pub = fileURLToPath(new URL("../public", import.meta.url));
 const ui = readFileSync(`${pub}/js/ui.js`, "utf8");
 const path = (n, d = 0) => {
@@ -35,6 +34,7 @@ export function appsFromCatalog(src = readFileSync(`${pub}/js/views/apps.js`, "u
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
   const APPS = appsFromCatalog();
   for (const a of APPS) if (!path(a.icon)) throw new Error(`No icon called ${a.icon} (${a.name})`);
   const css = readFileSync(fileURLToPath(new URL("og-card-v243/card.css", import.meta.url)), "utf8") + readFileSync(fileURLToPath(new URL("og-card-v244/apps.css", import.meta.url)), "utf8");
