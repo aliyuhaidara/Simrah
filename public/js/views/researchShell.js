@@ -15,6 +15,7 @@ const VIEWS = {
   project: () => import("./researchProject.js").then((m) => m.researchProject),
   discover: () => import("./researchDiscover.js").then((m) => m.researchDiscover),
   lab: () => import("./researchLab.js").then((m) => m.researchLab),
+  simgrab: () => import("./simgrab.js").then((m) => m.simgrabResearch),
   apps: () => import("./researchLab.js").then((m) => m.researchApps),
   setup: () => import("./researchSetup.js").then((m) => m.researchSetup),
   me: () => import("./me.js").then((m) => m.me),
@@ -88,7 +89,7 @@ const TOOLS = {
 };
 // v2.45 Tools lists apps only. Starting a project, a draft or a proposal is on the Projects page; your profile, plan
 // and help are in the header.
-const MORE_GROUPS = [["Write", ["thesis"]], ["Find and read", ["discover", "gaps", "resources", "journey"]], ["Collect and analyse", ["fieldwork", "lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen"]]];
+const MORE_GROUPS = [["Write", ["thesis"]], ["Find and read", ["discover", "gaps", "resources", "journey"]], ["Collect and analyse", ["fieldwork", "lab"]], ["Check your writing", ["critique", "humanize", "plagiarism"]], ["Simrah apps", ["simrah", "docs", "cv", "recall", "library", "deen", "simgrab"]]];
 
 function loadStyles() {
   for (const [id, href] of [["business-style", "/css/business.css?v=2.3.0"], ["business-plus", "/css/business-plus.css?v=2.3.0"], ["business-v3", "/css/business-v3.css?v=2.96.0"]])
