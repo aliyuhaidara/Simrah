@@ -255,10 +255,27 @@ export async function adminResearch({ main, setTitle, only = "" }) {
       h("details", { class: "ar-tools-d" }, h("summary", null, "Show every tool"), box));
   };
 
+  const simgrabAuditCard = () => {
+    const box = h("div", { class: "ar-list" }, h("p", { class: "small muted" }, "Loading SIMGRAB gateway activity…"));
+    const load = async () => {
+      box.replaceChildren(h("p", { class: "small muted" }, "Loading…"));
+      try {
+        const r = await api.get("/api/admin/research/simgrab-audit");
+        box.replaceChildren(...(r.events || []).map((e) => h("div", { class: "ar-li" },
+          h("span", null, h("b", null, e.target_host), h("small", null, `${e.method} · HTTP ${e.status} · ${(Number(e.bytes || 0) / 1048576).toFixed(2)} MB · ${e.elapsed_ms} ms · ${e.outcome}`)),
+          h("small", null, new Date(e.created_at).toLocaleString("en-NG")))));
+        if (!(r.events || []).length) box.replaceChildren(h("p", { class: "small muted" }, "No gateway activity recorded yet."));
+      } catch (e) { box.replaceChildren(h("p", { class: "small bad" }, e.message)); }
+    };
+    const refresh = h("button", { class: "btn ghost small", type: "button", onclick: load }, icon("refresh-cw"), "Refresh");
+    load();
+    return h("section", { class: "ar-card" }, h("div", { class: "ar-head" }, h("div", null, h("h2", null, "SIMGRAB gateway audit"), h("p", { class: "small muted" }, "Latest 100 researcher gateway requests. Credentials and full URL query strings are not recorded.")), refresh), box);
+  };
+
   function draw() {
     root.replaceChildren(
       h("header", { class: "ar-top" }, h("h1", null, only === "plans" ? "Research plans" : "Research"), h("p", { class: "small muted" }, only === "plans" ? "Free trials and what each Research plan costs and gives." : "Provider, access and every project in the Academic research environment.")),
-      ...(only === "plans" ? [trialsCard(), plansCard()] : [providerCard(), benchCard(), accessCard(), writerCard(), toolsCard(), envLinksCard("research"), h("a", { class: "btn soft", href: "/admin/plans/research", "data-link": "" }, icon("crown"), "Research trial and plans (Plans & prices)"), statsCard(), projectsCard()]));
+      ...(only === "plans" ? [trialsCard(), plansCard()] : [providerCard(), benchCard(), accessCard(), simgrabAuditCard(), writerCard(), toolsCard(), envLinksCard("research"), h("a", { class: "btn soft", href: "/admin/plans/research", "data-link": "" }, icon("crown"), "Research trial and plans (Plans & prices)"), statsCard(), projectsCard()]));
   }
   draw();
 }
