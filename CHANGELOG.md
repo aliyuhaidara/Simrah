@@ -1,3 +1,11 @@
+## 3.7.2 — SIMBROWSE, SIMCODE and ECC skills
+
+- **SIMBROWSE** adds an in-app search and browsing workspace, saved and recent links, external open, and handoff to Simrah AI and Simrah apps.
+- **SIMCODE** adds contextual AI follow-ups and a GitHub skills and plugins entry point.
+- **ECC import** brings ECC skill files and agent role prompts into the GitHub playbook manager. Agent prompts guide Simrah as playbooks; they do not start separate agents or run repository scripts.
+- **Simrah Docs** improves the mobile layouts for Writer, Sheets and Slides while retaining local editing and existing Simrah assistance.
+- **SIMGRAB** remains for direct public file URLs accepted by their source; it does not extract protected streams or bypass access controls.
+
 ## 3.7.1 — Creator Workspace, Automations, SIMGRAB and SIMFILES
 
 - **Creator Workspace** connects Image Studio, Simcut, Simrah Player and Simrah Docs, with per-project publishing checklists.

@@ -114,7 +114,7 @@ const SNIPPETS = [
 ];
 
 export async function codeStudio({ main, setTitle }) {
-  setTitle("Coding Studio", "/simrah");
+  setTitle("SIMCODE", "/simrah");
   main.className = "main wide cs-page";
   let status = { ai: false };
   try { status = await api.get("/api/ai-studio"); } catch { /* the first request will explain */ }
@@ -123,7 +123,7 @@ export async function codeStudio({ main, setTitle }) {
   data.current = data.projects.find((p) => p.id === data.current)?.id || data.projects[0].id;
   const proj = () => data.projects.find((p) => p.id === data.current);
   const file = () => proj().files.find((f) => f.name === proj().active) || proj().files[0];
-  let dirty = false, saveT = null, runT = null, logs = [], err = null;
+  let dirty = false, saveT = null, runT = null, logs = [], err = null, aiHistory = [];
   const save = () => { proj().updated = Date.now(); persist(data); dirty = false; stamp.textContent = "Saved"; };
   const touch = () => { dirty = true; stamp.textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(save, 600); if (data.auto) { clearTimeout(runT); runT = setTimeout(run, 650); } };
 
@@ -388,7 +388,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     let ctx = scope.value === "all" ? proj().files.map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n") : scope.value === "sel" && code.selectionEnd > code.selectionStart ? code.value.slice(code.selectionStart, code.selectionEnd) : `--- ${file().name} ---\n${file().code}`;
     if (err) ctx += `\n\nConsole error: ${err}`;
     ask.disabled = true; answer.hidden = false; answer.textContent = "Simrah is reading your code…";
-    try { import("./studio.js").then((s) => s.noteStudioUse("code", q)).catch(() => {}); const r = await api.post("/api/code-studio/tutor", { language: lang.value === "Auto-detect" ? "Auto" : lang.value, question: q, code: ctx.slice(0, 24000) }); renderAnswer(r.answer); } catch (e) { answer.textContent = e.message; }
+    try { import("./studio.js").then((s) => s.noteStudioUse("code", q)).catch(() => {}); const thread = [...aiHistory.slice(-2).map((x) => `Earlier ${x.role}: ${x.text}`), `Current request: ${q}`].join("\n\n").slice(-1750); const r = await api.post("/api/code-studio/tutor", { language: lang.value === "Auto-detect" ? "Auto" : lang.value, question: thread, code: ctx.slice(0, 24000) }); aiHistory.push({ role: "you", text: q.slice(0, 500) }, { role: "Simrah", text: String(r.answer || "").slice(0, 700) }); aiHistory = aiHistory.slice(-6); renderAnswer(r.answer); } catch (e) { answer.textContent = e.message; }
     ask.disabled = !status.ai;
   }
   function renderAnswer(text) {
@@ -423,7 +423,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   const codePane = h("section", { class: "cs-pane cs-codepane" }, tabs, findBar, box, h("div", { class: "cs-status" }, pos, stamp));
   const previewPane = h("section", { class: "cs-pane cs-prevpane" }, h("div", { class: "cs-bar" }, h("span", { class: "row" }, backBtn, h("b", null, "Preview"), pageSel), device), frameWrap);
   const consolePane = h("section", { class: "cs-pane cs-conpane" }, h("div", { class: "cs-bar" }, h("b", null, "Console ", consoleCount), h("span", { class: "row" }, askFix, h("button", { type: "button", class: "btn soft small", onclick: () => { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; } }, "Clear"))), consoleBox);
-  const aiPane = h("section", { class: "cs-pane cs-aipane" }, h("div", { class: "cs-bar" }, h("b", null, "Ask Simrah")), aiPanel);
+  const aiPane = h("section", { class: "cs-pane cs-aipane" }, h("div", { class: "cs-bar" }, h("b", null, "Ask Simrah"), h("a", { class: "btn soft small", href: "/admin/work", "data-link": "", title: "Manage GitHub plugins and playbooks" }, icon("puzzle"), "Skills & plugins")), aiPanel);
   Object.assign(panes, { code: codePane, preview: previewPane, console: consolePane, ai: aiPane });
   const mtabs = h("div", { class: "cs-mtabs", role: "tablist" });
   const labels = { code: "Code", preview: "Preview", console: "Console", ai: "Simrah" };
@@ -468,7 +468,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   setView(data.view || "split");
   main.replaceChildren(
     drop,
-    h("header", { class: "cs2-head" }, h("div", null, h("h1", null, "Coding Studio"), h("p", { class: "muted small" }, "HTML, CSS and JavaScript run live in a safe sandbox · Ctrl+Enter runs · your projects stay in this browser"))),
+    h("header", { class: "cs2-head" }, h("div", null, h("h1", null, "SIMCODE"), h("p", { class: "muted small" }, "AI-assisted coding, live preview and project tools · your projects stay in this browser"))),
     bar,
     grid,
     mtabs,

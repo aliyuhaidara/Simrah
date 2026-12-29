@@ -69,6 +69,7 @@ export async function adminWork({ main, setTitle }) {
       try { const r = await api.post("/api/admin/work/plugins/install", { source: src }); source.value = ""; toast(`${r.plugin.name} installed${r.plugin.updated ? " (updated)" : ""}. It is switched off until you review and enable it.`); await reload(); }
       catch (e) { failed(e); install.disabled = false; install.replaceChildren(icon("download"), "Install from GitHub"); }
     });
+    const importEcc = h("button", { class: "btn soft", type: "button", onclick: () => { source.value = "affaan-m/ECC"; install.click(); } }, icon("code"), "Import ECC skills & agents");
     const pluginCard = (pl) => {
       const test = async (t) => {
         try { const r = await api.post(`/api/admin/work/plugins/${pl.id}/test`, { tool: t.id, task: "test" }); toast(r.ok ? `${t.label}: ${r.summary || "worked"} (${r.ms} ms)` : `${t.label} failed: ${r.error}`); } catch (e) { failed(e); }
@@ -160,9 +161,9 @@ export async function adminWork({ main, setTitle }) {
         switchRow(plug, "Use plugins", "Off: only the built-in tools are used."),
         switchRow(gh, "Allow installing from GitHub", "Off: no new plugin can be installed (existing ones keep working)."), saveSettings),
       h("section", { class: "card stack" }, h("h3", null, "Plugins from GitHub"),
-        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; Simrah uses it in the chat as soon as you switch it on. A project with a simrah-plugin.json adds tools (small Node.js scripts); a project with SKILL.md files or a commands folder adds playbooks (Markdown procedures Simrah follows). Nothing is installed with npm and no install script runs. A new or updated plugin starts switched off: read what it offers, then switch it on."),
+        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; Simrah uses them in Chat, Work and SIMCODE when switched on. SKILL.md files and command files become playbooks. ECC imports its skill library plus agent role prompts as playbooks; they guide Simrah but do not spawn separate agents. No npm packages or install scripts run. New or updated plugins start switched off so you can review them first."),
         d.sandbox ? null : h("div", { class: "aw-warn" }, `This server runs Node.js ${d.node}, which can't sandbox plugin code (it needs 22.13 or newer). Plugin tools are refused here; playbooks still work.`),
-        h("div", { class: "row wrap", style: { gap: "8px" } }, source, install),
+        h("div", { class: "row wrap", style: { gap: "8px" } }, source, install, importEcc),
         h("div", { class: "row wrap", style: { gap: "8px" } }, find, findBtn), found,
         d.plugins.length ? h("div", { class: "stack" }, d.plugins.map(pluginCard)) : h("small", { class: "muted" }, "No plugins installed yet.")),
       h("section", { class: "card stack" }, h("details", null, h("summary", null, h("b", null, `Built-in tools (${d.tools.length}), always on, no AI`)), h("div", { class: "stack" }, d.tools.map((t) => h("div", null, h("b", null, t.label), h("small", { class: "muted" }, ` ${t.desc}`)))))));

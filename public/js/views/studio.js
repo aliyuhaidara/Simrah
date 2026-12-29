@@ -35,7 +35,7 @@ function shell(main, setTitle, active, title) {
 // Desk, Chef, Reset & Rise). Each tool keeps its own address, switches and limits; only its home in the menu moved.
 export const SIMRAH_TOOLS = [
   ["create", "Create", "Make code, pictures and video", [
-    { id: "code", href: "/code-studio", ic: "code", t: "Coding Studio", d: "Write web code with a live preview, console and Simrah as your tutor.", flag: "coding", g: ["#1e3a8a", "#2563eb"] },
+    { id: "code", href: "/code-studio", ic: "code", t: "SIMCODE", d: "Build with an AI coding workspace, live preview, console and GitHub playbooks.", flag: "coding", g: ["#1e3a8a", "#2563eb"] },
     { id: "image", href: "/image-studio", ic: "image", t: "Image Studio", d: "Generate, edit or enhance a picture. Each image shows its price first.", flag: "images", g: ["#6d28d9", "#a855f7"] },
     { id: "video", href: "/studio/video", ic: "video", t: "Video Studio", d: "Describe a scene and get a short AI video.", flag: "images", video: true, g: ["#be123c", "#f97316"] },
   ]],

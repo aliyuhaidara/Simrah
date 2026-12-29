@@ -71,6 +71,7 @@ const CATALOG = [
     ["skillhub", "Skill Hub", "Free courses to learn any skill", "bolt", "/skill-hub", "skillHub", "#c2410c"],
   ]],
   ["Create", "Pictures, video and code", [
+    ["simbrowse", "SIMBROWSE", "A lightweight browser with saved links and Simrah AI handoff", "globe", "/simbrowse", null, "#0e7490"],
     ["creator", "Creator Workspace", "Connect images, Simcut, Player, documents, captions and publishing", "layers", "/creator", null, "#4326a8"],
     ["automations", "Automations", "Build reusable study, business, admin and personal workflows", "bolt", "/automations", null, "#0f766e"],
     ["simgrab", "SIMGRAB", "Download public direct links to video, audio and files", "download", "/simgrab", null, "#b45309"],
@@ -78,7 +79,7 @@ const CATALOG = [
     ["simcut", "Simcut", "Edit videos: cut, music, captions, no watermark", "scissors", "/simcut", "simcut", "#1b1b21"], // v3.5
     ["imagestudio", "Image Studio", "Generate or edit pictures with AI", "wand", "/image-studio", "images", "#6d28d9"],
     ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "videoStudio", "#be123c"],
-    ["code", "Coding Studio", "Web code with live preview", "code", "/code-studio", "coding", "#1e3a8a"],
+    ["code", "SIMCODE", "AI coding workspace with live preview, project tools and GitHub playbooks", "code", "/code-studio", "coding", "#1e3a8a"],
     ["lab3d", "3D Lab", "3D models and labelled scenes", "cube", "/3d-lab", "threeDLab", "#4f46e5"],
     ["buildlab", "Build Lab", "Grow skills by building things", "wand", "/growth", "buildLab", "#6d28d9"],
     ["games", "Games", "Brain training and live games with friends", "puzzle", "/games", "games", "#7e22ce"],
