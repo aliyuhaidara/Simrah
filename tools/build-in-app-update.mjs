@@ -40,7 +40,7 @@ if (!baseRef) {
   for (const v of ["3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6"]) {
     const updatePath = resolve(root, `simrah-${v}-in-app-update.tar.gz`);
     try {
-      for (const entry of readTarball(await readFile(updatePath)).filter((e) => e.type === "file")) baseline.set(entry.path.replace(/^\\.\\//, ""), entry.data);
+      for (const entry of readTarball(await readFile(updatePath)).filter((e) => e.type === "file")) baseline.set(entry.path.replace(/^\.\//, ""), entry.data);
     } catch (e) { if (e.code !== "ENOENT") throw e; }
   }
 }
