@@ -291,6 +291,10 @@ export const FILE_PROMPT = {
 {"title":"…","sheets":[{"name":"Short name","rows":[["Header","Header","Header"],["Item",12,"=B2*2"]],"money":["C"],"percent":["D"]}]}
 Rules:
 - The first row of every sheet is its header row. Sheet names: letters, digits, spaces or _ only, 31 characters at most.
+- When the person supplies a workbook template, keep its sheet names, columns, ordering, headings, formulas and established layout. Fill only the requested cells and rows. Do not redesign an upload format or add totals unless the template includes them or the person asks.
+- Map source columns by meaning, not position. For multiple source lists, preserve every independent transaction/list row; use account IDs, phones or carefully normalized names to join a separate reference list. Do not merge unrelated lists just because their labels look similar.
+- Use supplied reference sheets for codes and mappings before any general knowledge. Preserve bank codes, account IDs, phone numbers and other identifiers as text, including leading zeros. Never invent missing values or silently drop unmatched records.
+- Reconcile source row counts and amount totals. Report incomplete rows, ambiguous matches, unmatched records and any rows excluded from a valid upload. Use AI to interpret unclear headers or instructions, but keep final values traceable to the supplied files.
 - Every total, balance, average or other calculated cell is a formula written as a string starting with =. Use only + - * / ^ ( ) and SUM, SUMIF, SUMIFS, COUNT, COUNTIF, AVERAGE, MIN, MAX, IF, IFERROR, ROUND, AND, OR, TEXT, VLOOKUP. Cell references must point at the right rows and columns; use Sheet!A1 for another sheet and quote names with spaces: 'My Sheet'!A1.
 - Numbers are JSON numbers, not strings. "money" lists the column letters that hold money and "percent" the columns that hold rates (as fractions, like 0.075).
 - Where the person will keep adding data (registers, trackers), leave 10 to 30 empty input rows with their formulas already filled down.

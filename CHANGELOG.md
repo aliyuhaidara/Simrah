@@ -1,3 +1,9 @@
+## 3.7.6 — Advanced graphic design skills and spreadsheet templates
+
+- **Advanced graphic design:** Simrah's Brand Studio, Business AI image tools, and Image Studio now use stronger design guidance for visual hierarchy, composition, typography, contrast, brand fit, safe margins, and accurate supplied copy. Design prompts preserve the requested output schema and do not invent business facts.
+- **Spreadsheet template population:** the built-in filler handles compact NIP headers, supplied bank-code references, multiple payment tabs, total-paid columns, text identifiers, and incomplete payment rows. Simrah's spreadsheet AI guidance now covers general template matching and reconciliation.
+- **Chat and Coding Agent:** selecting Coding Agent keeps Chat in place. A separate workspace button opens SIMCODE on request. The plugins icon is removed from Chat.
+
 ## 3.7.5 — Coding Agent controls SIMCODE, Python, SQL and model
 
 - **Coding Agent to SIMCODE:** while Coding Agent mode is active, Simrah can inspect the open project, open the terminal, write project files, run the browser preview, and return runtime output through a user-scoped bridge.

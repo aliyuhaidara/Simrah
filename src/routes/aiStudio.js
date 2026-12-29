@@ -338,6 +338,7 @@ addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin|
     const prompt = cleanPrompt(b.prompt);
     if (!prompt) throw new HttpError(400, "Describe the image or the changes you want.");
     const image = b.imageDataUrl ? imageInput(b.imageDataUrl) : null;
+    const graphicDesign = /\b(logo|brand identity|brand kit|flyer|poster|banner|social (?:media )?post|thumbnail|infographic|business card|brochure|cover art|invitation|packaging|ad creative)\b/i.test(prompt);
     const direction = mode === "enhance"
       ? `Improve the supplied image while keeping its original subject, meaning, and composition. Apply these requested refinements: ${prompt}. Produce a clear, polished result; do not add watermarks or text unless asked.`
       : mode === "edit"
@@ -345,9 +346,10 @@ addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin|
         : image
           ? `Create a new image using the supplied image as a visual reference. Follow this description: ${prompt}. You may change the composition and details to match the description.`
           : prompt;
+    const designGuidance = graphicDesign ? " Use advanced graphic design: create a clear focal point and hierarchy, align to a deliberate grid, balance negative space, maintain strong readable contrast, use a restrained palette, and keep essential elements inside safe margins. Respect the requested aspect ratio and audience. Preserve exact supplied copy and facts; never invent contact details, prices, dates, endorsements, or official claims. Avoid small or distorted lettering; when exact wording matters, keep it editable or use only the exact text provided." : "";
     assertCanAsk(user); assertBudget();
     const walletHoldId = reserveImageUsage(user.id);
-    const imageDataUrl = await metaImage({ prompt: direction, image, userId: user.id, walletHoldId });
+    const imageDataUrl = await metaImage({ prompt: direction + designGuidance, image, userId: user.id, walletHoldId });
     noteAsk(user.id);
     const wallet = billingOn() ? walletPayload(user.id) : null;
     return { imageDataUrl, model: ownImagesEnabled() ? ownImageModel() : IMAGE_MODEL, chargedImages: 1, imageNgn: imageNgn(), imageCreditNgn: wallet ? imageUsageCreditNgn() : null };

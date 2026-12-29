@@ -327,8 +327,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
       canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
       server.codingAgent && !envOverride && !env.env ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
-        const enabling = !prefs.codingAgent; setPref("codingAgent", enabling);
-        if (enabling) { const tab = window.open("/code-studio?agent=1", "simrah-simcode"); if (!tab) toast("Allow the SIMCODE tab, then tap the code icon in the chat header."); }
+        setPref("codingAgent", !prefs.codingAgent);
       }) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
@@ -1340,21 +1339,11 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
   });
   const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
-  const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio?agent=1", target: "_blank", rel: "noopener", hidden: true, "aria-label": "Open SIMCODE and its terminal", title: "Open SIMCODE and its terminal" }, icon("code"));
-  const skillsBtn = h("button", { class: "icon-btn ch-skills-btn", type: "button", "aria-label": "Skills, plugins and playbooks", title: "Skills, plugins and playbooks", onclick: openSkills }, icon("puzzle"));
-  async function openSkills() {
-    let plugins = []; try { plugins = (await api.get("/api/chat/skills")).plugins || []; } catch (e) { return toast(e.message || "Couldn't load the chat tools."); }
-    sheet("Skills, plugins & playbooks", () => h("div", { class: "ch-skills-list" },
-      h("p", { class: "muted small" }, "Enabled Chat plugins and their available tools. SIMCODE and Coding Agent can use these when relevant."),
-      plugins.length ? plugins.map((p) => h("section", { class: "ch-skill-card" }, h("b", null, p.name), p.description ? h("p", { class: "muted small" }, p.description) : null,
-        ...(p.tools || []).map((t) => h("div", { class: "ch-skill-item" }, h("b", null, t.label), t.description ? h("small", null, t.description) : null)),
-        ...(p.playbooks || []).map((b) => h("div", { class: "ch-skill-item ch-playbook-item" }, icon("book"), h("span", null, h("b", null, b.name), b.description ? h("small", null, b.description) : null))))) : h("p", { class: "muted" }, "No enabled Chat plugins or playbooks are available."),
-      h("a", { class: "btn soft small", href: "/admin/work", "data-link": "" }, icon("sliders"), "Manage plugins and playbooks")), { cls: "ch-sheet" });
-  }
+  const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio?agent=1", target: "_blank", rel: "noopener", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
   codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
   const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride && !env.env));
   const root = h("div", { class: "ch" },
-    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, skillsBtn, simcodeBtn, newBtn, moreBtn),
+    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
     h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
