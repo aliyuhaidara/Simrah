@@ -1,8 +1,6 @@
+import { api } from "../api.js";
 import { state } from "../main.js";
 import { h, icon } from "../ui.js";
-
-const roleOf = () => [state.user?.role, state.user?.profile?.role, state.user?.researchRole].filter(Boolean).map(x => String(x).toLowerCase());
-const allowed = () => roleOf().some(x => ["admin","superadmin","researcher","research_admin","research-admin"].includes(x));
 const safeUrl = value => {
   const u = new URL(String(value || "").trim());
   if (!["http:","https:"].includes(u.protocol) || u.username || u.password) throw new Error("Use an HTTP(S) URL without embedded credentials.");
@@ -18,7 +16,8 @@ const el = (tag, props={}, ...children) => h(tag, props, ...children);
 
 export async function simgrabResearch({main,setTitle}) {
   setTitle("SIMGRAB Research");
-  if (!allowed()) { main.replaceChildren(el("section",{class:"card"},el("h2",null,"Authorised researchers only"),el("p",{class:"muted"},"SIMGRAB Research is restricted to approved researcher and administrator accounts."))); return; }
+  try { await api.get("/api/simgrab/access"); }
+  catch { main.replaceChildren(el("section",{class:"card"},el("h2",null,"Authorised researchers only"),el("p",{class:"muted"},"SIMGRAB access is verified by the Learn with Simrah server. This account is not authorised for the research environment."))); return; }
 
   const url=el("input",{class:"input",type:"url",placeholder:"https://example.org/resource",spellcheck:"false"});
   const method=el("select",{class:"input"},el("option",{value:"GET"},"GET"),el("option",{value:"HEAD"},"HEAD"));
