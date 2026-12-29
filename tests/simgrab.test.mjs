@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isBlocked, targetUrl } from "../src/routes/simgrab.js";
+import { cleanHeaders, isBlocked, targetUrl } from "../src/routes/simgrab.js";
 
 test("SIMGRAB accepts standard public HTTP and HTTPS targets", () => {
   assert.equal(targetUrl("https://example.com/path?q=1").hostname, "example.com");
@@ -28,4 +28,11 @@ test("SIMGRAB rejects local and special IPv6 ranges", () => {
     assert.equal(isBlocked(ip,6), true, ip);
   }
   assert.equal(isBlocked("2606:4700:4700::1111",6), false);
+});
+
+test("SIMGRAB gateway permits research headers but never forwards credentials", () => {
+  assert.deepEqual(cleanHeaders({ Accept: "*/*", Range: "bytes=0-10", "If-Range": '"etag"' }), { Accept: "*/*", Range: "bytes=0-10", "If-Range": '"etag"' });
+  assert.throws(() => cleanHeaders({ Authorization: "Bearer secret" }), /not allowed/);
+  assert.throws(() => cleanHeaders({ Cookie: "session=secret" }), /not allowed/);
+  assert.throws(() => cleanHeaders({ Host: "127.0.0.1" }), /not allowed/);
 });
