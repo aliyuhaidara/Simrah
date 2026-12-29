@@ -83,6 +83,7 @@ const TOOLS = {
   critique: ["Critique", "Examiner-style feedback, scores and the questions you will face", "eye", "/research/critique"],
   humanize: ["Natural voice", "Make a draft read like you wrote it", "user", "/research/humanize"],
   plagiarism: ["Plagiarism check", "Library, projects, pasted text and open scholarly papers", "shield", "/research/plagiarism"],
+  simgrab: ["SIMGRAB Research", "HTTP retrieval, streaming and media protocol experiments", "download-cloud", "/research/simgrab"],
   cv: ["Academic CV", "CV Studio: academic and professional CVs with your publications", "file", "/cv"],
   recall: ["Simrah Gizmo", "Flashcards and quizzes from your papers and notes", "bolt", "/recall"],
   docs: ["Simrah Docs", "Scan papers and forms; merge, split, sign and convert PDFs and Word", "scan", "/docs"],
