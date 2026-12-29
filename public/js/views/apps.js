@@ -71,6 +71,10 @@ const CATALOG = [
     ["skillhub", "Skill Hub", "Free courses to learn any skill", "bolt", "/skill-hub", "skillHub", "#c2410c"],
   ]],
   ["Create", "Pictures, video and code", [
+    ["creator", "Creator Workspace", "Connect images, Simcut, Player, documents, captions and publishing", "layers", "/creator", null, "#4326a8"],
+    ["automations", "Automations", "Build reusable study, business, admin and personal workflows", "bolt", "/automations", null, "#0f766e"],
+    ["simgrab", "SIMGRAB", "Download public direct links to video, audio and files", "download", "/simgrab", null, "#b45309"],
+    ["simfiles", "SIMFILES", "Manage files and folders you choose on this device", "folder", "/simfiles", null, "#155e75"],
     ["simcut", "Simcut", "Edit videos: cut, music, captions, no watermark", "scissors", "/simcut", "simcut", "#1b1b21"], // v3.5
     ["imagestudio", "Image Studio", "Generate or edit pictures with AI", "wand", "/image-studio", "images", "#6d28d9"],
     ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "videoStudio", "#be123c"],
@@ -120,6 +124,10 @@ const CATALOG = [
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
   simcut: "video editor edit cut trim join merge split clip reel reels tiktok whatsapp status short shorts youtube capcut inshot kinemaster caption captions subtitle subtitles transition effects music slideshow slow motion reverse speed green screen voice over voiceover record camera teleprompter advert invitation compress video",
+  creator: "creator workspace content creation image studio simcut player docs captions publish checklist social media",
+  automations: "automation workflow recurring routine schedule study business admin personal tasks",
+  simgrab: "simgrab downloader download url link video audio file save",
+  simfiles: "simfiles file manager folder organize search preview rename trash recycle bin share export import sort",
   insight: "data analysis analyse excel csv spreadsheet chart graph dashboard statistics regression forecast anova correlation kobo kobotoolbox dhis2 google sheets report powerpoint presentation power bi tableau spss",
   office: "office letter memo letterhead approval approve sign signature stamp document workflow task assign staff leave payroll payslip meeting video call zoom teams conference schedule calendar message chat minutes noticeboard",
   audit: "auditor auditing accounting accountant bookkeeping ledger trial balance reconciliation bank statement cash flow tax firs vat engagement working papers evidence benford sampling fraud financial statements oversight",

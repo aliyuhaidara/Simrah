@@ -21,8 +21,8 @@ function css() {
 /** The strip across the top of every Studio screen (also placed on Coding and Image Studio by the router). */
 export function studioNav(active) {
   css();
-  const tabs = [["", "All", "sparkle"], ["code", "Code", "code"], ["image", "Image", "image"], ["video", "Video", "video"]];
-  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.map(([id, label, ic]) => h("a", { href: id ? (id === "code" ? "/code-studio" : id === "image" ? "/image-studio" : "/studio/video") : "/simrah", "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
+  const tabs = [["", "All", "sparkle", "/simrah"], ["workspace", "Creator Workspace", "layers", "/creator"], ["code", "Code", "code", "/code-studio"], ["image", "Image", "image", "/image-studio"], ["video", "Video", "video", "/studio/video"]];
+  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.map(([id, label, ic, href]) => h("a", { href, "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
 }
 function shell(main, setTitle, active, title) {
   setTitle(title, active ? "/simrah" : null);

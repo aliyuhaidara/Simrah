@@ -100,6 +100,10 @@ const routes = [
   // v2.22 Studio: Coding, Image and Video generation in their own place (they left Build Lab). The tools keep their routes.
   ["/simrah", () => import("./views/studio.js").then((m) => m.studio), { tab: "studio" }], // v2.24 Studio became "Simrah"
   ["/studio", () => import("./views/studio.js").then((m) => m.studio), { tab: "studio" }],
+  ["/creator", () => import("./views/creatorTools.js").then((m) => m.creatorWorkspace), { tab: "studio" }],
+  ["/automations", () => import("./views/creatorTools.js").then((m) => m.automations), { tab: "apps" }],
+  ["/simgrab", () => import("./views/creatorTools.js").then((m) => m.simgrab), { tab: "apps", noCompanion: true }],
+  ["/simfiles", () => import("./views/creatorTools.js").then((m) => m.simfiles), { tab: "apps", noCompanion: true }],
   ["/studio/video", () => import("./views/studio.js").then((m) => m.studioVideo), { tab: "studio", noCompanion: true }],
   ["/studio/code", async () => () => go("/code-studio", { replace: true }), { tab: "studio" }],
   ["/studio/image", async () => () => go("/image-studio", { replace: true }), { tab: "studio" }],

@@ -1,3 +1,12 @@
+## 3.7.1 — Creator Workspace, Automations, SIMGRAB and SIMFILES
+
+- **Creator Workspace** connects Image Studio, Simcut, Simrah Player and Simrah Docs, with per-project publishing checklists.
+- **Automations** adds starter routines and a builder for saved multi-step workflows with repeat preferences. Steps are opened by the user; background scheduling is not enabled in this release.
+- **SIMGRAB** saves public direct file URLs when the source permits browser downloads. It does not extract protected streams or bypass sign-in and site access controls.
+- **SIMFILES** adds a local file workspace for files and folders the user selects, with search, previews, sorting, favorites, rename, export, trash, restore and bulk actions.
+- **Search** now includes SIMFILES names, creator projects, saved workflows and SIMGRAB history.
+- **Simcut and Player** include the recent multi-file selection and viewer improvements.
+
 ## 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 
 - **Chat and Work are one.** There is one Simrah AI chat. She sees by herself whether you want an answer or a piece of work (a document, a table worked out, a plan, a web page), also when one message asks for several things, and keeps the work beside the chat. Old Work jobs open from the same list. With the AI off, or with no internet, she still writes documents, answers questions about a table and answers from her own knowledge. The administrator's switches stay as they were set.
