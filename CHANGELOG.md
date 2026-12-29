@@ -1,3 +1,7 @@
+## 3.7.3 — ECC import no longer downloads the full repository
+
+- **ECC skills and agents import** now reads only the skill and agent Markdown files from a pinned GitHub commit, so the repository's full archive no longer hits the 15 MB plugin download limit.
+
 ## 3.7.2 — SIMBROWSE, SIMCODE and ECC skills
 
 - **SIMBROWSE** adds an in-app search and browsing workspace, saved and recent links, external open, and handoff to Simrah AI and Simrah apps.
