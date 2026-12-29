@@ -58,7 +58,7 @@ export function registerSimgrab(router,{requireAdmin}={}){
       throw error instanceof HttpError?error:new HttpError(502,error?.message||"The research gateway could not retrieve this resource.");
     }finally{
       if(totalTimer)clearTimeout(totalTimer);
-      try{db.run("INSERT INTO simgrab_audit (user_id,target_host,method,status,bytes,elapsed_ms,outcome,created_at) VALUES (?,?,?,?,?,?,?,?)",user.id,targetHost,method,status,bytes,Date.now()-started,outcome,new Date().toISOString());}catch(error){console.error("[SIMGRAB] audit write failed:",error.message);}
+      try{db.run("INSERT INTO simgrab_audit (user_id,target_host,method,status,bytes,elapsed_ms,outcome,created_at) VALUES (?,?,?,?,?,?,?,?)",user.id,targetHost,method,status,bytes,Date.now()-started,outcome,new Date().toISOString());db.run("DELETE FROM simgrab_audit WHERE id NOT IN (SELECT id FROM simgrab_audit ORDER BY id DESC LIMIT 5000)");}catch(error){console.error("[SIMGRAB] audit write failed:",error.message);}
       const n=active.get(user.id)||1;if(n<=1)active.delete(user.id);else active.set(user.id,n-1);
     }
   });
