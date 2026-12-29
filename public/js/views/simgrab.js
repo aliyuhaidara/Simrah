@@ -59,31 +59,33 @@ export async function simgrabResearch({main,setTitle}) {
     el("p",{class:"muted small",style:{overflowWrap:"anywhere"}},j.url),
     el("progress",{max:100,value:j.total?Math.min(100,j.loaded/j.total*100):0,style:{width:"100%"} }),
     el("div",{class:"row between"},el("span",{class:"small"},fmt(j.loaded)+(j.total?" / "+fmt(j.total):"")),el("span",{class:"small"},j.started&&j.loaded?fmt(j.loaded/Math.max(.1,(Date.now()-j.started)/1000))+"/s":"")),
-    el("div",{class:"row wrap"},j.status==="running"?button("Pause",()=>{j.pauseRequested=true;j.controller?.abort();}):null,j.status==="paused"?button("Resume",()=>{j.pauseRequested=false;j.status="queued";pump();renderJobs();}):null,["failed","cancelled"].includes(j.status)?button("Retry",()=>{j.loaded=0;j.status="queued";j.error="";pump();renderJobs();}):null,["queued","paused","failed"].includes(j.status)?button("Remove",()=>{const i=queue.indexOf(j);if(i>=0)queue.splice(i,1);renderJobs();},"btn secondary"):null,j.error?el("p",{class:"form-error small"},j.error):null)
+    el("div",{class:"row wrap"},j.status==="running"?button("Pause",()=>{j.pauseRequested=true;j.controller?.abort();}):null,j.status==="running"?button("Cancel",()=>{j.cancelRequested=true;j.controller?.abort();},"btn secondary"):null,j.status==="paused"?button("Resume",()=>{j.pauseRequested=false;j.status="queued";pump();renderJobs();}):null,["failed","cancelled"].includes(j.status)?button("Retry",()=>{j.loaded=0;j.status="queued";j.error="";pump();renderJobs();}):null,["queued","paused","failed"].includes(j.status)?button("Remove",()=>{const i=queue.indexOf(j);if(i>=0)queue.splice(i,1);renderJobs();},"btn secondary"):null,j.error?el("p",{class:"form-error small"},j.error):null)
   )));};
   const runJob=async j=>{
     j.status="running";j.started=Date.now();j.controller=new AbortController();renderJobs();
     try{
-      if(!j.handle){if(!window.showSaveFilePicker)throw new Error("This browser does not support direct-to-disk saving. Use Chrome or Edge on HTTPS for large-file streaming.");j.handle=await window.showSaveFilePicker({suggestedName:j.name});}
+      if(!j.handle)throw new Error("No destination file was selected. Add the download again and choose a save location.");
       const writable=j.writable||(await j.handle.createWritable({keepExistingData:j.loaded>0}));
       j.writable=writable;
       if(j.loaded)await writable.seek(j.loaded);
       const hs={...j.headers};if(j.loaded){hs.Range="bytes="+j.loaded+"-";if(j.etag)hs["If-Range"]=j.etag;else if(j.lastModified)hs["If-Range"]=j.lastModified;}
       const response=await fetch(j.url,{method:"GET",headers:hs,mode:"cors",credentials:"omit",redirect:"follow",signal:j.controller.signal,cache:"no-store"});
-      if(j.loaded&&response.status!==206){await writable.abort();j.loaded=0;throw new Error("Server did not honour resume (HTTP "+response.status+"). Retry from the beginning.");}
+      if(j.loaded&&response.status!==206){await writable.abort();j.writable=null;j.loaded=0;throw new Error("Server did not honour resume (HTTP "+response.status+"). Retry from the beginning.");}
+      if(j.loaded){const m=/^bytes (\\d+)-(\\d+)\\/(\\d+|\\*)$/i.exec(response.headers.get("content-range")||"");if(!m||Number(m[1])!==j.loaded){await writable.abort();j.writable=null;j.loaded=0;throw new Error("The resumed Content-Range did not begin at the exact requested byte offset. Restart required.");}}
       if(!response.ok)throw new Error("Download returned HTTP "+response.status);
-      const etag=response.headers.get("etag"),lm=response.headers.get("last-modified");if(j.loaded&&j.etag&&etag&&etag!==j.etag){await writable.abort();j.loaded=0;throw new Error("Resource ETag changed; restart the download.");}
+      const etag=response.headers.get("etag"),lm=response.headers.get("last-modified");if(j.loaded&&j.etag&&etag&&etag!==j.etag){await writable.abort();j.writable=null;j.loaded=0;throw new Error("Resource ETag changed; restart the download.");}
+      if(j.loaded&&response.headers.get("content-encoding")&&response.headers.get("content-encoding").toLowerCase()!=="identity"){await writable.abort();j.writable=null;j.loaded=0;throw new Error("Encoded response prevents safe byte-offset resume. Restart from the beginning.");}
       j.etag=etag||j.etag;j.lastModified=lm||j.lastModified;
       const cr=response.headers.get("content-range"),cl=Number(response.headers.get("content-length"));j.total=cr?Number(cr.split("/").pop()):j.loaded+(Number.isFinite(cl)?cl:0);j.name=j.name||filename(new URL(response.url||j.url),response.headers.get("content-disposition"));
       const reader=response.body.getReader();
       while(true){const {done,value}=await reader.read();if(done)break;await writable.write(value);j.loaded+=value.byteLength;renderJobs();}
       await writable.close();j.writable=null;j.status="completed";j.error="";
-    }catch(e){if(j.pauseRequested||e.name==="AbortError"){j.status="paused";j.error="Paused. Resume is available if the server supports stable byte ranges.";}else{try{await j.writable?.abort();}catch{}j.writable=null;j.status="failed";j.error=e.message||"Download failed.";}}
+    }catch(e){if(j.cancelRequested){try{await j.writable?.abort();}catch{}j.writable=null;j.status="cancelled";j.error="Cancelled by researcher.";}else if(j.pauseRequested||e.name==="AbortError"){j.status="paused";j.error="Paused. Resume is available if the server supports stable byte ranges.";}else{try{await j.writable?.abort();}catch{}j.writable=null;j.status="failed";j.error=e.message||"Download failed.";}}
     finally{j.controller=null;running--;renderJobs();pump();}
   };
   const pump=()=>{while(running<maxConcurrent){const j=queue.find(x=>x.status==="queued");if(!j)break;running++;runJob(j);}};
   const addDownload=async()=>{
-    try{const u=safeUrl(url.value),hs=parseHeaders();const j={id:++jobSeq,url:u.href,headers:hs,name:decodeURIComponent(u.pathname.split("/").pop()||"download.bin"),status:"queued",loaded:0,total:0,started:0,controller:null,handle:null,etag:null,lastModified:null,pauseRequested:false,error:""};queue.push(j);renderJobs();pump();}
+    try{const u=safeUrl(url.value),hs=parseHeaders();if(!window.showSaveFilePicker)throw new Error("This browser does not support direct-to-disk saving. Use Chrome or Edge on HTTPS for large-file streaming.");const handle=await window.showSaveFilePicker({suggestedName:decodeURIComponent(u.pathname.split("/").pop()||"download.bin")});const j={id:++jobSeq,url:u.href,headers:hs,name:decodeURIComponent(u.pathname.split("/").pop()||"download.bin"),status:"queued",loaded:0,total:0,started:0,controller:null,handle,etag:null,lastModified:null,pauseRequested:false,cancelRequested:false,error:""};queue.push(j);renderJobs();pump();}
     catch(e){jobsOut.replaceChildren(el("p",{class:"form-error"},e.message))}
   };
 
