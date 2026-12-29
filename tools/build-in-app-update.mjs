@@ -31,7 +31,11 @@ const baseline = new Map();
 // a true 3.7.7 → 3.8.0 update instead of repeating earlier 3.7.x updates.
 const baseRef = process.env.SIMRAH_UPDATE_BASE?.trim();
 const archiveRef = baseRef || "HEAD";
-for (const entry of readTarball(execFileSync("git", ["archive", "--format=tar", archiveRef], { cwd: root, maxBuffer: 300 * 1048576 })).filter((e) => e.type === "file")) baseline.set(entry.path.replace(/^\\.\\//, ""), entry.data);
+const baselineArchive = execFileSync("git", ["archive", "--format=tar", archiveRef], { cwd: root, maxBuffer: 300 * 1048576 });
+const baselineEntries = readTarball(baselineArchive);
+for (const entry of baselineEntries) {
+  if (entry.type === "file") baseline.set(entry.path.replace(/^\.\//, ""), entry.data);
+}
 if (!baseRef) {
   for (const v of ["3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6"]) {
     const updatePath = resolve(root, `simrah-${v}-in-app-update.tar.gz`);
