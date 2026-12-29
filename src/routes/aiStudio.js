@@ -11,6 +11,8 @@ import { jobInfo, saveVideoSettings, startVideo, videoEnabled, videoFile, videoK
 import { googleImage, googleImageModel, googleImagesEnabled, googleSpeech, googleVoiceEnabled, speechAllowance } from "../googleAi.js";
 import { ownImage, ownImageBusy, ownImageModel, ownImagesEnabled } from "../ownImage.js";
 import { pluginManager } from "../work/policy.js";
+import { Worker } from "node:worker_threads";
+import { hasSimcodeWork, takeSimcodeWork, finishSimcodeWork } from "../simcodeBridge.js";
 
 const IMAGE_MODEL = "muse-image-1.0";
 const IMAGE_DATA_LIMIT = 5 * 1024 * 1024;
@@ -126,7 +128,7 @@ export function registerAiStudio(router, { requireUser, requireAdmin, adminLog, 
   // The Coding Studio preview runs inside this page (sandboxed, opaque origin). It has its own CSP because the app's strict one
   // would block the learner's inline scripts. The learner's code arrives by postMessage from the parent and is written in here.
   const SANDBOX_HTML = `<!doctype html><meta charset="utf-8"><title>Preview</title><script>
-addEventListener("message",function(e){if(e.source!==parent||!e.data||typeof e.data.doc!=="string")return;try{document.open();document.write(e.data.doc);document.close();}catch(x){parent.postMessage({t:e.data.t,k:"error",m:"Syntax error: "+(x&&x.message||x)},"*");}});
+addEventListener("message",function(e){if(e.source!==parent||!e.data||typeof e.data.doc!=="string")return;try{document.open();document.write(e.data.doc);document.close();parent.postMessage({t:e.data.t,k:"ready"},"*");}catch(x){parent.postMessage({t:e.data.t,k:"error",m:"Syntax error: "+(x&&x.message||x)},"*");}});
 parent.postMessage({sandboxReady:true},"*");
 <\/script>`;
   router.get("/api/code-studio/sandbox", (ctx) => {
@@ -135,6 +137,43 @@ parent.postMessage({sandboxReady:true},"*");
       "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
     });
     ctx.res.end(SANDBOX_HTML);
+  });
+  router.get("/api/code-studio/python-sandbox", (ctx) => {
+    const user = requireUser(ctx); if (!featureOn("coding", user)) throw new HttpError(404, "SIMCODE is switched off for this account.");
+    ctx.res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" });
+    ctx.res.end(`<!doctype html><meta charset="utf-8"><script>
+const workerCode=${JSON.stringify(`const PY="https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";let ready;const load=()=>ready||=import(PY+"pyodide.mjs").then(({loadPyodide})=>loadPyodide({indexURL:PY}));self.onmessage=async({data})=>{let out="",err="";try{const py=await load(),code=String(data.code||"").slice(0,40000);py.setStdout({batched:s=>out+=s+"\\n"});py.setStderr({batched:s=>err+=s+"\\n"});await py.loadPackagesFromImports(code);await py.runPythonAsync(code);self.postMessage({id:data.id,ok:true,output:(out+err).slice(0,12000)||"Python finished with no printed output."})}catch(e){self.postMessage({id:data.id,ok:false,error:String(e?.message||e).slice(0,1800),output:(out+err).slice(0,5000)})}};`)};
+let worker=null; function boot(){worker?.terminate();worker=new Worker(URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'})),{type:'module'});worker.onmessage=e=>parent.postMessage({simrahPython:true,...e.data},location.origin);worker.onerror=e=>parent.postMessage({simrahPython:true,ok:false,error:e.message||'Python worker failed'},location.origin);parent.postMessage({simrahPythonReady:true},location.origin);}
+boot();
+addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data)return;if(e.data.simrahPythonRestart){boot();return}if(!e.data.simrahPythonRun)return;try{worker.postMessage({id:e.data.id,code:e.data.code})}catch(x){parent.postMessage({simrahPython:true,id:e.data.id,ok:false,error:String(x.message||x)},location.origin)}});
+<\/script>`);
+  });
+  router.get("/api/code-studio/agent/pending", (ctx) => {
+    const user = requireUser(ctx); if (!featureOn("codingAgent", user)) throw new HttpError(403, "Coding Agent is switched off for this account.");
+    return { pending: hasSimcodeWork(user.id) };
+  });
+  router.get("/api/code-studio/agent/next", (ctx) => {
+    const user = requireUser(ctx); if (!featureOn("codingAgent", user)) throw new HttpError(403, "Coding Agent is switched off for this account.");
+    const job = takeSimcodeWork(user.id); return { job: job ? { id: job.id, input: job.input } : null };
+  });
+  router.post("/api/code-studio/agent/result", async (ctx) => {
+    const user = requireUser(ctx); if (!featureOn("codingAgent", user)) throw new HttpError(403, "Coding Agent is switched off for this account.");
+    const b = await readJson(ctx.req, 32_000); if (!b.id) throw new HttpError(400, "Missing SIMCODE task id.");
+    return { ok: finishSimcodeWork(user.id, String(b.id), b.result ?? { ok: false, error: "SIMCODE returned no result." }) };
+  });
+  router.post("/api/code-studio/sql", async (ctx) => {
+    const user = requireUser(ctx); if (!featureOn("coding", user)) throw new HttpError(404, "SIMCODE is switched off for this account.");
+    const b = await readJson(ctx.req, 30_000), sql = String(b.sql || "");
+    if (sql.length > 24_000) throw new HttpError(413, "SQL is limited to 24 KB.");
+    const worker = new Worker(new URL("../work/sqlSandboxWorker.js", import.meta.url), { workerData: { sql }, resourceLimits: { maxOldGenerationSizeMb: 32, stackSizeMb: 2 } });
+    return await new Promise((resolve) => {
+      let done = false;
+      const finish = (value) => { if (done) return; done = true; clearTimeout(timer); worker.terminate().catch(() => {}); resolve(value); };
+      const timer = setTimeout(() => finish({ ok: false, error: "SQL stopped after 2 seconds. Check for a query that runs without finishing." }), 2000);
+      worker.once("message", finish); worker.once("error", (e) => finish({ ok: false, error: String(e.message || e).slice(0, 300) }));
+      worker.once("exit", (code) => { if (code && !done) finish({ ok: false, error: "The isolated SQL worker stopped unexpectedly." }); });
+    });
   });
 
   router.post("/api/code-studio/tutor", async (ctx) => {

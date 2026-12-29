@@ -134,6 +134,11 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     return { envs: envAccessOf(user), work: featureOn("work", user), codingAgent: featureOn("codingAgent", user), analystInChat: featureOn("analystInChat", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id), archive: archiveOn(user.id),
       plan: { name: plan.name, tools: unl ? 3 : a.chatTools ?? 1, files: unl || !!a.chatFiles, day: unl ? null : a.chatDay ?? 15, used: used.asks, webLeft: unl ? null : Math.max(0, (a.chatWebDay ?? 0) - used.web), billing: billingOn() } };
   });
+  router.get("/api/chat/skills", (ctx) => {
+    gate(ctx);
+    try { return { plugins: pluginManager().list().filter((p) => p.enabled && p.scope?.chat).map((p) => ({ id: clip(p.id, 40), name: clip(p.name, 80), description: clip(p.description, 240), tools: (p.tools || []).map((t) => ({ label: clip(t.label || t.id, 80), description: clip(t.description, 180) })).slice(0, 30), playbooks: (p.playbooks || []).map((b) => ({ name: clip(b.name || b.id, 80), description: clip(b.description, 180) })).slice(0, 100) })) }; }
+    catch { return { plugins: [] }; }
+  });
   router.put("/api/chat/prefs", async (ctx) => {
     const user = requireUser(ctx), b = await readJson(ctx.req), cur = prefsOf(user.id);
     const ui = ["chat", "app"].includes(b.ui) ? b.ui : cur.ui || "", style = ["", "concise", "detailed", "simple", "formal", "friendly"].includes(b.style) ? b.style : cur.style || "";

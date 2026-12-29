@@ -1,3 +1,10 @@
+## 3.7.5 — Coding Agent controls SIMCODE, Python, SQL and model
+
+- **Coding Agent to SIMCODE:** while Coding Agent mode is active, Simrah can inspect the open project, open the terminal, write project files, run the browser preview, and return runtime output through a user-scoped bridge.
+- **Python:** SIMCODE runs Python in a lazy-loaded Pyodide worker. Code stays in the browser; the dedicated sandbox can fetch runtime assets and built-in packages from the pinned jsDelivr Pyodide distribution only.
+- **SQL:** scripts run in a temporary in-memory SQLite worker with a strict time limit and no extension loading or file-backed database access.
+- **Coding Agent model:** administrators can choose one of the configured Main, Fast or Solve model slots independently from ordinary chat.
+
 ## 3.7.4 — Custom app folders and premium app landing screens
 
 - **Apps screen folders:** administrators can create, rename and delete folders, and move apps into them from Administration → Apps and features. Folder settings are shared; search, pins, featured apps and access rules continue to work.

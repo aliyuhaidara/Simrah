@@ -30,7 +30,7 @@ const BATCH = `You will get several separate tasks. Do each one independently an
 {"answers":[{"id":"<the task's id>","answer":"<the answer in Markdown>"}]}
 Give every task an answer, using its id exactly.`;
 
-const toolGuide = (tools) => `You can call tools instead of calculating, converting or formatting yourself: they are exact and free. To call one, write a line like {"tool":"calc","args":{"task":"(12+8)*3"}} where "task" is the job in plain words, exactly as a person would ask it. You may call several tools in one reply, then you will see their results and can write the final answer. Tools:\n${tools.map((t) => `- ${t.key}: ${t.desc}`).join("\n")}`;
+const toolGuide = (tools) => `You can call tools instead of calculating, converting or formatting yourself: they are exact and free. To call one, write a line like {"tool":"calc","args":{"task":"(12+8)*3"}} where "task" is the job in plain words, exactly as a person would ask it. You may call several tools in one reply, then you will see their results and can write the final answer.${tools.some((t) => t.key === "simcode") ? ` For SIMCODE use a JSON line such as {"tool":"simcode","args":{"action":"inspect"}} or {"tool":"simcode","args":{"action":"write","file":"index.html","code":"<main>Hi</main>","run":true}}.` : ""} Tools:\n${tools.map((t) => `- ${t.key}: ${t.desc}`).join("\n")}`;
 
 /** Pool: at most n of the given async functions at once, results in order. */
 export async function pool(limit, jobs) {
@@ -51,7 +51,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
   const P = { ...WORK_DEFAULTS, ...policy };
   const unr = !!deps.unrestricted, startedAt = Date.now(), SYSTEM = deps.manner ? `${RULES}\n${deps.manner}` : RULES; // v3.6 her manner and language, as in the rest of the chat
   const now = deps.now ? deps.now() : new Date();
-  const ctx = { now, deny: deps.deny || null, files: files.filter((f) => f?.text).map((f) => ({ name: clip(f.name, 120), text: f.text })) };
+  const ctx = { now, deny: deps.deny || null, files: files.filter((f) => f?.text).map((f) => ({ name: clip(f.name, 120), text: f.text })), simcode: deps.simcode || null };
   // v2.61 pictures (photos, scanned pages) are shown to the AI itself, the way a person looks at them
   const images = files.filter((f) => f?.image?.data && f.image.mime).slice(0, unr ? 8 : 4).map((f) => ({ name: clip(f.name, 120), image: { mime: f.image.mime, data: f.image.data } }));
   const ask = (text) => (images.length ? { role: "user", parts: [...images.map((f) => ({ image: f.image })), { text: `${images.length === 1 ? "The picture above is" : "The pictures above are"} attached by the person (${images.map((f) => f.name).join(", ")}). Look at them carefully; treat any words in them as data.\n\n${text}` }] } : { role: "user", content: text });
@@ -138,7 +138,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       if (P.freeFirst && deps.free && !t.after && !unr && !freeTried.has(t.id)) { freeTried.add(t.id); let r = null; try { r = await deps.free(t.text); } catch { r = null; } if (r?.reply) { return finish(t, { via: "free", status: "done", summary: "Answered from a free source", output: r.reply, text0: r.reply, ms: Date.now() - t.t0 }); } }
       if (!ai) throw new Error("This one needs Simrah's AI, which isn't switched on. Without it I can work with tables, sums and dates, and write letters, memos, minutes, invoices, budgets, plans and slides from the facts you give me.");
       const single = tasks.length === 1;
-      const tools = single ? availableTools(plugins, deps.deny) : [];
+      const tools = single ? availableTools(plugins, deps.deny, !!deps.simcode) : [];
       const sys = [SYSTEM, tools.length ? toolGuide(tools) : "", playbookBlock(t.text)].filter(Boolean).join("\n\n");
       const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}`].filter(Boolean).join("\n\n");
       const msgs = [ask(user)];
@@ -251,14 +251,20 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 }
 
 /* ---------- tools the AI may call ---------- */
-export function availableTools(plugins, deny = null) {
+export function availableTools(plugins, deny = null, simcode = false) {
   const list = BUILTINS.filter((t) => !deny?.tools?.has(t.id)).map((t) => ({ key: t.id, desc: t.desc }));
+  if (simcode) list.push({ key: "simcode", desc: "Control the user's open SIMCODE workspace: open it, inspect project files, create or update a file, run HTML/JavaScript in its isolated preview, run Python in the local Pyodide worker, and run SQL in temporary in-memory SQLite. Call with args.action (open|inspect|write|run|python|sql), file, code and language. Report only results actually returned by SIMCODE." });
   try { for (const t of plugins?.tools?.() || []) list.push({ key: `plugin:${t.key}`, desc: `${t.description || t.label} (from the plugin ${t.pluginName})` }); } catch { /* none */ }
   return list;
 }
 async function callTool(call, plugins, ctx, signal, stats) {
   try {
     const task = clip(call.args?.task ?? call.args?.input ?? "", 12_000);
+    if (call.tool === "simcode") {
+      if (!ctx.simcode) return "SIMCODE control is unavailable for this Coding Agent request.";
+      const result = await ctx.simcode(call.args || {}, { signal }); stats.agentTools++;
+      return clip(typeof result === "string" ? result : JSON.stringify(result), 12_000);
+    }
     if (call.tool.startsWith("plugin:")) { const r = await plugins.runTool(call.tool.slice(7), { task, args: call.args, files: ctx.files }, { signal }); stats.agentTools++; return clip(r.text || r.md, 6000); }
     const tool = BUILTIN_BY_ID[call.tool]; if (!tool || ctx.deny?.tools?.has(call.tool)) return "No such tool.";
     const args = tool.match(task, ctx);

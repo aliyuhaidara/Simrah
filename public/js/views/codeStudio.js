@@ -123,7 +123,25 @@ export async function codeStudio({ main, setTitle }) {
   data.current = data.projects.find((p) => p.id === data.current)?.id || data.projects[0].id;
   const proj = () => data.projects.find((p) => p.id === data.current);
   const file = () => proj().files.find((f) => f.name === proj().active) || proj().files[0];
-  let dirty = false, saveT = null, runT = null, logs = [], err = null, aiHistory = [];
+  let dirty = false, saveT = null, runT = null, paintT = null, agentTimer = null, agentActive = false, previewResolve = null, previewRunPromise = Promise.resolve(false), paintedLines = -1, logs = [], err = null, aiHistory = [];
+  const pythonFrame = h("iframe", { hidden: true, title: "Isolated Python runtime", src: "/api/code-studio/python-sandbox", sandbox: "allow-scripts allow-same-origin" });
+  const pythonCalls = new Map(); let pythonReadyResolve = null, pythonIsReady = false, pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; });
+  const resetPythonReady = () => { pythonIsReady = false; pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; }); };
+  async function runPython(source) {
+    if (!String(source || "").trim()) throw new Error("There is no Python code to run.");
+    if (!pythonFrame.isConnected) throw new Error("The Python sandbox is not ready.");
+    if (!pythonIsReady) await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error("Python runtime is still loading. Try again in a few seconds.")), 45_000); pythonReady.then(() => { clearTimeout(timer); resolve(); }); });
+    const id = uid();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pythonCalls.delete(id); reject(new Error("Python stopped after 20 seconds.")); resetPythonReady(); try { pythonFrame.contentWindow.postMessage({ simrahPythonRestart: true }, location.origin); } catch {} }, 20_000);
+      pythonCalls.set(id, (result) => { clearTimeout(timer); pythonCalls.delete(id); result.ok ? resolve(result) : reject(new Error(result.error || "Python execution failed.")); });
+      pythonFrame.contentWindow.postMessage({ simrahPythonRun: true, id, code: String(source).slice(0, 40_000) }, location.origin);
+    });
+  }
+  async function runSql(source) {
+    if (!String(source || "").trim()) throw new Error("There is no SQL statement to run.");
+    return api.post("/api/code-studio/sql", { sql: String(source).slice(0, 24_000) });
+  }
   const save = () => { proj().updated = Date.now(); persist(data); dirty = false; stamp.textContent = "Saved"; };
   const touch = () => { dirty = true; stamp.textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(save, 600); if (data.auto) { clearTimeout(runT); runT = setTimeout(run, 650); } };
 
@@ -134,15 +152,16 @@ export async function codeStudio({ main, setTitle }) {
   const pos = h("span", { class: "cs-pos" }, "Ln 1, Col 1"), stamp = h("span", { class: "cs-stamp" }, "Saved");
   function paint() {
     const v = code.value, lang = LANG[extOf(file().name)] || "txt";
-    hl.innerHTML = tokenize(v, lang) + "\n";
-    const n = v.split("\n").length; gut.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join("<br>");
+    // Large imported files stay responsive: skip expensive syntax colouring beyond 80 KB.
+    hl.innerHTML = v.length > 80_000 ? esc(v) + "\n" : tokenize(v, lang) + "\n";
+    const n = v.split("\n").length; if (n !== paintedLines) { paintedLines = n; gut.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join("<br>"); }
     box.style.setProperty("--fs", data.font + "px"); box.classList.toggle("wrap", data.wrap); code.setAttribute("wrap", data.wrap ? "soft" : "off");
     gut.style.display = data.wrap ? "none" : "";
   }
   const sync = () => { hl.scrollTop = code.scrollTop; hl.scrollLeft = code.scrollLeft; gut.scrollTop = code.scrollTop; };
   const caret = () => { const s = code.value.slice(0, code.selectionStart).split("\n"); pos.textContent = `Ln ${s.length}, Col ${s.at(-1).length + 1}`; };
   const edit = (start, end, text, selStart, selEnd) => { code.focus(); code.setSelectionRange(start, end); if (!document.execCommand("insertText", false, text)) { code.setRangeText(text, start, end, "end"); } if (selStart != null) code.setSelectionRange(selStart, selEnd ?? selStart); };
-  code.addEventListener("input", () => { file().code = code.value; paint(); touch(); caret(); });
+  code.addEventListener("input", () => { file().code = code.value; clearTimeout(paintT); paintT = setTimeout(paint, 75); touch(); caret(); });
   code.addEventListener("scroll", sync);
   code.addEventListener("keyup", caret); code.addEventListener("click", caret);
   const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
@@ -241,8 +260,22 @@ export async function codeStudio({ main, setTitle }) {
     if (kind === "error") { err = text.slice(0, 300); askFix.hidden = !status.ai; }
   }
   window.addEventListener("message", onMsg);
-  function onMsg(e) { if (!frame || e.source !== frame.contentWindow || !e.data) return; if (e.data.sandboxReady) { frame.contentWindow.postMessage({ doc: pending, t: token }, "*"); return; } if (e.data.t !== token) return; if (e.data.k === "nav") { const cur = currentPage(), f = findFile(resolvePath(String(e.data.m), cur ? cur.name : "index.html")); if (f && /\.html?$/i.test(f.name)) { openPage(f.name, false); return; } log("warn", `Link to "${e.data.m}": no such page in this project.`); return; } if (e.data.k === "ext") { log("warn", `External link ${e.data.m} is blocked in the preview.`); return; } log(e.data.k, String(e.data.m).slice(0, 2000)); }
-  const cleanup = new MutationObserver(() => { if (!main.contains(frameWrap)) { window.removeEventListener("message", onMsg); clearTimeout(runT); clearTimeout(saveT); if (dirty) persist(data); cleanup.disconnect(); } });
+  function onMsg(e) {
+    if (!e.data) return;
+    if (pythonFrame?.contentWindow === e.source) {
+      if (e.data.simrahPythonReady) { pythonIsReady = true; pythonReadyResolve?.(); pythonReadyResolve = null; }
+      else if (e.data.simrahPython) pythonCalls.get(e.data.id)?.(e.data);
+      return;
+    }
+    if (!frame || e.source !== frame.contentWindow) return;
+    if (e.data.sandboxReady) { frame.contentWindow.postMessage({ doc: pending, t: token }, "*"); return; }
+    if (e.data.t !== token) return;
+    if (e.data.k === "ready") { previewResolve?.(true); previewResolve = null; return; }
+    if (e.data.k === "nav") { const cur = currentPage(), f = findFile(resolvePath(String(e.data.m), cur ? cur.name : "index.html")); if (f && /\.html?$/i.test(f.name)) { openPage(f.name, false); return; } log("warn", `Link to "${e.data.m}": no such page in this project.`); return; }
+    if (e.data.k === "ext") { log("warn", `External link ${e.data.m} is blocked in the preview.`); return; }
+    log(e.data.k, String(e.data.m).slice(0, 2000));
+  }
+  const cleanup = new MutationObserver(() => { if (!main.contains(frameWrap)) { window.removeEventListener("message", onMsg); clearTimeout(runT); clearTimeout(saveT); clearTimeout(paintT); clearTimeout(agentTimer); for (const fn of pythonCalls.values()) fn({ ok: false, error: "SIMCODE closed." }); if (dirty) persist(data); cleanup.disconnect(); } });
   cleanup.observe(document.body, { childList: true, subtree: true });
   const bridge = `(()=>{const T=${JSON.stringify(token)},send=(k,m)=>parent.postMessage({t:T,k,m},"*"),fmt=a=>a.map(x=>{try{return typeof x==="string"?x:x instanceof Error?x.stack||x.message:JSON.stringify(x,null,1)}catch{return String(x)}}).join(" ");
 ['log','info','warn','error','debug'].forEach(k=>{const o=console[k];console[k]=(...a)=>{send(k==="warn"?"warn":k==="error"?"error":"log",fmt(a));try{o.apply(console,a)}catch{}}});
@@ -298,6 +331,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   let pending = "";
   function run() {
     clearTimeout(runT); logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true;
+    previewRunPromise = new Promise((resolve) => { previewResolve = resolve; setTimeout(() => { if (previewResolve === resolve) { previewResolve = null; resolve(false); } }, 8000); });
     drawPages(); pending = build(false);
     const f = h("iframe", { class: "cs-frame", title: "Sandboxed preview", sandbox: "allow-scripts", src: "/api/code-studio/sandbox", style: { width: device.value || "100%" } });
     frame = f; frameWrap.replaceChildren(f); fitFrame();
@@ -422,7 +456,27 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   const panes = { code: null, preview: null, console: null, ai: null };
   const codePane = h("section", { class: "cs-pane cs-codepane" }, tabs, findBar, box, h("div", { class: "cs-status" }, pos, stamp));
   const previewPane = h("section", { class: "cs-pane cs-prevpane" }, h("div", { class: "cs-bar" }, h("span", { class: "row" }, backBtn, h("b", null, "Preview"), pageSel), device), frameWrap);
-  const consolePane = h("section", { class: "cs-pane cs-conpane" }, h("div", { class: "cs-bar" }, h("b", null, "Console ", consoleCount), h("span", { class: "row" }, askFix, h("button", { type: "button", class: "btn soft small", onclick: () => { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; } }, "Clear"))), consoleBox);
+  const terminalInput = h("input", { class: "input cs-terminal-input", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "help · files · run · test · python · sql · open · clear", "aria-label": "SIMCODE sandbox command" });
+  function executeCommand() {
+    const raw = terminalInput.value.trim(); if (!raw) return;
+    const [cmd, ...args] = raw.split(/\s+/), arg = args.join(" "); terminalInput.value = "";
+    if (cmd === "clear") { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; return; }
+    if (cmd === "help") return log("log", "Commands: help, files, open <file>, run, test, python <code|file.py>, sql <statement|file.sql>, clear. Python runs locally in an isolated Pyodide worker; SQL runs in temporary in-memory SQLite.");
+    if (cmd === "files") return log("log", proj().files.map((f) => `${f.name}${f.name === proj().active ? "  (active)" : ""}`).join("\n"));
+    if (cmd === "open") { const f = proj().files.find((x) => x.name.toLowerCase() === arg.toLowerCase()); if (!f) return log("error", `No project file named ${arg || "(empty)"}.`); proj().active = f.name; refresh(); sel("code"); return log("log", `Opened ${f.name}.`); }
+    if (cmd === "python" || cmd === "sql") {
+      const f = proj().files.find((x) => x.name.toLowerCase() === arg.toLowerCase()), source = f?.code || arg;
+      (cmd === "python" ? runPython(source) : runSql(source)).then((r) => log("log", cmd === "python" ? r.output : JSON.stringify(r.result ?? r, null, 2))).catch((e) => log("error", e.message)); return;
+    }
+    if (cmd === "run" || cmd === "test") {
+      if (!proj().files.some((f) => /\.html?$/i.test(f.name))) return log("warn", "This preview runs HTML and browser JavaScript. Python and SQL files can be reviewed, but need an external runtime to execute.");
+      run(); log("log", cmd === "test" ? "Browser runtime check started. Interact with the preview and inspect this console for errors." : "Running in the isolated browser preview…");
+      if (!wideMq.matches) sel("preview"); return;
+    }
+    log("error", `Unknown command: ${cmd}. Type help for supported commands.`);
+  }
+  terminalInput.addEventListener("keydown", (e) => { if (e.key === "Enter") executeCommand(); });
+  const consolePane = h("section", { class: "cs-pane cs-conpane" }, h("div", { class: "cs-bar" }, h("b", null, "Console / Terminal ", consoleCount), h("span", { class: "row" }, askFix, h("button", { type: "button", class: "btn soft small", onclick: () => { terminalInput.value = "clear"; executeCommand(); } }, "Clear"))), h("div", { class: "cs-terminal" }, terminalInput, h("button", { type: "button", class: "btn soft small", onclick: executeCommand }, "Run command")), consoleBox);
   const aiPane = h("section", { class: "cs-pane cs-aipane" }, h("div", { class: "cs-bar" }, h("b", null, "Ask Simrah"), h("a", { class: "btn soft small", href: "/admin/work", "data-link": "", title: "Manage GitHub plugins and playbooks" }, icon("puzzle"), "Skills & plugins")), aiPanel);
   Object.assign(panes, { code: codePane, preview: previewPane, console: consolePane, ai: aiPane });
   const mtabs = h("div", { class: "cs-mtabs", role: "tablist" });
@@ -436,7 +490,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   // and Code · Preview · Console · Simrah tabs at the bottom under the thumb.
   main.classList.add("cs2");
   const wideMq = matchMedia("(min-width: 901px)");
-  const runBtn = h("button", { class: "btn cs2-run", type: "button", title: "Run (Ctrl+Enter)", onclick: () => { run(); if (!wideMq.matches) sel("preview"); } }, icon("play"), h("span", null, "Run"));
+  const runBtn = h("button", { class: "btn cs2-run", type: "button", title: "Run in the isolated browser preview (Ctrl+Enter)", onclick: () => { run(); if (!wideMq.matches) sel("preview"); } }, icon("play"), h("span", null, "Run"));
   const grid = h("div", { class: "cs-grid cs2-grid", "data-m": "code" }, h("aside", { class: "cs-side" }, h("div", { class: "cs-bar" }, h("b", null, "Explorer"), h("button", { type: "button", class: "cs-mini", "aria-label": "New file", title: "New file", onclick: () => addBtn.click() }, "+")), tree), codePane, h("div", { class: "cs-right" }, previewPane, consolePane), aiPane);
   const aiBtn = h("button", { class: "btn soft small cs2-ai-btn", type: "button", "aria-pressed": "false", onclick: () => toggleAi() }, icon("sparkle"), h("span", null, "Ask Simrah"));
   function toggleAi(force) {
@@ -472,9 +526,48 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     bar,
     grid,
     mtabs,
-    h("p", { class: "small muted cs-note" }, "Use Export to keep a copy or move a project to another device. The preview has no network access. Python and SQL can be edited and reviewed with Simrah."),
-    picker, folder);
+      h("p", { class: "small muted cs-note" }, "HTML and JavaScript run in the network-blocked preview. Python runs locally in a lazy-loaded isolated worker; SQL uses a temporary in-memory database."),
+    picker, folder, pythonFrame);
   layout();
   sel("code"); refresh(); run();
+  async function handleAgentJob(job) {
+    const a = job.input || {}, action = String(a.action || "inspect");
+    if (action === "open") { sel("console"); return { ok: true, opened: true, project: proj().name, files: proj().files.map((f) => ({ name: f.name, bytes: f.code.length })) }; }
+    if (action === "inspect") { const text = proj().files.map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n"); return { ok: true, project: proj().name, active: proj().active, files: text.slice(0, 24_000), truncated: text.length > 24_000 }; }
+    if (action === "write") {
+      const name = validName(String(a.file || "agent.js")), source = String(a.code || "").slice(0, 40_000);
+      if (!name || !source) return { ok: false, error: "Provide a valid file name and non-empty code." };
+      const existing = proj().files.find((f) => f.name.toLowerCase() === name.toLowerCase());
+      if (existing) existing.code = source; else proj().files.push({ name, code: source });
+      proj().active = name; refresh(); save(); let loaded = null;
+      if (a.run === true) { if (!pagesOf().length) return { ok: false, written: name, error: "The file was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; }
+      return { ok: loaded !== false, written: name, bytes: source.length, ran: loaded === true, errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
+    }
+    if (action === "run" || action === "test") {
+      const fileName = String(a.file || ""), target = fileName && proj().files.find((f) => f.name.toLowerCase() === fileName.toLowerCase());
+      if (fileName && !target) return { ok: false, error: `No project file named ${fileName}.` };
+      if (target && /\.html?$/i.test(target.name)) viewPage = target.name;
+      if (a.language === "python" || /\.py$/i.test(fileName)) return await runPython(String(a.code || target?.code || ""));
+      if (a.language === "sql" || /\.sql$/i.test(fileName)) return await runSql(String(a.code || target?.code || ""));
+      if (!pagesOf().length) return { ok: false, error: "Add an HTML page before running the browser preview." };
+      run(); const loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); return { ok: loaded, preview: currentPage()?.name, logs: logs.slice(-20), errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-10), ...(loaded ? {} : { error: "Preview did not report ready before timeout." }) };
+    }
+    if (action === "python") return await runPython(String(a.code || ""));
+    if (action === "sql") return await runSql(String(a.code || ""));
+    return { ok: false, error: `Unknown SIMCODE action: ${action}.` };
+  }
+  async function pollAgent() {
+    if (!new URLSearchParams(location.search).has("agent") || agentActive || !main.contains(frameWrap)) return;
+    agentActive = true;
+    try {
+      const { job } = await api.get("/api/code-studio/agent/next");
+      if (job) {
+        let result; try { result = await handleAgentJob(job); } catch (e) { result = { ok: false, error: String(e.message || e).slice(0, 1500) }; }
+        await api.post("/api/code-studio/agent/result", { id: job.id, result }).catch(() => {});
+      }
+    } catch { /* Coding Agent may be switched off or temporarily unavailable. */ }
+    finally { agentActive = false; if (main.contains(frameWrap) && new URLSearchParams(location.search).has("agent")) agentTimer = setTimeout(pollAgent, 800); }
+  }
+  pollAgent();
   void cur;
 }

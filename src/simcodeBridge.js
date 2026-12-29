@@ -1,0 +1,27 @@
+// Short lived, user scoped RPC between SIMCODE in the browser and the Coding Agent on the server.
+import { randomUUID } from "node:crypto";
+
+const queues = new Map();
+const forUser = (id) => { let q = queues.get(id); if (!q) queues.set(id, q = []); return q; };
+export function hasSimcodeWork(userId) { return (queues.get(userId)?.length || 0) > 0; }
+export function takeSimcodeWork(userId) { const job = queues.get(userId)?.find((x) => !x.claimed); if (job) job.claimed = true; return job || null; }
+export function finishSimcodeWork(userId, id, result) {
+  const q = queues.get(userId), i = q?.findIndex((x) => x.id === id) ?? -1;
+  if (i < 0) return false;
+  const job = q.splice(i, 1)[0]; clearTimeout(job.timer); job.resolve(result); return true;
+}
+export function requestSimcode(userId, input, { signal, timeoutMs = 90_000 } = {}) {
+  if (signal?.aborted) return Promise.reject(new Error("Coding Agent stopped."));
+  const action = String(input?.action || "inspect");
+  if (!["open", "inspect", "write", "run", "test", "python", "sql"].includes(action)) return Promise.reject(new Error("That SIMCODE action is not supported."));
+  input = { action, file: String(input?.file || "").slice(0, 200), code: String(input?.code || "").slice(0, 40_000), language: ["python", "sql", "javascript", "html"].includes(input?.language) ? input.language : "", run: input?.run === true };
+  return new Promise((resolve, reject) => {
+    const job = { id: randomUUID(), input, resolve, reject, timer: null };
+    const q = forUser(userId); if (q.length >= 4) return reject(new Error("SIMCODE already has several agent tasks queued. Finish one before adding another."));
+    job.timer = setTimeout(() => { const i = q.indexOf(job); if (i >= 0) q.splice(i, 1); reject(new Error("SIMCODE did not respond. Open SIMCODE in a tab and keep it open while the Coding Agent works.")); }, timeoutMs);
+    const abort = () => { const i = q.indexOf(job); if (i >= 0) q.splice(i, 1); clearTimeout(job.timer); reject(new Error("Coding Agent stopped.")); };
+    signal?.addEventListener("abort", abort, { once: true });
+    job.resolve = (v) => { signal?.removeEventListener("abort", abort); resolve(v); };
+    q.push(job);
+  });
+}
