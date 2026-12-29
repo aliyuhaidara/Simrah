@@ -676,6 +676,13 @@ async function render() {
   }, 180);
   try {
     await view(ctx);
+    const extraHomes = { "/creator": ["creator", "Creator Workspace"], "/automations": ["automations", "Automations"], "/simgrab": ["simgrab", "SIMGRAB"], "/simfiles": ["simfiles", "SIMFILES"] };
+    const homeApp = SIMRAH_APPS.find((a) => a.href === url.pathname && url.pathname !== "/apps") || (extraHomes[url.pathname] ? { id: extraHomes[url.pathname][0], label: extraHomes[url.pathname][1] } : null);
+    if (homeApp && token === navToken && !main.querySelector(":scope > .simrah-home-orb")) {
+      const hue = [...homeApp.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
+      main.classList.add("simrah-app-home");
+      main.prepend(h("div", { class: "simrah-home-orb" + (calm() ? " still" : ""), "aria-hidden": "true", style: { "--home-hue": hue } }, h("i", { class: "sho-core" }), h("i", { class: "sho-ring sho-ring-a" }), h("i", { class: "sho-ring sho-ring-b" }), h("i", { class: "sho-spark sho-spark-a" }), h("i", { class: "sho-spark sho-spark-b" })));
+    }
     clearTimeout(hold); main.querySelector(":scope > .skel-page")?.remove();
     if (token === navToken && !titled) { const name = pageName(main); if (name) setTitle(name); }
     // v2.42 each screen arrives with a short slide and fade (not when someone asked for less motion)

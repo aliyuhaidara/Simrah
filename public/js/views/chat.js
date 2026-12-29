@@ -138,7 +138,7 @@ const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 async function askAi(c, pending) {
   const i = c.messages.indexOf(pending), userMsg = c.messages[i - 1];
   const pf = readPrefs(), quick = c.env === "research" && !!pf.quick; // v2.69 Research "Quick task": the cheaper everyday model
-  const research = c.env === "research" && !quick, work = pending.route === "work" && !research && !quick; // several jobs, side by side
+  const research = c.env === "research" && !quick, codingAgent = pending.codingAgent === true && !research && !quick, work = (pending.route === "work" || codingAgent) && !research && !quick; // several jobs or the Coding Agent
   // v2.57 a new subject starts clean: "create slides on AI monetisation" must not inherit an earlier topic (a chat about
   // "Chef Simrah" leaked into the deck's title). Earlier turns and other chats are sent only when the person points back.
   const said = userMsg?.content || "", pointsBack = /\b(it|this|that|these|those|them|same|above|below|previous|earlier|before|again|continue|more|also|then|so|now|next|expand|detail|rewrite|shorter|longer|translate)\b|^(and|but|why|how|what about)\b/i.test(said);
@@ -146,7 +146,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
+  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -326,6 +326,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     return h("div", { class: "ch-modelist" },
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
       canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
+      server.codingAgent && !envOverride && !env.env ? row("code", "Coding Agent", "Review, debug and write code with enabled Chat skills and plugins.", !!prefs.codingAgent, () => setPref("codingAgent", !prefs.codingAgent)) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
       server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null,
@@ -336,6 +337,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const who = main.querySelector(".ch-who"), pick = canPick();
     if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "How Simrah works"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
     drawNet?.();
+    const codeMode = main.querySelector(".ch-code-mode");
+    if (codeMode) codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride && !env.env);
   };
   const drawNet = () => {
     const busy = convo.messages.some((m) => lives.has(m));
@@ -685,6 +688,15 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (danger) {
       if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
       Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
+
+    // Administrator-enabled Coding Agent mode routes code requests through the guarded plugin and skill runner.
+    if (prefs.codingAgent && server.codingAgent && !envOverride && !env.env && (text || files.length)) {
+      if (files.length) { bot.say = "Reading your files…"; paint(bot); userMsg.aiAttach = await withScans(files, await aiAttachments(files)); }
+      Object.assign(bot, { route: "work", codingAgent: true, unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
+      await askAi(convo, bot); await buildWorkFiles(bot); draw();
+      if (bot.status === "pending") scheduleRetry();
+      return done();
     }
 
     // v3.0 a table was attached (or typed), or the message is about the one just worked on: the built-in engines of Insight
@@ -1322,11 +1334,12 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     N.handleUrl({ send, input, fit, startTalk, snap: async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); input.value ||= "What is this? Explain it simply and tell me anything I should do."; fit(); } },
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
   });
+  const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
   const root = h("div", { class: "ch" },
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
   main.replaceChildren(root); drawStyle();
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).

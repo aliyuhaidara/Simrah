@@ -223,6 +223,11 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch-q-btn { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .ch-q-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); } .ch-q-btn svg { width: 16px; height: 16px; }
 .ch-send.queue { background: #0369a1; }
+.ch-code-mode { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin: 0 0 7px 4px; padding: 5px 11px; border: 1px solid color-mix(in srgb, #0891b2 35%, var(--line, #dbe3ee)); border-radius: 12px; background: color-mix(in srgb, #0891b2 8%, var(--surface, #fff)); color: var(--text, #102a43); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.ch-code-mode[hidden] { display: none; }
+.ch-code-mode svg { width: 16px; height: 16px; color: #0e7490; }
+.ch-code-mode small { color: var(--muted, #64748b); font-size: 11px; font-weight: 600; }
+.ch-code-mode:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
 /* v2.69 chat redesign: the answer style lives in the tray, Research has a Deep work / Quick task desk */
 .ch-box { border-radius: 28px; padding: 6px 6px 6px 8px; gap: 4px; box-shadow: 0 1px 2px #0b1f4d10, 0 12px 32px -20px #0b1f4d; }
 .ch-style { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; height: 34px; max-width: 132px; padding: 0 11px 0 9px; border-radius: 17px; border: 1px solid var(--line, #e2e8f0); background: var(--surface, #fff); color: #0b2a45; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }

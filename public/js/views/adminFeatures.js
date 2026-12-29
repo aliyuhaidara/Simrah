@@ -6,6 +6,7 @@ import { superAdmin } from "../navroles.js";
 import { APP_PARTS, partsOf } from "../appSwitches.js";
 import { confirmDialog, h, icon, toast } from "../ui.js";
 import { appCatalogue } from "./apps.js";
+import { DEFAULT_APP_FOLDERS } from "../appFolders.js";
 
 const ONLY = { student: "students", secondary: "secondary school", uni: "university and college", adult: "everyone except secondary school", business: "business owners", research: "researchers", christian: "Christians", muslim: "Muslims" };
 /** The features that are not apps: [heading, what they are, ids]. Anything new and unlisted falls under the last heading. */
@@ -36,6 +37,31 @@ export async function adminFeatures({ main, setTitle }) {
   const list = h("div", { class: "af-list" }), count = h("p", { class: "af-count", role: "status" });
 
   const put = async (body, done) => { data = { ...data, ...(await api.put("/api/admin/control", body)) }; if (done) toast(done); };
+  const foldersNow = () => data.appsScreen?.folders || DEFAULT_APP_FOLDERS;
+  const saveFolders = async (folders, done = "App folders saved") => { await put({ appsScreen: { ...(data.appsScreen || {}), folders } }, done); drawFolders(); draw(); };
+  const moveApp = async (appId, folderId) => {
+    const folders = foldersNow().map((f) => ({ ...f, apps: (f.apps || []).filter((id) => id !== appId) }));
+    if (folderId) folders.find((f) => f.id === folderId)?.apps.push(appId);
+    try { await saveFolders(folders, "App moved"); } catch (e) { toast(e.message); }
+  };
+  const folderName = h("input", { class: "input", maxlength: 36, placeholder: "For example: Create & edit", "aria-label": "New app folder name" });
+  const folderRows = h("div", { class: "af-folder-list" });
+  const drawFolders = () => {
+    folderRows.replaceChildren(...foldersNow().map((f) => {
+      const name = h("input", { class: "input", maxlength: 36, value: f.name, "aria-label": `Rename ${f.name}` });
+      name.addEventListener("change", async () => { const next = name.value.trim(); if (!next) { name.value = f.name; return; } if (foldersNow().some((x) => x.id !== f.id && x.name.toLowerCase() === next.toLowerCase())) { name.value = f.name; return toast("Folder names must be unique."); } try { await saveFolders(foldersNow().map((x) => x.id === f.id ? { ...x, name: next } : x)); } catch (e) { toast(e.message); } });
+      const remove = h("button", { class: "btn ghost", type: "button", onclick: async () => { if (!(await confirmDialog(`Delete “${f.name}”?`, "Its apps will return to their usual groups.", "Delete folder"))) return; try { await saveFolders(foldersNow().filter((x) => x.id !== f.id), "Folder deleted"); } catch (e) { toast(e.message); } } }, icon("trash"), "Delete");
+      return h("div", { class: "af-folder-row" }, name, h("small", null, `${(f.apps || []).length} apps`), remove);
+    }));
+  };
+  const addFolder = async () => {
+    const name = folderName.value.trim(); if (!name) return toast("Name the folder first.");
+    if (foldersNow().length >= 24) return toast("You can create up to 24 folders.");
+    if (foldersNow().some((f) => f.name.toLowerCase() === name.toLowerCase())) return toast("Folder names must be unique.");
+    let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "folder";
+    if (foldersNow().some((f) => f.id === id)) id = `${id}-${Math.random().toString(36).slice(2, 6)}`;
+    try { await saveFolders([...foldersNow(), { id, name, apps: [] }], `“${name}” folder created`); folderName.value = ""; } catch (e) { toast(e.message); }
+  };
   const toggle = (label, checked, onchange) => { const el = h("input", { type: "checkbox", role: "switch", class: "af-sw", checked, "aria-label": label }); el.addEventListener("change", () => onchange(el)); return el; };
   const flip = (k) => async (el) => {
     const want = el.checked, name = nameOf(k), parts = want ? [] : partsOf(k).map(nameOf);
@@ -51,8 +77,10 @@ export async function adminFeatures({ main, setTitle }) {
   function appRow(a) {
     const f = byId.get(a.flag), screen = data.appsScreen || { hidden: [], featured: [] }, shown = !screen.hidden.includes(a.id), star = screen.featured.includes(a.id);
     const setScreen = async (patch) => { try { await put({ appsScreen: patch }, "Saved"); } catch (e) { toast(e.message); } draw(); };
+    const folderSelect = h("select", { class: "input af-folder-select", "aria-label": `Folder for ${a.label}`, onchange: (e) => moveApp(a.id, e.currentTarget.value) }, h("option", { value: "" }, "Usual group"), foldersNow().map((f) => h("option", { value: f.id, selected: (f.apps || []).includes(a.id) }, f.name)));
     const more = h("details", { class: "af-more", open: opened.has(a.id) }, h("summary", null, "Options"),
       h("p", null, f?.note || a.sub),
+      h("label", null, h("span", null, "Move to folder"), folderSelect),
       h("label", null, h("span", null, "Show it on the Apps screen"), toggle(`Show ${a.label} on the Apps screen`, shown, (el) => setScreen({ hidden: el.checked ? screen.hidden.filter((x) => x !== a.id) : [...screen.hidden, a.id] }))),
       h("label", null, h("span", null, "Feature it at the top (up to 8)"), toggle(`Feature ${a.label}`, star, (el) => { if (el.checked && screen.featured.length >= 8) { el.checked = false; return toast("Eight apps are featured already. Take one off first."); } setScreen({ featured: el.checked ? [...screen.featured, a.id] : screen.featured.filter((x) => x !== a.id) }); })),
       h("div", { class: "af-links" }, h("a", { href: a.href, "data-link": "" }, "Open it"), h("a", { href: "/admin/learners", "data-link": "" }, "Give it to one person"), h("a", { href: "/admin/dev?tab=ops", "data-link": "" }, "Choose who sees it")));
@@ -99,10 +127,12 @@ export async function adminFeatures({ main, setTitle }) {
   }
 
   const chips = h("div", { class: "af-chips", role: "group", "aria-label": "Show" }, [["all", "All"], ["on", "On"], ["off", "Off"], ["ai", "Uses AI"]].map(([id, label]) => h("button", { type: "button", "aria-pressed": String(id === show), onclick: (e) => { show = id; for (const b of chips.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); draw(); } }, label)));
+  const folderPanel = h("section", { class: "af-group af-folder-manager" }, h("header", null, h("h3", null, "Apps screen folders"), h("small", null, "Create and rename folders, then move any app from its Options menu. Apps stay searchable and keep their existing access rules.")), h("div", { class: "af-folder-create" }, folderName, h("button", { class: "btn primary", type: "button", onclick: addFolder }, icon("plus"), "Create folder")), folderRows);
+  drawFolders();
   q.addEventListener("input", draw);
   main.replaceChildren(
     h("header", { class: "af-head" }, h("h2", null, "Apps and features"), h("p", null, "Switch any app on or off for everyone. To give an app to one person, or take it away, open that person under Users. Administrators always see everything."), count),
-    h("div", { class: "af-find" }, q, chips), list,
+    folderPanel, h("div", { class: "af-find" }, q, chips), list,
     ...[envSection()].filter(Boolean),
     h("section", { class: "af-group af-other" }, h("header", null, h("h3", null, "Services"), h("small", null, "The AI, sign-ups, payments and connected services have their own pages")), h("div", { class: "af-links" }, h("a", { href: "/admin/control", "data-link": "" }, "Command centre"), h("a", { href: "/admin/settings", "data-link": "" }, "App settings"), h("a", { href: "/admin/work", "data-link": "" }, "Jobs and data"), h("a", { href: "/admin/apps", "data-link": "" }, "Phone apps"))));
   draw();

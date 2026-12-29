@@ -188,7 +188,12 @@ export function visibleApps() {
   };
   // v2.88 the administrator's layout: hidden apps leave the screen (administrators still see everything), featured ones lead
   const screen = state.config?.appsScreen || {}, hidden = new Set(admin ? [] : screen.hidden || []);
-  const groups = CATALOG.map(([t, s, items]) => [t, s, items.filter((a) => ok(a) && !hidden.has(a[0]))]).filter(([, , items]) => items.length);
+  const available = CATALOG.flatMap(([, , items]) => items).filter((a) => ok(a) && !hidden.has(a[0]));
+  const screenFolders = (screen.folders || []).filter((f) => f && f.id && f.name), assigned = new Set(screenFolders.flatMap((f) => f.apps || []));
+  const groups = [
+    ...screenFolders.map((f) => [f.name, `${(f.apps || []).filter((id) => available.some((a) => a[0] === id)).length} selected apps`, available.filter((a) => (f.apps || []).includes(a[0]))]).filter(([, , items]) => items.length),
+    ...CATALOG.map(([t, s, items]) => [t, s, items.filter((a) => !assigned.has(a[0]) && ok(a) && !hidden.has(a[0]))]).filter(([, , items]) => items.length),
+  ];
   const feat = (screen.featured || []).map((id) => groups.flatMap(([, , items]) => items).find((a) => a[0] === id)).filter(Boolean);
   return feat.length ? [["Featured", "Picked for you by Simrah", feat], ...groups] : groups;
 }

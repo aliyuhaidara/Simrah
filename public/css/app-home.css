@@ -1,0 +1,14 @@
+/* Shared low-cost 3D accent for each app's landing screen. CSS only; no canvas or network assets. */
+.simrah-app-home{position:relative;isolation:isolate}
+.simrah-home-orb{--home-hue:205;position:absolute;z-index:-1;top:clamp(8px,2vw,22px);right:clamp(8px,4vw,52px);width:clamp(112px,17vw,220px);aspect-ratio:1;pointer-events:none;perspective:650px;transform-style:preserve-3d;opacity:.68;filter:saturate(.9)}
+.simrah-home-orb::before{content:"";position:absolute;inset:15%;border-radius:50%;background:radial-gradient(circle at 35% 27%,#fff 0 2%,hsl(var(--home-hue) 85% 72% / .74) 8%,hsl(calc(var(--home-hue) + 55) 85% 48% / .42) 34%,transparent 70%);filter:blur(1px) drop-shadow(0 18px 24px hsl(var(--home-hue) 80% 45% / .16));animation:simrah-home-breathe 7s ease-in-out infinite}
+.sho-core{position:absolute;inset:29%;border:1px solid hsl(var(--home-hue) 80% 65% / .26);border-radius:42% 58% 63% 37% / 44% 37% 63% 56%;background:linear-gradient(145deg,hsl(var(--home-hue) 90% 72% / .38),hsl(calc(var(--home-hue) + 60) 88% 42% / .1) 55%,transparent);box-shadow:inset 8px 8px 24px #fff5,0 20px 42px hsl(var(--home-hue) 80% 35% / .12);transform:rotateX(58deg) rotateZ(-28deg);animation:simrah-home-turn 18s linear infinite}
+.sho-ring{position:absolute;inset:12% 3%;border:1px solid hsl(var(--home-hue) 75% 52% / .23);border-radius:50%;transform:rotateX(66deg) rotateZ(28deg);box-shadow:0 0 20px hsl(var(--home-hue) 75% 55% / .08)}
+.sho-ring-a{animation:simrah-home-orbit 24s linear infinite}.sho-ring-b{inset:4% 20%;transform:rotateY(66deg) rotateZ(-24deg);border-color:hsl(calc(var(--home-hue) + 72) 78% 58% / .22);animation:simrah-home-orbit 30s linear infinite reverse}
+.sho-spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 16px 4px hsl(var(--home-hue) 90% 62% / .55)}.sho-spark-a{top:19%;left:24%}.sho-spark-b{right:19%;bottom:23%;width:5px;height:5px;animation:simrah-home-breathe 4s ease-in-out infinite reverse}
+.simrah-home-orb.still::before,.simrah-home-orb.still .sho-core,.simrah-home-orb.still .sho-ring,.simrah-home-orb.still .sho-spark{animation:none}
+@keyframes simrah-home-turn{to{transform:rotateX(58deg) rotateZ(332deg)}}
+@keyframes simrah-home-orbit{to{rotate:360deg}}
+@keyframes simrah-home-breathe{50%{scale:.94;opacity:.72}}
+@media(max-width:760px){.simrah-home-orb{top:0;right:0;width:clamp(100px,29vw,150px);opacity:.48}}
+@media(prefers-reduced-motion:reduce){.simrah-home-orb::before,.simrah-home-orb .sho-core,.simrah-home-orb .sho-ring,.simrah-home-orb .sho-spark{animation:none}}

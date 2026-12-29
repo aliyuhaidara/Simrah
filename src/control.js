@@ -7,6 +7,7 @@ import { APP_PARTS, closeParts, partsOf } from "../public/js/appSwitches.js";
 import { rolledOut, rolloutRules } from "./rollout.js";
 import { organizationForUser } from "./organizationAccess.js";
 import { APP_GROUPS, APP_IDS, ENVIRONMENTS, SIMRAH_APPS, cleanEnvApps, envOf } from "../public/js/simrahFeatures.js";
+import { DEFAULT_APP_FOLDERS } from "../public/js/appFolders.js";
 
 /*
  * What an administrator controls from Administration → App settings, without a restart or a change to the server's
@@ -32,11 +33,18 @@ export function saveBilling(enabled) {
  */
 export function getAppsScreen() {
   const s = getSetting("appsScreen", {}) || {}, ids = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => String(x).slice(0, 40)).filter((x) => /^[a-z0-9-]+$/i.test(x)))].slice(0, 120) : []);
-  return { hidden: ids(s.hidden), featured: ids(s.featured).slice(0, 8) };
+  const taken = new Set(), folders = [];
+  for (const f of (Array.isArray(s.folders) ? s.folders : []).slice(0, 24)) {
+    const id = String(f?.id || "").toLowerCase().slice(0, 40), name = String(f?.name || "").trim().slice(0, 36);
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id) || !name || folders.some((x) => x.id === id || x.name.toLowerCase() === name.toLowerCase())) continue;
+    const apps = ids(f?.apps).filter((app) => !taken.has(app));
+    apps.forEach((app) => taken.add(app)); folders.push({ id, name, apps });
+  }
+  return { hidden: ids(s.hidden), featured: ids(s.featured).slice(0, 8), folders: Array.isArray(s.folders) ? folders : structuredClone(DEFAULT_APP_FOLDERS) };
 }
 export function saveAppsScreen(input = {}) {
   const cur = getAppsScreen(), pick = (k) => (Array.isArray(input[k]) ? input[k] : cur[k]);
-  putSetting("appsScreen", { hidden: pick("hidden"), featured: pick("featured") });
+  putSetting("appsScreen", { hidden: pick("hidden"), featured: pick("featured"), folders: pick("folders") });
   return getAppsScreen();
 }
 
@@ -51,6 +59,7 @@ export const FEATURES = {
   // v2.59 per-person access: Administration → Learners → a person → Access. Administrators always have all of these.
   // v3.6 Chat and Work are one chat: Simrah sees for herself when a message holds several jobs.
   work: { label: "Several jobs at once in Simrah AI", note: "One message can hold several jobs. Simrah does them side by side, with her built-in tools and installed plugins first (no AI) and the AI only for what is left. AI requests count towards the person's daily messages. Off: she answers a list as one message. Settings: Administration → Jobs and data in Simrah AI." },
+  codingAgent: { label: "Coding Agent in Simrah AI", off: true, note: "Adds an optional Coding Agent mode to Simrah AI for code explanations, reviews, debugging and writing app or website code. Uses enabled Chat plugins and matching skill playbooks. Off by default; switch it here under Administration → Apps and features." },
   pocketAi: { label: "Pocket Simrah (offline model on the phone)", off: true, note: "A small language model (SmolLM2 360M) that learners can download to their own phone and use with no connection and no AI request: short answers, rewrites and summaries. It runs in the learner's browser, so it costs the server nothing but the one-off download (about 390 MB). Off by default. Download the model to the server in Administration → Jobs and data in Simrah AI → Pocket Simrah." },
   unrestrictedChat: { label: "Unrestricted chat", off: true, note: "Simrah AI without the everyday limits: no daily message cap, no plan limits on files, web or documents, no blocked-topic list, full-length answers, much more conversation and file context, and the main model. Simrah's own safety rules still apply. Off by default; the monthly AI budget cap still applies." },
   docsImageAi: { label: "AI in Image tools", off: true, note: "Off by default: every image tool works on the phone with no AI. Switch on to add Simrah's optional picture actions (describe a picture, read its text) to the Image tools." },
@@ -140,7 +149,7 @@ export const FEATURES = {
 const AI_REQUIRED_FEATURES = new Set([
   "quickSolve", "pastQuestions", "tutor", "photos", "recordings", "uniCourses", "school", "career", "watch", "summary",
   "myDeen", "myFaith", "promotion", "proCentre", "marking", "futureReady", "viva", "helpers", "askNotes", "law", "myLanguage", "translate",
-  "aiGames", "identify", "chef", "encyclopedia", "coding", "images", "unrestrictedChat",
+  "aiGames", "identify", "chef", "encyclopedia", "coding", "codingAgent", "images", "unrestrictedChat",
 ]);
 for (const [id, feature] of Object.entries(FEATURES)) feature.aiRequired = AI_REQUIRED_FEATURES.has(id);
 /** v3.6 Chat and Work became one. An app that saved its switches before then holds "off" for both, so they are switched on once. */

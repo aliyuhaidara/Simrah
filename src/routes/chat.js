@@ -131,7 +131,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.get("/api/chat/prefs", (ctx) => {
     const user = requireUser(ctx); const p = prefsOf(user.id), pol = chatPolicy(), plan = planOf(user), a = plan.allow || {}, unl = !!(plan.unlimited || plan.organizationWallet);
     const used = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    return { envs: envAccessOf(user), work: featureOn("work", user), analystInChat: featureOn("analystInChat", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id), archive: archiveOn(user.id),
+    return { envs: envAccessOf(user), work: featureOn("work", user), codingAgent: featureOn("codingAgent", user), analystInChat: featureOn("analystInChat", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id), archive: archiveOn(user.id),
       plan: { name: plan.name, tools: unl ? 3 : a.chatTools ?? 1, files: unl || !!a.chatFiles, day: unl ? null : a.chatDay ?? 15, used: used.asks, webLeft: unl ? null : Math.max(0, (a.chatWebDay ?? 0) - used.web), billing: billingOn() } };
   });
   router.put("/api/chat/prefs", async (ctx) => {

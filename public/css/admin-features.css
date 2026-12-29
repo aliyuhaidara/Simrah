@@ -39,7 +39,11 @@
 .af-env>summary small{color:var(--muted);line-height:1.45}
 .af-env .af-chips{margin:14px 0 6px}
 .af-env h4{margin:16px 0 6px}
+.af-folder-manager{display:grid;gap:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 92%,#0891b2 8%),var(--surface));box-shadow:0 14px 38px #0b1f4d0a}
+.af-folder-create{display:flex;gap:8px;align-items:center}.af-folder-create .input{flex:1;min-width:0}.af-folder-create .btn{min-height:44px;white-space:nowrap}
+.af-folder-list{display:grid;gap:7px}.af-folder-row{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}.af-folder-row .input{flex:1;min-width:0}.af-folder-row small{color:var(--muted);white-space:nowrap}.af-folder-select{min-width:150px;max-width:48%;min-height:38px}
 @media (min-width:1000px){.af-row{grid-template-columns:42px minmax(0,1fr) auto}}
+@media (max-width:520px){.af-folder-create{align-items:stretch;flex-direction:column}.af-folder-row{flex-wrap:wrap}.af-folder-row .input{flex-basis:55%}.af-folder-row .btn{margin-left:auto}.af-more label{align-items:flex-start;flex-direction:column;padding-block:8px}.af-folder-select{max-width:100%;width:100%}}
 @media (prefers-reduced-motion:reduce){.af-sw,.af-sw::before{transition:none}}
 /* 3D Lab assistant (shared sheet) */
 .tdl-ai{display:grid;gap:10px;padding:18px}.tdl-ai h3,.tdl-ai p{margin:0}.tdl-ai-answer{padding:14px;border-radius:14px;background:var(--surface-2);line-height:1.5}.tdl-ai-answer h4{margin:0 0 5px}.tdl-ai-answer p{margin:0 0 6px}

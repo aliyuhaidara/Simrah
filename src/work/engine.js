@@ -146,7 +146,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       let text = "", sources = [];
       for (let round = 0; ; round++) {
         useAi();
-        const r = await ai.text({ system: round >= P.agentRounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: msgs, maxTokens: unr ? 8000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
+        const r = await ai.text({ system: round >= P.agentRounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: msgs, maxTokens: unr ? 8000 : deps.codingAgent ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
         sources = sources.concat(r.sources || []);
         const reply = String(r.text || "").trim();
         const { calls, text: said } = tools.length && round < P.agentRounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };

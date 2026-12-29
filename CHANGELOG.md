@@ -1,3 +1,10 @@
+## 3.7.4 — Custom app folders and premium app landing screens
+
+- **Apps screen folders:** administrators can create, rename and delete folders, and move apps into them from Administration → Apps and features. Folder settings are shared; search, pins, featured apps and access rules continue to work.
+- **Premium app landing screens:** app homepages now show a restrained, animated 3D accent made with CSS. It adds no model downloads or rendering engine and stops moving when reduced motion is requested.
+- **Coding Agent:** administrators can enable or disable the chat mode from Apps and features. Coding requests use enabled Chat plugins and matching skill playbooks.
+- **Android APK:** the GitHub Actions cloud build now runs for app source updates as well as Android project changes and labels the build 3.7.4.
+
 ## 3.7.3 — ECC import no longer downloads the full repository
 
 - **ECC skills and agents import** now reads only the skill and agent Markdown files from a pinned GitHub commit, so the repository's full archive no longer hits the 15 MB plugin download limit.
