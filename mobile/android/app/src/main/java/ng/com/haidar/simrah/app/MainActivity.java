@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         askNotificationsOnce();
         if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 43);
-        if (b != null) web.restoreState(b); else open(getIntent());
+        if (b != null) web.restoreState(b); else open(getIntent());   // open() also takes files sent from other apps
     }
 
     @Override public void onBackPressed() {
@@ -113,6 +113,15 @@ public class MainActivity extends Activity {
     /** Opens the launch link, a tapped notification's page, or a simrah link from another app. */
     private void open(Intent i) {
         String target = home;
+        if (Shared.take(i)) { web.loadUrl(home + "&shared=phone"); return; }
+        if (i != null && Intent.ACTION_SEND.equals(i.getAction())) {   // words or a link shared to Simrah go to the chat
+            CharSequence words = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (words != null && words.length() > 0) {
+                String q = words.length() > 2000 ? words.subSequence(0, 2000).toString() : words.toString();
+                web.loadUrl(withSource(getString(R.string.site_url) + "/chat?q=" + Uri.encode(q)));
+                return;
+            }
+        }
         if (i != null) {
             String p = i.getStringExtra("open");
             Uri d = i.getData();
@@ -152,6 +161,7 @@ public class MainActivity extends Activity {
         }
         @Override public void onPageStarted(WebView v, String url, Bitmap f) {
             super.onPageStarted(v, url, f);
+            Bridge.onSite = host.equalsIgnoreCase(Uri.parse(url).getHost());
             if (!url.startsWith("data:")) offlineShown = false;
             v.evaluateJavascript(Shim.JS, null);
         }

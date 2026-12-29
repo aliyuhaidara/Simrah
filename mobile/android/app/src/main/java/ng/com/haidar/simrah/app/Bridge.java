@@ -27,7 +27,15 @@ public class Bridge {
     /** kind "add" or "in"; the answer arrives at window.__simrahBio(request, …). */
     @JavascriptInterface public void bio(String kind, String request, String challenge) { bio.run(kind, request, challenge); }
 
-    @JavascriptInterface public String version() { return "2"; }
+    @JavascriptInterface public String version() { return "3"; }
+
+    /** True while the WebView shows Simrah itself, and not a sign-in or payment page it handed over to. */
+    static volatile boolean onSite = false;
+
+    /** Files sent with "Open with" or "Share": [{name, type, size}]. Then sharedRead(n) until "", then sharedDone(). */
+    @JavascriptInterface public String sharedList() { return onSite ? Shared.list(a) : "[]"; }
+    @JavascriptInterface public String sharedRead(int n) { return onSite ? Shared.read(a, n) : null; }
+    @JavascriptInterface public void sharedDone() { if (onSite) Shared.done(); }
 
     /** The Firebase token of this phone, or "" when the app was built without Firebase or the token hasn't arrived yet. */
     @JavascriptInterface public String pushToken() { return PushService.token(a); }

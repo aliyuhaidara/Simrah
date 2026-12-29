@@ -1,3 +1,7 @@
+# Learn with Simrah 3.7.1 — Open files with Simrah on Android
+
+Install under Administration → Developer → Install an update, then restart. It goes over 3.6.0, 3.6.1 or 3.7.0. Opening files also needs Android app 1.6.0.
+
 # Learn with Simrah 3.7.0 — Notification buttons, several files in Simcut, an Insight Studio guide, and Simrah learning by herself
 
 Send the file under Administration → Developer → Install an update, then restart. It is the full package, so it goes over 3.6.0 or 3.6.1.

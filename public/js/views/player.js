@@ -19,7 +19,7 @@ export { applyQuality, fmtTime, next, prev, qualities, srtToVtt, viewer };
 export async function playItem(item, o) { await playNow(item, o); mountMini(); }
 export function stop() { stopNow(); unmountMini(); }
 
-const VER = "3.7.0";
+const VER = "3.7.1";
 const style = (id, file) => new Promise((ok) => { let l = document.getElementById(id); if (!l) { l = h("link", { id, rel: "stylesheet", href: `/css/${file}.css?v=${VER}` }); document.head.append(l); } if (l.sheet) return ok(); l.addEventListener("load", ok, { once: true }); l.addEventListener("error", ok, { once: true }); setTimeout(ok, 4000); });
 
 /* the small bar that keeps playing while the person moves around Simrah */

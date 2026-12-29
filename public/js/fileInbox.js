@@ -23,6 +23,26 @@ async function fromShare() {
   } catch { return []; }
 }
 
+// Simrah for Android: "Open with" and "Share". The app keeps the files and hands them over in pieces.
+const MOST = 250 * 1048576;
+export async function fromPhone(app = window.SimrahAndroid) {
+  if (typeof app?.sharedList !== "function") return [];
+  let list = []; try { list = JSON.parse(app.sharedList()); } catch { return []; }
+  const out = [];
+  for (let n = 0; n < list.length; n++) {
+    const f = list[n], parts = []; let size = 0, piece = "";
+    if (f.size > MOST) continue;
+    while ((piece = app.sharedRead(n))) {
+      const bytes = Uint8Array.from(atob(piece), (c) => c.charCodeAt(0)); parts.push(bytes); size += bytes.length;
+      if (size > MOST) break;
+      await new Promise((r) => setTimeout(r)); // the screen stays alive while a long video comes in
+    }
+    if (piece === "" && parts.length) out.push({ file: new File(parts, f.name, { type: f.type }) });
+  }
+  if (list.length) app.sharedDone();
+  return out;
+}
+
 /** Called once at start-up: listens for files opened with Simrah and for the share sheet. */
 export function startInbox(go) {
   const route = (items) => {
@@ -38,4 +58,5 @@ export function startInbox(go) {
     });
   }
   if (new URLSearchParams(location.search).has("shared")) fromShare().then(route);
+  fromPhone().then(route).catch(() => {});
 }

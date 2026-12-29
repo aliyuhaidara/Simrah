@@ -1,3 +1,7 @@
+## 3.7.1 — Open files with Simrah on Android
+
+- **Android app 1.6.0:** Simrah appears under "Open with" and "Share" for documents, PDFs, pictures and videos, up to 250 MB a file. Words and links shared to her go to the chat. This needs the new APK.
+
 ## 3.7.0 — Notification buttons, several files in Simcut, an Insight Studio guide, and Simrah learning by herself
 
 - **Simrah for Android notifications** now carry her picture and buttons. A prayer alarm can be ticked "I've prayed" from the notification. This needs the new APK.
