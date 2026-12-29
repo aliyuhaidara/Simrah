@@ -1,3 +1,7 @@
+## 3.7.7 — Editable Coding Agent model
+
+- **Coding Agent model:** administrators can now type a provider model ID directly instead of being limited to a dropdown of configured Main/Fast/Solve models. The saved selection is used for Coding Agent requests; leaving the field blank restores the configured main model.
+
 ## 3.7.6 — Advanced graphic design skills and spreadsheet templates
 
 - **Advanced graphic design:** Simrah's Brand Studio, Business AI image tools, and Image Studio now use stronger design guidance for visual hierarchy, composition, typography, contrast, brand fit, safe margins, and accurate supplied copy. Design prompts preserve the requested output schema and do not invent business facts.
