@@ -47,6 +47,7 @@ export async function pool(limit, jobs) {
  *   emit(event)   progress for the phone: { t: "plan" | "task" | "s", … }
  * → { reply, tasks, stats }
  */
+const PROJECT_JOB = /^\s*\/plan\b|\b(?:project|file|files|simcode|code studio|fix|edit|change|add|update|create|build|write|make|run|test|debug|review|explain|refactor)\b|\b[\w-]+\.(?:html?|css|js|mjs|json|py|sql|md|ts)\b/i;
 export async function runWork({ message, files = [], history = [], deps = {}, policy = {}, emit = () => {}, signal } = {}) {
   const P = { ...WORK_DEFAULTS, ...policy };
   const unr = !!deps.unrestricted, startedAt = Date.now(), SYSTEM = deps.manner ? `${RULES}\n${deps.manner}` : RULES; // v3.6 her manner and language, as in the rest of the chat
@@ -69,7 +70,12 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 
   /* 1. choose a route for each task */
   for (const t of tasks) {
-    if (deps.codingAgent) { t.via = "ai"; continue; }
+    if (deps.codingAgent) {
+      // an imported plugin tool still answers by itself, with no AI, unless the job is about the project
+      const pt = plugins && !PROJECT_JOB.test(t.text) ? plugins.matchTool(t.text) : null;
+      if (pt) { t.via = "plugin"; t.tool = pt.key; } else t.via = "ai";
+      continue;
+    }
     // a task that waits for an earlier one is matched now with a stand-in for its input, and again with the real one
     const b = matchBuiltin(t.text, { ...ctx, prev: t.after ? "(the earlier answer)" : "" });
     // v3.4 a budget with its amount given is worked out in full, instead of an empty budget sheet

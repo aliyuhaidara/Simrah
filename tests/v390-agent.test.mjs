@@ -58,3 +58,12 @@ test("a coding job stays whole and can take several tool rounds", async () => {
   assert.equal(calls.length, 5);
   assert.match(r.reply, /Done/);
 });
+
+test("an imported plugin tool runs without AI unless the job is about the project", async () => {
+  let ai = 0;
+  const plugins = { tools: () => [], matchTool: () => ({ key: "p.t" }), playbooksFor: () => [], runTool: async () => ({ summary: "ok", md: "from plugin" }) };
+  const go = (message) => runWork({ message, deps: { codingAgent: true, plugins, ai: { text: async () => (ai++, { text: "from ai" }) } } });
+  assert.match((await go("slugify Hello World")).reply, /from plugin/);
+  assert.equal(ai, 0);
+  assert.match((await go("fix the slug in app.js")).reply, /from ai/);
+});
