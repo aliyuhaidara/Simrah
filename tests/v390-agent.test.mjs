@@ -79,3 +79,34 @@ test("terminal lines become tool calls and each step is told in plain words", as
   await runWork({ message: "fix app.js", emit: (e) => e.t === "step" && steps.push(e.text), deps: { codingAgent: true, simcode: async () => ({ ok: true }), ai: { text: async () => ({ text: ++n === 1 ? 'I will open your file.\n{"tool":"simcode","args":{"action":"read","file":"app.js"}}' : "Done." }) } } });
   assert.deepEqual(steps, ["I will open your file.", "Reading app.js"]);
 });
+
+test("malformed tool requests are repaired or asked for again, and never shown as code", async () => {
+  const { extractToolCalls } = await import("../src/engine/agentCalls.js");
+  const call = extractToolCalls('{"tool":"simcode","args":{"action":"write","file":"a.js","code":"a=1;\nb=/\\.x/;",}}', new Set(["simcode"])).calls[0];
+  assert.equal(call.args.code, "a=1;\nb=/\\.x/;");
+  let n = 0; const ran = [];
+  const go = (replies) => runWork({ message: "write x.js", deps: { codingAgent: true, simcode: async (a) => (ran.push(a.file), { ok: true }), ai: { text: async () => ({ text: replies[n++] ?? replies.at(-1) }) } } });
+  const cut = '{"tool":"simcode","args":{"action":"write","file":"x.js","code":"const';
+  assert.match((await go([cut, '{"tool":"simcode","args":{"action":"ls","file":"x.js"}}', "Saved."])).reply, /Saved/);
+  assert.deepEqual(ran, ["x.js"]);
+  n = 0;
+  assert.doesNotMatch((await go([cut])).reply, /"tool"/);
+});
+
+test("plan mode allows reading only; edits cope with Windows line endings", async () => {
+  const { READ_ONLY } = await import("../public/js/code/agentTools.js");
+  for (const a of ["write", "edit", "multi_edit", "delete", "rename", "undo", "init", "todo", "run", "python", "sql"]) assert.ok(!READ_ONLY.includes(a), a);
+  const p = { files: [{ name: "a.js", code: "one\r\ntwo\r\n" }], active: "a.js" };
+  assert.equal(applyTool(p, { action: "edit", file: "a.js", old: "one\ntwo", new: "1\n2" }).ok, true);
+  assert.equal(p.files[0].code, "1\r\n2\r\n");
+  await assert.rejects(requestSimcode("u40", { action: "write", file: "a", code: "x".repeat(40_001) }), /too long/);
+});
+
+test("shell-style lines the agent really sends are understood", async () => {
+  const { terminalInput } = await import("../public/js/code/agentTools.js");
+  const p = { files: [{ name: "style.css", code: ".card { }\nbutton { }" }], active: "style.css" };
+  assert.equal(applyTool(p, terminalInput("grep -n button style.css")).total, 1);
+  assert.equal(applyTool(p, terminalInput('grep "card\\|button"')).total, 2);
+  assert.deepEqual(terminalInput("wc -l script.js style.css && ls -la"), { action: "ls" });
+  assert.equal(terminalInput("cat a.js && rm a.js"), null);
+});

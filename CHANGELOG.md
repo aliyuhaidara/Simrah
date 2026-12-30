@@ -1,3 +1,12 @@
+## 3.9.3 — Coding Agent fixes found by testing
+
+- **`/plan` now really changes nothing.** Before, a plan request could still edit or delete files.
+- A slightly malformed or cut-off request from the AI is repaired or asked for again, instead of showing you raw code.
+- Exact edits work on files with Windows line endings; over-long files are refused instead of being cut.
+- The step-by-step progress stays visible after the job finishes.
+- The chat header stays on one line, and the waiting-messages box is smaller.
+- Search and terminal lines such as `grep -n button style.css` or `wc -l` now work.
+
 ## 3.9.2 — Zip files in chat
 
 - Attach a .zip and Simrah lists what is inside and reads the text, code, PDF, Word and Excel files in it, up to a size limit. Keys and `.env` files are not read.

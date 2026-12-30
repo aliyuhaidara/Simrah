@@ -15,6 +15,19 @@ function objectAt(s, i) {
   return null;
 }
 
+// Models often slip when a call carries code: real line breaks or lone backslashes inside a string, or a trailing comma.
+function repair(json) {
+  let out = "", inStr = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (!inStr) { if (c === "," && /^\s*[}\]]/.test(json.slice(i + 1))) continue; if (c === '"') inStr = true; out += c; continue; }
+    if (c === "\\") { const n = json[i + 1] || ""; if (/["\\/bfnrt]/.test(n) || (n === "u" && /^[0-9a-f]{4}/i.test(json.slice(i + 2)))) { out += c + n; i++; } else out += "\\\\"; continue; }
+    if (c === '"') inStr = false;
+    out += c < " " ? JSON.stringify(c).slice(1, -1) : c;
+  }
+  return out;
+}
+
 /**
  * Finds the tool calls in a reply. `known` is the set (or object) of tool names allowed.
  * Returns { calls: [{tool, args}], text } where text is the reply with every call (and empty wrappers) removed.
@@ -28,7 +41,7 @@ export function extractToolCalls(reply, known) {
   while ((m = re.exec(src))) {
     const json = objectAt(src, m.index);
     if (!json) continue;
-    let obj = null; try { obj = JSON.parse(json); } catch { /* not a call */ }
+    let obj = null; try { obj = JSON.parse(json); } catch { try { obj = JSON.parse(repair(json)); } catch { /* not a call */ } }
     re.lastIndex = m.index + json.length;
     if (!obj || typeof obj.tool !== "string") continue;
     cut.push([m.index, m.index + json.length]);

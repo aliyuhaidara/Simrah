@@ -14,6 +14,7 @@ export function requestSimcode(userId, input, { signal, timeoutMs = 90_000 } = {
   if (signal?.aborted) return Promise.reject(new Error("Coding Agent stopped."));
   const action = String(input?.action || "inspect");
   if (!["open", "inspect", "ls", "read", "glob", "grep", "edit", "multi_edit", "write", "delete", "rename", "todo", "diff", "undo", "init", "run", "test", "python", "sql"].includes(action)) return Promise.reject(new Error("That SIMCODE action is not supported."));
+  if (String(input?.code ?? "").length > 40_000) return Promise.reject(new Error("That file is too long for one call. Write a smaller part first, then add the rest with edit."));
   const str = (v, n) => String(v ?? "").slice(0, n), pair = (e) => ({ old: str(e?.old, 40_000), new: str(e?.new, 40_000), all: e?.all === true });
   input = { action, file: str(input?.file, 200), code: str(input?.code, 40_000), language: ["python", "sql", "javascript", "html"].includes(input?.language) ? input.language : "", run: input?.run === true,
     ...pair(input), edits: (Array.isArray(input?.edits) ? input.edits : []).slice(0, 20).map(pair), pattern: str(input?.pattern, 200), to: str(input?.to, 200), offset: Number(input?.offset) || 0, limit: Number(input?.limit) || 0,

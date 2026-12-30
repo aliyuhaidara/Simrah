@@ -1,6 +1,7 @@
 // Coding Agent project tools for SIMCODE. Pure: works on { files:[{name,code}], active, todos, history }. No DOM, no network, no AI.
 export const MEMORY_FILE = "SIMRAH.md";
-export const MUTATING = ["write", "edit", "multi_edit", "delete", "rename", "undo", "init"];
+// the only actions allowed while planning
+export const READ_ONLY = ["open", "inspect", "ls", "read", "glob", "grep", "diff"];
 const MAX_FILE = 200_000, MAX_HISTORY = 20, MAX_HISTORY_CHARS = 600_000, OUT = 11_000;
 
 export function safeName(n) {
@@ -29,7 +30,9 @@ export function lineDiff(a, b) {
 }
 
 function replaceOne(code, edit) {
-  const old = String(edit?.old ?? ""), neu = String(edit?.new ?? "");
+  let old = String(edit?.old ?? ""), neu = String(edit?.new ?? "");
+  // files made on Windows end lines with CR LF; the model writes plain line breaks
+  if (code.includes("\r\n") && !code.includes(old)) { old = old.replace(/\r?\n/g, "\r\n"); neu = neu.replace(/\r?\n/g, "\r\n"); }
   if (!old) return fail("Provide the exact existing text in old.");
   if (old === neu) return fail("old and new are the same.");
   const count = code.split(old).length - 1;
@@ -120,9 +123,16 @@ export function applyTool(p, a = {}) {
 
 // "/grep foo" typed in the SIMCODE terminal: same tools, no AI used.
 export const SLASH_HELP = "/files · /read <file> [line] · /grep <text> · /glob <pattern> · /diff · /undo · /todos · /init · /delete <file> · /rename <file> <new> (no AI used)";
+// "grep -n 'add(' app.js" or "grep add event": flags are dropped and a file name at the end limits the search.
+function grepInput(rest) {
+  const parts = (String(rest).match(/"[^"]*"|'[^']*'|\S+/g) || []).filter((x) => !/^-[a-zA-Z]+$/.test(x));
+  const file = parts.length > 1 && /^[^"']*(\*|\.(html?|css|js|mjs|ts|json|py|sql|md|txt))$/i.test(parts.at(-1)) ? parts.pop() : "";
+  const pattern = parts.join(" ").replace(/^(["'])(.*)\1$/, "$2").replace(/\\\|/g, "|");
+  return { action: "grep", pattern, ...(file ? { file } : {}) };
+}
 export function slashInput(line) {
   const [cmd, ...args] = String(line).trim().slice(1).split(/\s+/);
-  const map = { files: { action: "ls" }, read: { action: "read", file: args[0], offset: args[1] }, grep: { action: "grep", pattern: args.join(" ") }, glob: { action: "glob", pattern: args[0] }, diff: { action: "diff" }, undo: { action: "undo" }, todos: { action: "todo" }, init: { action: "init" }, delete: { action: "delete", file: args[0] }, rename: { action: "rename", file: args[0], to: args[1] } };
+  const map = { files: { action: "ls" }, read: { action: "read", file: args[0], offset: args[1] }, grep: grepInput(args.join(" ")), glob: { action: "glob", pattern: args[0] }, diff: { action: "diff" }, undo: { action: "undo" }, todos: { action: "todo" }, init: { action: "init" }, delete: { action: "delete", file: args[0] }, rename: { action: "rename", file: args[0], to: args[1] } };
   return Object.hasOwn(map, cmd) ? map[cmd] : null;
 }
 export function formatResult(r) {
@@ -136,9 +146,13 @@ export function formatResult(r) {
 }
 
 // A terminal line from the agent, turned into the same tool call. No real shell: only these commands exist.
-export const TERMINAL_HELP = "Terminal commands: ls, cat <file>, grep <text>, glob <pattern>, run [file], test, python <code|file.py>, sql <statement|file.sql>, diff, undo, rm <file>, mv <file> <new>, init, todos.";
+export const TERMINAL_HELP = "One command at a time, no pipes. Terminal commands: ls, cat <file>, grep <text>, glob <pattern>, run [file], test, python <code|file.py>, sql <statement|file.sql>, diff, undo, rm <file>, mv <file> <new>, init, todos.";
 export function terminalInput(command) {
-  const line = String(command || "").trim().replace(/^\//, ""), [cmd = "", ...args] = line.split(/\s+/), rest = line.slice(cmd.length).trim();
+  const line = String(command || "").trim().replace(/^\//, "");
+  const chain = line.split(/\s*(?:&&|;)\s*/).filter(Boolean);
+  if (chain.length > 1) return chain.every((c) => /^(ls|wc|files)\b/.test(c)) ? { action: "ls" } : null; // one command at a time
+  if (/^(ls|wc|files)\b/.test(line)) return { action: "ls" }; // the file list already gives line counts
+  const [cmd = "", ...args] = line.split(/\s+/), rest = line.slice(cmd.length).trim();
   if (cmd === "run" || cmd === "test") return { action: "run", file: args[0] || "" };
   if (cmd === "python" || cmd === "sql") return !rest ? null : new RegExp(`^\\S+\\.${cmd === "sql" ? "sql" : "py"}$`, "i").test(rest) ? { action: "run", file: rest, language: cmd } : { action: cmd, code: rest };
   const alias = { ls: "files", cat: "read", rm: "delete", mv: "rename" };

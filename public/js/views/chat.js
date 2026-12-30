@@ -154,7 +154,7 @@ async function askAi(c, pending) {
   if (research) Object.assign(body, { projectId: c.projectId || "", attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image), /* v2.81 photos too: the server reads them */ messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   try {
     const r = await streamAsk(body, pending, research ? "/api/chat/research/stream" : work ? "/api/chat/work/stream" : "/api/chat/stream");
-    if (r.work) pending.work = r.work;
+    if (r.work) pending.work = { ...r.work, steps: pending.work?.steps }; // keep what she told while working
     if (r.research) { Object.assign(pending, { did: r.did || [], exports: r.exports || [], links: r.links || [] }); if (r.project?.id) { c.projectId = r.project.id; c.projectTitle = r.project.title; } }
     Object.assign(pending, { status: "done", ai: !r.free, content: r.reply, actions: r.actions || [], sources: r.sources || [], remembered: r.remembered || [], followups: r.followups || [], do: r.do || null, plugins: r.plugins || [], live: false, say: "", forceAi: false });
     // v2.41 answered free by the server (saved answer, encyclopedia, dollar rate, news, hadith): the AI is one tap away

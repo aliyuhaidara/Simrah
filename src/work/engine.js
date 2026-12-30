@@ -167,7 +167,13 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
         sources = sources.concat(r.sources || []);
         const reply = String(r.text || "").trim();
         const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
-        if (!calls.length) { text = scrub(said || reply); break; }
+        // a request the agent could not read (usually cut off) is asked for again, never shown to the person as code
+        const broken = !calls.length && deps.codingAgent && tools.length && /\{\s*"tool"\s*:\s*"simcode"/.test(said || reply);
+        if (broken && round < rounds) {
+          msgs.push({ role: "assistant", content: reply }, { role: "user", content: "That tool call was not complete, valid JSON, so nothing ran. Send it again on one line. If the file is long, write a smaller part first, then add the rest with edit." });
+          continue;
+        }
+        if (!calls.length) { text = broken ? "I couldn't complete the last step, so the job is not finished. Ask me to continue, or ask for a smaller part." : scrub(said || reply); break; }
         const results = [];
         const tell = (text) => deps.codingAgent && text && emit({ t: "step", text: clip(text, 220) });
         tell(scrub(said || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>]/g, "").trim().split("\n")[0]);
@@ -177,6 +183,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
           if (c.tool === "simcode" && /"ok":false/.test(result)) tell("That step did not work. Looking for another way.");
           results.push(`[${c.tool}] ${result}`);
         }
+        if (calls.length > 5) results.push(`${calls.length - 5} more call(s) were not run: at most 5 in one reply.`);
         msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (exact; use them as they are):\n${results.join("\n\n")}\n\n${deps.codingAgent && round + 1 < rounds ? "If the job is not finished and verified, call the next tool; otherwise write the final answer." : "Now write the final answer for the person."}` });
       }
       finish(t, { status: "done", summary: clip(text.replace(/[#*_`>\-]/g, "").trim().split("\n").find((l) => l.trim()) || "Done", 100), output: text, text0: text, sources, ms: Date.now() - t.t0 });
