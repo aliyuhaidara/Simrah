@@ -52,7 +52,7 @@ test("a coding job stays whole and can take several tool rounds", async () => {
   let n = 0; const calls = [];
   const r = await runWork({
     message: "1. read index.html\n2. change the title", policy: { agentRounds: 3 },
-    deps: { codingAgent: true, ai: { text: async () => ({ text: ++n <= 5 ? '{"tool":"simcode","args":{"action":"ls"}}' : "Done." }) }, simcode: async (a) => { calls.push(a.action); return { ok: true }; } },
+    deps: { codingAgent: true, ai: { text: async () => ({ text: ++n <= 5 ? `{"tool":"simcode","args":{"action":"read","file":"index.html","offset":${n}}}` : "Done." }) }, simcode: async (a) => { calls.push(a.action); return { ok: true }; } },
   });
   assert.equal(r.tasks.length, 1);
   assert.equal(calls.length, 5);

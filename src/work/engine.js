@@ -56,13 +56,13 @@ export function stepText(a = {}) {
   return Object.hasOwn(words, a.action) ? words[a.action] : "Working in your project";
 }
 // The Coding Agent re-sends its conversation on every step. What it has already acted on is shortened, which is where most tokens went.
-export function slimHistory(msgs, keep = 3) {
+export function slimHistory(msgs, keep = 2) {
   const results = msgs.map((m, i) => (m.role === "user" && m.content.startsWith("TOOL RESULTS") ? i : -1)).filter((i) => i >= 0);
-  const cut = results.length > keep ? results[results.length - keep] : 0;
+  const from = (n) => (results.length > n ? results[results.length - n] : 0), cut = from(keep), cutResults = from(keep + 1);
   return msgs.map((m, i) => {
     if (i >= cut) return m;
     if (m.role === "assistant" && m.content.length > 500) return { ...m, content: m.content.replace(/"(code|new|old|text)"(\s*:\s*)"(?:[^"\\]|\\[\s\S]){200,}"/g, '"$1"$2"(sent earlier)"') };
-    if (m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 1500) return { ...m, content: `${m.content.slice(0, 1200)}\n…(older result shortened; read again if you need it)` };
+    if (i < cutResults && m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 1500) return { ...m, content: `${m.content.slice(0, 1200)}\n…(older result shortened; read again if you need it)` };
     return m;
   });
 }

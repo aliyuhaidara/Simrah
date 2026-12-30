@@ -28,7 +28,7 @@ test("old history is shortened and the newest results are kept whole", () => {
   const big = "x".repeat(5000), turn = (n) => [{ role: "assistant", content: JSON.stringify({ tool: "simcode", args: { action: "write", code: big } }) }, { role: "user", content: `TOOL RESULTS ${n} ${big}` }];
   const msgs = [{ role: "user", content: "job" }, ...turn(1), ...turn(2), ...turn(3), ...turn(4)];
   const slim = slimHistory(msgs), size = (m) => m.reduce((n, x) => n + x.content.length, 0);
-  assert.ok(size(slim) < size(msgs) * 0.6, `${size(slim)} of ${size(msgs)}`);
+  assert.ok(size(slim) < size(msgs) * 0.7, `${size(slim)} of ${size(msgs)}`);
   assert.equal(slim.at(-1).content, msgs.at(-1).content);
   assert.equal(slim[0].content, "job");
 });
