@@ -30,22 +30,23 @@ export function workSummary(stats) {
 export function workStrip(m, { h, icon }) {
   const w = m?.work; if (!w?.tasks?.length) return null;
   const tasks = w.tasks, finished = !!w.stats, files = tasks.some((t) => t.files?.length);
-  if (finished && tasks.length === 1 && tasks[0].status === "done" && !files && !w.unrestricted) return h("small", { class: "wk-one" }, icon(VIA[tasks[0].via]?.[0] || "bolt"), ` ${VIA[tasks[0].via]?.[1] || "AI"}${w.stats.aiCalls ? "" : " · no AI used"}`);
+  if (finished && tasks.length === 1 && tasks[0].status === "done" && !files && !w.unrestricted && !w.steps?.length) return h("small", { class: "wk-one" }, icon(VIA[tasks[0].via]?.[0] || "bolt"), ` ${VIA[tasks[0].via]?.[1] || "AI"}${w.stats.aiCalls ? "" : " · no AI used"}`);
   const nDone = tasks.filter((t) => t.status === "done" || t.status === "error").length;
   const row = (t) => h("li", { class: `wk-task wk-${t.status || "waiting"}`, title: t.error || STATE[t.status] || "" },
     h("span", { class: "wk-mark", "aria-hidden": "true" }, t.status === "done" ? icon("check") : t.status === "error" ? icon("close") : t.status === "later" ? icon("clock") : t.status === "running" ? h("i", { class: "wk-spin" }) : h("i", { class: "wk-dot" })),
     h("span", { class: "wk-body" }, h("b", null, t.label), t.status === "error" ? h("small", { class: "wk-err" }, t.error) : t.summary && t.status === "done" ? h("small", null, t.summary) : h("small", null, t.status === "running" && t.file ? `Building your ${FILE[t.file] || "file"}…` : STATE[t.status] || "")),
     t.status === "done" || t.status === "running" ? h("span", { class: `wk-via via-${t.via}` }, icon(VIA[t.via]?.[0] || "bolt"), VIA[t.via]?.[1] || "") : null);
   const list = h("ul", { class: "wk-list" }, tasks.map(row));
+  const steps = w.steps?.length ? h("ol", { class: "wk-steps", "aria-live": "polite" }, w.steps.slice(finished ? -30 : -6).map((s) => h("li", null, s))) : null;
   if (!finished) {
     const bar = h("i", { class: "wk-fill" }); bar.style.width = `${Math.max(6, Math.round((nDone / tasks.length) * 100))}%`;
     return h("div", { class: "wk wk-live", role: "group", "aria-label": "Simrah is working" },
       keptScene(tasks.some((t) => t.status === "running" && t.file) ? "writing" : tasks.some((t) => t.status === "running" && /data|sheet|chart|analys/i.test(`${t.tool || ""} ${t.via || ""} ${t.label}`)) ? "analysing" : "processing", { cls: "wk-scene", size: 220 }),
       h("div", { class: "wk-head" }, h("i", { class: "wk-spin" }), h("b", null, tasks.length === 1 ? "Working on it" : `Working · ${nDone} of ${tasks.length} done`)),
-      h("div", { class: "wk-bar", "aria-hidden": "true" }, bar), list);
+      h("div", { class: "wk-bar", "aria-hidden": "true" }, bar), list, steps);
   }
   const failed = tasks.filter((t) => t.status === "error" || t.status === "later").length;
   return h("details", { class: "wk wk-fin", ...(failed ? { open: "" } : {}) },
     h("summary", null, h("span", { class: "wk-sicon" }, icon(failed === tasks.length ? "close" : "check")), h("span", { class: "wk-stext" }, h("b", null, `Worked for ${elapsed(w.stats.ms)}`), h("small", null, workSummary(w.stats), w.unrestricted ? h("span", { class: "wk-unr" }, "Unrestricted") : null)), h("span", { class: "wk-chev", "aria-hidden": "true" })),
-    list);
+    list, steps);
 }

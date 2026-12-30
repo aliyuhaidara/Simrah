@@ -21,7 +21,7 @@ export function requestSimcode(userId, input, { signal, timeoutMs = 90_000 } = {
   return new Promise((resolve, reject) => {
     const job = { id: randomUUID(), input, resolve, reject, timer: null };
     const q = forUser(userId); if (q.length >= 4) return reject(new Error("SIMCODE already has several agent tasks queued. Finish one before adding another."));
-    job.timer = setTimeout(() => { const i = q.indexOf(job); if (i >= 0) q.splice(i, 1); reject(new Error("SIMCODE did not respond. Open SIMCODE in a tab and keep it open while the Coding Agent works.")); }, timeoutMs);
+    job.timer = setTimeout(() => { const i = q.indexOf(job); if (i >= 0) q.splice(i, 1); reject(new Error("SIMCODE did not respond. Keep this chat open while the Coding Agent works, then try again.")); }, timeoutMs);
     const abort = () => { const i = q.indexOf(job); if (i >= 0) q.splice(i, 1); clearTimeout(job.timer); reject(new Error("Coding Agent stopped.")); };
     signal?.addEventListener("abort", abort, { once: true });
     job.resolve = (v) => { signal?.removeEventListener("abort", abort); resolve(v); };

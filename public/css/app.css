@@ -8381,3 +8381,7 @@ html.kb-open .chat-fab, html.kb-open .admin-fab, html.kb-open .data-pill, html.k
 
 /* v2.94 "In my language" and the Igala Bible link */
 .ml-out { font-size: 1.08rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; } .fa-igala { padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #eef3f7); }
+
+/* Coding Agent progress, in plain words */
+.wk-steps{margin:8px 0 0;padding-left:20px;font-size:.88rem;line-height:1.5;opacity:.85;overflow-wrap:anywhere}
+.wk-live .wk-steps li:last-child{font-weight:600;opacity:1}

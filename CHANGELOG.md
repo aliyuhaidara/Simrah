@@ -1,3 +1,9 @@
+## 3.9.1 — SIMCODE works inside the chat
+
+- The Coding Agent runs SIMCODE out of sight in the chat, on the web and in the Android app. No second tab.
+- It can use terminal commands (ls, cat, grep, run, test, python, sql, diff, undo, rm, mv). This is not a real shell.
+- While it works, each step is shown in plain language.
+
 ## 3.9.0 — The Coding Agent works on a project the way a coding assistant does
 
 - **Project tools in SIMCODE:** list, read by line, find files, search inside files, exact-text edits (one or several at once), write, rename, delete, a task list, changes view and undo.

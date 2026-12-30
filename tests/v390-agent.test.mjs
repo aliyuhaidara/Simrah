@@ -67,3 +67,15 @@ test("an imported plugin tool runs without AI unless the job is about the projec
   assert.equal(ai, 0);
   assert.match((await go("fix the slug in app.js")).reply, /from ai/);
 });
+
+test("terminal lines become tool calls and each step is told in plain words", async () => {
+  const { terminalInput } = await import("../public/js/code/agentTools.js");
+  assert.deepEqual(terminalInput("cat app.js"), { action: "read", file: "app.js", offset: undefined });
+  assert.deepEqual(terminalInput("rm app.js"), { action: "delete", file: "app.js" });
+  assert.deepEqual(terminalInput("python print(1)"), { action: "python", code: "print(1)" });
+  assert.equal(terminalInput("sql q.sql").action, "run");
+  assert.equal(terminalInput("npm install"), null);
+  let n = 0; const steps = [];
+  await runWork({ message: "fix app.js", emit: (e) => e.t === "step" && steps.push(e.text), deps: { codingAgent: true, simcode: async () => ({ ok: true }), ai: { text: async () => ({ text: ++n === 1 ? 'I will open your file.\n{"tool":"simcode","args":{"action":"read","file":"app.js"}}' : "Done." }) } } });
+  assert.deepEqual(steps, ["I will open your file.", "Reading app.js"]);
+});

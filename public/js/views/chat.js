@@ -23,6 +23,7 @@ import { aiContext, buildFromPrevious, titleFromAnswer, wantsDetail, looksLikeTa
 import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
 import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/offline.js";
+import { startSimcode } from "../code/background.js";
 import { workStrip } from "../work/cards.js";
 import { pocketAsk, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
@@ -178,6 +179,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
   let heard = Date.now(), quiet = false; const watch = setInterval(() => { if (Date.now() - heard > 120_000) { quiet = true; ctrl.abort(); } }, 5000);
   Object.assign(msg, { live: true, content: "", say: body.web ? "Searching the web…" : "Thinking…" }); paint(msg);
   const stopped = () => Object.assign(new Error("Stopped."), { stopped: true });
+  const stopSimcode = body.codingAgent ? startSimcode() : null; // SIMCODE works out of sight, here in the chat
   try {
     let res;
     try { res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal }); }
@@ -197,7 +199,8 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
         let ev; try { ev = JSON.parse(line); } catch { continue; }
         if (ev.t === "d") { msg.content += ev.v; msg.say = ""; }
         else if (ev.t === "s") msg.say = ev.v;
-        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
+        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), steps: msg.work?.steps, stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
+        else if (ev.t === "step" && ev.text) { const w = (msg.work ||= { tasks: [], stats: null }); (w.steps ||= []).push(String(ev.text)); if (w.steps.length > 30) w.steps.shift(); msg.say = ev.text; }
         else if (ev.t === "task" && ev.task) { const w = (msg.work ||= { tasks: [], stats: null }), i = w.tasks.findIndex((x) => x.id === ev.task.id); if (i >= 0) Object.assign(w.tasks[i], ev.task); else w.tasks.push(ev.task); }
         else if (ev.t === "end") end = ev;
         else if (ev.t === "err") { if (ev.error === "Stopped.") throw stopped(); throw Object.assign(new Error(ev.error || "Simrah couldn't answer."), { upgrade: !!ev.upgrade, pass: ev.pass }); }
@@ -206,7 +209,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
     }
     if (!end) throw new Error(DROPPED);
     return end;
-  } finally { clearInterval(watch); lives.delete(msg); }
+  } finally { clearInterval(watch); lives.delete(msg); stopSimcode?.(); }
 }
 /** The interpreter: tool or AI? (a tiny call; its answer is kept on the phone for next time) */
 /** v2.81 "draw the diagram", "show me a picture of the heart", "image of a plant cell" */
@@ -1339,7 +1342,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
   });
   const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
-  const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio?agent=1", target: "_blank", rel: "noopener", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
+  const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio", "data-link": "", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
   codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
   const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride && !env.env));
   const root = h("div", { class: "ch" },

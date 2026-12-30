@@ -134,3 +134,13 @@ export function formatResult(r) {
   if (r.files) return r.files.map((f) => (typeof f === "string" ? f : `${f.name}  ${f.lines} lines`)).join("\n");
   return r.note || "Done.";
 }
+
+// A terminal line from the agent, turned into the same tool call. No real shell: only these commands exist.
+export const TERMINAL_HELP = "Terminal commands: ls, cat <file>, grep <text>, glob <pattern>, run [file], test, python <code|file.py>, sql <statement|file.sql>, diff, undo, rm <file>, mv <file> <new>, init, todos.";
+export function terminalInput(command) {
+  const line = String(command || "").trim().replace(/^\//, ""), [cmd = "", ...args] = line.split(/\s+/), rest = line.slice(cmd.length).trim();
+  if (cmd === "run" || cmd === "test") return { action: "run", file: args[0] || "" };
+  if (cmd === "python" || cmd === "sql") return !rest ? null : new RegExp(`^\\S+\\.${cmd === "sql" ? "sql" : "py"}$`, "i").test(rest) ? { action: "run", file: rest, language: cmd } : { action: cmd, code: rest };
+  const alias = { ls: "files", cat: "read", rm: "delete", mv: "rename" };
+  return slashInput("/" + [Object.hasOwn(alias, cmd) ? alias[cmd] : cmd, ...args].join(" "));
+}

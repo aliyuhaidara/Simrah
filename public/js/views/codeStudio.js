@@ -114,7 +114,8 @@ const SNIPPETS = [
   ["SQL query", `SELECT name, COUNT(*) AS total\nFROM students\nGROUP BY name\nORDER BY total DESC;`],
 ];
 
-export async function codeStudio({ main, setTitle }) {
+export async function codeStudio({ main, setTitle, agent = false }) {
+  const agentMode = () => agent || new URLSearchParams(location.search).has("agent");
   setTitle("SIMCODE", "/simrah");
   main.className = "main wide cs-page";
   let status = { ai: false };
@@ -561,7 +562,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     return { ok: false, error: `Unknown SIMCODE action: ${action}.` };
   }
   async function pollAgent() {
-    if (!new URLSearchParams(location.search).has("agent") || agentActive || !main.contains(frameWrap)) return;
+    if (!agentMode() || agentActive || !main.contains(frameWrap)) return;
     agentActive = true;
     try {
       const { job } = await api.get("/api/code-studio/agent/next");
@@ -570,7 +571,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
         await api.post("/api/code-studio/agent/result", { id: job.id, result }).catch(() => {});
       }
     } catch { /* Coding Agent may be switched off or temporarily unavailable. */ }
-    finally { agentActive = false; if (main.contains(frameWrap) && new URLSearchParams(location.search).has("agent")) agentTimer = setTimeout(pollAgent, 800); }
+    finally { agentActive = false; if (main.contains(frameWrap) && agentMode()) agentTimer = setTimeout(pollAgent, 800); }
   }
   pollAgent();
   void cur;

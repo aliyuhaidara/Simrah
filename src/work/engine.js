@@ -48,6 +48,12 @@ export async function pool(limit, jobs) {
  * → { reply, tasks, stats }
  */
 const PROJECT_JOB = /^\s*\/plan\b|\b(?:project|file|files|simcode|code studio|fix|edit|change|add|update|create|build|write|make|run|test|debug|review|explain|refactor)\b|\b[\w-]+\.(?:html?|css|js|mjs|json|py|sql|md|ts)\b/i;
+// What the Coding Agent is doing, in everyday words.
+export function stepText(a = {}) {
+  const f = String(a.file || "").slice(0, 80) || "a file";
+  const words = { open: "Getting your project ready", inspect: "Looking through your project", ls: "Checking which files you have", read: `Reading ${f}`, glob: "Finding the right files", grep: "Searching your code", edit: `Changing ${f}`, multi_edit: `Making several changes to ${f}`, write: `Writing ${f}`, delete: `Removing ${f}`, rename: `Renaming ${f}`, todo: "Updating the to-do list", diff: "Checking what changed", undo: "Undoing the last change", init: "Creating the project notes", run: "Running your project to check it works", test: "Testing your project", python: "Running some Python", sql: "Running a database query", terminal: `Running the command: ${String(a.command || "").slice(0, 80)}` };
+  return Object.hasOwn(words, a.action) ? words[a.action] : "Working in your project";
+}
 export async function runWork({ message, files = [], history = [], deps = {}, policy = {}, emit = () => {}, signal } = {}) {
   const P = { ...WORK_DEFAULTS, ...policy };
   const unr = !!deps.unrestricted, startedAt = Date.now(), SYSTEM = deps.manner ? `${RULES}\n${deps.manner}` : RULES; // v3.6 her manner and language, as in the rest of the chat
@@ -163,7 +169,14 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
         const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
         if (!calls.length) { text = scrub(said || reply); break; }
         const results = [];
-        for (const c of calls.slice(0, 5)) results.push(`[${c.tool}] ${await callTool(c, plugins, ctx, signal, stats)}`);
+        const tell = (text) => deps.codingAgent && text && emit({ t: "step", text: clip(text, 220) });
+        tell(scrub(said || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>]/g, "").trim().split("\n")[0]);
+        for (const c of calls.slice(0, 5)) {
+          tell(c.tool === "simcode" ? stepText(c.args) : "");
+          const result = await callTool(c, plugins, ctx, signal, stats);
+          if (c.tool === "simcode" && /"ok":false/.test(result)) tell("That step did not work. Looking for another way.");
+          results.push(`[${c.tool}] ${result}`);
+        }
         msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (exact; use them as they are):\n${results.join("\n\n")}\n\n${deps.codingAgent && round + 1 < rounds ? "If the job is not finished and verified, call the next tool; otherwise write the final answer." : "Now write the final answer for the person."}` });
       }
       finish(t, { status: "done", summary: clip(text.replace(/[#*_`>\-]/g, "").trim().split("\n").find((l) => l.trim()) || "Done", 100), output: text, text0: text, sources, ms: Date.now() - t.t0 });
@@ -264,7 +277,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 /* ---------- tools the AI may call ---------- */
 export function availableTools(plugins, deny = null, simcode = false) {
   const list = BUILTINS.filter((t) => !deny?.tools?.has(t.id)).map((t) => ({ key: t.id, desc: t.desc }));
-  if (simcode) list.push({ key: "simcode", desc: 'Work in the user\'s open SIMCODE project. Set args.action and its fields: ls; inspect; read{file,offset,limit}; glob{pattern}; grep{pattern,file}; edit{file,old,new,all,run} (old must match exactly once); multi_edit{file,edits:[{old,new}],run}; write{file,code,run}; delete{file}; rename{file,to}; todo{todos:[{text,status}]}; diff; undo; init (creates SIMRAH.md notes); open; run{file}; python{code}; sql{code}. Report only results SIMCODE actually returned.' });
+  if (simcode) list.push({ key: "simcode", desc: 'Work in the user\'s open SIMCODE project. Set args.action and its fields: ls; inspect; read{file,offset,limit}; glob{pattern}; grep{pattern,file}; edit{file,old,new,all,run} (old must match exactly once); multi_edit{file,edits:[{old,new}],run}; write{file,code,run}; delete{file}; rename{file,to}; todo{todos:[{text,status}]}; diff; undo; init (creates SIMRAH.md notes); open; run{file}; python{code}; sql{code}; terminal{command} (ls, cat, grep, run, test, python, sql, diff, undo, rm, mv). Report only results SIMCODE actually returned.' });
   try { for (const t of plugins?.tools?.() || []) list.push({ key: `plugin:${t.key}`, desc: `${t.description || t.label} (from the plugin ${t.pluginName})` }); } catch { /* none */ }
   return list;
 }
