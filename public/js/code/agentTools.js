@@ -1,7 +1,8 @@
 // Coding Agent project tools for SIMCODE. Pure: works on { files:[{name,code}], active, todos, history }. No DOM, no network, no AI.
+import { KIT, KIT_CSS, kitFiles } from "./kit.js";
 export const MEMORY_FILE = "SIMRAH.md";
 // the only actions allowed while planning
-export const READ_ONLY = ["open", "inspect", "ls", "read", "glob", "grep", "diff"];
+export const READ_ONLY = ["skills", "open", "inspect", "ls", "read", "glob", "grep", "diff"];
 const MAX_FILE = 200_000, MAX_HISTORY = 20, MAX_HISTORY_CHARS = 600_000, OUT = 11_000;
 
 export function safeName(n) {
@@ -44,13 +45,36 @@ function replaceOne(code, edit) {
 const INIT = (p) => `# Project notes for Simrah\n\nProject: ${p.name || "Untitled"}\n\n## Files\n${p.files.filter((f) => f.name !== MEMORY_FILE).map((f) => `- ${f.name} (${lines(f.code).length} lines)`).join("\n")}\n\n## Conventions\n- (add rules Simrah should follow here)\n`;
 
 // Returns a result object, or null when the action is not a file tool (open, run, test, python, sql).
-export function applyTool(p, a = {}) {
+// Skills the agent saves for later jobs: short notes kept on this device, shared by all projects. The model itself does not retrain.
+const MAX_SKILLS = 60;
+function skillTool(store, action, a) {
+  const title = String(a.title || "").trim().slice(0, 80), at = store.findIndex((s) => s.title.toLowerCase() === title.toLowerCase());
+  if (action === "learn") {
+    const text = String(a.text || "").trim().slice(0, 1500); if (!title || !text) return fail("Give the skill a short title and the note to keep.");
+    if (at >= 0) store[at] = { title, text }; else { store.unshift({ title, text }); store.length = Math.min(store.length, MAX_SKILLS); }
+    return { ok: true, learned: title, skillsChanged: true };
+  }
+  if (action === "forget") { if (at < 0) return fail("No saved skill has that title."); store.splice(at, 1); return { ok: true, forgotten: title, skillsChanged: true }; }
+  const words = String(a.pattern || title).toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return { ok: true, skills: store.map((s) => s.title) };
+  const found = store.map((s) => ({ s, n: words.filter((w) => `${s.title} ${s.text}`.toLowerCase().includes(w)).length })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 3);
+  return { ok: true, found: found.map((x) => x.s) };
+}
+
+export function applyTool(p, a = {}, store = []) {
   const action = String(a.action || "inspect");
+  if (["learn", "skills", "forget"].includes(action)) return skillTool(store, action, a);
+  if (action === "template") {
+    const files = kitFiles(String(a.name || ""), a.title); if (!files) return fail(`Choose a starter: ${Object.keys(KIT).join(", ")}.`);
+    checkpoint(p, `starter ${a.name}`);
+    for (const [name, code] of Object.entries(files)) { const f = find(p, name); if (f) f.code = code; else p.files.push({ name, code }); }
+    p.active = "index.html"; return { ok: true, starter: a.name, files: Object.keys(files), note: "Working starter written. Change only what the person asked, with edit. kit.css has the classes; read it only if needed.", changed: true };
+  }
   if (action === "ls") return { ok: true, project: p.name, active: p.active, files: p.files.map((f) => ({ name: f.name, lines: lines(f.code).length, bytes: f.code.length })) };
   if (action === "inspect") {
     const mem = find(p, MEMORY_FILE);
-    const text = p.files.filter((f) => f !== mem).map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n");
-    return { ok: true, project: p.name, active: p.active, ...(mem ? { projectNotes: mem.code.slice(0, 3000) } : {}), todos: p.todos || [], files: text.slice(0, OUT), truncated: text.length > OUT, ...(text.length > OUT ? { hint: "Use grep, then read with offset and limit." } : {}) };
+    const text = p.files.filter((f) => f !== mem).map((f) => `--- ${f.name} ---\n${f.code === KIT_CSS ? "(Simrah UI kit, unchanged)" : f.code}`).join("\n\n");
+    return { ok: true, project: p.name, active: p.active, ...(mem ? { projectNotes: mem.code.slice(0, 3000) } : {}), todos: p.todos || [], ...(store.length ? { savedSkills: store.slice(0, 30).map((s) => s.title) } : {}), files: text.slice(0, OUT), truncated: text.length > OUT, ...(text.length > OUT ? { hint: "Use grep, then read with offset and limit." } : {}) };
   }
   if (action === "read") {
     const f = find(p, a.file); if (!f) return fail(`No project file named ${a.file || "(empty)"}.`);
@@ -122,7 +146,7 @@ export function applyTool(p, a = {}) {
 }
 
 // "/grep foo" typed in the SIMCODE terminal: same tools, no AI used.
-export const SLASH_HELP = "/files · /read <file> [line] · /grep <text> · /glob <pattern> · /diff · /undo · /todos · /init · /delete <file> · /rename <file> <new> (no AI used)";
+export const SLASH_HELP = "/new <dashboard|landing|app|scene3d|motion> [title] · /skills · /files · /read <file> [line] · /grep <text> · /glob <pattern> · /diff · /undo · /todos · /init · /delete <file> · /rename <file> <new> (no AI used)";
 // "grep -n 'add(' app.js" or "grep add event": flags are dropped and a file name at the end limits the search.
 function grepInput(rest) {
   const parts = (String(rest).match(/"[^"]*"|'[^']*'|\S+/g) || []).filter((x) => !/^-[a-zA-Z]+$/.test(x));
@@ -132,11 +156,13 @@ function grepInput(rest) {
 }
 export function slashInput(line) {
   const [cmd, ...args] = String(line).trim().slice(1).split(/\s+/);
-  const map = { files: { action: "ls" }, read: { action: "read", file: args[0], offset: args[1] }, grep: grepInput(args.join(" ")), glob: { action: "glob", pattern: args[0] }, diff: { action: "diff" }, undo: { action: "undo" }, todos: { action: "todo" }, init: { action: "init" }, delete: { action: "delete", file: args[0] }, rename: { action: "rename", file: args[0], to: args[1] } };
+  const map = { new: { action: "template", name: args[0], title: args.slice(1).join(" ") }, skills: { action: "skills", pattern: args.join(" ") }, files: { action: "ls" }, read: { action: "read", file: args[0], offset: args[1] }, grep: grepInput(args.join(" ")), glob: { action: "glob", pattern: args[0] }, diff: { action: "diff" }, undo: { action: "undo" }, todos: { action: "todo" }, init: { action: "init" }, delete: { action: "delete", file: args[0] }, rename: { action: "rename", file: args[0], to: args[1] } };
   return Object.hasOwn(map, cmd) ? map[cmd] : null;
 }
 export function formatResult(r) {
   if (!r.ok) return r.error;
+  if (r.starter) return `Created: ${r.files.join(", ")}`;
+  if (r.skills) return r.skills.join("\n") || "No saved skills yet.";
   if (r.content !== undefined) return r.content;
   if (r.diff !== undefined) return r.diff || r.note || "No differences.";
   if (r.matches) return r.matches.join("\n") || "No matches.";

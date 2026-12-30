@@ -4,7 +4,7 @@
 // the steps again. The answer and any files made (Excel, Word, PowerPoint) come below it.
 import { keptScene } from "../scenes.js";
 
-export const VIA = { tool: ["bolt", "Tool"], plugin: ["puzzle", "Plugin"], free: ["globe", "Free source"], ai: ["sparkle", "AI"] };
+export const VIA = { tool: ["bolt", "Tool"], plugin: ["puzzle", "Plugin"], starter: ["bolt", "Starter"], free: ["globe", "Free source"], ai: ["sparkle", "AI"] };
 const STATE = { waiting: "Waiting", later: "Waiting for a connection", running: "Working…", done: "Done", error: "Couldn't do this one" };
 const FILE = { sheet: "Excel", doc: "Word", deck: "PowerPoint" };
 

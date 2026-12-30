@@ -7,6 +7,7 @@
 //      with the tools above available to it, so it calls a tool for the sums and formatting instead of doing them itself.
 // Everything the engine needs from the outside (the AI, the free sources, the plugins, the budget) is passed in, so the
 // whole thing runs in tests without a server.
+import { plainStarter } from "../../public/js/code/kit.js";
 import { extractToolCalls } from "../engine/agentCalls.js";
 import { scrub } from "../engine/replyClean.js";
 import { BUILTINS, BUILTIN_BY_ID, matchBuiltin, runBuiltin } from "./builtins.js";
@@ -54,6 +55,17 @@ export function stepText(a = {}) {
   const words = { open: "Getting your project ready", inspect: "Looking through your project", ls: "Checking which files you have", read: `Reading ${f}`, glob: "Finding the right files", grep: "Searching your code", edit: `Changing ${f}`, multi_edit: `Making several changes to ${f}`, write: `Writing ${f}`, delete: `Removing ${f}`, rename: `Renaming ${f}`, todo: "Updating the to-do list", diff: "Checking what changed", undo: "Undoing the last change", init: "Creating the project notes", run: "Running your project to check it works", test: "Testing your project", python: "Running some Python", sql: "Running a database query", terminal: `Running the command: ${String(a.command || "").slice(0, 80)}` };
   return Object.hasOwn(words, a.action) ? words[a.action] : "Working in your project";
 }
+// The Coding Agent re-sends its conversation on every step. What it has already acted on is shortened, which is where most tokens went.
+export function slimHistory(msgs, keep = 2) {
+  const results = msgs.map((m, i) => (m.role === "user" && m.content.startsWith("TOOL RESULTS") ? i : -1)).filter((i) => i >= 0);
+  const cut = results.length > keep ? results[results.length - keep] : 0;
+  return msgs.map((m, i) => {
+    if (i >= cut) return m;
+    if (m.role === "assistant" && m.content.length > 500) return { ...m, content: m.content.replace(/"(code|new|old|text)"(\s*:\s*)"(?:[^"\\]|\\[\s\S]){200,}"/g, '"$1"$2"(sent earlier)"') };
+    if (m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 500) return { ...m, content: `${m.content.slice(0, 300)}\n…(older result shortened; read again if you need it)` };
+    return m;
+  });
+}
 export async function runWork({ message, files = [], history = [], deps = {}, policy = {}, emit = () => {}, signal } = {}) {
   const P = { ...WORK_DEFAULTS, ...policy };
   const unr = !!deps.unrestricted, startedAt = Date.now(), SYSTEM = deps.manner ? `${RULES}\n${deps.manner}` : RULES; // v3.6 her manner and language, as in the rest of the chat
@@ -76,6 +88,8 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 
   /* 1. choose a route for each task */
   for (const t of tasks) {
+    const starter = deps.codingAgent && deps.simcode ? plainStarter(t.text) : null;
+    if (starter) { t.via = "starter"; t.starter = starter; continue; }
     if (deps.codingAgent) {
       // an imported plugin tool still answers by itself, with no AI, unless the job is about the project
       const pt = plugins && !PROJECT_JOB.test(t.text) ? plugins.matchTool(t.text) : null;
@@ -103,7 +117,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
   const attachBlock = () => ctx.files.length ? ctx.files.map((f, i) => `<attachment name="${f.name}">\n${clip(f.text, unr ? 120_000 : 12_000)}\n</attachment>`).join("\n\n") : "";
   const recent = () => (history || []).slice(-(unr ? 12 : 3)).map((m) => `${m.role === "assistant" ? "Simrah" : "Person"}: ${clip(m.content, unr ? 4000 : 500)}`).join("\n");
   const heavy = (txt) => unr || ctx.files.length > 0 || images.length > 0 || String(txt).length > 400 || /\b(essay|report|proposal|document|letter|plan|analy[sz]e|compare|detailed|step by step|code)\b/i.test(txt);
-  const playbookBlock = (txt) => { try { const pb = plugins?.playbooksFor(txt) || []; return pb.length ? `\n\nFollow this procedure (from the plugin "${pb.map((p) => p.name).join('", "')}"):\n${pb.map((p) => p.body).join("\n\n")}` : ""; } catch { return ""; } };
+  const playbookBlock = (txt) => { try { const pb = (plugins?.playbooksFor(txt) || []).slice(0, deps.codingAgent ? 1 : 2); return pb.length ? `\n\nFollow this procedure (from the plugin "${pb.map((p) => p.name).join('", "')}"):\n${pb.map((p) => (deps.codingAgent ? p.body.slice(0, 2500) : p.body)).join("\n\n")}` : ""; } catch { return ""; } };
 
   /* 2. local jobs: tools and plugins */
   const runLocal = async (t, prevOut) => {
@@ -163,7 +177,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       let text = "", sources = [];
       for (let round = 0; ; round++) {
         useAi();
-        const r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: msgs, maxTokens: unr ? 8000 : deps.codingAgent ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
+        const r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: deps.codingAgent ? slimHistory(msgs) : msgs, maxTokens: unr ? 8000 : deps.codingAgent ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
         sources = sources.concat(r.sources || []);
         const reply = String(r.text || "").trim();
         const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
@@ -198,7 +212,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
     const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}${n && kind === "deck" ? `\nMake exactly ${n} slides.` : ""}`].filter(Boolean).join("\n\n");
     const msgs = [ask(user)], maxTokens = unr ? 8000 : kind === "sheet" ? 6000 : 4500;
     useAi();
-    let d = await ai.json({ system, messages: msgs, maxTokens, fast: false, task: "work-file" });
+    let d = await ai.json({ system, messages: deps.codingAgent ? slimHistory(msgs) : msgs, maxTokens, fast: false, task: "work-file" });
     let art = cleanArtifact(kind, d); if (!art) throw new Error("I couldn't build that file from what you wrote. Tell me a little more about what it should contain.");
     let note = "";
     if (kind === "sheet") {
@@ -259,7 +273,13 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       if (aborted()) { if (t.status !== "done") fail(t, Object.assign(new Error("Stopped."), { status: 499 })); continue; }
       if (t.status === "done" || t.status === "error") { prevOut = t.text0 || t.output || ""; continue; }
       if (t.after && byId[t.after]?.status === "error" && !prevOut) { fail(t, new Error("The task before it didn't finish, so I couldn't do this one.")); continue; }
-      if (t.via === "tool" || t.via === "plugin") { const r = await runLocal(t, prevOut); if (r === "ai") { await aiOne(t, prevOut); } }
+      if (t.via === "starter") {
+        t.t0 = Date.now(); t.status = "running"; show(t); emit({ t: "step", text: "Building a ready-made modern starter for you. No AI needed." });
+        let r; try { r = await deps.simcode({ action: "template", name: t.starter.template, title: t.starter.title, run: true }, { signal }); } catch (e) { r = { ok: false, error: e.message }; }
+        if (r?.ok) { const out = `Your new project is ready and running: ${(r.files || []).join(", ")}. It works on phones and computers. Tell me what to change, or tap </> at the top to see it.`; finish(t, { status: "done", summary: "Built from a starter", output: out, text0: out, ms: Date.now() - t.t0 }); }
+        else fail(t, new Error(r?.error || "SIMCODE did not answer."));
+      }
+      else if (t.via === "tool" || t.via === "plugin") { const r = await runLocal(t, prevOut); if (r === "ai") { await aiOne(t, prevOut); } }
       else if (batched.has(t.id)) { await batchDone; if (t.status !== "done" && t.status !== "error") await aiOne(t, prevOut); }
       else await aiOne(t, prevOut);
       prevOut = t.status === "done" ? t.text0 || t.output : prevOut;
@@ -284,7 +304,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 /* ---------- tools the AI may call ---------- */
 export function availableTools(plugins, deny = null, simcode = false) {
   const list = BUILTINS.filter((t) => !deny?.tools?.has(t.id)).map((t) => ({ key: t.id, desc: t.desc }));
-  if (simcode) list.push({ key: "simcode", desc: 'Work in the user\'s open SIMCODE project. Set args.action and its fields: ls; inspect; read{file,offset,limit}; glob{pattern}; grep{pattern,file}; edit{file,old,new,all,run} (old must match exactly once); multi_edit{file,edits:[{old,new}],run}; write{file,code,run}; delete{file}; rename{file,to}; todo{todos:[{text,status}]}; diff; undo; init (creates SIMRAH.md notes); open; run{file}; python{code}; sql{code}; terminal{command} (ls, cat, grep, run, test, python, sql, diff, undo, rm, mv). Report only results SIMCODE actually returned.' });
+  if (simcode) list.push({ key: "simcode", desc: 'Work in the user\'s open SIMCODE project. Set args.action and its fields: ls; inspect; read{file,offset,limit}; glob{pattern}; grep{pattern,file}; edit{file,old,new,all,run} (old must match exactly once); multi_edit{file,edits:[{old,new}],run}; write{file,code,run}; delete{file}; rename{file,to}; todo{todos:[{text,status}]}; diff; undo; init (creates SIMRAH.md notes); open; run{file}; python{code}; sql{code}; template{name,title} (writes a finished modern starter: dashboard, landing, app, scene3d, motion); skills{pattern}; learn{title,text}; forget{title}; terminal{command} (ls, cat, grep, run, test, python, sql, diff, undo, rm, mv). Report only results SIMCODE actually returned.' });
   try { for (const t of plugins?.tools?.() || []) list.push({ key: `plugin:${t.key}`, desc: `${t.description || t.label} (from the plugin ${t.pluginName})` }); } catch { /* none */ }
   return list;
 }

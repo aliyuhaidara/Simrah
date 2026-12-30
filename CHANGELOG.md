@@ -1,3 +1,10 @@
+## 3.10.0 — Less AI, more ready-made; a new SimBrowser
+
+- **Starters:** modern dashboard, landing page, mobile app, 3D scene and animation. Ask "build me a dashboard" (no AI used), type `/new dashboard` in SIMCODE, or pick one under New project.
+- **Fewer tokens:** older tool results and file contents are no longer re-sent on every step, and at most one plugin playbook is added to a coding job.
+- **Skills:** the Coding Agent can save notes on how to do things and reuse them on this device. The AI model itself is not retrained.
+- **SimBrowser:** new look, suggestions as you type, sums in the address bar, choice of search engine.
+
 ## 3.9.3 — Coding Agent fixes found by testing
 
 - **`/plan` now really changes nothing.** Before, a plan request could still edit or delete files.

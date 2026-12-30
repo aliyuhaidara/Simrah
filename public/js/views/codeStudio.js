@@ -1,12 +1,15 @@
 // Coding Studio: a multi-file, in-browser workshop. Dependency-free editor with syntax colours, live sandboxed preview,
 // console, templates, import (files, folders, .zip, project JSON, paste) and export (file, .zip, JSON, single HTML), plus the AI tutor.
+import { KIT, kitFiles } from "../code/kit.js";
 import { applyTool, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
 import { h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
 
 /* ---------- templates ---------- */
+const KIT_PICKS = Object.fromEntries(Object.entries(KIT).map(([k, v]) => [k, { name: v.name, note: v.note, files: kitFiles(k) }]));
 const T = {
+  ...KIT_PICKS,
   web: { name: "Web page", note: "HTML + CSS + JavaScript", files: {
     "index.html": `<main class="card">\n  <h1>Hello, Simrah learner 👋</h1>\n  <p>Edit the files on the left and watch this page change.</p>\n  <button id="btn">Click me</button>\n  <p id="out"></p>\n</main>`,
     "style.css": `body { font-family: system-ui, sans-serif; background: #f4f7fb; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n.card { background: #fff; padding: 28px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.1); text-align: center; }\nbutton { background: #4f46e5; color: #fff; border: 0; padding: 10px 18px; border-radius: 10px; font-size: 16px; cursor: pointer; }`,
@@ -29,6 +32,9 @@ const KEY = () => `simrah.codestudio.v2.${state?.user?.id || "guest"}`;
 const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY()) || "null"); if (v?.projects?.length) return v; } catch { /* fresh start */ } return null; };
 const persist = (d) => { try { localStorage.setItem(KEY(), JSON.stringify(d)); } catch { toast("Browser storage is full. Export your project to keep it."); } };
 const uid = () => Math.random().toString(36).slice(2, 9);
+const skillsKey = () => `simrah.codestudio.skills.${state?.user?.id || "guest"}`;
+const loadSkills = () => { try { const v = JSON.parse(localStorage.getItem(skillsKey()) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const saveSkills = (v) => { try { localStorage.setItem(skillsKey(), JSON.stringify(v)); } catch { toast("Browser storage is full. The skill was not kept."); } };
 const mkProject = (tpl, name) => ({ id: uid(), name: name || T[tpl].name, files: Object.entries(T[tpl].files).map(([n, c]) => ({ name: n, code: c })), active: Object.keys(T[tpl].files)[0], updated: Date.now() });
 
 /* ---------- language + highlighting ---------- */
@@ -464,7 +470,8 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     const [cmd, ...args] = raw.split(/\s+/), arg = args.join(" "); terminalInput.value = "";
     if (cmd.startsWith("/")) {
       const input = slashInput(raw); if (!input) return log(cmd === "/help" ? "log" : "error", SLASH_HELP);
-      const r = applyTool(proj(), input); if (r.changed) { refresh(); save(); run(); } else if (input.action === "todo") save();
+      if (input.action === "template" && kitFiles(input.name)) { save(); const p = mkProject(input.name, input.title); data.projects.unshift(p); data.current = p.id; refresh(); save(); run(); return log("log", `New project: ${p.name}`); }
+      const r = applyTool(proj(), input, loadSkills()); if (r.changed) { refresh(); save(); run(); } else if (input.action === "todo") save();
       return log(r.ok ? "log" : "error", formatResult(r));
     }
     if (cmd === "clear") { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; return; }
@@ -540,8 +547,11 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   async function handleAgentJob(job) {
     const a = job.input || {}, action = String(a.action || "inspect");
     if (action === "open") { sel("console"); return { ok: true, opened: true, project: proj().name, files: proj().files.map((f) => ({ name: f.name, bytes: f.code.length })) }; }
-    const done = applyTool(proj(), a);
+    // a starter goes into a project of its own, so it never writes over the person's work
+    if (action === "template" && kitFiles(String(a.name || ""))) { save(); const p = { id: uid(), name: String(a.title || KIT[a.name].name).slice(0, 60), files: [], active: "index.html", updated: Date.now() }; data.projects.unshift(p); data.current = p.id; }
+    const skills = loadSkills(), done = applyTool(proj(), a, skills);
     if (done) {
+      if (done.skillsChanged) { delete done.skillsChanged; saveSkills(skills); }
       if (!done.changed) { if (action === "todo") save(); return done; }
       delete done.changed; refresh(); save(); let loaded = null;
       if (a.run === true) { if (!pagesOf().length) return { ...done, ok: false, error: "The change was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); }
