@@ -390,6 +390,11 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
       try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
       catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); return; }
+      // a zip is opened here and goes on as one text file, so every tool and the AI can read it
+      if (/\.zip$/i.test(f.name || "") || /^application\/(zip|x-zip-compressed)$/.test(f.type || "")) {
+        try { const { zipToText } = await import("../docs/zipChat.js"), { openAny } = await import("../docs/reader.js"); f = new File([await zipToText(f, (x) => openAny(x, async () => {}))], `${f.name}.txt`, { type: "text/plain" }); }
+        catch (e) { toast(`${f.name}: ${e.message}`); return; }
+      }
       const a = { name: f.name || "file", file: f, kind: kindOf(f) };
       if (a.kind === "image") { try { const { decode, toCanvas } = await import("../docs/imaging.js"); a.preview = toCanvas(await decode(f), 160).toDataURL("image/jpeg", 0.6); } catch { /* heic etc. */ } }
       attach.push(a);
@@ -407,7 +412,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
-      opt("file", "Files", "PDF, Word, Excel, any", async () => { const { ANY_ACCEPT } = await import("../docs/reader.js"); addFiles(await pick(ANY_ACCEPT)); }),
+      opt("file", "Files", "PDF, Word, Excel, zip, any", async () => { const { ANY_ACCEPT } = await import("../docs/reader.js"); addFiles(await pick(`${ANY_ACCEPT},.zip,application/zip,application/x-zip-compressed`)); }),
       opt("scan", "Scan pages", "Straight into this chat", async () => { const { scanPages } = await import("./docs.js"); const pages = await scanPages("document"); if (pages.length) addFiles(pages); }),
       opt("layers", "From Simrah Docs", "Your saved documents", async () => { const { docStore } = await import("../docs/store.js"); const docs = (await docStore(uid()).list()).slice(0, 20); if (!docs.length) return toast("You have no saved documents yet."); sheet("Your documents", (c2) => h("div", { class: "dc-menu" }, docs.map((d) => h("button", { class: "row-link", type: "button", onclick: async () => { c2(); const { docText } = await import("../docs/engine.js"); const text = docText(d); if (!text) return toast("Simrah hasn't read that document's text yet. Open it in Docs and choose Read the text."); attach.push({ name: d.title, kind: "doc", text }); drawChips(); fit(); } }, icon("file"), h("span", { class: "grow" }, h("b", null, d.title), h("small", null, `${d.pages.length} pages`)))))); }));
   }, { cls: "ch-sheet" }));

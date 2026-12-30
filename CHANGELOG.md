@@ -1,3 +1,7 @@
+## 3.9.2 — Zip files in chat
+
+- Attach a .zip and Simrah lists what is inside and reads the text, code, PDF, Word and Excel files in it, up to a size limit. Keys and `.env` files are not read.
+
 ## 3.9.1 — SIMCODE works inside the chat
 
 - The Coding Agent runs SIMCODE out of sight in the chat, on the web and in the Android app. No second tab.
