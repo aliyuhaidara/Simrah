@@ -1,3 +1,8 @@
+## 3.11.0 — Server tools kit and charts library
+
+- `tools/vps`: one script installs Watchman (sanctions screening) and DocuSeal (signing) on a VPS, open to that server only.
+- Apache ECharts 6.1.0 added under `public/vendor/echarts` (not used by a screen yet).
+
 ## 3.10.1 — The Coding Agent stops repeating itself
 
 - The agent is stopped from checking the same files again and again, and older results are trimmed less.

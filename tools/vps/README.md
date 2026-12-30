@@ -1,13 +1,22 @@
-# Moving Simrah to your Ubuntu 24.04 VPS
+# Haidar.com.ng server tools
 
-1. **Point the domain.** In your DNS, set an A record for the domain to the VPS IP (shown on the VPS page). Wait a few minutes.
-2. **Log in** (TrueHost → your VPS → console, or `ssh root@<ip>` after adding an SSH key under Network → SSH Keys).
-3. **Run the script** (copy `setup-ubuntu.sh` to the server first): `bash setup-ubuntu.sh your.domain you@email.com`
-4. **Put the app there:** upload your current app folder (the files you run on cPanel, without `node_modules` and without `data`) to `/opt/simrah`, then `chown -R simrah:simrah /opt/simrah`. If it has a `package.json` with dependencies, run `cd /opt/simrah && sudo -u simrah npm install --omit=dev`.
-5. **Move your data:** stop the old app (so the database isn't changing), then copy its `data` folder contents to `/var/lib/simrah` and `chown -R simrah:simrah /var/lib/simrah`.
-6. **Settings:** `nano /etc/simrah/simrah.env` and add your SMTP and key settings (the same ones you had in cPanel's Environment variables).
-7. **Start:** `systemctl start simrah` then check `systemctl status simrah` and `journalctl -u simrah -n 50`.
-8. **Switch over:** once the site loads on the new domain/IP, change DNS for the live domain; keep the old host for a week as a fallback.
+Needs a Linux VPS with root access. 4 GB of memory or more is a sensible start.
 
-Updates: the in-app "Install an update" works as before; it restarts the app and the service brings it back (Restart=always).
-Backups: `/var/backups/simrah` nightly (14 days). Also copy them off the server regularly.
+    unzip haidar-vps-kit.zip && cd vps
+    sudo bash install.sh sign.haidar.com.ng
+
+## Opening DocuSeal to the web
+Point `sign.haidar.com.ng` at the VPS, then make your web server pass that name to `http://127.0.0.1:3010` with HTTPS.
+On cPanel or Nginx use a reverse proxy; with nothing else on ports 80 and 443, `caddy reverse-proxy --from sign.haidar.com.ng --to 127.0.0.1:3010` does it.
+Open it straight away and create the first account: the first visitor becomes the owner.
+
+## Watchman
+Only programs on the same server can reach it: `http://127.0.0.1:8084/v2/search?name=NAME&type=person`. Never put it on the public internet.
+
+## Not installed
+- **Marble** (transaction monitoring): Elastic License 2.0 does not allow offering it to others as a hosted service, which is how Haidar.com.ng sells its apps.
+  Its published compose file is also for development only. Ask the maker for terms first.
+
+## Backups and updates
+Back up this whole folder, including `.env` and `data/`. Stop with `docker compose stop` before copying.
+Update with `docker compose pull && docker compose up -d`.
