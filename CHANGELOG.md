@@ -1,3 +1,7 @@
+## 3.10.1 — The Coding Agent stops repeating itself
+
+- The agent is stopped from checking the same files again and again, and older results are trimmed less.
+
 ## 3.10.0 — Less AI, more ready-made; a new SimBrowser
 
 - **Starters:** modern dashboard, landing page, mobile app, 3D scene and animation. Ask "build me a dashboard" (no AI used), type `/new dashboard` in SIMCODE, or pick one under New project.

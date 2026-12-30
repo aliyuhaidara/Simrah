@@ -48,3 +48,11 @@ test("address bar sums are worked out without running code", async () => {
   const sum = new vm.Script(`(${src.slice(src.indexOf("export function sum"), src.indexOf("export async function simBrowse")).replace("export ", "")})`).runInNewContext();
   assert.equal(sum("1200*7.5%"), 90); assert.equal(sum("(2+3)x4"), 20); assert.equal(sum("alert(1)"), null); assert.equal(sum("2024"), null);
 });
+
+test("looking at the same thing again is refused, and writing resets that", async () => {
+  let n = 0; const ran = [], sent = [];
+  const ls = '{"tool":"simcode","args":{"action":"ls"}}';
+  await runWork({ message: "add a button to my project", deps: { codingAgent: true, simcode: async (a) => (ran.push(a.action), { ok: true }), ai: { text: async (o) => (sent.push(o.messages.at(-1).content), { text: [ls, ls, ls, ls, '{"tool":"simcode","args":{"action":"write","file":"a.js","code":"1"}}', ls, "Done."][n++] }) } } });
+  assert.deepEqual(ran, ["ls", "ls", "write", "ls"]);
+  assert.match(sent[3], /already looked/);
+});

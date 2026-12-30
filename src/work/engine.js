@@ -56,16 +56,17 @@ export function stepText(a = {}) {
   return Object.hasOwn(words, a.action) ? words[a.action] : "Working in your project";
 }
 // The Coding Agent re-sends its conversation on every step. What it has already acted on is shortened, which is where most tokens went.
-export function slimHistory(msgs, keep = 2) {
+export function slimHistory(msgs, keep = 3) {
   const results = msgs.map((m, i) => (m.role === "user" && m.content.startsWith("TOOL RESULTS") ? i : -1)).filter((i) => i >= 0);
   const cut = results.length > keep ? results[results.length - keep] : 0;
   return msgs.map((m, i) => {
     if (i >= cut) return m;
     if (m.role === "assistant" && m.content.length > 500) return { ...m, content: m.content.replace(/"(code|new|old|text)"(\s*:\s*)"(?:[^"\\]|\\[\s\S]){200,}"/g, '"$1"$2"(sent earlier)"') };
-    if (m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 500) return { ...m, content: `${m.content.slice(0, 300)}\n…(older result shortened; read again if you need it)` };
+    if (m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 1500) return { ...m, content: `${m.content.slice(0, 1200)}\n…(older result shortened; read again if you need it)` };
     return m;
   });
 }
+const LOOKS = ["inspect", "ls", "read", "glob", "grep", "diff", "skills", "open"];
 export async function runWork({ message, files = [], history = [], deps = {}, policy = {}, emit = () => {}, signal } = {}) {
   const P = { ...WORK_DEFAULTS, ...policy };
   const unr = !!deps.unrestricted, startedAt = Date.now(), SYSTEM = deps.manner ? `${RULES}\n${deps.manner}` : RULES; // v3.6 her manner and language, as in the rest of the chat
@@ -169,6 +170,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       if (!ai) throw new Error("This one needs Simrah's AI, which isn't switched on. Without it I can work with tables, sums and dates, and write letters, memos, minutes, invoices, budgets, plans and slides from the facts you give me.");
       const single = tasks.length === 1;
       const tools = single ? availableTools(plugins, deps.deny, !!deps.simcode) : [];
+      const looked = new Map();
       const rounds = deps.codingAgent && P.agentRounds > 0 ? Math.max(P.agentRounds, 8) : P.agentRounds; // a coding job is read, edit, run, check
       const sys = [SYSTEM, tools.length ? toolGuide(tools) : "", playbookBlock(t.text)].filter(Boolean).join("\n\n");
       const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}`].filter(Boolean).join("\n\n");
@@ -193,7 +195,11 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
         tell(scrub(said || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>]/g, "").trim().split("\n")[0]);
         for (const c of calls.slice(0, 5)) {
           tell(c.tool === "simcode" ? stepText(c.args) : "");
-          const result = await callTool(c, plugins, ctx, signal, stats);
+          // looking again at something unchanged wastes a step: give it once more, then insist on moving on
+          const key = c.tool === "simcode" && LOOKS.includes(c.args?.action) ? JSON.stringify(c.args) : "", seen = key && looked.get(key);
+          let result = seen && seen.n > 1 ? "" : await callTool(c, plugins, ctx, signal, stats);
+          if (key) looked.set(key, { n: (seen?.n || 0) + 1 }); else if (c.tool === "simcode") looked.clear();
+          if (seen) result = `${result}\nYou have already looked at this and nothing has changed. Do not look again: write or edit the files now.`;
           if (c.tool === "simcode" && /"ok":false/.test(result)) tell("That step did not work. Looking for another way.");
           results.push(`[${c.tool}] ${result}`);
         }
