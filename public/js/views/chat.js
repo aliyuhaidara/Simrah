@@ -79,7 +79,6 @@ export function setUiMode(m, { sync = true } = {}) { try { localStorage.setItem(
 const css = () => {
   if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${encodeURIComponent(state.config?.version || V)}` }));
   if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.8.0" })); // the panel that shows several jobs at work
-  if (prefs.codingAgent && server.codingAgent && !document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.0" })); // coder theme
 };
 const ctxEnv = () => { const e = envOf(state.user?.profile); if (e) return { env: e }; const t = learnerType(); return ["secondary", "university", "tertiary", "both"].includes(t) ? { env: "student", level: t === "secondary" ? "secondary school student" : "university or college student" } : { env: "" }; };
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"; };
@@ -234,16 +233,18 @@ async function interpret(text, { env, files, last }) {
 /* ---------- the screen ---------- */
 export async function chat({ main, setTitle, params, onCleanup, envOverride = "" }) {
   css(); setTitle(envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah");
-  const coding = prefs.codingAgent && server.codingAgent && !envOverride;
-  let split = false; // desktop split: chat + code preview side by side
-  main.className = `main ch-main ch-main-${envOverride || ctxEnv().env || "main"}${coding ? " cc" : ""}`; document.body.classList.add("ch-on");
+  let split = false, ready = false; // desktop split: chat + code preview side by side; ready once the screen is built
+  main.className = `main ch-main ch-main-${envOverride || ctxEnv().env || "main"}`; document.body.classList.add("ch-on");
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
   const base = envOverride ? `/${envOverride}/chat` : "/chat";
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
   let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
+  let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
+  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); if (coding && !document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.0" })); return coding !== was; };
+  applyCodingTheme();
   const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
-  api.get("/api/chat/prefs").then((p) => { server = p; keepWork(p); prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); drawNet(); drawModes?.(); }).catch(() => {});
+  api.get("/api/chat/prefs").then((p) => { server = p; keepWork(p); prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); const flipped = applyCodingTheme(); drawNet(); drawModes?.(); if (flipped && ready) draw(); }).catch(() => {});
   const fresh = () => ({ id: newId(), title: "New chat", created: Date.now(), updated: Date.now(), messages: [], ...(envOverride ? { env: envOverride } : {}) });
   const mine = (c) => (c.env || "") === envOverride; // each environment keeps its own chats
   // v2.41 carry on where you left off: the chat in the address, else the one open last time (still in memory if
@@ -325,7 +326,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const unrOn = () => !!(prefs.unrestricted && server.unrestricted);
   const canPocket = () => !!server.pocket && pocketPossible();
   const canPick = () => true; // v2.65 the data modes are always there to choose
-  const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); drawModes(); };
+  const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); const flipped = applyCodingTheme(); drawModes(); if (flipped && ready) draw(); };
   const openModes = () => sheet("How Simrah works", (close) => {
     const row = (ic, title, desc, on, fn) => h("button", { class: "ch-moderow" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), onclick: () => { fn(); close(); } },
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
@@ -1418,7 +1419,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const place = () => { if (!document.body.contains(root)) { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); return; } const H = vv ? vv.height : innerHeight, T = vv ? vv.offsetTop : 0; root.style.setProperty("--vvh", `${Math.round(H)}px`); root.style.setProperty("--vvt", `${Math.round(T)}px`); root.classList.toggle("kb", innerHeight - H > 120); if (atBottom && root.classList.contains("kb")) list.lastElementChild?.scrollIntoView({ block: "end" }); };
   vv?.addEventListener("resize", place); vv?.addEventListener("scroll", place); place();
   { const d = readDraft(envOverride, convo.messages.length ? convo.id : ""); if (d) input.value = d; }
-  drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
+  ready = true; drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
   if (new URLSearchParams(location.search).get("memory") === "1") { history.replaceState(history.state, "", location.pathname); setTimeout(memorySheet, 200); } // v2.42 from Profile
   const want = new URLSearchParams(location.search).get("q"); if (want) { input.value = want; fit(); history.replaceState(history.state, "", location.pathname); send(); }
   if (anew || !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
