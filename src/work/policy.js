@@ -5,6 +5,7 @@ import { db } from "../db.js";
 import { getSetting, putSetting } from "../settings.js";
 import { WORK_DEFAULTS } from "./engine.js";
 import { createPluginManager } from "./plugins.js";
+import { noteRoutes } from "./routelog.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const int = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
@@ -44,7 +45,7 @@ export const setPluginManager = (m) => { manager = m; };
 
 /* ---------- counts ---------- */
 export const workAiToday = (userId) => db.get("SELECT ai_calls n FROM work_daily WHERE day=? AND user_id=?", today(), userId)?.n || 0;
-export function noteWorkRun(userId, stats, { unrestricted = false } = {}) {
+export function noteWorkRun(userId, stats, { unrestricted = false, tasks = null } = {}) {
   const local = (stats.tool || 0) + (stats.plugin || 0);
   db.run(`INSERT INTO work_daily (day, user_id, runs, tasks, tool, plugin, free, ai, ai_calls, saved) VALUES (?,?,1,?,?,?,?,?,?,?)
     ON CONFLICT(day, user_id) DO UPDATE SET runs=runs+1, tasks=tasks+excluded.tasks, tool=tool+excluded.tool, plugin=plugin+excluded.plugin, free=free+excluded.free, ai=ai+excluded.ai, ai_calls=ai_calls+excluded.ai_calls, saved=saved+excluded.saved`,
@@ -52,6 +53,8 @@ export function noteWorkRun(userId, stats, { unrestricted = false } = {}) {
   // the chat dashboard keeps counting too: AI calls as AI answers, everything done without the AI as tool answers
   db.run(`INSERT INTO chat_daily (day, user_id, asks, tools${unrestricted ? ", unrestricted" : ""}) VALUES (?,?,?,?${unrestricted ? ",1" : ""})
     ON CONFLICT(day, user_id) DO UPDATE SET asks=asks+excluded.asks, tools=tools+excluded.tools${unrestricted ? ", unrestricted=unrestricted+1" : ""}`, today(), userId, stats.aiCalls || 0, local + (stats.free || 0));
+  // v4.0 the per-route measurement under the totals: one row per finished task, no user content in it
+  if (tasks) { try { noteRoutes(userId, tasks); } catch { /* counts are optional */ } }
 }
 export function noteUnrestricted(userId) {
   db.run("INSERT INTO chat_daily (day, user_id, unrestricted) VALUES (?,?,1) ON CONFLICT(day, user_id) DO UPDATE SET unrestricted=unrestricted+1", today(), userId);
