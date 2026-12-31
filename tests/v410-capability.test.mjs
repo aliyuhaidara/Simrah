@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { routeRows, summarise } from "../src/work/routelog.js";
 import { buildCatalogue } from "../src/work/catalogue.js";
 import { evaluateSource, findDuplicates } from "../src/work/discovery.js";
+import { itemOf, sameJob, queueJobs } from "../public/js/chat/pending.js";
 
 /* ---------- route log (M1/M4) ---------- */
 test("routeRows keeps finished tasks only, with route, outcome and time", () => {
@@ -135,4 +136,32 @@ const tokensOf = (s) => [...new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((
 test("a bad spec or unreachable GitHub fails closed with a clear message", async () => {
   await assert.rejects(() => evaluateSource("not a repo"), /GitHub project address/);
   await assert.rejects(() => evaluateSource("o/d", { fetchImpl: async () => { throw new Error("offline"); }, catalogue: [] }), /couldn't reach GitHub/);
+});
+
+/* ---------- offline job queue (M6): the outbox keeps what the phone could not do ---------- */
+test("a waiting job becomes an outbox entry holding the whole original request", () => {
+  const it = itemOf("convert 5 km to miles", "Convert 5 km to miles");
+  assert.equal(it.method, "POST"); assert.equal(it.path, "/api/chat/work/stream");
+  assert.equal(it.body.messages[0].content, "convert 5 km to miles");
+  assert.match(it.title, /Simrah job/); assert.ok(it.at && it.id);
+});
+
+test("queueJobs never queues the same job twice and keeps everything else", async () => {
+  const stored = []; const box = { all: async () => stored, put: async (it) => { stored.push(it); } };
+  globalThis.indexedDB ??= {}; globalThis.SimrahOutbox = box;
+  try {
+    const first = await queueJobs([{ text: "summarise this note", label: "Summarise" }, { text: "what is 15% of 85000" }]);
+    assert.equal(first.length, 2); assert.equal(stored.length, 2);
+    const again = await queueJobs([{ text: "summarise this note" }, { text: "brand new job" }]);
+    assert.deepEqual(again, ["brand new job"], "the same words are not queued twice");
+    assert.equal(stored.length, 3);
+    assert.ok(sameJob(stored[0], "summarise this note"));
+    assert.ok(!sameJob({ ...stored[0], failed: "turned down" }, "summarise this note"), "a turned-down job may be re-queued");
+    assert.deepEqual(await queueJobs([]), []);
+  } finally { delete globalThis.SimrahOutbox; delete globalThis.indexedDB; }
+});
+
+test("queueJobs answers with nothing when the phone has no storage at all", async () => {
+  delete globalThis.indexedDB;
+  assert.deepEqual(await queueJobs([{ text: "x" }]), []);
 });

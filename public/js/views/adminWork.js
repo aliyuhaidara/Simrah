@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { h, icon, toast, confirmDialog } from "../ui.js";
 
 const stat = (n, label) => h("div", { class: "aw-stat" }, h("b", null, Number(n || 0).toLocaleString()), h("small", null, label));
+const ROUTE_NAMES = { tool: "Built-in tool", plugin: "Plugin tool", free: "Free source", own: "Written by Simrah herself", starter: "Ready-made starter", ai: "The AI" };
+const KIND_NAMES = { builtin: "Built-in tools — exact, on the server, no AI", "free-source": "Free sources — tried before the AI", document: "Documents Simrah writes herself from your facts", skill: "Skills and playbooks from plugins", "plugin-tool": "Tools from plugins", starter: "Ready-made project starters", "coding-agent": "The Coding Agent (SIMCODE)", pocket: "On the learner's phone (Pocket Simrah)", ai: "Simrah's AI — the last route" };
 
 export async function adminWork({ main, setTitle }) {
   setTitle("Jobs and data in Simrah AI", "/admin");
@@ -104,10 +106,29 @@ export async function adminWork({ main, setTitle }) {
         found.replaceChildren(...(r.results.length ? r.results.map((x) => h("div", { class: "aw-plug" },
           h("h4", null, x.repo, h("small", { class: "muted" }, ` ★ ${x.stars}${x.licence ? ` · ${x.licence}` : ""}${x.updated ? ` · ${x.updated}` : ""}`)),
           x.description ? h("small", null, x.description) : null,
-          h("button", { class: "btn small", type: "button", onclick: () => { source.value = x.repo; source.scrollIntoView({ block: "center" }); toast("Address filled in. Press Install from GitHub."); } }, "Use this one"))) : [h("small", { class: "muted" }, "Nothing found. Try other words, or paste a GitHub address above.")]));
+          h("button", { class: "btn small", type: "button", onclick: () => { source.value = x.repo; lookAt(x.repo); } }, "Check this one"),
+          h("button", { class: "btn small ghost", type: "button", onclick: () => { source.value = x.repo; source.scrollIntoView({ block: "center" }); toast("Address filled in. Press Install from GitHub after checking."); } }, "Use this one"))) : [h("small", { class: "muted" }, "Nothing found. Try other words, or paste a GitHub address above.")]));
       } catch (e) { found.replaceChildren(h("small", { class: "muted" }, e.message || "Couldn't search just now.")); }
       findBtn.disabled = false;
     });
+    /* v4.0 judge a project before installing it: metadata only, nothing is downloaded whole or run */
+    const VERDICTS = { avoid: ["Avoid", "warn"], "requires-code-review": "Requires code review", "review-duplicate": ["Review — similar to something already here", "warn"], "safe-to-review": ["Safe to review", "on"] };
+    const checked = h("div", { class: "stack" });
+    const lookAt = async (repoSrc) => {
+      const src = String(repoSrc || "").trim(); if (!src) return toast("Enter or pick a GitHub project first.");
+      source.value = src; checked.replaceChildren(h("small", { class: "muted" }, "Reading the project's public metadata…"));
+      try {
+        const r = await api.post("/api/admin/work/plugins/evaluate", { source: src }); const rep = r.report;
+        const v = VERDICTS[rep.verdict] || [rep.verdict, ""];
+        checked.replaceChildren(h("div", { class: "aw-plug" },
+          h("h4", null, rep.repo, h("span", { class: "aw-tag" + (Array.isArray(v) ? ` ${v[1]}` : "") }, Array.isArray(v) ? v[0] : v), h("small", { class: "muted" }, ` ★ ${rep.stars}${rep.licence ? ` · ${rep.licence}` : ""}${rep.version ? ` · v${rep.version}` : ""}${rep.updated ? ` · last push ${rep.updated}` : ""}`)),
+          h("small", null, `${rep.skills} skill file${rep.skills === 1 ? "" : "s"}${rep.manifestFound ? " and a Simrah manifest" : ", no Simrah manifest"} · ${rep.codeFiles} code file${rep.codeFiles === 1 ? "" : "s"} in the project · risk class: ${rep.risk}.${rep.networkDeclared ? " It says it needs the internet." : ""}`),
+          (rep.duplicates || []).length ? [h("small", null, "Simrah already does something like:"), ...rep.duplicates.map((x) => h("div", { class: "aw-person" }, h("span", null, h("b", null, x.label), h("small", { class: "muted" }, ` ${KIND_NAMES[x.kind] || x.kind} · ${Math.round(x.score * 100)}% alike`))))] : [],
+          ...(rep.warnings || []).map((w) => h("div", { class: "aw-warn" }, w)),
+          h("small", { class: "muted" }, rep.note)));
+      } catch (e) { checked.replaceChildren(h("div", { class: "aw-warn" }, e.message || "Couldn't check that project just now.")); }
+    };
+    const checkBtn = h("button", { class: "btn ghost", type: "button", onclick: () => lookAt(source.value) }, icon("search"), "Check before installing");
 
     /* v2.62 Pocket Simrah: the small model that runs on learners' phones */
     const pocketBox = h("div", { class: "stack" }), everyonePocket = chk(d.everyone.pocketAi);
@@ -145,6 +166,11 @@ export async function adminWork({ main, setTitle }) {
         switchRow(everyonePocket, "Pocket Simrah for everyone", "Learners then see it when they tap Simrah at the top of the chat and can download it. Off: only people you give it to (a person's Access page).")),
       h("section", { class: "card stack" }, h("h3", null, "Last 30 days"),
         h("div", { class: "aw-stats" }, stat(u.runs, "Messages with several jobs"), stat(u.tasks, "Jobs done"), stat((u.tool || 0) + (u.plugin || 0) + (u.free || 0), "Done with no AI"), stat(u.ai_calls, "AI requests"), stat(u.saved, "AI requests saved"), stat(u.unrestricted, "Unrestricted messages"), stat(u.people, "People")),
+        // v4.0 how each route has actually performed, and what the numbers suggest
+        d.routes?.total ? h("details", null, h("summary", null, "How each route performed"),
+          h("div", { class: "stack" },
+            d.routes.routes.map((r) => h("div", { class: "aw-person" }, h("span", null, h("b", null, ROUTE_NAMES[r.route] || r.route), h("small", { class: "muted" }, ` ${r.total} task${r.total === 1 ? "" : "s"} · ${r.done} done · ${r.failed} failed${r.avgMs ? ` · about ${Math.max(1, Math.round(r.avgMs / 1000))} s each` : ""}`)))),
+            ...(d.routes.recommendations || []).map((rec) => h("div", { class: "aw-warn" }, `${ROUTE_NAMES[rec.route] || rec.route}: ${rec.issue}`)))) : null,
         u.top?.length ? h("details", null, h("summary", null, "Most active"), u.top.map((t) => h("div", { class: "aw-person" }, h("span", null, t.name || t.email), h("small", { class: "muted" }, `${t.tasks} tasks · ${t.ai_calls} AI requests`)))) : null),
       h("section", { class: "card stack" }, h("h3", null, "Who can use them"),
         h("p", { class: "small muted", style: { margin: 0 } }, "There is one chat. Simrah sees for herself when a message holds several jobs or a sheet to analyse. Switch a skill off for everyone, or set it for one person below (or on their own page, under Access). Administrators always have them all."),
@@ -166,8 +192,20 @@ export async function adminWork({ main, setTitle }) {
         d.sandbox ? null : h("div", { class: "aw-warn" }, `This server runs Node.js ${d.node}, which can't sandbox plugin code (it needs 22.13 or newer). Plugin tools are refused here; playbooks still work.`),
         h("div", { class: "row wrap", style: { gap: "8px" } }, source, install, importEcc),
         h("div", { class: "row wrap", style: { gap: "8px" } }, find, findBtn), found,
+        h("div", { class: "row wrap", style: { gap: "8px" } }, checkBtn), checked,
         d.plugins.length ? h("div", { class: "stack" }, d.plugins.map(pluginCard)) : h("small", { class: "muted" }, "No plugins installed yet.")),
-      h("section", { class: "card stack" }, h("details", null, h("summary", null, h("b", null, `Built-in tools (${d.tools.length}), always on, no AI`)), h("div", { class: "stack" }, d.tools.map((t) => h("div", null, h("b", null, t.label), h("small", { class: "muted" }, ` ${t.desc}`)))))));
+      // v4.0 everything Simrah can do, in one view: derived from the tools, plugins and sources themselves
+      h("section", { class: "card stack" }, h("details", null, h("summary", null, h("b", null, `What Simrah can do (${(d.catalogue || []).length} capabilities)`)),
+        h("p", { class: "small muted", style: { margin: 0 } }, "Every route a job can take, cheapest first. This list is read from the tools and plugins themselves — it changes when they change."),
+        h("div", { class: "stack" }, ...Object.entries(KIND_NAMES).map(([kind, title]) => {
+          const items = (d.catalogue || []).filter((c) => c.kind === kind); if (!items.length) return null;
+          return h("div", null, h("h4", { style: { margin: "10px 0 4px" } }, `${title} (${items.length})`),
+            items.map((c) => h("div", { class: "aw-person" }, h("span", null, h("b", null, c.label), h("small", { class: "muted" }, ` ${c.description}`)),
+              h("span", { class: "row wrap", style: { gap: "6px" } },
+                c.status && c.status !== "available" ? h("span", { class: "aw-tag" + (c.status === "active" ? " on" : "") }, c.status) : null,
+                c.offline ? h("span", { class: "aw-tag on" }, "works offline") : h("span", { class: "aw-tag" }, "needs internet"),
+                h("span", { class: "aw-tag" }, c.cost === "free" ? "no AI cost" : "costs AI")))));
+        }).filter(Boolean)))));
   }
   draw();
 }
