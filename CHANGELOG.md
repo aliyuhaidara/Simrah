@@ -1,3 +1,14 @@
+## 3.13.0 — Work gets its own room
+
+- **Work:** the capability formerly shown as "several jobs at once" is called Work everywhere a person sees it — chat, administration, access labels and the landing page. Nothing inside changed.
+- **Work environment:** while Simrah works, the jobs appear as their own themed space — a band, a progress rail, one card per job and a live step ticker — instead of a plain list in the reply; finished work folds back into the same summary line.
+- **Split workspace:** a Split action on Work messages opens the answer and made files beside the conversation (desktop) or above it (phones): tabs per file, HTML previews live in a sandboxed frame, editing in place saves to the conversation, and numbered comment pins can be dropped on what you see.
+- **Measured routes:** every finished job records the route that did it, whether it worked and how long it took — no personal content — so Administration shows success, failures and speed per route with honest suggestions.
+- **Capability catalogue:** one view of everything Simrah can do (tools, plugins and skills, free sources, documents she writes herself, starters, SIMCODE, Pocket Simrah, the AI) with what each needs, derived from the definitions themselves.
+- **Skill checks:** before installing a GitHub project, administrators can see its risk class, age, licence, network claims and anything similar Simrah already does — read from metadata only; installs stay switched off until reviewed.
+- **Offline continuity:** jobs a phone could not finish now wait in the outbox — kept whole, never sent twice, delivered by themselves when the connection returns.
+- **Notifications ask:** "Not now" is remembered between visits, and a browser that blocked notifications outright is never asked again.
+
 ## 3.12.1
 - Coding Agent preview: apps that save data no longer crash (browser storage now works in the preview), forms can be submitted, and confirm, alert and prompt answer instead of doing nothing.
 - Coding Agent uses fewer AI tokens: its instructions on each step are about 60% smaller, and a starter now returns its page files so no extra step is spent reading them.
