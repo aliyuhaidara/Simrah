@@ -64,12 +64,15 @@ export function stepText(a = {}) {
   return Object.hasOwn(words, a.action) ? words[a.action] : "Working in your project";
 }
 // The Coding Agent re-sends its conversation on every step. What it has already acted on is shortened, which is where most tokens went.
+// Any assistant message whose tool results have already come back loses its big payloads, not just the oldest ones: a whole file just
+// written costs the same tokens again on every later round until it is shortened. Only the newest assistant message stays intact.
 export function slimHistory(msgs, keep = 2) {
   const results = msgs.map((m, i) => (m.role === "user" && m.content.startsWith("TOOL RESULTS") ? i : -1)).filter((i) => i >= 0);
   const from = (n) => (results.length > n ? results[results.length - n] : 0), cut = from(keep), cutResults = from(keep + 1);
+  const lastCall = msgs.findLastIndex((m) => m.role === "assistant");
   return msgs.map((m, i) => {
+    if (m.role === "assistant" && i < lastCall && m.content.length > 500) return { ...m, content: m.content.replace(/"(code|new|old|text)"(\s*:\s*)"(?:[^"\\]|\\[\s\S]){200,}"/g, '"$1"$2"(sent earlier)"') };
     if (i >= cut) return m;
-    if (m.role === "assistant" && m.content.length > 500) return { ...m, content: m.content.replace(/"(code|new|old|text)"(\s*:\s*)"(?:[^"\\]|\\[\s\S]){200,}"/g, '"$1"$2"(sent earlier)"') };
     if (i < cutResults && m.role === "user" && m.content.startsWith("TOOL RESULTS") && m.content.length > 1500) return { ...m, content: `${m.content.slice(0, 1200)}\n…(older result shortened; read again if you need it)` };
     return m;
   });
@@ -186,10 +189,22 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}`].filter(Boolean).join("\n\n");
       const msgs = [ask(user)];
       const fast = !heavy(t.text);
-      let text = "", sources = [];
+      let text = "", sources = [], retried = false;
       for (let round = 0; ; round++) {
         useAi();
-        const r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: deps.codingAgent ? slimHistory(msgs) : msgs, maxTokens: unr ? 8000 : deps.codingAgent ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
+        let r;
+        try {
+          r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: deps.codingAgent ? slimHistory(msgs) : msgs, maxTokens: unr ? 8000 : deps.codingAgent ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
+        } catch (e) {
+          // A step lost mid-job (a reply cut off at max tokens, a provider fault past its own retries) would otherwise
+          // waste every token spent so far. The Coding Agent asks once more for the whole reply, in smaller pieces.
+          if (!deps.codingAgent || retried || aborted() || e?.allowance || e?.status === 499) throw e;
+          retried = true;
+          const last = msgs.at(-1);
+          if (last?.role === "user") last.content += "\n\n(Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit.)";
+          else msgs.push({ role: "user", content: "Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit." });
+          continue;
+        }
         sources = sources.concat(r.sources || []);
         const reply = String(r.text || "").trim();
         const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
