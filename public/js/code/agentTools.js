@@ -1,5 +1,6 @@
 // Coding Agent project tools for SIMCODE. Pure: works on { files:[{name,code}], active, todos, history }. No DOM, no network, no AI.
 import { KIT, KIT_CSS, kitFiles } from "./kit.js";
+const KIT_CLASSES = [...new Set(KIT_CSS.replace(/\{[^{}]*\}/g, " ").match(/\.[a-z][a-z0-9-]*/g))].join(" ");
 export const MEMORY_FILE = "SIMRAH.md";
 // the only actions allowed while planning
 export const READ_ONLY = ["skills", "open", "inspect", "ls", "read", "glob", "grep", "diff"];
@@ -79,7 +80,9 @@ export function applyTool(p, a = {}, store = []) {
     const files = kitFiles(String(a.name || ""), a.title); if (!files) return fail(`Choose a starter: ${Object.keys(KIT).join(", ")}.`);
     checkpoint(p, `starter ${a.name}`);
     for (const [name, code] of Object.entries(files)) { const f = find(p, name); if (f) f.code = code; else p.files.push({ name, code }); }
-    p.active = "index.html"; return { ok: true, starter: a.name, files: Object.keys(files), note: "Working starter written. Change only what the person asked, with edit. kit.css has the classes; read it only if needed.", changed: true };
+    p.active = "index.html";
+    // its page files come back with it, so the agent can edit at once instead of spending a step reading them
+    return { ok: true, starter: a.name, files: Object.keys(files), code: Object.fromEntries(Object.entries(files).filter(([n]) => n !== "kit.css")), note: `Working starter written. Change only what the person asked, with edit; no need to read these files again. kit.css classes: ${KIT_CLASSES}.`, changed: true };
   }
   if (action === "ls") return { ok: true, project: p.name, active: p.active, files: p.files.map((f) => ({ name: f.name, lines: lines(f.code).length, bytes: f.code.length })) };
   if (action === "inspect") {
@@ -171,6 +174,7 @@ export function slashInput(line) {
   return Object.hasOwn(map, cmd) ? map[cmd] : null;
 }
 export function formatResult(r) {
+  // (a starter lists its files; its code is for the agent)
   if (!r.ok) return r.error;
   if (r.starter) return `Created: ${r.files.join(", ")}`;
   if (r.skills) return [...r.skills, ...(r.guides ? ["Built-in guides:", ...r.guides] : [])].join("\n") || "No saved skills yet.";

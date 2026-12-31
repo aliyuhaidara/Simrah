@@ -1,3 +1,8 @@
+## 3.12.1
+- Coding Agent preview: apps that save data no longer crash (browser storage now works in the preview), forms can be submitted, and confirm, alert and prompt answer instead of doing nothing.
+- Coding Agent uses fewer AI tokens: its instructions on each step are about 60% smaller, and a starter now returns its page files so no extra step is spent reading them.
+- A file change without "run" is no longer reported as a failed run.
+
 ## 3.12.0 — New charts, expert guides, and the Coding Agent fix
 
 - **Insight Studio** has six more chart types, drawn with Apache ECharts from our own server: donut, tree map, funnel, heat map, radar and gauge (with a target you type). They work on the dashboard, in slides, reports and saved pictures.

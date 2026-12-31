@@ -281,6 +281,10 @@ export async function codeStudio({ main, setTitle, agent = false }) {
     if (e.data.t !== token) return;
     if (e.data.k === "ready") { previewResolve?.(true); previewResolve = null; return; }
     if (e.data.k === "nav") { const cur = currentPage(), f = findFile(resolvePath(String(e.data.m), cur ? cur.name : "index.html")); if (f && /\.html?$/i.test(f.name)) { openPage(f.name, false); return; } log("warn", `Link to "${e.data.m}": no such page in this project.`); return; }
+    if (e.data.k === "store") {
+      try { const [n, entries] = JSON.parse(e.data.m); if ((n === "localStorage" || n === "sessionStorage") && e.data.m.length < 500_000) previewStore.set(proj().id, { ...previewStore.get(proj().id), [n]: Object.fromEntries(entries) }); } catch { /* not storage data */ }
+      return;
+    }
     if (e.data.k === "ext") { log("warn", `External link ${e.data.m} is blocked in the preview.`); return; }
     log(e.data.k, String(e.data.m).slice(0, 2000));
   }
@@ -288,7 +292,13 @@ export async function codeStudio({ main, setTitle, agent = false }) {
   cleanup.observe(document.body, { childList: true, subtree: true });
   const bridge = `(()=>{const T=${JSON.stringify(token)},send=(k,m)=>parent.postMessage({t:T,k,m},"*"),fmt=a=>a.map(x=>{try{return typeof x==="string"?x:x instanceof Error?x.stack||x.message:JSON.stringify(x,null,1)}catch{return String(x)}}).join(" ");
 ['log','info','warn','error','debug'].forEach(k=>{const o=console[k];console[k]=(...a)=>{send(k==="warn"?"warn":k==="error"?"error":"log",fmt(a));try{o.apply(console,a)}catch{}}});
-console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;const r=a.getAttribute("href");if(!r||r[0]==="#"||/^(mailto:|tel:|javascript:)/i.test(r))return;e.preventDefault();send(/^(https?:)?\\/\\//i.test(r)?"ext":"nav",r)},true);addEventListener("error",e=>send("error",(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")));addEventListener("unhandledrejection",e=>send("error","Unhandled promise: "+fmt([e.reason])))})();`;
+console.table=(d)=>send("log",fmt([d]));
+/* v3.13: the preview has no origin of its own, so browser storage threw, forms could not submit and dialogs did nothing. */
+const seed=window.__previewStore||{};delete window.__previewStore;for(const n of ['localStorage','sessionStorage']){const m=new Map(Object.entries(seed[n]||{})),save=()=>send('store',JSON.stringify([n,[...m]]));const s={getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v));save()},removeItem:k=>{m.delete(String(k));save()},clear:()=>{m.clear();save()},key:i=>[...m.keys()][i]??null,get length(){return m.size}};try{Object.defineProperty(window,n,{configurable:true,value:s})}catch{}}
+window.alert=x=>send('log','alert: '+fmt([x]));window.confirm=x=>(send('log','confirm (the preview answers OK): '+fmt([x])),true);window.prompt=(x,d)=>(send('log','prompt (the preview uses the default): '+fmt([x])),d??null);
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;const r=a.getAttribute("href");if(!r||r[0]==="#"||/^(mailto:|tel:|javascript:)/i.test(r))return;e.preventDefault();send(/^(https?:)?\\/\\//i.test(r)?"ext":"nav",r)},true);addEventListener("error",e=>send("error",(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")));addEventListener("unhandledrejection",e=>send("error","Unhandled promise: "+fmt([e.reason])))})();`;
+  const previewStore = new Map(); // what a previewed app saved, kept per project while the studio is open
+  const bootStore = () => `window.__previewStore=${JSON.stringify(previewStore.get(proj().id) || {}).replace(/</g, "\\u003c")};`;
   /* ----- multi-page: the page being previewed, links between pages, per-page assets ----- */
   let viewPage = null; const trail = [];
   const pagesOf = () => proj().files.filter((f) => /\.html?$/i.test(f.name));
@@ -334,7 +344,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
       const inject = (t, tag, add) => (new RegExp(`</${tag}>`, "i").test(t) ? t.replace(new RegExp(`</${tag}>`, "i"), () => add + `</${tag}>`) : t + add);
       doc = inject(inject(doc, "head", css), "body", js);
     }
-    if (!forExport) doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (m) => `${m}<script>${bridge}<\/script>`) : `<script>${bridge}<\/script>` + doc;
+    if (!forExport) doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (m) => `${m}<script>${bootStore()}${bridge}<\/script>`) : `<script>${bootStore()}${bridge}<\/script>` + doc;
     return doc;
   }
   let pending = "";
@@ -342,7 +352,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     clearTimeout(runT); logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true;
     previewRunPromise = new Promise((resolve) => { previewResolve = resolve; setTimeout(() => { if (previewResolve === resolve) { previewResolve = null; resolve(false); } }, 8000); });
     drawPages(); pending = build(false);
-    const f = h("iframe", { class: "cs-frame", title: "Sandboxed preview", sandbox: "allow-scripts", src: "/api/code-studio/sandbox", style: { width: device.value || "100%" } });
+    const f = h("iframe", { class: "cs-frame", title: "Sandboxed preview", sandbox: "allow-scripts allow-forms", src: "/api/code-studio/sandbox", style: { width: device.value || "100%" } });
     frame = f; frameWrap.replaceChildren(f); fitFrame();
   }
   // v2.25 a phone, tablet or desktop width is shown whole: the page is laid out at that width and scaled to fit the
@@ -557,7 +567,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
       delete done.changed; refresh(); save(); let loaded = null;
       if (a.run === true) { if (!pagesOf().length) return { ...done, ok: false, error: "The change was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); }
       else run();
-      return { ...done, ok: loaded !== false, ran: loaded === true, ...(loaded === null ? {} : { errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5) }), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
+      return { ...done, ok: loaded !== false, ...(loaded === null ? {} : { ran: loaded === true, errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5) }), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
     }
     if (action === "run" || action === "test") {
       const fileName = String(a.file || ""), target = fileName && proj().files.find((f) => f.name.toLowerCase() === fileName.toLowerCase());
