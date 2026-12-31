@@ -7,7 +7,7 @@ const stat = (n, label) => h("div", { class: "aw-stat" }, h("b", null, Number(n 
 
 export async function adminWork({ main, setTitle }) {
   setTitle("Jobs and data in Simrah AI", "/admin");
-  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.6.0" }));
+  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.8.0" }));
   if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/work"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }
@@ -58,7 +58,8 @@ export async function adminWork({ main, setTitle }) {
     const num = (v, min, max) => h("input", { class: "input", type: "number", min, max, value: v });
     const maxTasks = num(p.maxTasks, 1, 20), maxParallel = num(p.maxParallel, 1, 8), rounds = num(p.agentRounds, 0, 6), daily = num(p.dailyAiCalls, 0, 5000);
     const batch = chk(p.batchAi), free = chk(p.freeFirst), plug = chk(p.plugins), gh = chk(p.githubInstall);
-    const saveSettings = h("button", { class: "btn", type: "button", onclick: () => save({ policy: { maxTasks: +maxTasks.value, maxParallel: +maxParallel.value, agentRounds: +rounds.value, dailyAiCalls: +daily.value, batchAi: batch.checked, freeFirst: free.checked, plugins: plug.checked, githubInstall: gh.checked } }, "Settings saved.") }, icon("check"), "Save settings");
+    const codingModel = h("input", { class: "input", type: "text", value: p.codingModel || "", placeholder: "e.g. deepseek/deepseek-chat", autocomplete: "off", spellcheck: false, maxlength: 160, pattern: "[a-zA-Z0-9._:/-]*", title: "Use letters, numbers, dots, underscores, colons, slashes, or hyphens.", "aria-label": "Coding Agent AI model" });
+    const saveSettings = h("button", { class: "btn", type: "button", onclick: () => { if (!codingModel.checkValidity()) return toast(codingModel.title); save({ policy: { maxTasks: +maxTasks.value, maxParallel: +maxParallel.value, agentRounds: +rounds.value, dailyAiCalls: +daily.value, batchAi: batch.checked, freeFirst: free.checked, plugins: plug.checked, githubInstall: gh.checked, codingModel: codingModel.value.trim() } }, "Settings saved."); } }, icon("check"), "Save settings");
 
     /* plugins */
     const source = h("input", { class: "input", type: "text", placeholder: "owner/repo   or   owner/repo@version   or a github.com link", "aria-label": "GitHub project", autocomplete: "off", spellcheck: false });
@@ -69,6 +70,7 @@ export async function adminWork({ main, setTitle }) {
       try { const r = await api.post("/api/admin/work/plugins/install", { source: src }); source.value = ""; toast(`${r.plugin.name} installed${r.plugin.updated ? " (updated)" : ""}. It is switched off until you review and enable it.`); await reload(); }
       catch (e) { failed(e); install.disabled = false; install.replaceChildren(icon("download"), "Install from GitHub"); }
     });
+    const importEcc = h("button", { class: "btn soft", type: "button", onclick: () => { source.value = "affaan-m/ECC"; install.click(); } }, icon("code"), "Import ECC skills & agents");
     const pluginCard = (pl) => {
       const test = async (t) => {
         try { const r = await api.post(`/api/admin/work/plugins/${pl.id}/test`, { tool: t.id, task: "test" }); toast(r.ok ? `${t.label}: ${r.summary || "worked"} (${r.ms} ms)` : `${t.label} failed: ${r.error}`); } catch (e) { failed(e); }
@@ -155,14 +157,15 @@ export async function adminWork({ main, setTitle }) {
       h("section", { class: "card stack" }, h("h3", null, "How jobs are done"),
         h("div", { class: "row wrap" }, h("label", { class: "field" }, h("span", null, "Most jobs in one message"), maxTasks), h("label", { class: "field" }, h("span", null, "Jobs running at once"), maxParallel),
           h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for one job (Research uses its tier, in Agent)"), rounds)),
+        h("label", { class: "field" }, h("span", null, "Coding Agent model (separate from regular chat)"), codingModel, h("small", { class: "muted" }, `Enter the model ID supported by your AI provider${d.modelOptions?.length ? ` (configured: ${d.modelOptions.map((m) => m.id).join(", ")})` : ""}. Leave blank to use the main model.`)),
         switchRow(batch, "Put several AI tasks in one request", "Jobs the AI must do are sent together, so the instructions are paid for once. Cheaper than one request each."),
         switchRow(free, "Free sources first", "The encyclopedia, the dollar rate, news and saved answers are tried before the AI."),
         switchRow(plug, "Use plugins", "Off: only the built-in tools are used."),
         switchRow(gh, "Allow installing from GitHub", "Off: no new plugin can be installed (existing ones keep working)."), saveSettings),
       h("section", { class: "card stack" }, h("h3", null, "Plugins from GitHub"),
-        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; Simrah uses it in the chat as soon as you switch it on. A project with a simrah-plugin.json adds tools (small Node.js scripts); a project with SKILL.md files or a commands folder adds playbooks (Markdown procedures Simrah follows). Nothing is installed with npm and no install script runs. A new or updated plugin starts switched off: read what it offers, then switch it on."),
+        h("p", { class: "small muted", style: { margin: 0 } }, "Add tools and playbooks from a public GitHub project; Simrah uses them in Chat, Work and SIMCODE when switched on. SKILL.md files and command files become playbooks. ECC imports its skill library plus agent role prompts as playbooks; they guide Simrah but do not spawn separate agents. No npm packages or install scripts run. New or updated plugins start switched off so you can review them first."),
         d.sandbox ? null : h("div", { class: "aw-warn" }, `This server runs Node.js ${d.node}, which can't sandbox plugin code (it needs 22.13 or newer). Plugin tools are refused here; playbooks still work.`),
-        h("div", { class: "row wrap", style: { gap: "8px" } }, source, install),
+        h("div", { class: "row wrap", style: { gap: "8px" } }, source, install, importEcc),
         h("div", { class: "row wrap", style: { gap: "8px" } }, find, findBtn), found,
         d.plugins.length ? h("div", { class: "stack" }, d.plugins.map(pluginCard)) : h("small", { class: "muted" }, "No plugins installed yet.")),
       h("section", { class: "card stack" }, h("details", null, h("summary", null, h("b", null, `Built-in tools (${d.tools.length}), always on, no AI`)), h("div", { class: "stack" }, d.tools.map((t) => h("div", null, h("b", null, t.label), h("small", { class: "muted" }, ` ${t.desc}`)))))));

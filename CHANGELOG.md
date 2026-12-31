@@ -1,3 +1,128 @@
+## 3.12.1
+- Coding Agent preview: apps that save data no longer crash (browser storage now works in the preview), forms can be submitted, and confirm, alert and prompt answer instead of doing nothing.
+- Coding Agent uses fewer AI tokens: its instructions on each step are about 60% smaller, and a starter now returns its page files so no extra step is spent reading them.
+- A file change without "run" is no longer reported as a failed run.
+
+## 3.12.0 — New charts, expert guides, and the Coding Agent fix
+
+- **Insight Studio** has six more chart types, drawn with Apache ECharts from our own server: donut, tree map, funnel, heat map, radar and gauge (with a target you type). They work on the dashboard, in slides, reports and saved pictures.
+- **Coding Agent guides:** expert guides from addyosmani/agent-skills, ponytail, taste-skill, open-code-review and two from scientific-agent-skills. Only the guide a job needs is sent to the AI. Licences are in vendor/agent-skills.
+- **Fixed:** the Coding Agent was hidden from students, business and research accounts even after an administrator gave it to them.
+- **Fixed:** the SIMCODE tab and button no longer show when SIMCODE is switched off.
+
+## 3.11.0 — Server tools kit and charts library
+
+- `tools/vps`: one script installs Watchman (sanctions screening) and DocuSeal (signing) on a VPS, open to that server only.
+- Apache ECharts 6.1.0 added under `public/vendor/echarts` (not used by a screen yet).
+
+## 3.10.1 — The Coding Agent stops repeating itself
+
+- The agent is stopped from checking the same files again and again, and older results are trimmed less.
+
+## 3.10.0 — Less AI, more ready-made; a new SimBrowser
+
+- **Starters:** modern dashboard, landing page, mobile app, 3D scene and animation. Ask "build me a dashboard" (no AI used), type `/new dashboard` in SIMCODE, or pick one under New project.
+- **Fewer tokens:** older tool results and file contents are no longer re-sent on every step, and at most one plugin playbook is added to a coding job.
+- **Skills:** the Coding Agent can save notes on how to do things and reuse them on this device. The AI model itself is not retrained.
+- **SimBrowser:** new look, suggestions as you type, sums in the address bar, choice of search engine.
+
+## 3.9.3 — Coding Agent fixes found by testing
+
+- **`/plan` now really changes nothing.** Before, a plan request could still edit or delete files.
+- A slightly malformed or cut-off request from the AI is repaired or asked for again, instead of showing you raw code.
+- Exact edits work on files with Windows line endings; over-long files are refused instead of being cut.
+- The step-by-step progress stays visible after the job finishes.
+- The chat header stays on one line, and the waiting-messages box is smaller.
+- Search and terminal lines such as `grep -n button style.css` or `wc -l` now work.
+
+## 3.9.2 — Zip files in chat
+
+- Attach a .zip and Simrah lists what is inside and reads the text, code, PDF, Word and Excel files in it, up to a size limit. Keys and `.env` files are not read.
+
+## 3.9.1 — SIMCODE works inside the chat
+
+- The Coding Agent runs SIMCODE out of sight in the chat, on the web and in the Android app. No second tab.
+- It can use terminal commands (ls, cat, grep, run, test, python, sql, diff, undo, rm, mv). This is not a real shell.
+- While it works, each step is shown in plain language.
+
+## 3.9.0 — The Coding Agent works on a project the way a coding assistant does
+
+- **Project tools in SIMCODE:** list, read by line, find files, search inside files, exact-text edits (one or several at once), write, rename, delete, a task list, changes view and undo.
+- **Project notes:** a `SIMRAH.md` file holds the rules of a project; the agent reads it first.
+- **Plan first:** start a message with `/plan` and nothing is changed until you approve.
+- **Up to 8 tool rounds** for a coding job, so it can read, edit, run and fix. A long job uses more AI than before.
+- **Free commands** in the SIMCODE terminal: `/files`, `/read`, `/grep`, `/glob`, `/diff`, `/undo`, `/todos`, `/init`, `/delete`, `/rename`.
+- The browser sandbox has no shell, git or package installer.
+
+## 3.8.0 — The 3.7.x releases together with Android notifications, "Open with Simrah" and Simrah learning by herself
+
+- **SIMGRAB Research** (from pull request 3): protocol checks, resumable downloads and HLS/DASH analysis in the Research environment. Fixed before release: the server gateway refused every normal IPv4 website. The gateway is now off for researchers until an administrator switches it on (Administration → Research), and what it fetches is always saved as a file, never shown as a page of Simrah.
+- **Simcut:** 14 more ready-made videos (now open, hiring, price list, services, savings offer, fraud alert, public notice, birthday, anniversary, condolences, Ramadan, admission, three tips, thank you). **Import from elsewhere:** Drive and other apps, clipboard, SIMFILES, a direct link, and free pictures.
+
+- **More that Simrah does herself, with no AI cost.** New desk skills: Excel and Google Sheets formulas, common regex and SQL, action items from notes, comparing two texts, a status report from your points, and starter documents (SWOT, risk assessment, incident report, project plan, password policy, account-opening checklist, reply to a query). They work on the phone, offline too.
+- **Her Work tools now answer in Chat.** Percentages, sums, averages, units, dates, loans, savings, break-even, GPA, time zones, passwords and more are answered by the tool, without first asking the AI what you meant.
+
+- **Android app 1.6.0:** Simrah appears under "Open with" and "Share" for documents, PDFs, pictures and videos, up to 250 MB a file. Words and links shared to her go to the chat. This needs the new APK.
+- **Simrah for Android notifications** now carry her picture and buttons. A prayer alarm can be ticked "I've prayed" from the notification. This needs the new APK.
+- **Simcut on Android** takes several pictures and videos at once. This needs the new APK.
+- **Android app 1.5.0:** the app icon shows her whole face on round and square launchers.
+- **Insight Studio** has a fuller guide, also as a PDF to download.
+- **Simrah learns without waiting for approval.** On first start, what was waiting is put to use, except answers people marked wrong. The AI also writes answers for questions she could not answer, up to the daily limit, which spends AI credit. Administrators get an email of what was added, at most once an hour. All of this can be changed under Administration, Her mind.
+- **The quick tour and the welcome video** show what Simrah does today.
+
+## 3.7.7 — Editable Coding Agent model
+
+- **Coding Agent model:** administrators can now type a provider model ID directly instead of being limited to a dropdown of configured Main/Fast/Solve models. The saved selection is used for Coding Agent requests; leaving the field blank restores the configured main model.
+
+## 3.7.6 — Advanced graphic design skills and spreadsheet templates
+
+- **Advanced graphic design:** Simrah's Brand Studio, Business AI image tools, and Image Studio now use stronger design guidance for visual hierarchy, composition, typography, contrast, brand fit, safe margins, and accurate supplied copy. Design prompts preserve the requested output schema and do not invent business facts.
+- **Spreadsheet template population:** the built-in filler handles compact NIP headers, supplied bank-code references, multiple payment tabs, total-paid columns, text identifiers, and incomplete payment rows. Simrah's spreadsheet AI guidance now covers general template matching and reconciliation.
+- **Chat and Coding Agent:** selecting Coding Agent keeps Chat in place. A separate workspace button opens SIMCODE on request. The plugins icon is removed from Chat.
+
+## 3.7.5 — Coding Agent controls SIMCODE, Python, SQL and model
+
+- **Coding Agent to SIMCODE:** while Coding Agent mode is active, Simrah can inspect the open project, open the terminal, write project files, run the browser preview, and return runtime output through a user-scoped bridge.
+- **Python:** SIMCODE runs Python in a lazy-loaded Pyodide worker. Code stays in the browser; the dedicated sandbox can fetch runtime assets and built-in packages from the pinned jsDelivr Pyodide distribution only.
+- **SQL:** scripts run in a temporary in-memory SQLite worker with a strict time limit and no extension loading or file-backed database access.
+- **Coding Agent model:** administrators can choose one of the configured Main, Fast or Solve model slots independently from ordinary chat.
+
+## 3.7.4 — Custom app folders and premium app landing screens
+
+- **Apps screen folders:** administrators can create, rename and delete folders, and move apps into them from Administration → Apps and features. Folder settings are shared; search, pins, featured apps and access rules continue to work.
+- **Premium app landing screens:** app homepages now show a restrained, animated 3D accent made with CSS. It adds no model downloads or rendering engine and stops moving when reduced motion is requested.
+- **Coding Agent:** administrators can enable or disable the chat mode from Apps and features. Coding requests use enabled Chat plugins and matching skill playbooks.
+- **Android APK:** the GitHub Actions cloud build now runs for app source updates as well as Android project changes and labels the build 3.7.4.
+
+## 3.7.3 — ECC import no longer downloads the full repository
+
+- **ECC skills and agents import** now reads only the skill and agent Markdown files from a pinned GitHub commit, so the repository's full archive no longer hits the 15 MB plugin download limit.
+
+## 3.7.2 — SIMBROWSE, SIMCODE and ECC skills
+
+- **SIMBROWSE** adds an in-app search and browsing workspace, saved and recent links, external open, and handoff to Simrah AI and Simrah apps.
+- **SIMCODE** adds contextual AI follow-ups and a GitHub skills and plugins entry point.
+- **ECC import** brings ECC skill files and agent role prompts into the GitHub playbook manager. Agent prompts guide Simrah as playbooks; they do not start separate agents or run repository scripts.
+- **Simrah Docs** improves the mobile layouts for Writer, Sheets and Slides while retaining local editing and existing Simrah assistance.
+- **SIMGRAB** remains for direct public file URLs accepted by their source; it does not extract protected streams or bypass access controls.
+
+## 3.7.1 — Creator Workspace, Automations, SIMGRAB and SIMFILES
+
+- **Creator Workspace** connects Image Studio, Simcut, Simrah Player and Simrah Docs, with per-project publishing checklists.
+- **Automations** adds starter routines and a builder for saved multi-step workflows with repeat preferences. Steps are opened by the user; background scheduling is not enabled in this release.
+- **SIMGRAB** saves public direct file URLs when the source permits browser downloads. It does not extract protected streams or bypass sign-in and site access controls.
+- **SIMFILES** adds a local file workspace for files and folders the user selects, with search, previews, sorting, favorites, rename, export, trash, restore and bulk actions.
+- **Search** now includes SIMFILES names, creator projects, saved workflows and SIMGRAB history.
+- **Simcut and Player** include the recent multi-file selection and viewer improvements.
+
+## 3.6.1 — Faster on phones, fingerprint sign-in in the Android app, and a download address for it
+
+- The first opening asks for all of the app's scripts at once, and the opening picture is far smaller.
+- Phones no longer blur behind the top and bottom bars, which made scrolling drag.
+- On a slow line, saved screens appear after a few seconds instead of after twelve (not straight after a change).
+- Android app 1.4.0: fingerprint sign-in (Android 9 and newer). Set it up under Profile, Sign-in and devices.
+- `/android` is a page to share: one button downloads the app file, with the install steps.
+
 ## 3.6.0 — One Simrah AI chat, a stronger sign-in, a Player that edits, new designs, and Simrah for Android
 
 - **Chat and Work are one.** There is one Simrah AI chat. She sees by herself whether you want an answer or a piece of work (a document, a table worked out, a plan, a web page), also when one message asks for several things, and keeps the work beside the chat. Old Work jobs open from the same list. With the AI off, or with no internet, she still writes documents, answers questions about a table and answers from her own knowledge. The administrator's switches stay as they were set.

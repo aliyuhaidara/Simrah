@@ -71,10 +71,15 @@ const CATALOG = [
     ["skillhub", "Skill Hub", "Free courses to learn any skill", "bolt", "/skill-hub", "skillHub", "#c2410c"],
   ]],
   ["Create", "Pictures, video and code", [
+    ["simbrowse", "SIMBROWSE", "A lightweight browser with saved links and Simrah AI handoff", "globe", "/simbrowse", null, "#0e7490"],
+    ["creator", "Creator Workspace", "Connect images, Simcut, Player, documents, captions and publishing", "layers", "/creator", null, "#4326a8"],
+    ["automations", "Automations", "Build reusable study, business, admin and personal workflows", "bolt", "/automations", null, "#0f766e"],
+    ["simgrab", "SIMGRAB", "Download public direct links to video, audio and files", "download", "/simgrab", null, "#b45309"],
+    ["simfiles", "SIMFILES", "Manage files and folders you choose on this device", "folder", "/simfiles", null, "#155e75"],
     ["simcut", "Simcut", "Edit videos: cut, music, captions, no watermark", "scissors", "/simcut", "simcut", "#1b1b21"], // v3.5
     ["imagestudio", "Image Studio", "Generate or edit pictures with AI", "wand", "/image-studio", "images", "#6d28d9"],
     ["video", "Video Studio", "Short AI videos", "video", "/studio/video", "videoStudio", "#be123c"],
-    ["code", "Coding Studio", "Web code with live preview", "code", "/code-studio", "coding", "#1e3a8a"],
+    ["code", "SIMCODE", "AI coding workspace with live preview, project tools and GitHub playbooks", "code", "/code-studio", "coding", "#1e3a8a"],
     ["lab3d", "3D Lab", "3D models and labelled scenes", "cube", "/3d-lab", "threeDLab", "#4f46e5"],
     ["buildlab", "Build Lab", "Grow skills by building things", "wand", "/growth", "buildLab", "#6d28d9"],
     ["games", "Games", "Brain training and live games with friends", "puzzle", "/games", "games", "#7e22ce"],
@@ -120,6 +125,10 @@ const CATALOG = [
 /** Extra words an app is found by in the search box. */
 export const FIND_BY = {
   simcut: "video editor edit cut trim join merge split clip reel reels tiktok whatsapp status short shorts youtube capcut inshot kinemaster caption captions subtitle subtitles transition effects music slideshow slow motion reverse speed green screen voice over voiceover record camera teleprompter advert invitation compress video",
+  creator: "creator workspace content creation image studio simcut player docs captions publish checklist social media",
+  automations: "automation workflow recurring routine schedule study business admin personal tasks",
+  simgrab: "simgrab downloader download url link video audio file save",
+  simfiles: "simfiles file manager folder organize search preview rename trash recycle bin share export import sort",
   insight: "data analysis analyse excel csv spreadsheet chart graph dashboard statistics regression forecast anova correlation kobo kobotoolbox dhis2 google sheets report powerpoint presentation power bi tableau spss",
   office: "office letter memo letterhead approval approve sign signature stamp document workflow task assign staff leave payroll payslip meeting video call zoom teams conference schedule calendar message chat minutes noticeboard",
   audit: "auditor auditing accounting accountant bookkeeping ledger trial balance reconciliation bank statement cash flow tax firs vat engagement working papers evidence benford sampling fraud financial statements oversight",
@@ -179,7 +188,12 @@ export function visibleApps() {
   };
   // v2.88 the administrator's layout: hidden apps leave the screen (administrators still see everything), featured ones lead
   const screen = state.config?.appsScreen || {}, hidden = new Set(admin ? [] : screen.hidden || []);
-  const groups = CATALOG.map(([t, s, items]) => [t, s, items.filter((a) => ok(a) && !hidden.has(a[0]))]).filter(([, , items]) => items.length);
+  const available = CATALOG.flatMap(([, , items]) => items).filter((a) => ok(a) && !hidden.has(a[0]));
+  const screenFolders = (screen.folders || []).filter((f) => f && f.id && f.name), assigned = new Set(screenFolders.flatMap((f) => f.apps || []));
+  const groups = [
+    ...screenFolders.map((f) => [f.name, `${(f.apps || []).filter((id) => available.some((a) => a[0] === id)).length} selected apps`, available.filter((a) => (f.apps || []).includes(a[0]))]).filter(([, , items]) => items.length),
+    ...CATALOG.map(([t, s, items]) => [t, s, items.filter((a) => !assigned.has(a[0]) && ok(a) && !hidden.has(a[0]))]).filter(([, , items]) => items.length),
+  ];
   const feat = (screen.featured || []).map((id) => groups.flatMap(([, , items]) => items).find((a) => a[0] === id)).filter(Boolean);
   return feat.length ? [["Featured", "Picked for you by Simrah", feat], ...groups] : groups;
 }

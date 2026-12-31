@@ -23,6 +23,7 @@ import { aiContext, buildFromPrevious, titleFromAnswer, wantsDetail, looksLikeTa
 import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
 import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/offline.js";
+import { startSimcode } from "../code/background.js";
 import { workStrip } from "../work/cards.js";
 import { pocketAsk, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
@@ -77,7 +78,7 @@ export function setUiMode(m, { sync = true } = {}) { try { localStorage.setItem(
 
 const css = () => {
   if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${encodeURIComponent(state.config?.version || V)}` }));
-  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.6.0" })); // the panel that shows several jobs at work
+  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.8.0" })); // the panel that shows several jobs at work
 };
 const ctxEnv = () => { const e = envOf(state.user?.profile); if (e) return { env: e }; const t = learnerType(); return ["secondary", "university", "tertiary", "both"].includes(t) ? { env: "student", level: t === "secondary" ? "secondary school student" : "university or college student" } : { env: "" }; };
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"; };
@@ -138,7 +139,7 @@ const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 async function askAi(c, pending) {
   const i = c.messages.indexOf(pending), userMsg = c.messages[i - 1];
   const pf = readPrefs(), quick = c.env === "research" && !!pf.quick; // v2.69 Research "Quick task": the cheaper everyday model
-  const research = c.env === "research" && !quick, work = pending.route === "work" && !research && !quick; // several jobs, side by side
+  const research = c.env === "research" && !quick, codingAgent = pending.codingAgent === true && !research && !quick, work = (pending.route === "work" || codingAgent) && !research && !quick; // several jobs or the Coding Agent
   // v2.57 a new subject starts clean: "create slides on AI monetisation" must not inherit an earlier topic (a chat about
   // "Chef Simrah" leaked into the deck's title). Earlier turns and other chats are sent only when the person points back.
   const said = userMsg?.content || "", pointsBack = /\b(it|this|that|these|those|them|same|above|below|previous|earlier|before|again|continue|more|also|then|so|now|next|expand|detail|rewrite|shorter|longer|translate)\b|^(and|but|why|how|what about)\b/i.test(said);
@@ -146,14 +147,14 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
+  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
   if (research) Object.assign(body, { projectId: c.projectId || "", attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image), /* v2.81 photos too: the server reads them */ messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   try {
     const r = await streamAsk(body, pending, research ? "/api/chat/research/stream" : work ? "/api/chat/work/stream" : "/api/chat/stream");
-    if (r.work) pending.work = r.work;
+    if (r.work) pending.work = { ...r.work, steps: pending.work?.steps }; // keep what she told while working
     if (r.research) { Object.assign(pending, { did: r.did || [], exports: r.exports || [], links: r.links || [] }); if (r.project?.id) { c.projectId = r.project.id; c.projectTitle = r.project.title; } }
     Object.assign(pending, { status: "done", ai: !r.free, content: r.reply, actions: r.actions || [], sources: r.sources || [], remembered: r.remembered || [], followups: r.followups || [], do: r.do || null, plugins: r.plugins || [], live: false, say: "", forceAi: false });
     // v2.41 answered free by the server (saved answer, encyclopedia, dollar rate, news, hadith): the AI is one tap away
@@ -178,6 +179,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
   let heard = Date.now(), quiet = false; const watch = setInterval(() => { if (Date.now() - heard > 120_000) { quiet = true; ctrl.abort(); } }, 5000);
   Object.assign(msg, { live: true, content: "", say: body.web ? "Searching the web…" : "Thinking…" }); paint(msg);
   const stopped = () => Object.assign(new Error("Stopped."), { stopped: true });
+  const stopSimcode = body.codingAgent ? startSimcode() : null; // SIMCODE works out of sight, here in the chat
   try {
     let res;
     try { res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal }); }
@@ -197,7 +199,8 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
         let ev; try { ev = JSON.parse(line); } catch { continue; }
         if (ev.t === "d") { msg.content += ev.v; msg.say = ""; }
         else if (ev.t === "s") msg.say = ev.v;
-        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
+        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), steps: msg.work?.steps, stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
+        else if (ev.t === "step" && ev.text) { const w = (msg.work ||= { tasks: [], stats: null }); (w.steps ||= []).push(String(ev.text)); if (w.steps.length > 30) w.steps.shift(); msg.say = ev.text; }
         else if (ev.t === "task" && ev.task) { const w = (msg.work ||= { tasks: [], stats: null }), i = w.tasks.findIndex((x) => x.id === ev.task.id); if (i >= 0) Object.assign(w.tasks[i], ev.task); else w.tasks.push(ev.task); }
         else if (ev.t === "end") end = ev;
         else if (ev.t === "err") { if (ev.error === "Stopped.") throw stopped(); throw Object.assign(new Error(ev.error || "Simrah couldn't answer."), { upgrade: !!ev.upgrade, pass: ev.pass }); }
@@ -206,7 +209,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
     }
     if (!end) throw new Error(DROPPED);
     return end;
-  } finally { clearInterval(watch); lives.delete(msg); }
+  } finally { clearInterval(watch); lives.delete(msg); stopSimcode?.(); }
 }
 /** The interpreter: tool or AI? (a tiny call; its answer is kept on the phone for next time) */
 /** v2.81 "draw the diagram", "show me a picture of the heart", "image of a plant cell" */
@@ -230,7 +233,7 @@ async function interpret(text, { env, files, last }) {
 /* ---------- the screen ---------- */
 export async function chat({ main, setTitle, params, onCleanup, envOverride = "" }) {
   css(); setTitle(envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah");
-  main.className = "main ch-main"; document.body.classList.add("ch-on");
+  main.className = `main ch-main ch-main-${envOverride || ctxEnv().env || "main"}`; document.body.classList.add("ch-on");
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
   const base = envOverride ? `/${envOverride}/chat` : "/chat";
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
@@ -326,6 +329,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     return h("div", { class: "ch-modelist" },
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
       canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
+      server.codingAgent && !envOverride ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
+        setPref("codingAgent", !prefs.codingAgent);
+      }) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
       server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null,
@@ -336,6 +342,10 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const who = main.querySelector(".ch-who"), pick = canPick();
     if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "How Simrah works"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
     drawNet?.();
+    const codeMode = main.querySelector(".ch-code-mode");
+    if (codeMode) codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride);
+    const simcodeButton = main.querySelector(".ch-simcode-btn"); if (simcodeButton) simcodeButton.hidden = !codeMode || codeMode.hidden || state.config?.features?.coding === false;
+    syncTheme?.();
   };
   const drawNet = () => {
     const busy = convo.messages.some((m) => lives.has(m));
@@ -380,6 +390,11 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
       try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
       catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); return; }
+      // a zip is opened here and goes on as one text file, so every tool and the AI can read it
+      if (/\.zip$/i.test(f.name || "") || /^application\/(zip|x-zip-compressed)$/.test(f.type || "")) {
+        try { const { zipToText } = await import("../docs/zipChat.js"), { openAny } = await import("../docs/reader.js"); f = new File([await zipToText(f, (x) => openAny(x, async () => {}))], `${f.name}.txt`, { type: "text/plain" }); }
+        catch (e) { toast(`${f.name}: ${e.message}`); return; }
+      }
       const a = { name: f.name || "file", file: f, kind: kindOf(f) };
       if (a.kind === "image") { try { const { decode, toCanvas } = await import("../docs/imaging.js"); a.preview = toCanvas(await decode(f), 160).toDataURL("image/jpeg", 0.6); } catch { /* heic etc. */ } }
       attach.push(a);
@@ -397,7 +412,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
-      opt("file", "Files", "PDF, Word, Excel, any", async () => { const { ANY_ACCEPT } = await import("../docs/reader.js"); addFiles(await pick(ANY_ACCEPT)); }),
+      opt("file", "Files", "PDF, Word, Excel, zip, any", async () => { const { ANY_ACCEPT } = await import("../docs/reader.js"); addFiles(await pick(`${ANY_ACCEPT},.zip,application/zip,application/x-zip-compressed`)); }),
       opt("scan", "Scan pages", "Straight into this chat", async () => { const { scanPages } = await import("./docs.js"); const pages = await scanPages("document"); if (pages.length) addFiles(pages); }),
       opt("layers", "From Simrah Docs", "Your saved documents", async () => { const { docStore } = await import("../docs/store.js"); const docs = (await docStore(uid()).list()).slice(0, 20); if (!docs.length) return toast("You have no saved documents yet."); sheet("Your documents", (c2) => h("div", { class: "dc-menu" }, docs.map((d) => h("button", { class: "row-link", type: "button", onclick: async () => { c2(); const { docText } = await import("../docs/engine.js"); const text = docText(d); if (!text) return toast("Simrah hasn't read that document's text yet. Open it in Docs and choose Read the text."); attach.push({ name: d.title, kind: "doc", text }); drawChips(); fit(); } }, icon("file"), h("span", { class: "grow" }, h("b", null, d.title), h("small", null, `${d.pages.length} pages`)))))); }));
   }, { cls: "ch-sheet" }));
@@ -685,6 +700,15 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (danger) {
       if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
       Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
+
+    // Administrator-enabled Coding Agent mode routes code requests through the guarded plugin and skill runner.
+    if (prefs.codingAgent && server.codingAgent && !envOverride && (text || files.length)) {
+      if (files.length) { bot.say = "Reading your files…"; paint(bot); userMsg.aiAttach = await withScans(files, await aiAttachments(files)); }
+      Object.assign(bot, { route: "work", codingAgent: true, unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
+      await askAi(convo, bot); await buildWorkFiles(bot); draw();
+      if (bot.status === "pending") scheduleRetry();
+      return done();
     }
 
     // v3.0 a table was attached (or typed), or the message is about the one just worked on: the built-in engines of Insight
@@ -1322,11 +1346,15 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     N.handleUrl({ send, input, fit, startTalk, snap: async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); input.value ||= "What is this? Explain it simply and tell me anything I should do."; fit(); } },
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
   });
+  const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
+  const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio", "data-link": "", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
+  codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
+  const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride));
   const root = h("div", { class: "ch" },
-    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, newBtn, moreBtn),
+    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
   main.replaceChildren(root); drawStyle();
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).

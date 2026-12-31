@@ -444,7 +444,8 @@ export function registerDeen(router, { requireUser, requireAdmin, adminLog, asse
     const choice = readDeen(user).sounds;
     const snd = soundById(b.kind === "prayer" ? choice.prayer : choice.azkar);
     const words = b.kind === "prayer"
-      ? { title: "🕌 Prayer alarm (test)", body: `This is how your prayer alarm sounds and buzzes${first ? `, ${first}` : ""}. With the app open you hear "${snd?.name || "your sound"}".`, requireInteraction: false }
+      ? { title: "🕌 Prayer alarm (test)", body: `This is how your prayer alarm sounds and buzzes${first ? `, ${first}` : ""}. With the app open you hear "${snd?.name || "your sound"}".`, requireInteraction: false,
+        actions: [{ action: "done", title: "I've prayed ✓" }, { action: "open", title: "Open My Deen" }], done: "/api/deen/test-done", doneMsg: { title: "The tick works", body: "This was a test, so nothing was ticked in My Deen." } }
       : reminderWords(["morning", "afternoon", "evening", "night"].includes(b.kind) ? b.kind : "morning", first);
     let sent = 0;
     for (const s of db.all("SELECT * FROM push_subs WHERE user_id=?", user.id)) {
@@ -457,6 +458,9 @@ export function registerDeen(router, { requireUser, requireAdmin, adminLog, asse
     if (!sent) throw new HttpError(400, "No phone is set up for notifications yet. Turn them on first.");
     return { sent };
   });
+
+  // The tick on the test alarm: it answers, and marks nothing.
+  router.post("/api/deen/test-done", (ctx) => { deenUser(ctx); return { ok: true }; });
 
   /* ---------- administrators ---------- */
   // v1.47 Islamic books from the catalogue placed in Deen Academy.

@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { superAdmin } from "../navroles.js";
 import { h, icon, toast } from "../ui.js";
+import { hrefOn } from "../appSwitches.js";
 
 const on = (k) => superAdmin() || state.config?.features?.[k] !== false;
 const recentKey = () => `studio-recent:${state.user?.id || "x"}`;
@@ -21,8 +22,8 @@ function css() {
 /** The strip across the top of every Studio screen (also placed on Coding and Image Studio by the router). */
 export function studioNav(active) {
   css();
-  const tabs = [["", "All", "sparkle"], ["code", "Code", "code"], ["image", "Image", "image"], ["video", "Video", "video"]];
-  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.map(([id, label, ic]) => h("a", { href: id ? (id === "code" ? "/code-studio" : id === "image" ? "/image-studio" : "/studio/video") : "/simrah", "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
+  const tabs = [["", "All", "sparkle", "/simrah"], ["workspace", "Creator Workspace", "layers", "/creator"], ["code", "Code", "code", "/code-studio"], ["image", "Image", "image", "/image-studio"], ["video", "Video", "video", "/studio/video"]];
+  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.filter(([, , , href]) => state.user?.role === "admin" || hrefOn(href, state.config?.features)).map(([id, label, ic, href]) => h("a", { href, "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
 }
 function shell(main, setTitle, active, title) {
   setTitle(title, active ? "/simrah" : null);
@@ -35,7 +36,7 @@ function shell(main, setTitle, active, title) {
 // Desk, Chef, Reset & Rise). Each tool keeps its own address, switches and limits; only its home in the menu moved.
 export const SIMRAH_TOOLS = [
   ["create", "Create", "Make code, pictures and video", [
-    { id: "code", href: "/code-studio", ic: "code", t: "Coding Studio", d: "Write web code with a live preview, console and Simrah as your tutor.", flag: "coding", g: ["#1e3a8a", "#2563eb"] },
+    { id: "code", href: "/code-studio", ic: "code", t: "SIMCODE", d: "Build with an AI coding workspace, live preview, console and GitHub playbooks.", flag: "coding", g: ["#1e3a8a", "#2563eb"] },
     { id: "image", href: "/image-studio", ic: "image", t: "Image Studio", d: "Generate, edit or enhance a picture. Each image shows its price first.", flag: "images", g: ["#6d28d9", "#a855f7"] },
     { id: "video", href: "/studio/video", ic: "video", t: "Video Studio", d: "Describe a scene and get a short AI video.", flag: "images", video: true, g: ["#be123c", "#f97316"] },
   ]],

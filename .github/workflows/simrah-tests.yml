@@ -1,0 +1,45 @@
+name: Simrah tests and 3.8.0 in-app update
+on:
+  push:
+    branches: ["main", "feature/simgrab-ab-download-manager", "claude/codex-3.7.7-merge"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - run: npm test
+
+  package-update:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Build 3.7.7 to 3.8.0 in-app update
+        env:
+          SIMRAH_UPDATE_BASE: 8dbd146211312c624b45c159bf49c2c1d4988446
+          SIMRAH_UPDATE_EXPECTED_BASE_VERSION: "3.7.7"
+        run: node tools/build-in-app-update.mjs
+      - name: Verify the update is a readable gzip-compressed tar archive
+        run: |
+          test -s simrah-3.8.0-in-app-update.tar.gz
+          gzip -t simrah-3.8.0-in-app-update.tar.gz
+          tar -tzf simrah-3.8.0-in-app-update.tar.gz > /tmp/simrah-update-files.txt
+          test -s /tmp/simrah-update-files.txt
+          sha256sum simrah-3.8.0-in-app-update.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          path: simrah-3.8.0-in-app-update.tar.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

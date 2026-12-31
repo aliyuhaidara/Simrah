@@ -49,10 +49,25 @@ test("an administrator teaches, tries, switches off, undoes, imports; a learner 
   const why = builtEntries().find((e) => e.qs.includes("why is the sky blue")); assert.ok((await TRY("why is the sky blue")).answer); await admin("POST", "/api/admin/mind/set", { ids: [why.id], to: "off" }); assert.ok(!(await TRY("why is the sky blue")).answer); assert.equal(mindAnswer("why is the sky blue", { mind: ready(Mind.phonePack()) }), null, "off on phones too"); await admin("POST", "/api/admin/mind/set", { ids: [why.id], to: "on" });
   assert.equal((await admin("POST", "/api/admin/mind/import", { text: "question,answer\nWhat is zobo,\"A drink, made from hibiscus\"" })).body.added, 1); assert.match((await TRY("what is zobo")).answer.md, /hibiscus/);
 });
-test("a question nobody could answer is counted once without a name; the AI's answers wait for approval", async () => {
+test("a question nobody could answer is counted once without a name; an administrator can still ask to approve the AI's answers first", async () => {
   await learner("POST", "/api/mind/log", { items: [{ kind: "gap", q: "What is a zarbatana used for" }, { kind: "gap", q: "what is a zarbatana used for?" }, { kind: "gap", q: "why does my husband shout" }] });
   const g = db.all("SELECT q, n FROM mind_gaps"); assert.equal(g.length, 1); assert.equal(g[0].n, 2); assert.ok(!("user_id" in db.get("SELECT * FROM mind_gaps")));
+  await admin("PUT", "/api/admin/mind", { ai: "ask" });
   const id = Mind.learnFromAi("What is a zarbatana used for?", "A zarbatana is a long tube used to blow small darts. Hunters in the forests of South America used it to take birds and monkeys quietly."); assert.ok(id); assert.equal(db.get("SELECT status FROM mind_entries WHERE id=?", id).status, "wait"); assert.equal(Mind.ownAnswer("what is a zarbatana used for", { relaxed: false }), null);
   await admin("POST", "/api/admin/mind/set", { ids: [id], to: "on" }); assert.match(Mind.ownAnswer("what is a zarbatana used for").md, /darts/); assert.equal(Mind.learnFromAi("how is my mother", "x".repeat(90)), "");
   const o = (await admin("PUT", "/api/admin/mind", { on: false })).body; assert.equal(o.rules.on, false); assert.equal(Mind.ownAnswer("what is a zarbatana used for"), null); assert.deepEqual(Mind.phonePack(), { on: false }); await admin("PUT", "/api/admin/mind", { on: true });
+});
+test("v3.7: she learns without approval, once, keeps what people marked wrong held, and emails what was added", async () => {
+  await admin("PUT", "/api/admin/mind", { ai: "ask", gap: "off" }); db.run("DELETE FROM settings WHERE key IN ('mindAuto','mindMail')");
+  const waiting = Mind.keep({ q: "What is a kora made of?", a: "A kora is made of a large calabash covered with cow skin, a long neck and twenty one strings.", origin: "ai", status: "wait" });
+  const wrong = Mind.keep({ q: "What is a shekere made of?", a: "A shekere is a gourd in a net of beads.", origin: "ai", status: "wait", source: "Simrah Chat · marked wrong by people" });
+  assert.equal(Mind.learnByHerself(), 1); assert.equal(Mind.learnByHerself(), 0);
+  const st = (id) => db.get("SELECT status FROM mind_entries WHERE id=?", id).status; assert.equal(st(waiting), "on"); assert.equal(st(wrong), "wait");
+  const r = Mind.mindRules(); assert.deepEqual([r.ai, r.lesson, r.gap, r.mail], ["use", "use", "use", true]);
+  await new Promise((done) => setTimeout(done, 5));
+  const id = Mind.learnFromAi("What is a goje used for?", "A goje is a one string fiddle played across the Sahel. It accompanies praise singing, ceremonies and storytelling."); assert.equal(st(id), "on");
+  assert.equal(Mind.mailLearned(), 0, "nothing is lost while email is off");
+  const { config } = await import("../src/config.js"); config.mail.host = "127.0.0.1"; config.mail.from = "Simrah <simrah@example.com>";
+  assert.equal(Mind.mailLearned(), 1); assert.equal(Mind.mailLearned(), 0);
+  const m = db.get("SELECT to_addr, subject, text FROM mail_outbox WHERE category='mind'"); assert.equal(m.to_addr, "admin@example.com"); assert.match(m.subject, /added 1 thing/); assert.match(m.text, /goje/i);
 });

@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
 
-        web.addJavascriptInterface(new Bridge(this), "SimrahAndroid");
+        web.addJavascriptInterface(new Bridge(this, web), "SimrahAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.setDownloadListener((url, ua, cd, mime, len) -> Downloads.start(this, web, url, ua, cd, mime));
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         askNotificationsOnce();
         if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 43);
-        if (b != null) web.restoreState(b); else open(getIntent());
+        if (b != null) web.restoreState(b); else open(getIntent());   // open() also takes files sent from other apps
     }
 
     @Override public void onBackPressed() {
@@ -113,6 +113,15 @@ public class MainActivity extends Activity {
     /** Opens the launch link, a tapped notification's page, or a simrah link from another app. */
     private void open(Intent i) {
         String target = home;
+        if (Shared.take(i)) { web.loadUrl(home + "&shared=phone"); return; }
+        if (i != null && Intent.ACTION_SEND.equals(i.getAction())) {   // words or a link shared to Simrah go to the chat
+            CharSequence words = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (words != null && words.length() > 0) {
+                String q = words.length() > 2000 ? words.subSequence(0, 2000).toString() : words.toString();
+                web.loadUrl(withSource(getString(R.string.site_url) + "/chat?q=" + Uri.encode(q)));
+                return;
+            }
+        }
         if (i != null) {
             String p = i.getStringExtra("open");
             Uri d = i.getData();
@@ -152,6 +161,7 @@ public class MainActivity extends Activity {
         }
         @Override public void onPageStarted(WebView v, String url, Bitmap f) {
             super.onPageStarted(v, url, f);
+            Bridge.onSite = host.equalsIgnoreCase(Uri.parse(url).getHost());
             if (!url.startsWith("data:")) offlineShown = false;
             v.evaluateJavascript(Shim.JS, null);
         }
@@ -196,7 +206,7 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
-            try { startActivityForResult(p.createIntent(), REQ_FILE); }
+            try { startActivityForResult(filePicker(p), REQ_FILE); }
             catch (ActivityNotFoundException e) { fileCallback = null; return false; }
             return true;
         }
@@ -218,9 +228,40 @@ public class MainActivity extends Activity {
         if (customViewCallback != null) customViewCallback.onCustomViewHidden();
     }
 
+    /** The picker for a page's file input. FileChooserParams.createIntent() takes only the first kind of file and only one
+     *  file, so "several videos and pictures" has to be asked for here. */
+    private static Intent filePicker(WebChromeClient.FileChooserParams p) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        boolean any = false;
+        String[] accept = p.getAcceptTypes();
+        if (accept != null) for (String group : accept) for (String t : group.split(",")) {
+            t = t.trim().toLowerCase(java.util.Locale.ROOT);
+            if (t.isEmpty()) continue;
+            if (t.startsWith(".")) { String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1)); if (mime == null) any = true; else t = mime; }
+            if (t.contains("/") && !types.contains(t)) types.add(t);
+        }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(!any && types.size() == 1 ? types.get(0) : "*/*");
+        if (!any && types.size() > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+        if (p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return Intent.createChooser(i, "Choose");
+    }
+
+    /** Every file that was picked: several arrive as clip data, one as the intent's data. */
+    private static Uri[] chosen(int result, Intent data) {
+        if (result != RESULT_OK || data == null) return null;
+        android.content.ClipData c = data.getClipData();
+        if (c != null && c.getItemCount() > 0) {
+            Uri[] all = new Uri[c.getItemCount()];
+            for (int n = 0; n < all.length; n++) all[n] = c.getItemAt(n).getUri();
+            return all;
+        }
+        return data.getData() != null ? new Uri[] { data.getData() } : null;
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
         if (code == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback.onReceiveValue(chosen(result, data));
             fileCallback = null;
         } else super.onActivityResult(code, result, data);
     }

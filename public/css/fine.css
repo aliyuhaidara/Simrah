@@ -72,3 +72,11 @@
   .pf.me-page > .pf-head { grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; grid-row: 2 / span 3; padding-bottom: 6px; } .pf-head .pf-photo { width: 104px; height: 104px; } .pf.me-page > .pf-foot { text-align: left; }
   .pf.me-page > .pf-tabs { grid-auto-flow: row; grid-auto-columns: auto; padding: 0; background: none; gap: 2px; } .pf.me-page > .pf-tabs button { grid-template-columns: 22px 1fr; justify-items: start; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15px; } .pf.me-page > .pf-tabs button.on { background: var(--primary-soft); box-shadow: none; } :root[data-theme="dark"] .pf.me-page > .pf-tabs button.on { background: #1b4061; } .pf.me-page > .pf-tabs button:not(.on):hover { background: var(--surface-2); color: var(--text); }
 }
+
+/* v3.6.1 on phones the see-through blur behind the top and bottom bars makes scrolling drag; solid bars look nearly the same */
+@media (pointer: coarse) {
+  .shell .topbar, .topbar, .tabbar, .biz-nav, :root[data-role] .tabbar, :root:not([data-role="professional"]) .shell .topbar, :root[data-wall] .topbar, :root[data-wall] .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: color-mix(in srgb, var(--bg) 97%, transparent); }
+}
+/* v3.6.1 the Android app page */
+.install-card.install-steps > img { display: block; margin: 0 auto 10px; border-radius: 22px; }
+.install-card.install-steps li { text-align: left; }

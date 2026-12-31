@@ -10,7 +10,7 @@ const strip = (html) => String(html || "").replace(/<style[\s\S]*?<\/style>|<scr
 const clip = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n) : s; };
 
 /** Turns what is stored on the phone into search entries. Pure: tests hand it plain objects. */
-export function entriesFrom({ bundles = [], docs = [], office = [], chats = [] } = {}) {
+export function entriesFrom({ bundles = [], docs = [], office = [], chats = [], files = [], local = {} } = {}) {
   const out = [];
   for (const b of bundles) {
     const course = b.pack?.title || "Course";
@@ -36,6 +36,10 @@ export function entriesFrom({ bundles = [], docs = [], office = [], chats = [] }
     if (!text.trim()) continue;
     out.push({ id: `h:${c.id}`, kind: "chat", title: c.title || "Chat with Simrah", where: "Chat", href: `/chat/${c.id}`, text: clip(text, 40000), at: c.updated || 0 });
   }
+  for (const f of files) if (!f.trashed) out.push({ id: `f:${f.id}`, kind: "file", title: f.name || "File", where: `SIMFILES${f.path && f.path !== f.name ? ` · ${f.path}` : ""}`, href: "/simfiles", text: `${f.name || ""} ${f.path || ""} ${f.type || ""}`, at: f.added || 0 });
+  for (const p of local.projects || []) out.push({ id: `cp:${p.id}`, kind: "workspace", title: p.name || "Creator project", where: "Creator Workspace", href: "/creator", text: `${p.name || ""} ${p.checks?.length || 0} publishing checks`, at: p.updated || 0 });
+  for (const a of local.automations || []) out.push({ id: `ca:${a.id}`, kind: "workspace", title: a.name || "Automation", where: `Automation · ${a.category || "Personal"}`, href: "/automations", text: `${a.name || ""} ${a.category || ""} ${a.repeat || ""} ${(a.steps || []).map((s) => s[0]).join(" ")}`, at: a.updated || 0 });
+  for (const d of local.downloads || []) out.push({ id: `sg:${d.at}:${d.name}`, kind: "download", title: d.name || "Download", where: "SIMGRAB", href: "/simgrab", text: `${d.name || ""} ${d.url || ""}`, at: d.at || 0 });
   return out;
 }
 
@@ -83,6 +87,13 @@ async function readBundles() {
   return out;
 }
 async function readChats(uid) { try { const { convos } = await import("../chat/convos.js"); return await convos(uid).list(); } catch { return []; } }
+async function readFiles(uid) {
+  try { const all = await new Promise((resolve, reject) => { const req = indexedDB.open("simrah-simfiles-v1", 1); req.onupgradeneeded = () => req.result.createObjectStore("files", { keyPath: "id" }); req.onsuccess = () => { const db = req.result, q = db.transaction("files", "readonly").objectStore("files").getAll(); q.onsuccess = () => { db.close(); resolve(q.result || []); }; q.onerror = () => { db.close(); reject(q.error); }; }; req.onerror = () => reject(req.error); }); return all.filter((f) => String(f.owner) === String(uid)); } catch { return []; }
+}
+function readLocal(uid) {
+  const get = (name) => { try { return JSON.parse(localStorage.getItem(`simrah.${name}.${uid}`) || "[]") || []; } catch { return []; } };
+  return { projects: get("creator-projects"), automations: get("automations"), downloads: get("simgrab-history") };
+}
 async function readDocs(uid) {
   try {
     const { docStore } = await import("../docs/store.js");
@@ -101,8 +112,8 @@ let built = null;
 /** The index for this person, built once per visit to the page (a few hundred ms for a big phone). */
 export async function phoneIndex(uid, { fresh = false } = {}) {
   if (built && built.uid === uid && !fresh) return built;
-  const [MiniSearch, bundles, chats, d] = await Promise.all([loadMiniSearch(), readBundles(), readChats(uid), readDocs(uid)]);
-  const entries = entriesFrom({ bundles, chats, docs: d.docs, office: d.office });
+  const [MiniSearch, bundles, chats, d, files] = await Promise.all([loadMiniSearch(), readBundles(), readChats(uid), readDocs(uid), readFiles(uid)]);
+  const entries = entriesFrom({ bundles, chats, docs: d.docs, office: d.office, files, local: readLocal(uid) });
   built = { uid, ms: buildIndex(MiniSearch, entries), count: entries.length, counts: entries.reduce((m, e) => ((m[e.kind] = (m[e.kind] || 0) + 1), m), {}) };
   return built;
 }

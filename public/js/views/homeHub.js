@@ -147,9 +147,9 @@ export async function homeHub({ main, setTitle }) {
   const mine = kind === "research" ? ["/research", "Open my research workspace"] : kind === "business" ? ["/business", "Open my business workspace"] : kind === "admin" ? ["/admin", "Open Administration"] : null;
   const recent = h("section", { class: "hh-carry", "aria-label": "Carry on" }), pray = h("div", { class: "hh-prayer" }), study = h("div"), modules = h("div", { class: "hh-mods" }), stats = kind === "admin" ? h("div", { class: "hh-stats" }) : null;
   main.replaceChildren(
-    h("header", { class: "hh-say" }, h("h1", null, hello), h("p", null, H.line),
+    h("header", { class: "hh-say hh-hero" }, h("div", { class: "hh-orbit hh-orbit-a", "aria-hidden": "true" }), h("div", { class: "hh-orbit hh-orbit-b", "aria-hidden": "true" }), h("div", { class: "hh-hero-copy" }, h("span", { class: "hh-kicker" }, `${H.k} · SIMRAH`), h("h1", null, hello), h("p", null, H.line),
       h("div", { class: "hh-ask" }, ask, h("button", { class: "hh-btn", type: "button", onclick: sendAsk }, "Ask")),
-      mine ? h("a", { class: "hh-more", href: mine[0], "data-link": "" }, mine[1]) : null),
+      mine ? h("a", { class: "hh-more", href: mine[0], "data-link": "" }, mine[1]) : null)),
     ...[pray, stats, study, modules,
       start.length ? h("section", { class: "hh-start", "aria-label": "Start here" }, start.map(([id, label, sub, ic, path, , tone]) => h("a", { href: path, "data-link": "", style: { "--c": tone }, onclick: () => noteAppUse(id) }, h("span", { class: "fp-ic" }, icon(ic)), h("b", null, label), h("small", null, sub)))) : null,
       recent,

@@ -28,7 +28,7 @@ import { archiveClear, archiveDelete, archiveGet, archiveList, archiveOn, archiv
 import { knowledgeEntries } from "../engine/knowledge.js";
 import { getUsdNgn, liveUsdNgn } from "../settings.js";
 import { phonePack } from "../mind.js"; // v3.4
-import { topSaved, clearSaved, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
+import { topSaved, clearSaved, answersAlone, freeAnswer, keepAnswer, savedAnswer, savedStats, shareKey, shareable } from "../chatFree.js";
 import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
@@ -131,7 +131,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.get("/api/chat/prefs", (ctx) => {
     const user = requireUser(ctx); const p = prefsOf(user.id), pol = chatPolicy(), plan = planOf(user), a = plan.allow || {}, unl = !!(plan.unlimited || plan.organizationWallet);
     const used = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
-    return { envs: envAccessOf(user), work: featureOn("work", user), analystInChat: featureOn("analystInChat", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id), archive: archiveOn(user.id),
+    return { envs: envAccessOf(user), work: featureOn("work", user), codingAgent: featureOn("codingAgent", user), analystInChat: featureOn("analystInChat", user), unrestricted: featureOn("unrestrictedChat", user), pocket: featureOn("pocketAi", user), memory: !!p.memory && pol.memory, memoryAllowed: pol.memory, ui: p.ui || "", style: p.style || "", ai: aiEnabled() && pol.enabled, web: pol.web, count: memoryCount(user.id), archive: archiveOn(user.id),
       plan: { name: plan.name, tools: unl ? 3 : a.chatTools ?? 1, files: unl || !!a.chatFiles, day: unl ? null : a.chatDay ?? 15, used: used.asks, webLeft: unl ? null : Math.max(0, (a.chatWebDay ?? 0) - used.web), billing: billingOn() } };
   });
   router.put("/api/chat/prefs", async (ctx) => {
@@ -432,6 +432,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   router.post("/api/chat/route", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 40_000);
     const text = clip(b.text, 800).trim(); if (!text) throw new HttpError(400, "Type a message.");
+    if (answersAlone(text)) return { tool: "ai", args: {}, why: "own", confidence: 0 }; // v3.8 she answers it herself: no AI call to decide
     if (!aiEnabled()) return { tool: "ai", args: {}, why: "ai-off" };
     const k = `${today()}:${user.id}`, n = (routeCount.get(k) || 0) + 1; routeCount.set(k, n); if (routeCount.size > 5000) routeCount.clear();
     if (n > 300) return { tool: "ai", args: {}, why: "limit" }; // a safety net, never felt in normal use

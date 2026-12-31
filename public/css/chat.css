@@ -223,6 +223,11 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch-q-btn { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .ch-q-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); } .ch-q-btn svg { width: 16px; height: 16px; }
 .ch-send.queue { background: #0369a1; }
+.ch-code-mode { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin: 0 0 7px 4px; padding: 5px 11px; border: 1px solid color-mix(in srgb, #0891b2 35%, var(--line, #dbe3ee)); border-radius: 12px; background: color-mix(in srgb, #0891b2 8%, var(--surface, #fff)); color: var(--text, #102a43); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.ch-code-mode[hidden] { display: none; }
+.ch-code-mode svg { width: 16px; height: 16px; color: #0e7490; }
+.ch-code-mode small { color: var(--muted, #64748b); font-size: 11px; font-weight: 600; }
+.ch-code-mode:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
 /* v2.69 chat redesign: the answer style lives in the tray, Research has a Deep work / Quick task desk */
 .ch-box { border-radius: 28px; padding: 6px 6px 6px 8px; gap: 4px; box-shadow: 0 1px 2px #0b1f4d10, 0 12px 32px -20px #0b1f4d; }
 .ch-style { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; height: 34px; max-width: 132px; padding: 0 11px 0 9px; border-radius: 17px; border: 1px solid var(--line, #e2e8f0); background: var(--surface, #fff); color: #0b2a45; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
@@ -316,3 +321,31 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 @media (max-height: 480px) { .ch-note { display: none; } .ch-head { padding-block: 2px; } .ch-compose { padding-bottom: 6px; } }
 @media (min-width: 900px) { .ch { --chrome: 65px; } }
 :root[data-theme="dark"] .ch-send:not(:disabled):not(.stop) { background: #0e7490; color: #fff; } :root[data-theme="dark"] .ch .md :is(th, td) { border-color: #ffffff2b; }
+
+/* Distinct but light workspace accents; no animated background work on every message update. */
+.ch-main-main { --ch-mode: #0e7490; --ch-mode-soft: #e8f7fa; }
+.ch-main-business { --ch-mode: #a16207; --ch-mode-soft: #fff7e5; }
+.ch-main-research { --ch-mode: #6d4bc3; --ch-mode-soft: #f2edff; }
+.ch-main .ch-head { border-bottom: 2px solid color-mix(in srgb, var(--ch-mode, #0e7490) 55%, transparent); }
+.ch-main .ch-who b { color: var(--ch-mode, #0e7490); }
+.ch-main .ch-box:focus-within { border-color: color-mix(in srgb, var(--ch-mode, #0e7490) 62%, var(--line, #dbe3ee)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ch-mode, #0e7490) 11%, transparent); }
+.ch-main.ch-coding-agent { --ch-mode: #2563eb; --ch-mode-soft: #eaf1ff; }
+.ch-skills-btn { flex: 0 0 auto; color: var(--ch-mode, #0e7490); }
+.ch-simcode-btn[hidden] { display: none; }
+.ch-simcode-btn { flex: 0 0 auto; color: #2563eb; }
+.ch-skills-list { display: grid; gap: 10px; max-height: min(68vh, 620px); overflow: auto; }
+.ch-skill-card { border: 1px solid var(--line, #dbe3ee); border-radius: 14px; padding: 12px; background: var(--card, #fff); }
+.ch-skill-card > p { margin: 5px 0 8px; }
+.ch-skill-item { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border-top: 1px solid var(--line, #dbe3ee); font-size: 12px; }
+.ch-skill-item small { color: var(--muted, #64748b); }
+.ch-playbook-item { flex-direction: row; align-items: flex-start; gap: 8px; }
+.ch-playbook-item > span { display: grid; gap: 2px; }
+
+/* v3.9.3 the header stays on one line however many buttons are showing */
+.ch-head { grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; }
+/* v3.9.3 the waiting list takes little room: one line of heading, then the messages */
+.ch-queue { max-height: 24vh; padding: 6px 8px; }
+.ch-q-head { flex-wrap: nowrap; min-width: 0; }
+.ch-q-head b { white-space: nowrap; }
+.ch-q-head small { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-q-clear { flex: none; margin-left: auto; }

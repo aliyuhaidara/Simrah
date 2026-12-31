@@ -1,11 +1,15 @@
 // Coding Studio: a multi-file, in-browser workshop. Dependency-free editor with syntax colours, live sandboxed preview,
 // console, templates, import (files, folders, .zip, project JSON, paste) and export (file, .zip, JSON, single HTML), plus the AI tutor.
+import { KIT, kitFiles } from "../code/kit.js";
+import { applyTool, setSkillPack, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
 import { h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
 
 /* ---------- templates ---------- */
+const KIT_PICKS = Object.fromEntries(Object.entries(KIT).map(([k, v]) => [k, { name: v.name, note: v.note, files: kitFiles(k) }]));
 const T = {
+  ...KIT_PICKS,
   web: { name: "Web page", note: "HTML + CSS + JavaScript", files: {
     "index.html": `<main class="card">\n  <h1>Hello, Simrah learner 👋</h1>\n  <p>Edit the files on the left and watch this page change.</p>\n  <button id="btn">Click me</button>\n  <p id="out"></p>\n</main>`,
     "style.css": `body { font-family: system-ui, sans-serif; background: #f4f7fb; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n.card { background: #fff; padding: 28px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.1); text-align: center; }\nbutton { background: #4f46e5; color: #fff; border: 0; padding: 10px 18px; border-radius: 10px; font-size: 16px; cursor: pointer; }`,
@@ -28,6 +32,9 @@ const KEY = () => `simrah.codestudio.v2.${state?.user?.id || "guest"}`;
 const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY()) || "null"); if (v?.projects?.length) return v; } catch { /* fresh start */ } return null; };
 const persist = (d) => { try { localStorage.setItem(KEY(), JSON.stringify(d)); } catch { toast("Browser storage is full. Export your project to keep it."); } };
 const uid = () => Math.random().toString(36).slice(2, 9);
+const skillsKey = () => `simrah.codestudio.skills.${state?.user?.id || "guest"}`;
+const loadSkills = () => { try { const v = JSON.parse(localStorage.getItem(skillsKey()) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const saveSkills = (v) => { try { localStorage.setItem(skillsKey(), JSON.stringify(v)); } catch { toast("Browser storage is full. The skill was not kept."); } };
 const mkProject = (tpl, name) => ({ id: uid(), name: name || T[tpl].name, files: Object.entries(T[tpl].files).map(([n, c]) => ({ name: n, code: c })), active: Object.keys(T[tpl].files)[0], updated: Date.now() });
 
 /* ---------- language + highlighting ---------- */
@@ -113,8 +120,10 @@ const SNIPPETS = [
   ["SQL query", `SELECT name, COUNT(*) AS total\nFROM students\nGROUP BY name\nORDER BY total DESC;`],
 ];
 
-export async function codeStudio({ main, setTitle }) {
-  setTitle("Coding Studio", "/simrah");
+export async function codeStudio({ main, setTitle, agent = false }) {
+  await import("../code/skillPack.js").then((m) => setSkillPack(m.PACK)).catch(() => {}); // offline without it, her own saved skills still work
+  const agentMode = () => agent || new URLSearchParams(location.search).has("agent");
+  setTitle("SIMCODE", "/simrah");
   main.className = "main wide cs-page";
   let status = { ai: false };
   try { status = await api.get("/api/ai-studio"); } catch { /* the first request will explain */ }
@@ -123,7 +132,25 @@ export async function codeStudio({ main, setTitle }) {
   data.current = data.projects.find((p) => p.id === data.current)?.id || data.projects[0].id;
   const proj = () => data.projects.find((p) => p.id === data.current);
   const file = () => proj().files.find((f) => f.name === proj().active) || proj().files[0];
-  let dirty = false, saveT = null, runT = null, logs = [], err = null;
+  let dirty = false, saveT = null, runT = null, paintT = null, agentTimer = null, agentActive = false, previewResolve = null, previewRunPromise = Promise.resolve(false), paintedLines = -1, logs = [], err = null, aiHistory = [];
+  const pythonFrame = h("iframe", { hidden: true, title: "Isolated Python runtime", src: "/api/code-studio/python-sandbox", sandbox: "allow-scripts allow-same-origin" });
+  const pythonCalls = new Map(); let pythonReadyResolve = null, pythonIsReady = false, pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; });
+  const resetPythonReady = () => { pythonIsReady = false; pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; }); };
+  async function runPython(source) {
+    if (!String(source || "").trim()) throw new Error("There is no Python code to run.");
+    if (!pythonFrame.isConnected) throw new Error("The Python sandbox is not ready.");
+    if (!pythonIsReady) await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error("Python runtime is still loading. Try again in a few seconds.")), 45_000); pythonReady.then(() => { clearTimeout(timer); resolve(); }); });
+    const id = uid();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pythonCalls.delete(id); reject(new Error("Python stopped after 20 seconds.")); resetPythonReady(); try { pythonFrame.contentWindow.postMessage({ simrahPythonRestart: true }, location.origin); } catch {} }, 20_000);
+      pythonCalls.set(id, (result) => { clearTimeout(timer); pythonCalls.delete(id); result.ok ? resolve(result) : reject(new Error(result.error || "Python execution failed.")); });
+      pythonFrame.contentWindow.postMessage({ simrahPythonRun: true, id, code: String(source).slice(0, 40_000) }, location.origin);
+    });
+  }
+  async function runSql(source) {
+    if (!String(source || "").trim()) throw new Error("There is no SQL statement to run.");
+    return api.post("/api/code-studio/sql", { sql: String(source).slice(0, 24_000) });
+  }
   const save = () => { proj().updated = Date.now(); persist(data); dirty = false; stamp.textContent = "Saved"; };
   const touch = () => { dirty = true; stamp.textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(save, 600); if (data.auto) { clearTimeout(runT); runT = setTimeout(run, 650); } };
 
@@ -134,15 +161,16 @@ export async function codeStudio({ main, setTitle }) {
   const pos = h("span", { class: "cs-pos" }, "Ln 1, Col 1"), stamp = h("span", { class: "cs-stamp" }, "Saved");
   function paint() {
     const v = code.value, lang = LANG[extOf(file().name)] || "txt";
-    hl.innerHTML = tokenize(v, lang) + "\n";
-    const n = v.split("\n").length; gut.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join("<br>");
+    // Large imported files stay responsive: skip expensive syntax colouring beyond 80 KB.
+    hl.innerHTML = v.length > 80_000 ? esc(v) + "\n" : tokenize(v, lang) + "\n";
+    const n = v.split("\n").length; if (n !== paintedLines) { paintedLines = n; gut.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join("<br>"); }
     box.style.setProperty("--fs", data.font + "px"); box.classList.toggle("wrap", data.wrap); code.setAttribute("wrap", data.wrap ? "soft" : "off");
     gut.style.display = data.wrap ? "none" : "";
   }
   const sync = () => { hl.scrollTop = code.scrollTop; hl.scrollLeft = code.scrollLeft; gut.scrollTop = code.scrollTop; };
   const caret = () => { const s = code.value.slice(0, code.selectionStart).split("\n"); pos.textContent = `Ln ${s.length}, Col ${s.at(-1).length + 1}`; };
   const edit = (start, end, text, selStart, selEnd) => { code.focus(); code.setSelectionRange(start, end); if (!document.execCommand("insertText", false, text)) { code.setRangeText(text, start, end, "end"); } if (selStart != null) code.setSelectionRange(selStart, selEnd ?? selStart); };
-  code.addEventListener("input", () => { file().code = code.value; paint(); touch(); caret(); });
+  code.addEventListener("input", () => { file().code = code.value; clearTimeout(paintT); paintT = setTimeout(paint, 75); touch(); caret(); });
   code.addEventListener("scroll", sync);
   code.addEventListener("keyup", caret); code.addEventListener("click", caret);
   const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
@@ -241,12 +269,36 @@ export async function codeStudio({ main, setTitle }) {
     if (kind === "error") { err = text.slice(0, 300); askFix.hidden = !status.ai; }
   }
   window.addEventListener("message", onMsg);
-  function onMsg(e) { if (!frame || e.source !== frame.contentWindow || !e.data) return; if (e.data.sandboxReady) { frame.contentWindow.postMessage({ doc: pending, t: token }, "*"); return; } if (e.data.t !== token) return; if (e.data.k === "nav") { const cur = currentPage(), f = findFile(resolvePath(String(e.data.m), cur ? cur.name : "index.html")); if (f && /\.html?$/i.test(f.name)) { openPage(f.name, false); return; } log("warn", `Link to "${e.data.m}": no such page in this project.`); return; } if (e.data.k === "ext") { log("warn", `External link ${e.data.m} is blocked in the preview.`); return; } log(e.data.k, String(e.data.m).slice(0, 2000)); }
-  const cleanup = new MutationObserver(() => { if (!main.contains(frameWrap)) { window.removeEventListener("message", onMsg); clearTimeout(runT); clearTimeout(saveT); if (dirty) persist(data); cleanup.disconnect(); } });
+  function onMsg(e) {
+    if (!e.data) return;
+    if (pythonFrame?.contentWindow === e.source) {
+      if (e.data.simrahPythonReady) { pythonIsReady = true; pythonReadyResolve?.(); pythonReadyResolve = null; }
+      else if (e.data.simrahPython) pythonCalls.get(e.data.id)?.(e.data);
+      return;
+    }
+    if (!frame || e.source !== frame.contentWindow) return;
+    if (e.data.sandboxReady) { frame.contentWindow.postMessage({ doc: pending, t: token }, "*"); return; }
+    if (e.data.t !== token) return;
+    if (e.data.k === "ready") { previewResolve?.(true); previewResolve = null; return; }
+    if (e.data.k === "nav") { const cur = currentPage(), f = findFile(resolvePath(String(e.data.m), cur ? cur.name : "index.html")); if (f && /\.html?$/i.test(f.name)) { openPage(f.name, false); return; } log("warn", `Link to "${e.data.m}": no such page in this project.`); return; }
+    if (e.data.k === "store") {
+      try { const [n, entries] = JSON.parse(e.data.m); if ((n === "localStorage" || n === "sessionStorage") && e.data.m.length < 500_000) previewStore.set(proj().id, { ...previewStore.get(proj().id), [n]: Object.fromEntries(entries) }); } catch { /* not storage data */ }
+      return;
+    }
+    if (e.data.k === "ext") { log("warn", `External link ${e.data.m} is blocked in the preview.`); return; }
+    log(e.data.k, String(e.data.m).slice(0, 2000));
+  }
+  const cleanup = new MutationObserver(() => { if (!main.contains(frameWrap)) { window.removeEventListener("message", onMsg); clearTimeout(runT); clearTimeout(saveT); clearTimeout(paintT); clearTimeout(agentTimer); for (const fn of pythonCalls.values()) fn({ ok: false, error: "SIMCODE closed." }); if (dirty) persist(data); cleanup.disconnect(); } });
   cleanup.observe(document.body, { childList: true, subtree: true });
   const bridge = `(()=>{const T=${JSON.stringify(token)},send=(k,m)=>parent.postMessage({t:T,k,m},"*"),fmt=a=>a.map(x=>{try{return typeof x==="string"?x:x instanceof Error?x.stack||x.message:JSON.stringify(x,null,1)}catch{return String(x)}}).join(" ");
 ['log','info','warn','error','debug'].forEach(k=>{const o=console[k];console[k]=(...a)=>{send(k==="warn"?"warn":k==="error"?"error":"log",fmt(a));try{o.apply(console,a)}catch{}}});
-console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;const r=a.getAttribute("href");if(!r||r[0]==="#"||/^(mailto:|tel:|javascript:)/i.test(r))return;e.preventDefault();send(/^(https?:)?\\/\\//i.test(r)?"ext":"nav",r)},true);addEventListener("error",e=>send("error",(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")));addEventListener("unhandledrejection",e=>send("error","Unhandled promise: "+fmt([e.reason])))})();`;
+console.table=(d)=>send("log",fmt([d]));
+/* v3.13: the preview has no origin of its own, so browser storage threw, forms could not submit and dialogs did nothing. */
+const seed=window.__previewStore||{};delete window.__previewStore;for(const n of ['localStorage','sessionStorage']){const m=new Map(Object.entries(seed[n]||{})),save=()=>send('store',JSON.stringify([n,[...m]]));const s={getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v));save()},removeItem:k=>{m.delete(String(k));save()},clear:()=>{m.clear();save()},key:i=>[...m.keys()][i]??null,get length(){return m.size}};try{Object.defineProperty(window,n,{configurable:true,value:s})}catch{}}
+window.alert=x=>send('log','alert: '+fmt([x]));window.confirm=x=>(send('log','confirm (the preview answers OK): '+fmt([x])),true);window.prompt=(x,d)=>(send('log','prompt (the preview uses the default): '+fmt([x])),d??null);
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;const r=a.getAttribute("href");if(!r||r[0]==="#"||/^(mailto:|tel:|javascript:)/i.test(r))return;e.preventDefault();send(/^(https?:)?\\/\\//i.test(r)?"ext":"nav",r)},true);addEventListener("error",e=>send("error",(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")));addEventListener("unhandledrejection",e=>send("error","Unhandled promise: "+fmt([e.reason])))})();`;
+  const previewStore = new Map(); // what a previewed app saved, kept per project while the studio is open
+  const bootStore = () => `window.__previewStore=${JSON.stringify(previewStore.get(proj().id) || {}).replace(/</g, "\\u003c")};`;
   /* ----- multi-page: the page being previewed, links between pages, per-page assets ----- */
   let viewPage = null; const trail = [];
   const pagesOf = () => proj().files.filter((f) => /\.html?$/i.test(f.name));
@@ -292,14 +344,15 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
       const inject = (t, tag, add) => (new RegExp(`</${tag}>`, "i").test(t) ? t.replace(new RegExp(`</${tag}>`, "i"), () => add + `</${tag}>`) : t + add);
       doc = inject(inject(doc, "head", css), "body", js);
     }
-    if (!forExport) doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (m) => `${m}<script>${bridge}<\/script>`) : `<script>${bridge}<\/script>` + doc;
+    if (!forExport) doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (m) => `${m}<script>${bootStore()}${bridge}<\/script>`) : `<script>${bootStore()}${bridge}<\/script>` + doc;
     return doc;
   }
   let pending = "";
   function run() {
     clearTimeout(runT); logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true;
+    previewRunPromise = new Promise((resolve) => { previewResolve = resolve; setTimeout(() => { if (previewResolve === resolve) { previewResolve = null; resolve(false); } }, 8000); });
     drawPages(); pending = build(false);
-    const f = h("iframe", { class: "cs-frame", title: "Sandboxed preview", sandbox: "allow-scripts", src: "/api/code-studio/sandbox", style: { width: device.value || "100%" } });
+    const f = h("iframe", { class: "cs-frame", title: "Sandboxed preview", sandbox: "allow-scripts allow-forms", src: "/api/code-studio/sandbox", style: { width: device.value || "100%" } });
     frame = f; frameWrap.replaceChildren(f); fitFrame();
   }
   // v2.25 a phone, tablet or desktop width is shown whole: the page is laid out at that width and scaled to fit the
@@ -388,7 +441,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
     let ctx = scope.value === "all" ? proj().files.map((f) => `--- ${f.name} ---\n${f.code}`).join("\n\n") : scope.value === "sel" && code.selectionEnd > code.selectionStart ? code.value.slice(code.selectionStart, code.selectionEnd) : `--- ${file().name} ---\n${file().code}`;
     if (err) ctx += `\n\nConsole error: ${err}`;
     ask.disabled = true; answer.hidden = false; answer.textContent = "Simrah is reading your code…";
-    try { import("./studio.js").then((s) => s.noteStudioUse("code", q)).catch(() => {}); const r = await api.post("/api/code-studio/tutor", { language: lang.value === "Auto-detect" ? "Auto" : lang.value, question: q, code: ctx.slice(0, 24000) }); renderAnswer(r.answer); } catch (e) { answer.textContent = e.message; }
+    try { import("./studio.js").then((s) => s.noteStudioUse("code", q)).catch(() => {}); const thread = [...aiHistory.slice(-2).map((x) => `Earlier ${x.role}: ${x.text}`), `Current request: ${q}`].join("\n\n").slice(-1750); const r = await api.post("/api/code-studio/tutor", { language: lang.value === "Auto-detect" ? "Auto" : lang.value, question: thread, code: ctx.slice(0, 24000) }); aiHistory.push({ role: "you", text: q.slice(0, 500) }, { role: "Simrah", text: String(r.answer || "").slice(0, 700) }); aiHistory = aiHistory.slice(-6); renderAnswer(r.answer); } catch (e) { answer.textContent = e.message; }
     ask.disabled = !status.ai;
   }
   function renderAnswer(text) {
@@ -422,8 +475,34 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   const panes = { code: null, preview: null, console: null, ai: null };
   const codePane = h("section", { class: "cs-pane cs-codepane" }, tabs, findBar, box, h("div", { class: "cs-status" }, pos, stamp));
   const previewPane = h("section", { class: "cs-pane cs-prevpane" }, h("div", { class: "cs-bar" }, h("span", { class: "row" }, backBtn, h("b", null, "Preview"), pageSel), device), frameWrap);
-  const consolePane = h("section", { class: "cs-pane cs-conpane" }, h("div", { class: "cs-bar" }, h("b", null, "Console ", consoleCount), h("span", { class: "row" }, askFix, h("button", { type: "button", class: "btn soft small", onclick: () => { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; } }, "Clear"))), consoleBox);
-  const aiPane = h("section", { class: "cs-pane cs-aipane" }, h("div", { class: "cs-bar" }, h("b", null, "Ask Simrah")), aiPanel);
+  const terminalInput = h("input", { class: "input cs-terminal-input", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "help · /grep · /undo · files · run · test · python · sql · open · clear", "aria-label": "SIMCODE sandbox command" });
+  function executeCommand() {
+    const raw = terminalInput.value.trim(); if (!raw) return;
+    const [cmd, ...args] = raw.split(/\s+/), arg = args.join(" "); terminalInput.value = "";
+    if (cmd.startsWith("/")) {
+      const input = slashInput(raw); if (!input) return log(cmd === "/help" ? "log" : "error", SLASH_HELP);
+      if (input.action === "template" && kitFiles(input.name)) { save(); const p = mkProject(input.name, input.title); data.projects.unshift(p); data.current = p.id; refresh(); save(); run(); return log("log", `New project: ${p.name}`); }
+      const r = applyTool(proj(), input, loadSkills()); if (r.changed) { refresh(); save(); run(); } else if (input.action === "todo") save();
+      return log(r.ok ? "log" : "error", formatResult(r));
+    }
+    if (cmd === "clear") { logs = []; err = null; askFix.hidden = true; consoleBox.replaceChildren(); consoleCount.hidden = true; return; }
+    if (cmd === "help") return log("log", "Commands: help, files, open <file>, run, test, python <code|file.py>, sql <statement|file.sql>, clear. Python runs locally in an isolated Pyodide worker; SQL runs in temporary in-memory SQLite. Also " + SLASH_HELP);
+    if (cmd === "files") return log("log", proj().files.map((f) => `${f.name}${f.name === proj().active ? "  (active)" : ""}`).join("\n"));
+    if (cmd === "open") { const f = proj().files.find((x) => x.name.toLowerCase() === arg.toLowerCase()); if (!f) return log("error", `No project file named ${arg || "(empty)"}.`); proj().active = f.name; refresh(); sel("code"); return log("log", `Opened ${f.name}.`); }
+    if (cmd === "python" || cmd === "sql") {
+      const f = proj().files.find((x) => x.name.toLowerCase() === arg.toLowerCase()), source = f?.code || arg;
+      (cmd === "python" ? runPython(source) : runSql(source)).then((r) => log("log", cmd === "python" ? r.output : JSON.stringify(r.result ?? r, null, 2))).catch((e) => log("error", e.message)); return;
+    }
+    if (cmd === "run" || cmd === "test") {
+      if (!proj().files.some((f) => /\.html?$/i.test(f.name))) return log("warn", "This preview runs HTML and browser JavaScript. Python and SQL files can be reviewed, but need an external runtime to execute.");
+      run(); log("log", cmd === "test" ? "Browser runtime check started. Interact with the preview and inspect this console for errors." : "Running in the isolated browser preview…");
+      if (!wideMq.matches) sel("preview"); return;
+    }
+    log("error", `Unknown command: ${cmd}. Type help for supported commands.`);
+  }
+  terminalInput.addEventListener("keydown", (e) => { if (e.key === "Enter") executeCommand(); });
+  const consolePane = h("section", { class: "cs-pane cs-conpane" }, h("div", { class: "cs-bar" }, h("b", null, "Console / Terminal ", consoleCount), h("span", { class: "row" }, askFix, h("button", { type: "button", class: "btn soft small", onclick: () => { terminalInput.value = "clear"; executeCommand(); } }, "Clear"))), h("div", { class: "cs-terminal" }, terminalInput, h("button", { type: "button", class: "btn soft small", onclick: executeCommand }, "Run command")), consoleBox);
+  const aiPane = h("section", { class: "cs-pane cs-aipane" }, h("div", { class: "cs-bar" }, h("b", null, "Ask Simrah"), h("a", { class: "btn soft small", href: "/admin/work", "data-link": "", title: "Manage GitHub plugins and playbooks" }, icon("puzzle"), "Skills & plugins")), aiPanel);
   Object.assign(panes, { code: codePane, preview: previewPane, console: consolePane, ai: aiPane });
   const mtabs = h("div", { class: "cs-mtabs", role: "tablist" });
   const labels = { code: "Code", preview: "Preview", console: "Console", ai: "Simrah" };
@@ -436,7 +515,7 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   // and Code · Preview · Console · Simrah tabs at the bottom under the thumb.
   main.classList.add("cs2");
   const wideMq = matchMedia("(min-width: 901px)");
-  const runBtn = h("button", { class: "btn cs2-run", type: "button", title: "Run (Ctrl+Enter)", onclick: () => { run(); if (!wideMq.matches) sel("preview"); } }, icon("play"), h("span", null, "Run"));
+  const runBtn = h("button", { class: "btn cs2-run", type: "button", title: "Run in the isolated browser preview (Ctrl+Enter)", onclick: () => { run(); if (!wideMq.matches) sel("preview"); } }, icon("play"), h("span", null, "Run"));
   const grid = h("div", { class: "cs-grid cs2-grid", "data-m": "code" }, h("aside", { class: "cs-side" }, h("div", { class: "cs-bar" }, h("b", null, "Explorer"), h("button", { type: "button", class: "cs-mini", "aria-label": "New file", title: "New file", onclick: () => addBtn.click() }, "+")), tree), codePane, h("div", { class: "cs-right" }, previewPane, consolePane), aiPane);
   const aiBtn = h("button", { class: "btn soft small cs2-ai-btn", type: "button", "aria-pressed": "false", onclick: () => toggleAi() }, icon("sparkle"), h("span", null, "Ask Simrah"));
   function toggleAi(force) {
@@ -468,13 +547,53 @@ console.table=(d)=>send("log",fmt([d]));document.addEventListener("click",e=>{co
   setView(data.view || "split");
   main.replaceChildren(
     drop,
-    h("header", { class: "cs2-head" }, h("div", null, h("h1", null, "Coding Studio"), h("p", { class: "muted small" }, "HTML, CSS and JavaScript run live in a safe sandbox · Ctrl+Enter runs · your projects stay in this browser"))),
+    h("header", { class: "cs2-head" }, h("div", null, h("h1", null, "SIMCODE"), h("p", { class: "muted small" }, "AI-assisted coding, live preview and project tools · your projects stay in this browser"))),
     bar,
     grid,
     mtabs,
-    h("p", { class: "small muted cs-note" }, "Use Export to keep a copy or move a project to another device. The preview has no network access. Python and SQL can be edited and reviewed with Simrah."),
-    picker, folder);
+      h("p", { class: "small muted cs-note" }, "HTML and JavaScript run in the network-blocked preview. Python runs locally in a lazy-loaded isolated worker; SQL uses a temporary in-memory database."),
+    picker, folder, pythonFrame);
   layout();
   sel("code"); refresh(); run();
+  async function handleAgentJob(job) {
+    const a = job.input || {}, action = String(a.action || "inspect");
+    if (action === "open") { sel("console"); return { ok: true, opened: true, project: proj().name, files: proj().files.map((f) => ({ name: f.name, bytes: f.code.length })) }; }
+    // a starter goes into a project of its own, so it never writes over the person's work
+    if (action === "template" && kitFiles(String(a.name || ""))) { save(); const p = { id: uid(), name: String(a.title || KIT[a.name].name).slice(0, 60), files: [], active: "index.html", updated: Date.now() }; data.projects.unshift(p); data.current = p.id; }
+    const skills = loadSkills(), done = applyTool(proj(), a, skills);
+    if (done) {
+      if (done.skillsChanged) { delete done.skillsChanged; saveSkills(skills); }
+      if (!done.changed) { if (action === "todo") save(); return done; }
+      delete done.changed; refresh(); save(); let loaded = null;
+      if (a.run === true) { if (!pagesOf().length) return { ...done, ok: false, error: "The change was saved, but this project has no HTML page to run." }; run(); loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); }
+      else run();
+      return { ...done, ok: loaded !== false, ...(loaded === null ? {} : { ran: loaded === true, errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-5) }), ...(loaded === false ? { error: "Preview did not report ready before timeout." } : {}) };
+    }
+    if (action === "run" || action === "test") {
+      const fileName = String(a.file || ""), target = fileName && proj().files.find((f) => f.name.toLowerCase() === fileName.toLowerCase());
+      if (fileName && !target) return { ok: false, error: `No project file named ${fileName}.` };
+      if (target && /\.html?$/i.test(target.name)) viewPage = target.name;
+      if (a.language === "python" || /\.py$/i.test(fileName)) return await runPython(String(a.code || target?.code || ""));
+      if (a.language === "sql" || /\.sql$/i.test(fileName)) return await runSql(String(a.code || target?.code || ""));
+      if (!pagesOf().length) return { ok: false, error: "Add an HTML page before running the browser preview." };
+      run(); const loaded = await previewRunPromise; await new Promise((r) => setTimeout(r, 150)); return { ok: loaded, preview: currentPage()?.name, logs: logs.slice(-20), errors: logs.filter((x) => x.kind === "error").map((x) => x.text).slice(-10), ...(loaded ? {} : { error: "Preview did not report ready before timeout." }) };
+    }
+    if (action === "python") return await runPython(String(a.code || ""));
+    if (action === "sql") return await runSql(String(a.code || ""));
+    return { ok: false, error: `Unknown SIMCODE action: ${action}.` };
+  }
+  async function pollAgent() {
+    if (!agentMode() || agentActive || !main.contains(frameWrap)) return;
+    agentActive = true;
+    try {
+      const { job } = await api.get("/api/code-studio/agent/next");
+      if (job) {
+        let result; try { result = await handleAgentJob(job); } catch (e) { result = { ok: false, error: String(e.message || e).slice(0, 1500) }; }
+        await api.post("/api/code-studio/agent/result", { id: job.id, result }).catch(() => {});
+      }
+    } catch { /* Coding Agent may be switched off or temporarily unavailable. */ }
+    finally { agentActive = false; if (main.contains(frameWrap) && agentMode()) agentTimer = setTimeout(pollAgent, 800); }
+  }
+  pollAgent();
   void cur;
 }

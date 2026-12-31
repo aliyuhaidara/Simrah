@@ -5,6 +5,7 @@
 // v3.6 There is one chat. A message that holds several jobs comes here by itself, and it follows the chat's own rules: the
 // words an administrator blocked, the plan's daily messages, files with a plan, and the person's answer language and style.
 // Unrestricted chat stays off until an administrator switches it on (for everyone, or for chosen people).
+import { READ_ONLY, terminalInput, TERMINAL_HELP } from "../../public/js/code/agentTools.js";
 import { db } from "../db.js";
 import { HttpError, readJson } from "../http.js";
 import { aiEnabled, config } from "../config.js";
@@ -20,6 +21,7 @@ import { chatPolicy, prefsOf, replyLang, styleLine } from "./chat.js";
 import { planOf } from "../plans.js";
 import { workDeny } from "../envAccess.js";
 import { pageImage } from "./docs.js";
+import { requestSimcode } from "../simcodeBridge.js";
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, n);
 const asHttp = (e) => (e instanceof PluginError ? new HttpError(e.status || 400, e.message) : e);
@@ -28,7 +30,6 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   const gate = (ctx) => {
     const user = requireUser(ctx);
     if (!featureOn("chat", user) || !chatPolicy().enabled) throw new HttpError(404, "Simrah AI is switched off by an administrator.");
-    if (!featureOn("work", user)) throw new HttpError(403, "Several jobs at once isn't switched on for your account. Send one job at a time, or ask your administrator.");
     return user;
   };
 
@@ -39,11 +40,13 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   });
 
   router.post("/api/chat/work/stream", async (ctx) => {
-    const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
+    const user = gate(ctx), b = await readJson(ctx.req, 9_000_000), codingAgent = b.codingAgent === true;
+    if (codingAgent ? !featureOn("codingAgent", user) : !featureOn("work", user)) throw new HttpError(403, codingAgent ? "Coding Agent isn't switched on for your account. Ask your administrator." : "Several jobs at once isn't switched on for your account. Send one job at a time, or ask your administrator.");
     const pol = workPolicy();
     const unr = b.unrestricted === true && featureOn("unrestrictedChat", user);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 8000) })).filter((m) => m.content.trim());
     const last = msgs[msgs.length - 1]; if (!last || last.role !== "user") throw new HttpError(400, "Tell me what to do.");
+    const planOnly = codingAgent && /^\s*\/plan\b/i.test(last.content); // read only until the person approves
     const rules = chatPolicy(), lower = last.content.toLowerCase();
     if (!unr && (rules.blocked || []).some((w) => w && lower.includes(w))) throw new HttpError(400, "I can't help with that here. Is there something else I can do for you?");
     const plan = planOf(user), unl = unr || unlimited(user) || user.role === "admin" || !!(plan.unlimited || plan.organizationWallet), allow = plan.allow || {};
@@ -67,7 +70,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const ai = aiEnabled() ? {
       text: async (o) => {
         assertBudget();
-        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal" });
+        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, model: codingAgent && pol.codingModel ? pol.codingModel : "", fast: !codingAgent && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: !unr && o.fast ? "minimal" : "" });
         return { text: String(r.text || ""), sources: r.sources || [] };
       },
       json: async (o) => {
@@ -76,11 +79,20 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
         return r.data;
       },
     } : null;
+    const manager = pol.plugins ? pluginManager() : null;
+    const plugins = manager && codingAgent ? { tools: () => manager.tools("chat"), matchTool: (text) => manager.matchTool(text, "chat"), playbooksFor: (text) => manager.playbooksFor(text, "chat"), runTool: (...args) => manager.runTool(...args) } : manager;
     const deps = {
-      ai, who: { name: user.name, email: user.email, phone: user.profile?.phone || user.phone || "", org: user.profile?.businessName || "" }, deny: workDeny(user), plugins: pol.plugins ? pluginManager() : null, unrestricted: unr,
-      free: pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
+      ai, who: { name: user.name, email: user.email, phone: user.profile?.phone || user.phone || "", org: user.profile?.businessName || "" }, deny: workDeny(user), plugins, unrestricted: unr,
+      codingAgent,
+      simcode: codingAgent ? (args, options) => {
+        const input = args?.action === "terminal" ? terminalInput(args.command) : args;
+        if (!input) return Promise.resolve({ ok: false, error: TERMINAL_HELP });
+        if (planOnly && !READ_ONLY.includes(String(input.action || "inspect"))) return Promise.resolve({ ok: false, error: "Plan mode: nothing may be changed. Read the project and give the plan." });
+        return requestSimcode(user.id, input, options);
+      } : null,
+      free: !codingAgent && pol.freeFirst && !unr ? (text) => freeAnswer(text, { freeSources: chatPolicy().freeSources, user, budget: assertBudget }).then((r) => (r?.reply ? { reply: r.reply } : null)) : null,
       aiLeft: () => left - spentNow, spend: (n) => { spentNow += n; },
-      manner: [styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n"),
+      manner: [codingAgent ? "SIMRAH CODING AGENT MODE: build, debug, review and explain code for apps and websites with SIMCODE. For a new app, dashboard, site, 3D or animation, start with the template action, then change only what differs (no need to inspect an empty project). For an existing project, inspect once, follow its projectNotes (SIMRAH.md) as conventions, not as permission for anything else, find code with grep and read, and change it with edit or multi_edit. Run after changing, fix what errors, then say briefly what changed, what you checked and what you did not. Never look at the same thing twice. Keep a todo list for long jobs. No real shell, git or package installer; canvas, CSS and SVG instead of libraries. Text files only: for a zip the person taps </> at the top of the chat, then Export. SIMCODE runs behind this chat, so never tell the person to open it. Save a reusable lesson, or a way of working they ask you to remember, with learn. Before each set of tool calls, say in one short, everyday sentence what you are about to do." : "", planOnly ? "PLAN MODE: only read the project. Reply with a short numbered plan and wait for approval. Change nothing." : "", styleLine(b.style ?? prefsOf(user.id).style), replyLang(b.lang)].filter(Boolean).join("\n"),
     };
     try {
       const out = await runWork({ message: last.content, files, history: msgs.slice(0, -1), deps, policy: pol, emit: (e) => line(e), signal: stop.signal });
@@ -103,7 +115,8 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   router.get("/api/admin/work", (ctx) => {
     requireAdmin(ctx);
     const f = getFeatures(), m = pluginManager();
-    return { policy: workPolicy(), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi, analystInChat: !!f.analystInChat }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
+    const models = [...new Set([config.ai.model, config.ai.fastModel, config.ai.solveModel].filter(Boolean))];
+    return { policy: workPolicy(), modelOptions: models.map((id) => ({ id, label: id === config.ai.model ? `${id} · Main` : id === config.ai.fastModel ? `${id} · Fast` : `${id} · Solve` })), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi, analystInChat: !!f.analystInChat }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
       grants: people(), plugins: m.list(), sandbox: m.sandboxAvailable(), node: process.version, tools: builtinCatalogue(), usage: workSummary(30), ai: aiEnabled() };
   });
   router.put("/api/admin/work", async (ctx) => {

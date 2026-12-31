@@ -51,7 +51,7 @@ test("all pending lesson builds can be cancelled, and were cleared once", () => 
 
 test("Simrah's portrait in a circle: icons, brand mark, splash and preview cards", () => {
   for (const f of ["brand/portrait-circle-160.png", "brand/portrait-circle-512.png", "brand/og-simrah-1200x630-v321.jpg", "brand/cards/apps-v340.jpg", "brand/cards/apps-square-v340.jpg"]) assert.ok(existsSync(new URL(`../public/${f}`, import.meta.url)), f);
-  assert.match(read("public/index.html"), /splash-id.*portrait-circle-512\.png/);
+  assert.match(read("public/index.html"), /splash-id.*portrait-circle-288\.webp/);
   assert.match(read("public/js/ui.js"), /portrait-circle-160\.png/);
   const s = read("src/settings.js");
   assert.match(s, /wide: wideCard\("cards\/apps-v340\.jpg"/);

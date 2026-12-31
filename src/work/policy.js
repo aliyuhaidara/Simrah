@@ -9,10 +9,11 @@ import { createPluginManager } from "./plugins.js";
 const today = () => new Date().toISOString().slice(0, 10);
 const int = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
-export const POLICY = { ...WORK_DEFAULTS, githubInstall: true };
+export const POLICY = { ...WORK_DEFAULTS, githubInstall: true, codingModel: config.ai.model || "" };
 export const workPolicy = () => {
   const saved = getSetting("workPolicy", {}) || {};
-  return { ...POLICY, ...saved };
+  const codingModel = typeof saved.codingModel === "string" && /^[a-zA-Z0-9._:/-]{1,160}$/.test(saved.codingModel) ? saved.codingModel : POLICY.codingModel;
+  return { ...POLICY, ...saved, codingModel };
 };
 export function saveWorkPolicy(input = {}) {
   const p = workPolicy();
@@ -21,6 +22,10 @@ export function saveWorkPolicy(input = {}) {
   if (input.agentRounds !== undefined) p.agentRounds = int(input.agentRounds, 0, 6, p.agentRounds);
   if (input.dailyAiCalls !== undefined) p.dailyAiCalls = int(input.dailyAiCalls, 0, 5000, p.dailyAiCalls); // 0 = no cap
   for (const k of ["batchAi", "freeFirst", "plugins", "githubInstall"]) if (typeof input[k] === "boolean") p[k] = input[k];
+  if (typeof input.codingModel === "string") {
+    const model = input.codingModel.trim();
+    if (!model || /^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) p.codingModel = model || config.ai.model || "";
+  }
   putSetting("workPolicy", p);
   return p;
 }

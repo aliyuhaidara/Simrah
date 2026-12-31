@@ -63,6 +63,44 @@ a.st-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .bl-moved { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--border); color: var(--text); text-decoration: none; }
 .bl-moved span:nth-child(2) { flex: 1; } .bl-moved b { display: block; } .bl-moved small { color: var(--muted); }
 
+/* ---------- Creator Workspace, Automations, SIMGRAB and SIMFILES ---------- */
+.sim-tools { padding-bottom: 48px; } .sim-tools-hero { background: radial-gradient(100% 150% at 0% 0%, #165b64, #173567 48%, #101426); }
+.sim-form-row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; } .sim-form-row .input { flex: 1; min-width: 0; }
+.sim-project-list, .sim-auto-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.sim-project { display: grid; gap: 14px; } .sim-project-head { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.sim-project-name { font-size: 18px; font-weight: 700; } .sim-project-head h2 { margin: 0; font-size: 18px; }
+.sim-app-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.sim-tool-link { display: flex; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 650; }
+.sim-tool-link:hover { border-color: var(--primary); background: var(--surface-2); } .sim-tool-link svg { width: 18px; height: 18px; flex: none; }
+.sim-project details { border-top: 1px solid var(--border); padding-top: 10px; } .sim-project summary { cursor: pointer; font-weight: 700; }
+.sim-checks { display: grid; gap: 8px; padding: 12px 0 2px; } .sim-checks label { display: flex; align-items: center; gap: 9px; color: var(--text); }
+.sim-checks input { width: 18px; height: 18px; accent-color: var(--primary); } .sim-next { margin-top: 14px; } .sim-next h2 { margin: 0 0 4px; }
+.sim-auto { display: grid; align-content: start; gap: 10px; } .sim-auto h2 { font-size: 18px; margin: 0; } .sim-auto ol { display: grid; gap: 7px; margin: 0; padding-left: 23px; }
+.sim-builder { display: grid; gap: 12px; margin: 12px 0 18px; } .sim-builder h2 { margin: 0; font-size: 18px; }
+.sim-builder-fields, .sim-builder-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sim-draft-steps { display: grid; gap: 8px; } .sim-draft-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.sim-draft-row > span { color: var(--muted); font-size: 13px; } .sim-builder-actions .input { min-width: 0; }
+.sim-section-title { margin: 20px 0 10px; font-size: 18px; } .sim-file-card > input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+.sim-bulk { min-height: 28px; align-items: center; }
+.sim-pill { justify-self: start; padding: 4px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+.sim-step-link { color: var(--primary); text-decoration: none; } .sim-note { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+.sim-note > svg { flex: none; width: 20px; height: 20px; color: var(--primary); } .sim-note b, .sim-note small { display: block; } .sim-note small { color: var(--muted); margin-top: 3px; }
+.sim-grab-card { display: grid; gap: 12px; max-width: 760px; } .sim-label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.sim-direct-form { display: inline-flex; } .sim-history { display: grid; gap: 8px; margin-top: 18px; } .sim-history h2 { margin: 0; font-size: 18px; }
+.sim-history-row { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; padding: 12px; } .sim-history-row span { flex: 1; min-width: 0; }
+.sim-history-row b, .sim-history-row small { display: block; overflow-wrap: anywhere; } .sim-history-row small { margin-top: 2px; }
+.sim-hidden-input { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sim-files-top { display: grid; gap: 12px; } .sim-file-tools { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 10px; align-items: start; }
+.sim-file-search { min-width: 0; } .sim-file-grid { display: grid; gap: 9px; margin-top: 12px; } .sim-file-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.sim-file-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: white; background: linear-gradient(135deg, #155e75, #2563eb); }
+.sim-file-info { min-width: 0; } .sim-file-info b, .sim-file-info small { display: block; overflow-wrap: anywhere; } .sim-file-info small { color: var(--muted); margin-top: 3px; }
+.sim-file-card > .row { grid-column: 1 / -1; border-top: 1px solid var(--border); padding-top: 8px; }
+.sim-preview { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 12, 22, .78); }
+.sim-preview-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: min(100%, 900px); max-height: 90vh; padding: 14px; border-radius: 18px; background: var(--surface); color: var(--text); }
+.sim-preview-media, .sim-preview-frame { grid-column: 1 / -1; width: 100%; max-height: 74vh; object-fit: contain; border: 0; } .sim-preview audio { grid-column: 1 / -1; width: 100%; }
+@media (max-width: 620px) { .sim-form-row { align-items: stretch; flex-direction: column; } .sim-file-tools, .sim-builder-fields, .sim-builder-actions { grid-template-columns: 1fr; } .sim-file-card > .row .chip { padding: 7px 9px; } }
+@media (prefers-reduced-motion: reduce) { .sim-tools *, .sim-preview * { animation: none !important; transition: none !important; } }
+
 /* ---------- Business: profile, executive overview, templates, assets ---------- */
 .bwp-hero { position: relative; border-radius: 22px; overflow: hidden; background: var(--surface, #fff); border: 1px solid var(--border, #dce6ed); margin-bottom: 14px; }
 .bwp-cover { height: 86px; }

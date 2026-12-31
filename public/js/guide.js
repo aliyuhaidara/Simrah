@@ -39,6 +39,19 @@ const scenes = {
   cv: () => scene("s-studio", h("div", { class: "ts-cv" }, h("i"), h("i"), h("i"), h("i"), h("i")), h("div", { class: "ts-meter" }, h("b", null, "92%"), h("small", null, "match for the job")), h("div", { class: "ts-chip" }, icon("check"), "Cover letter ready")),
   tools: () => scene("s-tools", h("div", { class: "ts-grid" }, [["heart", "Medical"], ["scale", "Law"], ["globe", "Translate"], ["flame", "Chef"], ["image", "Image"], ["code", "Code"]].map(([ic, t], n) => h("span", { class: `g${n}` }, icon(ic), t)))),
   plan: () => scene("s-plan", h("div", { class: "ts-cal" }, ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => h("span", { class: i === 2 || i === 4 ? "on" : "" }, d))), h("div", { class: "ts-chip" }, icon("wifioff"), "Works offline"), h("div", { class: "ts-chip c2" }, icon("whatsapp"), "Morning quiz")),
+  // v3.7 One Simrah AI chat, offline answers, Player, Simcut, Insight Studio, Office Desk, faith and the Android app.
+  chat: () => scene("s-chat", bubble("Make my sales list into a report", "me"), bubble("Done. Here are the totals, a chart and a Word file.", "her"),
+    h("div", { class: "ts-fmts row" }, h("span", { class: "f0" }, icon("file"), "Word"), h("span", { class: "f1" }, icon("chart"), "Chart"), h("span", { class: "f2" }, icon("calc"), "Excel"))),
+  offline: () => scene("s-offline", h("div", { class: "ts-face" }, companionFace(110)), bubble("No internet? Ask me anyway.", "b1"), h("div", { class: "ts-chip" }, icon("wifioff"), "Works offline")),
+  video: () => scene("s-video", h("div", { class: "ts-screen" }, icon("play")),
+    h("div", { class: "ts-track" }, ["#38bdf8", "#f59e0b", "#34d399", "#a78bfa"].map((c, i) => h("span", { class: `t${i}`, style: { background: c } }, icon(i % 2 ? "image" : "videocam")))),
+    h("div", { class: "ts-wave" }, ...Array.from({ length: 24 }, (_, i) => h("i", { style: { height: `${8 + ((i * 7) % 20)}px` } })))),
+  insight: () => scene("s-insight", h("div", { class: "ts-bars" }, [46, 72, 58, 96, 84].map((v, i) => h("i", { class: `b${i}`, style: { height: `${v}%` } }))),
+    h("div", { class: "ts-chip" }, icon("chart"), "Slides ready")),
+  office: () => scene("s-tools", h("div", { class: "ts-grid" }, [["file", "Letters"], ["pencil", "Sign"], ["check", "Tasks"], ["send", "Messages"], ["videocam", "Meetings"], ["calc", "Calendar"]].map(([ic, t], n) => h("span", { class: `g${n}` }, icon(ic), t)))),
+  faith: () => scene("s-faith", h("div", { class: "ts-pair" }, h("span", { class: "g0" }, icon("crescent"), h("b", null, "My Deen"), h("small", null, "Prayer times, Qur'an, duas")), h("span", { class: "g1" }, icon("cross"), h("b", null, "My Faith"), h("small", null, "Bible, devotions, prayer")))),
+  phone: () => scene("s-phone", h("div", { class: "ts-note" }, companionFace(44), h("div", null, h("b", null, "Time for Asr"), h("small", null, "Simrah"))),
+    h("div", { class: "ts-acts" }, h("span", { class: "yes" }, icon("check"), "I've prayed"), h("span", null, "Open My Deen")), h("div", { class: "ts-chip" }, icon("bell"), "Rings on your phone")),
   done: () => scene("s-done", h("div", { class: "ts-face small" }, companionFace(90)), h("div", { class: "ts-confetti" }, ...Array.from({ length: 14 }, (_, i) => h("i", { class: `k${i % 7}` })))),
 };
 
@@ -55,11 +68,17 @@ function slides(k) {
     ["solve", "Snap and solve", "Photograph any question and get the working, step by step.", "/solve"],
     ["docs", "Scan and sort any document", "Snap pages straight and clean, then sign, merge or turn them into PDF, Word or Excel. Simrah reads, explains and translates them.", "/docs"],
     ["gizmo", "Remember it with Simrah Gizmo", "Flashcards and quizzes from any notes, reviews timed to what you forget, and live quizzes with friends.", "/recall"],
-    ["ask", "Ask Simrah anything", "About your lesson, your course or how the app works, any time of day.", null],
+    ["chat", "One chat for answers and work", "Ask a question or ask for a document, a table, a plan or a web page. Simrah sees which you want and keeps the work beside the chat.", "/chat"],
+    ["offline", "She answers without the internet", "School subjects, word meanings, sums step by step and spelling, from her own knowledge. She keeps learning as she goes.", "/chat"],
     ["studio", studio[0], studio[1], "/grow"],
     k === "school" ? null : ["cv", "A CV that gets interviews", "CV Studio: 14 designs, tailored to each job, with a cover letter and interview practice.", "/cv"],
+    k === "school" ? null : ["office", "Office Desk", "Letters on letterhead with signature and stamp, tasks, messages and video meetings with a calendar.", "/office"],
+    k === "school" ? null : ["insight", "Insight Studio", "Turn a spreadsheet into clean data, charts, a dashboard and slides. The Guide inside shows how, with a PDF to keep.", "/insight"],
+    ["video", "Make and edit videos", "Simcut joins several pictures and videos, with no watermark. Simrah Player trims, adds subtitles and saves your files.", "/simcut"],
     ["tools", "Help for life, in one place", "The Medical Desk, Simrah Law, Translate, Chef, Image and Code Studio, all in the Simrah menu.", "/simrah"],
     ["plan", "Plan your week, study anywhere", "A timetable with gentle reminders, offline lessons and a morning quiz on WhatsApp.", "/timetable"],
+    ["faith", "Faith, if you want it", "My Deen for Muslims and My Faith for Christians, with reminders you choose.", null],
+    ["phone", "Simrah for Android", "Prayer alarms, study sessions and reminders ring from your phone. Tick a prayer straight from the notification.", null],
     ["done", "You're ready", "Start with one lesson today. Simrah will take it from there.", null],
   ].filter(Boolean);
 }

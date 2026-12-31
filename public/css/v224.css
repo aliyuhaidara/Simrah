@@ -540,3 +540,5 @@
 /* v3.0 the chat button in the business and research bar stays a circle when the bar is tight */
 .bw .bw-header .ws-quick { flex: none; aspect-ratio: 1; min-height: 0; height: auto; } .bw .bw-header .bw-header-actions > a, .bw .bw-header .bw-header-actions > button { flex: none; }
 @media (max-width: 400px) { .bw:not(.rw) .bw-header { padding-inline: 10px; } .bw:not(.rw) .bw-header .bw-header-actions { gap: 0; flex: none; } .bw:not(.rw) .bw-header .bw-header-actions > a { width: 42px; } .bw:not(.rw) .bw-header .bw-brand { min-width: 0; } .bw:not(.rw) .bw-header .bw-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.cs-terminal { display: flex; gap: 6px; padding: 7px; border-bottom: 1px solid var(--cs-line, #24324d); background: var(--cs-bg, #0f172a); }
+.cs-terminal-input { min-width: 0; flex: 1; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }

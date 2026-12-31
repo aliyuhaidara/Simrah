@@ -2,9 +2,9 @@
 import { state } from "../main.js";
 import { h, icon } from "../ui.js";
 
-const KIND = { lesson: ["Lesson", "book"], card: ["Flashcard", "cards"], doc: ["Document", "file"], word: ["Writer", "pencil"], sheet: ["Sheet", "chart"], slides: ["Slides", "play"], chat: ["Chat", "chat"] };
-const FILTERS = [["all", "Everything"], ["study", "Courses"], ["docs", "Docs"], ["chat", "Chats"]];
-const inFilter = (f, k) => f === "all" || (f === "study" ? k === "lesson" || k === "card" : f === "docs" ? ["doc", "word", "sheet", "slides"].includes(k) : k === "chat");
+const KIND = { lesson: ["Lesson", "book"], card: ["Flashcard", "cards"], doc: ["Document", "file"], word: ["Writer", "pencil"], sheet: ["Sheet", "chart"], slides: ["Slides", "play"], chat: ["Chat", "chat"], file: ["SIMFILES", "folder"], workspace: ["Workspace", "layers"], download: ["SIMGRAB", "download"] };
+const FILTERS = [["all", "Everything"], ["study", "Courses"], ["docs", "Docs"], ["chat", "Chats"], ["files", "SIMFILES"]];
+const inFilter = (f, k) => f === "all" || (f === "study" ? k === "lesson" || k === "card" : f === "docs" ? ["doc", "word", "sheet", "slides"].includes(k) : f === "files" ? k === "file" : k === "chat");
 
 export async function find({ main, setTitle, query }) {
   setTitle("Search");
@@ -29,7 +29,7 @@ export async function find({ main, setTitle, query }) {
   const run = () => {
     if (!idx) return;
     const text = q.value.trim();
-    if (!text) { list.replaceChildren(); status.textContent = idx.count ? `${idx.count.toLocaleString()} things on this phone to search: ${[["lesson", "lessons"], ["card", "flashcards"], ["doc", "documents"], ["word", "Writer files"], ["sheet", "sheets"], ["slides", "decks"], ["chat", "chats"]].filter(([k]) => idx.counts[k]).map(([k, l]) => `${idx.counts[k]} ${l}`).join(", ")}. Works offline.` : "Nothing saved on this phone yet. Saved courses, Simrah Docs and your chats appear here."; return; }
+    if (!text) { list.replaceChildren(); status.textContent = idx.count ? `${idx.count.toLocaleString()} things on this phone to search: ${[["lesson", "lessons"], ["card", "flashcards"], ["doc", "documents"], ["word", "Writer files"], ["sheet", "sheets"], ["slides", "decks"], ["chat", "chats"], ["file", "SIMFILES items"], ["workspace", "projects and workflows"], ["download", "SIMGRAB downloads"]].filter(([k]) => idx.counts[k]).map(([k, l]) => `${idx.counts[k]} ${l}`).join(", ")}. Works offline.` : "Nothing saved on this phone yet. Saved courses, Simrah Docs, SIMFILES and your chats appear here."; return; }
     const words = text.toLowerCase().split(/\s+/);
     const res = S.searchIndex(idx.ms, text, 80).filter((r) => inFilter(filter, r.kind));
     status.textContent = res.length ? `${res.length} result${res.length === 1 ? "" : "s"}` : `Nothing found for “${text}”.`;

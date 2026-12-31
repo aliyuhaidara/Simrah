@@ -30,7 +30,8 @@ export const SIMRAH_APPS = [
   { id: "deenvideos", group: "deen", label: "Islamic videos", sub: "Lectures and reminders you can share", href: "/deen/videos", icon: "play", flag: "myDeen", paths: ["/deen/videos"], env: { business: true, research: true } },
   // Studio
   { id: "studio", group: "create", label: "Simrah", sub: "Code, image and video, and every Simrah tool in one place", href: "/simrah", icon: "sparkle", paths: ["/studio", "/simrah"], env: { business: true, research: true } },
-  { id: "code", group: "create", label: "Coding Studio", sub: "Multi-file editor, live preview and a code tutor", href: "/code-studio", icon: "code", flag: "coding", paths: ["/code-studio", "/studio/code"], env: { business: true, research: true } },
+  { id: "simbrowse", group: "create", label: "SIMBROWSE", sub: "Search, read and carry useful links into your Simrah apps", href: "/simbrowse", icon: "globe", paths: ["/simbrowse"], env: { business: true, research: true } },
+  { id: "code", group: "create", label: "SIMCODE", sub: "AI coding workspace, live preview and GitHub playbooks", href: "/code-studio", icon: "code", flag: "coding", paths: ["/code-studio", "/studio/code"], env: { business: true, research: true } },
   { id: "image", group: "create", label: "Image Studio", sub: "Generate, edit and enhance pictures", href: "/image-studio", icon: "image", flag: "images", paths: ["/image-studio", "/studio/image"], env: { business: true, research: true } },
   { id: "simcut", group: "create", label: "Simcut", sub: "Edit videos on your phone, with no watermark", href: "/simcut", icon: "scissors", flag: "simcut", paths: ["/simcut"], env: { business: true, research: true } }, // v3.5
   { id: "video", group: "create", label: "Video Studio", sub: "Short AI videos from a prompt", href: "/studio/video", icon: "video", flag: "videoStudio", paths: ["/studio/video"], env: { business: true, research: true } },
@@ -80,6 +81,7 @@ export const SIMRAH_APPS = [
   { id: "games", group: "grow", label: "Brain training", sub: "Memory, reasoning and strategy games", href: "/games", icon: "puzzle", flag: "games", paths: ["/games"], env: { business: true, research: true } },
   { id: "circles", group: "grow", label: "Study Circles", sub: "Learn with people on your course", href: "/circles", icon: "group", flag: "circles", paths: ["/circles"], env: { business: false, research: true } },
   { id: "chef", group: "grow", label: "Chef Simrah", sub: "Recipes step by step", href: "/chef", icon: "flame", flag: "chef", paths: ["/chef"], env: { business: true, research: true } },
+  { id: "simgrab", group: "study", label: "SIMGRAB Research", sub: "HTTP retrieval and media protocol experiments for approved researchers", href: "/research/simgrab", icon: "download", paths: ["/research/simgrab"], env: { research: true } },
 ];
 
 export const APP_IDS = SIMRAH_APPS.map((a) => a.id);

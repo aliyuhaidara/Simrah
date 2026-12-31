@@ -16,8 +16,8 @@ export async function readZip(buf) {
   const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true); const dec = new TextDecoder(), entries = new Map();
   for (let k = 0; k < n; k++) {
     if (v.getUint32(p, true) !== 0x02014b50) break;
-    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
-    entries.set(dec.decode(u8.subarray(p + 46, p + 46 + nl)), { method, csize, lo }); p += 46 + nl + xl + cl;
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true), usize = v.getUint32(p + 24, true);
+    entries.set(dec.decode(u8.subarray(p + 46, p + 46 + nl)), { method, csize, lo, usize }); p += 46 + nl + xl + cl;
   }
   const get = async (name) => {
     const en = entries.get(name); if (!en) return null;
@@ -25,7 +25,7 @@ export async function readZip(buf) {
     return en.method === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
   };
   const text = async (name) => { const b = await get(name); return b ? new TextDecoder().decode(b) : ""; };
-  return { names: [...entries.keys()], get, text };
+  return { names: [...entries.keys()], get, text, size: (name) => entries.get(name)?.usize ?? 0 };
 }
 const xmlDoc = (s, type = "application/xml") => new DOMParser().parseFromString(s, type);
 const byLocal = (root, name) => [...root.getElementsByTagName("*")].filter((n) => n.localName === name);

@@ -66,6 +66,30 @@
 /* print only the page */
 @media print { body.of-printing > *:not(.of-print) { display: none !important; } .of-print .of-page { box-shadow: none; padding: 0; max-width: none; } }
 .of-print { display: none; } @media print { .of-print { display: block; } }
+/* SIMRAH mobile editor: predictable thumb controls and usable writing canvas. */
+@media (max-width: 760px) {
+  .of-main { padding: 0 !important; }
+  .of.of-writer, .of.of-sheets, .of.of-slides { width: 100%; height: 100dvh; min-height: 0; max-width: none; gap: 0; }
+  .of-writer .of-ribbon { left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); bottom: calc(var(--kb, 0px) + 5px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px #0b1f4d20; }
+  .of-writer .of-tabs2 button { min-height: 42px; font-size: 11px; }
+  .of-writer .of-panel { min-height: 42px; }
+  .of-writer .of-desk { border-radius: 12px; margin-top: 5px; padding: 10px 7px 30px; }
+  .of-writer .of-page { width: 100%; max-width: 794px; min-height: calc(100dvh - 190px); padding: 25px 18px; font-size: 16px; line-height: 1.65; box-shadow: 0 3px 16px #0b1f4d18; }
+  .of-writer .of-foot { position: sticky; bottom: 0; z-index: 3; background: var(--surface, #fff); border-top: 1px solid var(--line, #e5e7eb); }
+  .of.of-sheets, .of.of-slides { overflow: hidden; }
+  .of-sheets .of-fxbar { position: sticky; top: 0; z-index: 3; background: var(--surface, #fff); padding: 6px 2px; }
+  .of-sheets .of-grid { min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .of-sheets .of-tablebar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  .of-slides .of-sedit { min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .of-slides .of-stage { padding: 8px; align-content: start; }
+}
+@media (max-width: 420px) {
+  .of-writer .of-page { padding-inline: 15px; }
+  .of-writer .of-ribbon { padding: 4px; }
+  .of-writer .of-panel .of-tb { min-width: 38px; height: 38px; }
+  .of-head .of-title { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .of-ribbon, .of-tabs2 button { transition: none !important; } }
 
 /* Sheets */
 .of-sheets { grid-template-rows: auto auto auto 1fr auto; }

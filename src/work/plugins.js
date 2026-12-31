@@ -23,7 +23,7 @@ import { readTarball } from "../tarball.js";
 const clip = (v, n) => String(v ?? "").slice(0, n);
 export class PluginError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
-export const LIMITS = { download: 15 * 1048576, unpacked: 60 * 1048576, files: 600, file: 2 * 1048576, stored: 20 * 1048576, tools: 20, playbooks: 40, keywords: 20, stdout: 512 * 1024 };
+export const LIMITS = { download: 15 * 1048576, unpacked: 60 * 1048576, files: 600, file: 2 * 1048576, stored: 20 * 1048576, tools: 20, playbooks: 500, keywords: 20, stdout: 512 * 1024 };
 const TEXT_EXT = /\.(?:json|md|markdown|txt|js|mjs|cjs|csv|tsv|ya?ml|html?|xml|css|svg|toml|ini|cfg|py|sh)$/i;
 const CODE_EXT = /\.(?:mjs|js|cjs)$/i;
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
@@ -80,11 +80,56 @@ async function download(url, fetchImpl) {
   throw new PluginError("GitHub sent me round in circles. Try again.", 502);
 }
 
+/** ECC is much larger than the plugin archive limit. Import only its Markdown skills and agent roles. */
+async function fetchEccFiles(fetchImpl, ref = "main") {
+  const request = async (url, maxBytes, accept) => {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45_000);
+    try {
+      const res = await fetchImpl(url, { signal: ctrl.signal, redirect: "follow", headers: { "user-agent": "simrah-ecc-playbook-import", accept } });
+      if (!res.ok) throw new PluginError(res.status === 404 ? "ECC or one of its skill files was not found on GitHub." : `GitHub answered ${res.status} while reading ECC.`, res.status === 404 ? 404 : 502);
+      const len = Number(res.headers?.get?.("content-length") || 0);
+      if (len > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
+      const data = Buffer.from(await res.arrayBuffer());
+      if (data.length > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
+      return data;
+    } catch (e) {
+      if (e instanceof PluginError) throw e;
+      throw new PluginError(ctrl.signal.aborted ? "GitHub took too long to answer while importing ECC." : "I couldn't read ECC from GitHub just now.", 502);
+    } finally { clearTimeout(timer); }
+  };
+  const api = "https://api.github.com/repos/affaan-m/ECC";
+  const commit = JSON.parse((await request(`${api}/commits/${encodeURIComponent(ref)}`, 2 * 1048576, "application/vnd.github+json")).toString("utf8"));
+  const commitSha = String(commit.sha || "");
+  if (!/^[a-f\d]{40}$/i.test(commitSha)) throw new PluginError("GitHub did not return a valid ECC commit.", 502);
+  const tree = JSON.parse((await request(`${api}/git/trees/${commitSha}?recursive=1`, 8 * 1048576, "application/vnd.github+json")).toString("utf8"));
+  if (tree.truncated) throw new PluginError("GitHub returned an incomplete ECC file list. Try again later.", 502);
+  const entries = (tree.tree || []).filter((x) => x.type === "blob" && (/^(?:\.agents\/skills|skills)\/[^/]+\/SKILL\.md$/i.test(x.path) || /^agents\/[^/]+\.md$/i.test(x.path)));
+  const nativeNames = new Set(entries.filter((x) => x.path.startsWith(".agents/skills/")).map((x) => x.path.split("/")[2].toLowerCase()));
+  const selected = entries.filter((x) => !x.path.startsWith("skills/") || !nativeNames.has(x.path.split("/")[1].toLowerCase()));
+  if (!selected.length || selected.length > LIMITS.files) throw new PluginError(`ECC has ${selected.length} selected files; Simrah allows up to ${LIMITS.files}.`);
+  const files = new Map(); let next = 0, total = 0, failure = null;
+  const worker = async () => {
+    while (!failure) {
+      const i = next++; if (i >= selected.length) return;
+      const p = selected[i].path;
+      try {
+        const body = await request(`https://raw.githubusercontent.com/affaan-m/ECC/${commitSha}/${p.split("/").map(encodeURIComponent).join("/")}`, LIMITS.file, "text/plain");
+        total += body.length;
+        if (total > LIMITS.stored) throw new PluginError(`ECC's selected skill files exceed Simrah's ${LIMITS.stored / 1048576} MB storage limit.`);
+        files.set(p, body);
+      } catch (e) { failure = e; return; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, selected.length) }, worker));
+  if (failure) throw failure;
+  return { files, commitSha, treeSha: String(tree.sha || commitSha) };
+}
+
 /** Reads a .tar(.gz) into a Map of "path" → Buffer, dropping the single top folder GitHub adds. */
-export function filesFromTarball(buf) {
+export function filesFromTarball(buf, maxUnpacked = LIMITS.unpacked) {
   let raw;
-  try { raw = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf, { maxOutputLength: LIMITS.unpacked }) : buf; }
-  catch { throw new PluginError("That download isn't a readable .tar.gz, or it unpacks to more than 60 MB."); }
+  try { raw = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf, { maxOutputLength: maxUnpacked }) : buf; }
+  catch { throw new PluginError(`That download isn't a readable .tar.gz, or it unpacks to more than ${Math.round(maxUnpacked / 1048576)} MB.`); }
   let entries; try { entries = readTarball(raw); } catch (e) { throw new PluginError(e.message || "That isn't a readable archive."); }
   const files = new Map();
   let top = "";
@@ -137,8 +182,14 @@ export function detectPlugin(files, { repo = "" } = {}) {
       if ((m = /^(?:skills\/)?(?:([^/]+)\/)?SKILL\.md$/i.exec(p)) && (p === "SKILL.md" || p.startsWith("skills/") || p.split("/").length === 2)) {
         const f = frontmatter(text(p)); const name = f.meta.name || m[1] || manifest.name;
         add(name, name, f.meta.description, [name.replace(/[-_]+/g, " "), ...(f.meta.keywords ? f.meta.keywords.split(",") : wordsOf(f.meta.description))], f.body);
+      } else if ((m = /^\.agents\/skills\/([^/]+)\/SKILL\.md$/i.exec(p))) {
+        const f = frontmatter(text(p)), name = f.meta.name || m[1];
+        add(name, name, f.meta.description, [name.replace(/[-_]+/g, " "), ...(f.meta.keywords ? f.meta.keywords.split(",") : wordsOf(f.meta.description))], f.body);
       } else if ((m = /^(?:commands|\.claude\/commands)\/([^/]+)\.md$/i.exec(p))) {
         const f = frontmatter(text(p)); add(m[1], m[1], f.meta.description, [m[1].replace(/[-_]+/g, " ")], f.body);
+      } else if ((m = /^(?:agents|\.agents\/agents)\/([^/]+)\.md$/i.exec(p))) {
+        const f = frontmatter(text(p)), agent = m[1].replace(/\.md$/i, "");
+        add(`agent-${agent}`, `Agent: ${f.meta.name || agent.replace(/[-_]+/g, " ")}`, f.meta.description, [agent.replace(/[-_]+/g, " "), ...(f.meta.description ? wordsOf(f.meta.description) : [])], f.body);
       }
     }
   }
@@ -149,6 +200,10 @@ export function detectPlugin(files, { repo = "" } = {}) {
       if (/(^|\/)(?:node_modules|\.git|tests?|examples?)\//i.test(p)) continue;
       if ((m = /^(?:[^/]+\/){1,4}([^/]+)\/SKILL\.md$/i.exec(p))) { const f = frontmatter(text(p)); const name = f.meta.name || m[1]; add(name, name, f.meta.description, [name.replace(/[-_]+/g, " "), ...(f.meta.keywords ? f.meta.keywords.split(",") : wordsOf(f.meta.description))], f.body); }
       else if ((m = /^(?:[^/]+\/){1,4}commands\/([^/]+)\.md$/i.exec(p))) { const f = frontmatter(text(p)); add(m[1], m[1], f.meta.description, [m[1].replace(/[-_]+/g, " ")], f.body); }
+      else if ((m = /^(?:agents|\.agents\/agents)\/([^/]+)\.md$/i.exec(p))) {
+        const f = frontmatter(text(p)), agent = m[1].replace(/\.md$/i, "");
+        add(`agent-${agent}`, `Agent: ${f.meta.name || agent.replace(/[-_]+/g, " ")}`, f.meta.description, [agent.replace(/[-_]+/g, " "), ...(f.meta.description ? wordsOf(f.meta.description) : [])], f.body);
+      }
     }
   }
   if (!manifest.tools.length && !playbooks.length) throw new PluginError("This project has no simrah-plugin.json, no SKILL.md and no commands Simrah can use. Plugins are projects with a simrah-plugin.json (tools) or a SKILL.md (playbooks).");
@@ -247,9 +302,17 @@ export function createPluginManager({ dir, store, fetchImpl = globalThis.fetch, 
     },
     async installGithub(spec, opts = {}) {
       const g = parseGithubSpec(spec);
-      const buf = await download(g.url, fetchImpl);
-      const files = filesFromTarball(buf);
-      const out = api.installFiles(files, { source: { type: "github", repo: `${g.owner}/${g.repo}`, ref: g.ref || "HEAD", archiveSha256: sha(buf) }, by: opts.by, repo: g.repo });
+      const isEcc = g.owner.toLowerCase() === "affaan-m" && g.repo.toLowerCase() === "ecc";
+      let files, sourceRef, archiveSha256;
+      // ECC is a multi-harness monorepo. Keep its portable skill and agent prompt files only;
+      // omit hooks, scripts, MCP configs, binaries and unrelated docs. Prefer its .agents copies
+      // when present, then add the remaining root skills and role definitions.
+      if (isEcc) {
+        const ecc = await fetchEccFiles(fetchImpl, g.ref || "main"); files = ecc.files; sourceRef = ecc.commitSha; archiveSha256 = ecc.treeSha;
+      } else {
+        const buf = await download(g.url, fetchImpl); files = filesFromTarball(buf); sourceRef = g.ref || "HEAD"; archiveSha256 = sha(buf);
+      }
+      const out = api.installFiles(files, { source: { type: "github", repo: `${g.owner}/${g.repo}`, ref: sourceRef, archiveSha256 }, by: opts.by, repo: g.repo });
       return out;
     },
     setEnabled(id, on) {

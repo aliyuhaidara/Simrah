@@ -1,5 +1,6 @@
 // v3.4 Simrah's mind: she reasons first, then looks through what she knows, then what she has been taught. No AI, no
 // internet. The phone and the server both use this file, so an answer is the same in both places.
+import { deskAnswer } from "./desk.js";
 import { reason } from "./reason.js";
 import { english } from "./english.js";
 import { smallWords } from "./more.js";
@@ -62,6 +63,7 @@ export function mindAnswer(text, o = {}) {
 }
 /** Simrah's own answer, or null. `relaxed`: the AI can't be used, so a close match is better than nothing. */
 function answer(text, { now = new Date(), prev = "", mind = null, relaxed = false } = {}) {
+  const desk = deskAnswer(text); if (desk) return desk; // v3.8 formulas, regex, SQL, notes and starter documents (notes may be long)
   const s = String(text || "").trim(); if (!s || s.length > 900) return null; const o = { now, mind, relaxed };
   const pl = prev && tongueOf(prev), f = follow(s, (pl && plain(prev, pl)) || prev); if (f) { const r = single(f, o); if (r) return { ...r, read: f }; }
   const r = single(s, o); if (r) return r;

@@ -36,14 +36,14 @@ export const isPro = () => ["professional", "both"].includes(learnerType());
 export const isSecondary = () => learnerType() === "secondary";
 
 const routes = [
-  ["/login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }],
-  ["/join", () => import("./views/auth.js?v=3.6.0").then((m) => m.join), { public: true, noCompanion: true }],
+  ["/login", () => import("./views/auth.js?v=3.8.0").then((m) => m.login), { public: true, noCompanion: true }],
+  ["/join", () => import("./views/auth.js?v=3.8.0").then((m) => m.join), { public: true, noCompanion: true }],
   // v2.69 Research and Business have their own sign-in and sign-up links (and link preview cards)
-  ["/research/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/research/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
-  ["/business/join", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/business/login", () => import("./views/auth.js?v=3.6.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
-  ["/organization-login", () => import("./views/auth.js?v=3.6.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
+  ["/research/join", () => import("./views/auth.js?v=3.8.0").then((m) => (ctx) => m.join({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/research/login", () => import("./views/auth.js?v=3.8.0").then((m) => (ctx) => m.login({ ...ctx, env: "research" })), { public: true, noCompanion: true }],
+  ["/business/join", () => import("./views/auth.js?v=3.8.0").then((m) => (ctx) => m.join({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/business/login", () => import("./views/auth.js?v=3.8.0").then((m) => (ctx) => m.login({ ...ctx, env: "business" })), { public: true, noCompanion: true }],
+  ["/organization-login", () => import("./views/auth.js?v=3.8.0").then((m) => m.login), { public: true, noCompanion: true }], // v2.37
   ["/forgot", () => import("./views/resetPassword.js").then((m) => m.forgot), { public: true, noCompanion: true }],
   ["/reset/:token", () => import("./views/resetPassword.js").then((m) => m.resetPassword), { public: true, noCompanion: true }],
   ["/welcome", () => import("./views/welcome.js").then((m) => m.welcome), { tab: "me", bare: true }],
@@ -56,6 +56,7 @@ const routes = [
   ["/research/setup", () => import("./views/researchShell.js").then((m) => m.inResearch("setup")), { tab: "research", noCompanion: true, any: true, bare: true }],
   ["/research/projects", () => import("./views/researchShell.js").then((m) => m.inResearch("projects")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/lab", () => import("./views/researchShell.js").then((m) => m.inResearch("lab")), { tab: "research", noCompanion: true, bare: true }],
+  ["/research/simgrab", () => import("./views/researchShell.js").then((m) => m.inResearch("simgrab")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/apps", () => import("./views/researchShell.js").then((m) => m.inResearch("apps")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/p/:id", () => import("./views/researchShell.js").then((m) => m.inResearch("project")), { tab: "research", noCompanion: true, bare: true }],
   ["/research/p/:id/:tab", () => import("./views/researchShell.js").then((m) => m.inResearch("project")), { tab: "research", noCompanion: true, bare: true }],
@@ -70,6 +71,7 @@ const routes = [
   ["/business", () => import("./views/business.js").then((m) => m.business), { tab: "business", bare: true, noCompanion: true }],
   ["/business/:page", () => import("./views/business.js").then((m) => m.business), { tab: "business", bare: true, noCompanion: true }],
   ["/guide", () => import("./guide.js").then((m) => m.guidePage), { public: true, any: true, tab: "me" }],
+  ["/android", () => import("./views/landing.js").then((m) => m.androidPage), { public: true, any: true, tab: "me" }],
   ["/install", () => import("./views/landing.js").then((m) => m.installPage), { public: true, any: true, tab: "me" }],
   ["/plans", () => import("./views/plans.js").then((m) => m.plans), { public: true, tab: "me", any: true }],
   ["/billing/return", () => import("./views/plans.js").then((m) => m.billingReturn), { tab: "me", noCompanion: true }],
@@ -100,6 +102,11 @@ const routes = [
   // v2.22 Studio: Coding, Image and Video generation in their own place (they left Build Lab). The tools keep their routes.
   ["/simrah", () => import("./views/studio.js").then((m) => m.studio), { tab: "studio" }], // v2.24 Studio became "Simrah"
   ["/studio", () => import("./views/studio.js").then((m) => m.studio), { tab: "studio" }],
+  ["/creator", () => import("./views/creatorTools.js").then((m) => m.creatorWorkspace), { tab: "studio" }],
+  ["/automations", () => import("./views/creatorTools.js").then((m) => m.automations), { tab: "apps" }],
+  ["/simgrab", () => import("./views/creatorTools.js").then((m) => m.simgrab), { tab: "apps", noCompanion: true }],
+  ["/simbrowse", () => import("./views/simBrowse.js").then((m) => m.simBrowse), { tab: "apps", noCompanion: true }],
+  ["/simfiles", () => import("./views/creatorTools.js").then((m) => m.simfiles), { tab: "apps", noCompanion: true }],
   ["/studio/video", () => import("./views/studio.js").then((m) => m.studioVideo), { tab: "studio", noCompanion: true }],
   ["/studio/code", async () => () => go("/code-studio", { replace: true }), { tab: "studio" }],
   ["/studio/image", async () => () => go("/image-studio", { replace: true }), { tab: "studio" }],
@@ -671,6 +678,13 @@ async function render() {
   }, 180);
   try {
     await view(ctx);
+    const extraHomes = { "/creator": ["creator", "Creator Workspace"], "/automations": ["automations", "Automations"], "/simgrab": ["simgrab", "SIMGRAB"], "/simfiles": ["simfiles", "SIMFILES"] };
+    const homeApp = SIMRAH_APPS.find((a) => a.href === url.pathname && url.pathname !== "/apps") || (extraHomes[url.pathname] ? { id: extraHomes[url.pathname][0], label: extraHomes[url.pathname][1] } : null);
+    if (homeApp && token === navToken && !main.querySelector(":scope > .simrah-home-orb")) {
+      const hue = [...homeApp.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
+      main.classList.add("simrah-app-home");
+      main.prepend(h("div", { class: "simrah-home-orb" + (calm() ? " still" : ""), "aria-hidden": "true", style: { "--home-hue": hue } }, h("i", { class: "sho-core" }), h("i", { class: "sho-ring sho-ring-a" }), h("i", { class: "sho-ring sho-ring-b" }), h("i", { class: "sho-spark sho-spark-a" }), h("i", { class: "sho-spark sho-spark-b" })));
+    }
     clearTimeout(hold); main.querySelector(":scope > .skel-page")?.remove();
     if (token === navToken && !titled) { const name = pageName(main); if (name) setTitle(name); }
     // v2.42 each screen arrives with a short slide and fade (not when someone asked for less motion)

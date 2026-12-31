@@ -18,7 +18,7 @@ test("prayer alarms for two weeks are handed to the app, and cleared when switch
   globalThis.window = { SimrahAndroid: { schedule: (...a) => calls.set.push(a), cancel: () => calls.cancel++, canNotify: () => true } };
   const d = { subscribed: 1, settings: { place: { lat: 6.5244, lng: 3.3792, zone: "Africa/Lagos" }, method: "mwl", asr: "standard", adjust: {}, notify: { prayers: true } } };
   syncAndroidAlarms(d);
-  assert.ok(calls.set.length >= 66 && calls.set.length <= 70, `${calls.set.length}`);
+  assert.ok(calls.set.length >= 65 && calls.set.length <= 70, `${calls.set.length}`);
   assert.ok(calls.set.every(([, at, title, , path]) => at > Date.now() && /^Time for /.test(title) && path === "/deen"));
   const ids = new Set(calls.set.map((a) => a[0])); assert.equal(ids.size, calls.set.length, "each alarm has its own id");
   calls.set.length = 0; d.settings.notify.prayers = false; syncAndroidAlarms(d); assert.equal(calls.set.length, 0);

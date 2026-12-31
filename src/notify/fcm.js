@@ -33,13 +33,19 @@ async function accessToken(sa) {
   return cached.token;
 }
 
+/** What the Android app needs to draw Simrah's portrait and the buttons (the prayer tick), as one JSON string. */
+export function phoneExtra(d = {}) {
+  const x = { kind: d.kind, done: d.done, decline: d.decline, actions: d.actions, doneTitle: d.doneMsg?.title, doneBody: d.doneMsg?.body };
+  return JSON.stringify(Object.fromEntries(Object.entries(x).filter(([, v]) => v && (!Array.isArray(v) || v.length))));
+}
+
 /** One message to one phone. Returns "sent" or "gone" (the app was removed: delete the row). */
 export async function sendFcm(token, data, { ttl = 3600, urgency = "normal" } = {}) {
   const s = appSettings();
   if (!fcmReady(s)) throw new Error("Android notifications aren't set up yet (Administration → Phone apps).");
   const sa = parseServiceAccount(s.fcmServiceAccount);
   const at = await accessToken(sa);
-  const strings = Object.fromEntries(Object.entries({ title: data.title, body: data.body, url: data.url, tag: data.tag, sound: data.sound }).filter(([, v]) => v != null && v !== "").map(([k, v]) => [k, String(v).slice(0, 1000)]));
+  const strings = Object.fromEntries(Object.entries({ title: data.title, body: data.body, url: data.url, tag: data.tag, sound: data.sound, extra: phoneExtra(data) }).filter(([, v]) => v != null && v !== "").map(([k, v]) => [k, String(v).slice(0, k === "extra" ? 1500 : 1000)]));
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
     method: "POST",
     headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },

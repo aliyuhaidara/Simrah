@@ -1,0 +1,39 @@
+# Server tools for the Haidar.com.ng applications. Run ./install.sh rather than editing this.
+# Both listen on 127.0.0.1 only: nothing is open to the internet until you put a web server in front.
+services:
+  watchman:            # sanctions screening (Apache-2.0). It has no login of its own: keep it private.
+    image: moov/watchman:latest
+    restart: unless-stopped
+    environment:
+      INCLUDED_LISTS: ${INCLUDED_LISTS}
+    ports:
+      - "127.0.0.1:8084:8084"
+
+  docuseal:            # document signing (AGPL-3.0 with extra terms: read them before charging for it)
+    image: docuseal/docuseal:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FORCE_SSL: ${SIGN_HOST}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/docuseal
+    ports:
+      - "127.0.0.1:3010:3000"
+    volumes:
+      - ./data/docuseal:/data/docuseal
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: docuseal
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
