@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { superAdmin } from "../navroles.js";
 import { h, icon, toast } from "../ui.js";
+import { hrefOn } from "../appSwitches.js";
 
 const on = (k) => superAdmin() || state.config?.features?.[k] !== false;
 const recentKey = () => `studio-recent:${state.user?.id || "x"}`;
@@ -22,7 +23,7 @@ function css() {
 export function studioNav(active) {
   css();
   const tabs = [["", "All", "sparkle", "/simrah"], ["workspace", "Creator Workspace", "layers", "/creator"], ["code", "Code", "code", "/code-studio"], ["image", "Image", "image", "/image-studio"], ["video", "Video", "video", "/studio/video"]];
-  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.map(([id, label, ic, href]) => h("a", { href, "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
+  return h("nav", { class: "st-tabs", "aria-label": "Simrah tools" }, tabs.filter(([, , , href]) => state.user?.role === "admin" || hrefOn(href, state.config?.features)).map(([id, label, ic, href]) => h("a", { href, "data-link": "", class: "st-tab" + (active === id ? " on" : ""), "aria-current": active === id ? "page" : null }, icon(ic), h("span", null, label))));
 }
 function shell(main, setTitle, active, title) {
   setTitle(title, active ? "/simrah" : null);

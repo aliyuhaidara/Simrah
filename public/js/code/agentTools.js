@@ -46,7 +46,17 @@ const INIT = (p) => `# Project notes for Simrah\n\nProject: ${p.name || "Untitle
 
 // Returns a result object, or null when the action is not a file tool (open, run, test, python, sql).
 // Skills the agent saves for later jobs: short notes kept on this device, shared by all projects. The model itself does not retrain.
-const MAX_SKILLS = 60;
+const MAX_SKILLS = 60, PART = 5000;
+// Expert guides that come with the app. Loaded only when the coding screen is opened, and only the one asked for is sent to the AI.
+let pack = [];
+export const setSkillPack = (list) => { pack = Array.isArray(list) ? list : []; };
+const STEM = (w) => w.replace(/(ing|ed|es|s)$/, "");
+function guideFor(want) {
+  const exact = pack.find((s) => s.name === want.trim().toLowerCase().replace(/\s+/g, "-")); if (exact) return exact;
+  const words = [...new Set((want.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter((w) => !/^(the|and|for|with|this|that|how|use)$/.test(w)).map(STEM))];
+  const rank = pack.map((s) => ({ s, n: words.reduce((t, w) => t + (s.name.includes(w) ? 3 : 0) + (s.desc.toLowerCase().includes(w) ? 1 : 0), 0) })).sort((a, b) => b.n - a.n)[0];
+  return rank && rank.n > 1 ? rank.s : null;
+}
 function skillTool(store, action, a) {
   const title = String(a.title || "").trim().slice(0, 80), at = store.findIndex((s) => s.title.toLowerCase() === title.toLowerCase());
   if (action === "learn") {
@@ -55,10 +65,11 @@ function skillTool(store, action, a) {
     return { ok: true, learned: title, skillsChanged: true };
   }
   if (action === "forget") { if (at < 0) return fail("No saved skill has that title."); store.splice(at, 1); return { ok: true, forgotten: title, skillsChanged: true }; }
-  const words = String(a.pattern || title).toLowerCase().split(/\s+/).filter((w) => w.length > 1);
-  if (!words.length) return { ok: true, skills: store.map((s) => s.title) };
+  const want = String(a.pattern || title), words = want.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return { ok: true, skills: store.map((s) => s.title), ...(pack.length ? { guides: pack.map((s) => s.name) } : {}) };
   const found = store.map((s) => ({ s, n: words.filter((w) => `${s.title} ${s.text}`.toLowerCase().includes(w)).length })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 3);
-  return { ok: true, found: found.map((x) => x.s) };
+  const guide = guideFor(want), from = Math.max(0, Math.floor(Number(a.offset)) || 0), more = guide && guide.text.length > from + PART;
+  return { ok: true, found: found.map((x) => x.s), ...(guide ? { guide: guide.name, content: guide.text.slice(from, from + PART), ...(more ? { nextOffset: from + PART } : {}) } : {}) };
 }
 
 export function applyTool(p, a = {}, store = []) {
@@ -162,7 +173,8 @@ export function slashInput(line) {
 export function formatResult(r) {
   if (!r.ok) return r.error;
   if (r.starter) return `Created: ${r.files.join(", ")}`;
-  if (r.skills) return r.skills.join("\n") || "No saved skills yet.";
+  if (r.skills) return [...r.skills, ...(r.guides ? ["Built-in guides:", ...r.guides] : [])].join("\n") || "No saved skills yet.";
+  if (r.found) return [...r.found.map((s) => `${s.title}: ${s.text}`), r.guide ? `${r.guide}\n\n${r.content}` : ""].filter(Boolean).join("\n\n") || "No skill matches.";
   if (r.content !== undefined) return r.content;
   if (r.diff !== undefined) return r.diff || r.note || "No differences.";
   if (r.matches) return r.matches.join("\n") || "No matches.";

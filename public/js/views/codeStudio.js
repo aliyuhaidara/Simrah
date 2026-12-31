@@ -1,7 +1,7 @@
 // Coding Studio: a multi-file, in-browser workshop. Dependency-free editor with syntax colours, live sandboxed preview,
 // console, templates, import (files, folders, .zip, project JSON, paste) and export (file, .zip, JSON, single HTML), plus the AI tutor.
 import { KIT, kitFiles } from "../code/kit.js";
-import { applyTool, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
+import { applyTool, setSkillPack, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
 import { h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
@@ -121,6 +121,7 @@ const SNIPPETS = [
 ];
 
 export async function codeStudio({ main, setTitle, agent = false }) {
+  await import("../code/skillPack.js").then((m) => setSkillPack(m.PACK)).catch(() => {}); // offline without it, her own saved skills still work
   const agentMode = () => agent || new URLSearchParams(location.search).has("agent");
   setTitle("SIMCODE", "/simrah");
   main.className = "main wide cs-page";

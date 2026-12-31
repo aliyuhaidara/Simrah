@@ -329,7 +329,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     return h("div", { class: "ch-modelist" },
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
       canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
-      server.codingAgent && !envOverride && !env.env ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
+      server.codingAgent && !envOverride ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
         setPref("codingAgent", !prefs.codingAgent);
       }) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
@@ -343,8 +343,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "How Simrah works"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
     drawNet?.();
     const codeMode = main.querySelector(".ch-code-mode");
-    if (codeMode) codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride && !env.env);
-    const simcodeButton = main.querySelector(".ch-simcode-btn"); if (simcodeButton) simcodeButton.hidden = !codeMode || codeMode.hidden;
+    if (codeMode) codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride);
+    const simcodeButton = main.querySelector(".ch-simcode-btn"); if (simcodeButton) simcodeButton.hidden = !codeMode || codeMode.hidden || state.config?.features?.coding === false;
     syncTheme?.();
   };
   const drawNet = () => {
@@ -703,7 +703,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     }
 
     // Administrator-enabled Coding Agent mode routes code requests through the guarded plugin and skill runner.
-    if (prefs.codingAgent && server.codingAgent && !envOverride && !env.env && (text || files.length)) {
+    if (prefs.codingAgent && server.codingAgent && !envOverride && (text || files.length)) {
       if (files.length) { bot.say = "Reading your files…"; paint(bot); userMsg.aiAttach = await withScans(files, await aiAttachments(files)); }
       Object.assign(bot, { route: "work", codingAgent: true, unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
       await askAi(convo, bot); await buildWorkFiles(bot); draw();
@@ -1349,7 +1349,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
   const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio", "data-link": "", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
   codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
-  const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride && !env.env));
+  const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride));
   const root = h("div", { class: "ch" },
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,

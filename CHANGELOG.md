@@ -1,3 +1,10 @@
+## 3.12.0 — New charts, expert guides, and the Coding Agent fix
+
+- **Insight Studio** has six more chart types, drawn with Apache ECharts from our own server: donut, tree map, funnel, heat map, radar and gauge (with a target you type). They work on the dashboard, in slides, reports and saved pictures.
+- **Coding Agent guides:** expert guides from addyosmani/agent-skills, ponytail, taste-skill, open-code-review and two from scientific-agent-skills. Only the guide a job needs is sent to the AI. Licences are in vendor/agent-skills.
+- **Fixed:** the Coding Agent was hidden from students, business and research accounts even after an administrator gave it to them.
+- **Fixed:** the SIMCODE tab and button no longer show when SIMCODE is switched off.
+
 ## 3.11.0 — Server tools kit and charts library
 
 - `tools/vps`: one script installs Watchman (sanctions screening) and DocuSeal (signing) on a VPS, open to that server only.
