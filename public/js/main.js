@@ -135,6 +135,7 @@ const routes = [
   ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
+  ["/admin/coding", () => import("./views/adminCoding.js").then((m) => m.adminCoding), { tab: "me", noCompanion: true }], // coding agent management
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
   ["/admin/alerts", () => import("./views/adminAlerts.js").then((m) => m.adminAlerts), { tab: "me", noCompanion: true }], // v3.4
