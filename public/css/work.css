@@ -81,3 +81,36 @@
 .jb-add { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--primary); font: inherit; font-weight: 650; cursor: pointer; } .jb-add svg { width: 18px; height: 18px; }
 .jb-go { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .ch-jobs, .jb-row { animation: none; } }
+
+/* v4.0 Work's own room inside the chat: while Simrah works it is a themed workspace — its band, progress rail, one card per job — not another list in the conversation */
+.ch-msg.bot.is-work { max-width: none; }
+.wenv { display: grid; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--primary, #0e7490) 32%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--primary, #0e7490) 8%, var(--surface, #fff)), var(--surface, #fff)); overflow: hidden; }
+.wenv-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid color-mix(in srgb, var(--primary, #0e7490) 16%, transparent); }
+.wenv-eyebrow { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--primary, #0e7490); background: color-mix(in srgb, var(--primary, #0e7490) 13%, transparent); padding: 4px 10px; border-radius: 999px; }
+.wenv-status { flex: 1; min-width: 0; font-size: 0.92rem; }
+.wenv-grid { display: grid; gap: 8px; padding: 12px 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.wenv-card { display: flex; gap: 10px; align-items: flex-start; min-width: 0; border: 1px solid var(--border, #e2e8f0); border-left: 3px solid color-mix(in srgb, var(--text, #111) 18%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--bg, #fff) 50%, transparent); padding: 10px 12px; }
+.wenv-card.wk-running { border-left-color: var(--primary, #0e7490); background: color-mix(in srgb, var(--primary, #0e7490) 6%, transparent); }
+.wenv-card.wk-done { border-left-color: #16a34a; }
+.wenv-card.wk-error { border-left-color: #dc2626; }
+.wenv-card.wk-later { border-left-color: #b45309; }
+.wenv > .wk-steps { margin: 0; padding: 0 14px 12px; }
+.wenv-fin > summary { padding: 11px 14px; }
+@media (max-width: 560px) { .wenv-grid { grid-template-columns: 1fr; padding: 10px 12px; } .wenv-head { padding: 10px 12px 8px; } }
+
+/* v4.0 Work's split workspace (public/js/work/splitview.js): tabs, surface, editor, pin notes */
+.spv { display: grid; gap: 8px; align-content: start; }
+.spv-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.spv-tab { border: 1px solid var(--border, #e2e8f0); background: transparent; color: inherit; font: inherit; font-size: 0.78rem; padding: 5px 10px; border-radius: 999px; cursor: pointer; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spv-tab.on { background: var(--primary, #0e7490); border-color: var(--primary, #0e7490); color: #fff; }
+.spv-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.spv-wrap { position: relative; }
+.spv-surface { min-height: 180px; }
+.spv-frame { width: 100%; height: 55dvh; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: #fff; }
+.spv-pre { max-height: 55dvh; overflow: auto; background: color-mix(in srgb, var(--text, #111) 5%, transparent); border-radius: 12px; padding: 10px 12px; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spv-edit { width: 100%; min-height: 40dvh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.5; resize: vertical; }
+.spv-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: manipulation; }
+.spv-pin { position: absolute; transform: translate(-50%, -100%); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 50% 50% 50% 0; border: 0; background: var(--primary, #0e7490); color: #fff; font-weight: 700; font-size: 0.75rem; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.spv-card { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); }
+.spv-note { width: 100%; }
+.spv-empty { display: grid; gap: 6px; justify-items: center; opacity: 0.6; padding: 30px 0; }

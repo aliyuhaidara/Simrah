@@ -59,7 +59,7 @@ export async function adminAgent({ main, setTitle, onCleanup }) {
         h("li", null, h("b", null, "Web search: "), "needs ", h("i", null, "both"), " the tier's switch and the web switch in ", h("a", { href: "/admin/chat", "data-link": "" }, "Chat rules"), ` (now ${c.web ? "on" : "off"}), and the person's plan.`),
         h("li", null, h("b", null, "Model: "), "a tier set to Main or Strongest always uses that model. Automatic follows ", h("a", { href: "/admin/chat", "data-link": "" }, "Chat rules"), ". The model names themselves are set in ", h("a", { href: "/admin/simrah", "data-link": "" }, "Voice & rules → AI engine"), "."),
         h("li", null, h("b", null, "Tone, length, format and rules: "), "an environment's choices here are added after Chat rules and Voice & rules, so they win where they differ. \"As in Chat rules\" adds nothing."),
-        h("li", null, h("b", null, "Tool rounds: "), "only the Research agent uses them. Several jobs at once has its own limits on the ", h("a", { href: "/admin/work", "data-link": "" }, "Jobs and data"), " tab.")));
+        h("li", null, h("b", null, "Tool rounds: "), "only the Research agent uses them. Work has its own limits on the ", h("a", { href: "/admin/work", "data-link": "" }, "Jobs and data"), " tab.")));
 
     /* ---- 1. tiers ---- */
     const tierBox = {};

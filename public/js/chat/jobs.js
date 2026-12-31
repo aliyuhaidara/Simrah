@@ -6,6 +6,7 @@ import { ownDocument, saveDocument } from "../docs/drafted.js";
 import { moreMath, rewrite } from "./local.js";
 import { localFact } from "./facts.js";
 import { offlineAnswer } from "./offline.js";
+import { queueJobs } from "./pending.js"; // v4.0 jobs that waited offline are kept and sent when the connection is back
 import * as Mind from "../mind/notes.js";
 
 export { severalJobs };
@@ -15,14 +16,14 @@ export function jobsNote({ h, icon, input }) {
   let one = false, shown = 0; const text = h("span"), el = h("div", { class: "ch-jobs", role: "status", hidden: true }, icon("layers"), text,
     h("button", { type: "button", onclick: () => { one = true; el.hidden = true; input.focus(); } }, "Answer as one"));
   return { el, single: () => one,
-    draw(on) { const t = input.value; if (!t.trim()) one = false; const n = on && !one && t.length > 12 ? severalJobs(t).length : 0; if (n !== shown) { shown = n; if (n) text.textContent = `${n} jobs found. Simrah does them side by side.`; } el.hidden = !n; },
+    draw(on) { const t = input.value; if (!t.trim()) one = false; const n = on && !one && t.length > 12 ? severalJobs(t).length : 0; if (n !== shown) { shown = n; if (n) text.textContent = `${n} jobs found — Simrah does them as Work, side by side.`; } el.hidden = !n; },
     clear() { one = false; shown = 0; el.hidden = true; } };
 }
 
 const EXAMPLES = ["Write a letter to my landlord about the roof", "What is 7.5% of 240,000?", "Make 6 slides on malaria prevention", "Translate \u201cgood morning\u201d into Yoruba"];
 /** A list to write jobs in, one on each line. `send(text)` gets them as a numbered list. */
 export function jobSheet({ h, icon, sheet, start = "", send }) {
-  return sheet("Several jobs at once", (close) => {
+  return sheet("Work", (close) => {
     const list = h("ol", { class: "jb-list" }), go = h("button", { class: "btn big jb-go", type: "button", disabled: true }, icon("send"), h("span", null, "Start"));
     const words = () => [...list.querySelectorAll("textarea")].map((x) => x.value.trim()).filter(Boolean);
     const count = () => { const n = words().length; go.disabled = !n; go.querySelector("span").textContent = n > 1 ? `Start ${n} jobs` : "Start"; };
@@ -64,10 +65,19 @@ export async function phoneJobs(jobs, { user, pack, show = () => {} }) {
     const k = tasks[i]; k.status = "running"; show({ tasks, stats: null });
     const r = t.after ? null : await onPhone(t.text, { user, pack }).catch(() => null);
     if (r) { k.status = "done"; k.summary = r.md.replace(/[#*_`>]/g, "").trim().split("\n")[0].slice(0, 90); if (r.office) offices.push(r.office); parts.push(`### ${i + 1}. ${t.label}\n\n${r.md}`); }
-    else { k.status = "later"; k.summary = "Waiting for a connection"; left.push(t.text); }
+    else { k.status = "later"; k.summary = "Waiting for a connection"; left.push(t); }
   }
   if (!parts.length) return null;
+  // v4.0 the waiting jobs are kept in the outbox and sent by themselves when the internet is back; only what the
+  // phone could not keep (no storage) falls back to tap-to-send chips.
+  const queued = await queueJobs(left.map((t) => ({ text: t.text, label: t.label })));
+  const unsent = left.filter((t) => !queued.includes(t.text));
   const n = tasks.length - left.length;
-  return { content: `${parts.join("\n\n")}${left.length ? `\n\n### Still to do\n\n${left.length === 1 ? "One job needs" : `${left.length} jobs need`} a connection. Tap below to send ${left.length === 1 ? "it" : "them"} when you are online.` : ""}`,
-    work: { tasks, stats: { tasks: tasks.length, tool: n, plugin: 0, free: 0, ai: 0, aiCalls: 0, saved: n, ms: Date.now() - t0 } }, office: offices[0] || null, offices: offices.slice(1), followups: left.slice(0, 4) };
+  const note = left.length
+    ? queued.length === left.length
+      ? `${left.length === 1 ? "One job needs" : `${left.length} jobs need`} a connection. ${queued.length === 1 ? "It is" : "They are"} saved now and will go to me on their own when you are back online — Me → My data and offline shows what is waiting.`
+      : `${unsent.length === 1 ? "One job needs" : `${unsent.length} jobs need`} a connection. Tap below to send ${unsent.length === 1 ? "it" : "them"} when you are online.`
+    : "";
+  return { content: `${parts.join("\n\n")}${left.length ? `\n\n### Still to do\n\n${note}` : ""}`,
+    work: { tasks, stats: { tasks: tasks.length, tool: n, plugin: 0, free: 0, ai: 0, aiCalls: 0, saved: n, ms: Date.now() - t0 } }, office: offices[0] || null, offices: offices.slice(1), followups: unsent.slice(0, 4).map((t) => t.text) };
 }

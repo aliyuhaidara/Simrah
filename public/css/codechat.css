@@ -154,3 +154,7 @@
 @media (max-width: 420px) {
   .cc .ch-msg pre code { font-size: 12px; }
 }
+/* v4.0 on phones the same pane slides up from the bottom, so Work's split works with touch too */
+@media (max-width: 899px) {
+  .ch.cc.split .cc-preview { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: min(62dvh, 560px); z-index: 45; border-top: 1px solid var(--cc-border); border-radius: 16px 16px 0 0; background: var(--cc-surface-2); box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.22); }
+}

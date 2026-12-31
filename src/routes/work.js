@@ -16,6 +16,9 @@ import { freeAnswer } from "../chatFree.js";
 import { builtinCatalogue } from "../work/builtins.js";
 import { runWork } from "../work/engine.js";
 import { PluginError, searchGithub } from "../work/plugins.js";
+import { buildCatalogue } from "../work/catalogue.js";
+import { evaluateSource } from "../work/discovery.js";
+import { routeStats } from "../work/routelog.js";
 import { noteWorkRun, pluginManager, saveWorkPolicy, workAiToday, workPolicy, workSummary } from "../work/policy.js";
 import { chatPolicy, prefsOf, replyLang, styleLine } from "./chat.js";
 import { planOf } from "../plans.js";
@@ -41,7 +44,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
 
   router.post("/api/chat/work/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000), codingAgent = b.codingAgent === true;
-    if (codingAgent ? !featureOn("codingAgent", user) : !featureOn("work", user)) throw new HttpError(403, codingAgent ? "Coding Agent isn't switched on for your account. Ask your administrator." : "Several jobs at once isn't switched on for your account. Send one job at a time, or ask your administrator.");
+    if (codingAgent ? !featureOn("codingAgent", user) : !featureOn("work", user)) throw new HttpError(403, codingAgent ? "Coding Agent isn't switched on for your account. Ask your administrator." : "Work isn't switched on for your account. Send one job at a time, or ask your administrator.");
     const pol = workPolicy();
     const unr = b.unrestricted === true && featureOn("unrestrictedChat", user);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 8000) })).filter((m) => m.content.trim());
@@ -96,11 +99,11 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     };
     try {
       const out = await runWork({ message: last.content, files, history: msgs.slice(0, -1), deps, policy: pol, emit: (e) => line(e), signal: stop.signal });
-      noteWorkRun(user.id, out.stats, { unrestricted: unr });
+      noteWorkRun(user.id, out.stats, { unrestricted: unr, tasks: out.tasks });
       for (let i = 0; i < out.reply.length; i += 500) line({ t: "d", v: out.reply.slice(i, i + 500) });
       line({ t: "end", reply: out.reply, work: { tasks: out.tasks, stats: out.stats, unrestricted: unr, files: out.files || [] }, sources: out.sources, title: out.tasks.length === 1 ? clip(out.tasks[0].label, 48) : `${out.tasks.length} tasks`, followups: [] });
     } catch (e) {
-      if (e?.stats || e?.tasks) { try { noteWorkRun(user.id, { tasks: e.tasks?.length || 0, aiCalls: spentNow }, { unrestricted: unr }); } catch { /* counts are optional */ } }
+      if (e?.stats || e?.tasks) { try { noteWorkRun(user.id, { tasks: e.tasks?.length || 0, aiCalls: spentNow }, { unrestricted: unr, tasks: e.tasks || null }); } catch { /* counts are optional */ } }
       line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError || e?.status ? clip(e.message, 300) : "Simrah couldn't finish that just now. Try again in a moment." });
     }
     res.end();
@@ -117,7 +120,9 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const f = getFeatures(), m = pluginManager();
     const models = [...new Set([config.ai.model, config.ai.fastModel, config.ai.solveModel].filter(Boolean))];
     return { policy: workPolicy(), modelOptions: models.map((id) => ({ id, label: id === config.ai.model ? `${id} · Main` : id === config.ai.fastModel ? `${id} · Fast` : `${id} · Solve` })), everyone: { work: !!f.work, unrestrictedChat: !!f.unrestrictedChat, pocketAi: !!f.pocketAi, analystInChat: !!f.analystInChat }, labels: { work: FEATURES.work.label, unrestrictedChat: FEATURES.unrestrictedChat.label },
-      grants: people(), plugins: m.list(), sandbox: m.sandboxAvailable(), node: process.version, tools: builtinCatalogue(), usage: workSummary(30), ai: aiEnabled() };
+      grants: people(), plugins: m.list(), sandbox: m.sandboxAvailable(), node: process.version, tools: builtinCatalogue(), usage: workSummary(30), ai: aiEnabled(),
+      // v4.0 what Simrah can do in one view, and how each route has actually performed
+      catalogue: buildCatalogue({ plugins: m }), routes: routeStats(30) };
   });
   router.put("/api/admin/work", async (ctx) => {
     const admin = requireAdmin(ctx), b = await readJson(ctx.req, 20_000);
@@ -159,6 +164,11 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
   router.get("/api/admin/work/plugins/search", async (ctx) => {
     requireAdmin(ctx);
     try { return { results: await searchGithub(ctx.url.searchParams.get("q") || "") }; } catch (e) { throw asHttp(e); }
+  });
+  /** v4.0 Judge a GitHub project before installing it: metadata only, nothing downloaded or run. */
+  router.post("/api/admin/work/plugins/evaluate", async (ctx) => {
+    requireAdmin(ctx); const b = await readJson(ctx.req, 4_000);
+    try { return { report: await evaluateSource(clip(b.source, 300), { catalogue: buildCatalogue({ plugins: pluginManager() }) }) }; } catch (e) { throw asHttp(e); }
   });
   /** What this person's plugins offer in Chat (shown in the chat's plugin list). */
   router.get("/api/chat/plugins", (ctx) => {

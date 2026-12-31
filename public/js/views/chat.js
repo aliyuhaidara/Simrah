@@ -78,7 +78,7 @@ export function setUiMode(m, { sync = true } = {}) { try { localStorage.setItem(
 
 const css = () => {
   if (!document.getElementById("chat-style")) document.head.append(h("link", { id: "chat-style", rel: "stylesheet", href: `/css/chat.css?v=${encodeURIComponent(state.config?.version || V)}` }));
-  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.8.0" })); // the panel that shows several jobs at work
+  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.9.1" })); // Work's own room in the chat (v4.0)
 };
 const ctxEnv = () => { const e = envOf(state.user?.profile); if (e) return { env: e }; const t = learnerType(); return ["secondary", "university", "tertiary", "both"].includes(t) ? { env: "student", level: t === "secondary" ? "secondary school student" : "university or college student" } : { env: "" }; };
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"; };
@@ -241,7 +241,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
   let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
-  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); if (coding && !document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.0" })); return coding !== was; };
+  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); if (coding && !document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.1" })); return coding !== was; };
   applyCodingTheme();
   const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
   api.get("/api/chat/prefs").then((p) => { server = p; keepWork(p); prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); const flipped = applyCodingTheme(); drawNet(); drawModes?.(); if (flipped && ready) draw(); }).catch(() => {});
@@ -332,7 +332,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
     return h("div", { class: "ch-modelist" },
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
-      canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
+      canJobs() ? row("layers", "Work", "Write several jobs in a list and Simrah does them together.", false, () => openJobs()) : null,
       server.codingAgent && !envOverride ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
         setPref("codingAgent", !prefs.codingAgent);
       }) : null,
@@ -412,7 +412,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
       opt("grid", "Use a tool", "Simrah becomes the tool you pick", async () => pickTool()),
-      ...(canJobs() ? [opt("layers", "Several jobs", "A list, done side by side", async () => openJobs())] : []),
+      ...(canJobs() ? [opt("layers", "Work", "A list of jobs, done side by side", async () => openJobs())] : []),
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
@@ -524,12 +524,13 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       m.ai && isLast && (m.stopped || m.status === "error") && m.content ? h("button", { type: "button", class: "lbl keep", title: "Carry on from where Simrah stopped", onclick: () => send("Continue from exactly where you stopped.") }, icon("next"), "Continue") : null,
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
-      m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null);
+      m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null,
+      (m.work || m.files?.length) && (m.content || m.files?.length) ? h("button", { type: "button", class: "lbl", title: "Open beside the chat: read, edit and pin notes", "aria-label": "Open in split view", onclick: () => openSplitView(m) }, icon("layout"), "Split") : null);
     // v3.4 was Simrah's own answer right? It decides what she keeps using (Administration → Simrah → Her mind)
     if ((m.own && !/talk|gap/.test(m.own)) || m.free === "own") tools.append(...["up", "down"].map((k) => h("button", { type: "button", class: `ch-vote ${k}` + (m.vote === k ? " on" : ""), "aria-pressed": String(m.vote === k), "aria-label": k === "up" ? "Right answer" : "Wrong answer", title: k === "up" ? "Right answer" : "Wrong answer", onclick: () => { if (m.vote) return; m.vote = k; Mind.note(k, { id: m.mindId, q: k === "down" ? convo.messages[idx - 1]?.content : "" }); toast(k === "up" ? "Thank you. I'll keep using it." : server.ai === false ? "Thank you. It will be checked." : "Thank you. It will be checked. You can ask the AI instead."); saveSoon(); draw(); } }, icon("thumb"))));
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
     return h("div", { class: "ch-row" + (m.live ? " live" : "") }, h("span", { class: "ch-av" + (m.live || m.status === "thinking" ? " on" : "") }, companionFace(30)),
-      h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") },
+      h("div", { class: "ch-msg bot" + (m.status === "error" ? " err" : "") + (m.work ? " is-work" : "") },
         m.urgent ? h("div", { class: "ch-urgent", role: "alert" }, h("div", { class: "ch-urgent-call" }, m.care === "self" ? h("a", { class: "btn small", href: "tel:08000787746" }, "Call SURPIN, free") : null, h("a", { class: "btn small", href: "tel:112" }, "Call 112")), rich(m.urgent)) : null,
         m.status === "thinking" && !m.content ? h("span", { class: "ch-dots" }, h("i"), h("i"), h("i")) : null,
         m.status === "thinking" && !m.content && !m.work ? keptScene("thinking", { cls: "ch-scene", size: 200 }) : null, // v3.1 opens by itself (chat styles) when the answer takes over 3 seconds
@@ -1413,6 +1414,19 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     h("div", { class: "cc-term" }, h("span", { class: "cc-dot" }, null), h("span", { class: "cc-term-k" }, "ready")));
   main.replaceChildren(root); drawStyle();
   splitBtn.onclick = () => { split = !split; root.classList.toggle("split", split); splitBtn.classList.toggle("on", split); };
+  // v4.0 Work's split workspace: the answer and its files beside the conversation — read, edit in place, pin notes
+  const pvBody = root.querySelector(".cc-preview-body");
+  async function openSplitView(m) {
+    if (!document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.1" }));
+    if (!split) { split = true; root.classList.add("split"); splitBtn.classList.add("on"); }
+    const { buildSplit } = await import("../work/splitview.js");
+    const files = [...new Set(m.files || [])].map((name) => ({ name, blob: (convo.files || []).find((f) => f.name === name)?.blob })).filter((f) => f.blob);
+    pvBody.replaceChildren(buildSplit({ h, icon, toast, rich }, {
+      title: m.work ? "Work" : "Answer", md: String(m.content || ""), files, pins: Array.isArray(m.pins) ? m.pins : [],
+      onDoc: (text) => { m.content = text; saveSoon(); },
+      onPins: (list) => { m.pins = list; saveSoon(); },
+    }));
+  }
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).
   const vv = window.visualViewport;
