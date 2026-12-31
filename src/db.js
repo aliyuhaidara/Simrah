@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   input_tokens INTEGER NOT NULL DEFAULT 0, cached_input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
   search_requests INTEGER NOT NULL DEFAULT 0, image_count INTEGER NOT NULL DEFAULT 0, ok INTEGER NOT NULL,
   error TEXT, created_at TEXT NOT NULL);
+-- v3.12.2 Portfolio application: a learner's project/showcase collections and the items in them.
+CREATE TABLE IF NOT EXISTS portfolios (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, slug TEXT,
+  summary TEXT, cover TEXT, status TEXT NOT NULL DEFAULT 'draft',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS portfolios_user ON portfolios(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS portfolio_items (
+  id TEXT PRIMARY KEY, portfolio_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  title TEXT NOT NULL, body TEXT, kind TEXT NOT NULL DEFAULT 'note',
+  url TEXT, image TEXT, position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS portfolio_items_portfolio ON portfolio_items(portfolio_id, position);
 `;
 
 /** Additive migrations: each column is added once, so upgrades never touch existing data. */

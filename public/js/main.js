@@ -127,6 +127,7 @@ const routes = [
   ["/", () => import("./views/homeHub.js").then((m) => m.homeHub), { tab: "home" }],
   ["/study", () => import("./views/today.js").then((m) => m.studyPlan), { tab: "home" }],
   ["/dashboard", () => import("./views/dashboard.js?v=3.12.2").then((m) => m.dashboard), { tab: "home" }], // v3.12.2 learner dashboard
+  ["/portfolio", () => import("./views/portfolio.js?v=3.12.2").then((m) => m.portfolio), { tab: "home" }], // v3.12.2 learner portfolios
   // v2.36 Simrah Chat (the all-in-one chat), the Apps launcher and the one-screen Start.
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
