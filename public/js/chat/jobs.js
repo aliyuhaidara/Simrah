@@ -16,14 +16,14 @@ export function jobsNote({ h, icon, input }) {
   let one = false, shown = 0; const text = h("span"), el = h("div", { class: "ch-jobs", role: "status", hidden: true }, icon("layers"), text,
     h("button", { type: "button", onclick: () => { one = true; el.hidden = true; input.focus(); } }, "Answer as one"));
   return { el, single: () => one,
-    draw(on) { const t = input.value; if (!t.trim()) one = false; const n = on && !one && t.length > 12 ? severalJobs(t).length : 0; if (n !== shown) { shown = n; if (n) text.textContent = `${n} jobs found. Simrah does them side by side.`; } el.hidden = !n; },
+    draw(on) { const t = input.value; if (!t.trim()) one = false; const n = on && !one && t.length > 12 ? severalJobs(t).length : 0; if (n !== shown) { shown = n; if (n) text.textContent = `${n} jobs found — Simrah does them as Work, side by side.`; } el.hidden = !n; },
     clear() { one = false; shown = 0; el.hidden = true; } };
 }
 
 const EXAMPLES = ["Write a letter to my landlord about the roof", "What is 7.5% of 240,000?", "Make 6 slides on malaria prevention", "Translate \u201cgood morning\u201d into Yoruba"];
 /** A list to write jobs in, one on each line. `send(text)` gets them as a numbered list. */
 export function jobSheet({ h, icon, sheet, start = "", send }) {
-  return sheet("Several jobs at once", (close) => {
+  return sheet("Work", (close) => {
     const list = h("ol", { class: "jb-list" }), go = h("button", { class: "btn big jb-go", type: "button", disabled: true }, icon("send"), h("span", null, "Start"));
     const words = () => [...list.querySelectorAll("textarea")].map((x) => x.value.trim()).filter(Boolean);
     const count = () => { const n = words().length; go.disabled = !n; go.querySelector("span").textContent = n > 1 ? `Start ${n} jobs` : "Start"; };

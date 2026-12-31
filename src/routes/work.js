@@ -44,7 +44,7 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
 
   router.post("/api/chat/work/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000), codingAgent = b.codingAgent === true;
-    if (codingAgent ? !featureOn("codingAgent", user) : !featureOn("work", user)) throw new HttpError(403, codingAgent ? "Coding Agent isn't switched on for your account. Ask your administrator." : "Several jobs at once isn't switched on for your account. Send one job at a time, or ask your administrator.");
+    if (codingAgent ? !featureOn("codingAgent", user) : !featureOn("work", user)) throw new HttpError(403, codingAgent ? "Coding Agent isn't switched on for your account. Ask your administrator." : "Work isn't switched on for your account. Send one job at a time, or ask your administrator.");
     const pol = workPolicy();
     const unr = b.unrestricted === true && featureOn("unrestrictedChat", user);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: clip(m.content, unr ? 30_000 : 8000) })).filter((m) => m.content.trim());

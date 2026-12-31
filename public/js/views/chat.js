@@ -332,7 +332,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
     return h("div", { class: "ch-modelist" },
       h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
-      canJobs() ? row("layers", "Several jobs at once", "Write them in a list and start them together.", false, () => openJobs()) : null,
+      canJobs() ? row("layers", "Work", "Write several jobs in a list and Simrah does them together.", false, () => openJobs()) : null,
       server.codingAgent && !envOverride ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
         setPref("codingAgent", !prefs.codingAgent);
       }) : null,
@@ -412,7 +412,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
       opt("grid", "Use a tool", "Simrah becomes the tool you pick", async () => pickTool()),
-      ...(canJobs() ? [opt("layers", "Several jobs", "A list, done side by side", async () => openJobs())] : []),
+      ...(canJobs() ? [opt("layers", "Work", "A list of jobs, done side by side", async () => openJobs())] : []),
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
