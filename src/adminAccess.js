@@ -28,7 +28,7 @@ export const AREAS = [
     api: ["faith"], pages: ["/admin/faith"] },
   { id: "simrah", label: "Simrah & chat", about: "Her voice and rules, chat, knowledge, Simrah Next, Work, AI live voice",
     api: ["simrah", "chat", "next", "work", "companion", "portrait", "pocket", "chef", "agent", "mind"],
-    pages: ["/admin/simrah", "/admin/chat", "/admin/next", "/admin/work", "/admin/companion", "/admin/agent", "/admin/mind"] },
+    pages: ["/admin/simrah", "/admin/chat", "/admin/next", "/admin/work", "/admin/coding", "/admin/companion", "/admin/agent", "/admin/mind"] },
   { id: "research", label: "Research", about: "The Academic research environment, its model, limits and projects",
     api: ["research"], pages: ["/admin/research", "/admin/plans/research"] },
   { id: "business", label: "Business", about: "Business accounts, subscriptions and the Business AI provider",

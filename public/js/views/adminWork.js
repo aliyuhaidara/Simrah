@@ -56,10 +56,9 @@ export async function adminWork({ main, setTitle }) {
 
     /* settings */
     const num = (v, min, max) => h("input", { class: "input", type: "number", min, max, value: v });
-    const maxTasks = num(p.maxTasks, 1, 20), maxParallel = num(p.maxParallel, 1, 8), rounds = num(p.agentRounds, 0, 6), daily = num(p.dailyAiCalls, 0, 5000);
+    const maxTasks = num(p.maxTasks, 1, 20), maxParallel = num(p.maxParallel, 1, 8), daily = num(p.dailyAiCalls, 0, 5000);
     const batch = chk(p.batchAi), free = chk(p.freeFirst), plug = chk(p.plugins), gh = chk(p.githubInstall);
-    const codingModel = h("input", { class: "input", type: "text", value: p.codingModel || "", placeholder: "e.g. deepseek/deepseek-chat", autocomplete: "off", spellcheck: false, maxlength: 160, pattern: "[a-zA-Z0-9._:/-]*", title: "Use letters, numbers, dots, underscores, colons, slashes, or hyphens.", "aria-label": "Coding Agent AI model" });
-    const saveSettings = h("button", { class: "btn", type: "button", onclick: () => { if (!codingModel.checkValidity()) return toast(codingModel.title); save({ policy: { maxTasks: +maxTasks.value, maxParallel: +maxParallel.value, agentRounds: +rounds.value, dailyAiCalls: +daily.value, batchAi: batch.checked, freeFirst: free.checked, plugins: plug.checked, githubInstall: gh.checked, codingModel: codingModel.value.trim() } }, "Settings saved."); } }, icon("check"), "Save settings");
+    const saveSettings = h("button", { class: "btn", type: "button", onclick: () => { save({ policy: { maxTasks: +maxTasks.value, maxParallel: +maxParallel.value, dailyAiCalls: +daily.value, batchAi: batch.checked, freeFirst: free.checked, plugins: plug.checked, githubInstall: gh.checked } }, "Settings saved."); } }, icon("check"), "Save settings");
 
     /* plugins */
     const source = h("input", { class: "input", type: "text", placeholder: "owner/repo   or   owner/repo@version   or a github.com link", "aria-label": "GitHub project", autocomplete: "off", spellcheck: false });
@@ -156,8 +155,8 @@ export async function adminWork({ main, setTitle }) {
         h("h4", { style: { margin: "6px 0 0" } }, "People with their own setting"), search, results, peopleBox),
       h("section", { class: "card stack" }, h("h3", null, "How jobs are done"),
         h("div", { class: "row wrap" }, h("label", { class: "field" }, h("span", null, "Most jobs in one message"), maxTasks), h("label", { class: "field" }, h("span", null, "Jobs running at once"), maxParallel),
-          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily), h("label", { class: "field" }, h("span", null, "Tool rounds for one job (Research uses its tier, in Agent)"), rounds)),
-        h("label", { class: "field" }, h("span", null, "Coding Agent model (separate from regular chat)"), codingModel, h("small", { class: "muted" }, `Enter the model ID supported by your AI provider${d.modelOptions?.length ? ` (configured: ${d.modelOptions.map((m) => m.id).join(", ")})` : ""}. Leave blank to use the main model.`)),
+          h("label", { class: "field" }, h("span", null, "AI requests per person per day (0 = no cap)"), daily)),
+        h("p", { class: "small muted", style: { margin: 0 } }, "The Coding Agent's model and tool rounds are managed under ", h("a", { href: "/admin/coding", "data-link": "" }, "Administration → Coding agent"), "."),
         switchRow(batch, "Put several AI tasks in one request", "Jobs the AI must do are sent together, so the instructions are paid for once. Cheaper than one request each."),
         switchRow(free, "Free sources first", "The encyclopedia, the dollar rate, news and saved answers are tried before the AI."),
         switchRow(plug, "Use plugins", "Off: only the built-in tools are used."),

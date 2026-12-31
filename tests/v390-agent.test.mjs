@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyTool, slashInput, formatResult, globRe } from "../public/js/code/agentTools.js";
 import { requestSimcode, takeSimcodeWork, finishSimcodeWork } from "../src/simcodeBridge.js";
-import { runWork } from "../src/work/engine.js";
+import { runWork, slimHistory } from "../src/work/engine.js";
 
 const proj = () => ({ name: "Demo", active: "index.html", files: [{ name: "index.html", code: "<h1>Hi</h1>\n<p>a</p>\n<p>a</p>" }, { name: "app.js", code: "const x = 1;" }] });
 
@@ -100,6 +100,39 @@ test("plan mode allows reading only; edits cope with Windows line endings", asyn
   assert.equal(applyTool(p, { action: "edit", file: "a.js", old: "one\ntwo", new: "1\n2" }).ok, true);
   assert.equal(p.files[0].code, "1\r\n2\r\n");
   await assert.rejects(requestSimcode("u40", { action: "write", file: "a", code: "x".repeat(40_001) }), /too long/);
+});
+
+test("every acted-on tool call loses its payloads on re-send, the newest stays whole", () => {
+  const big = "x".repeat(600); // over the 500-char floor an assistant message must pass to be shortened
+  const call = `I will do it.\n{"tool":"simcode","args":{"action":"write","file":"a.js","code":"${big}"}}`;
+  const msgs = [
+    { role: "user", content: "Task: build" },
+    { role: "assistant", content: call },
+    { role: "user", content: "TOOL RESULTS [simcode] written" },
+    { role: "assistant", content: call },
+    { role: "user", content: "TOOL RESULTS [simcode] edited" },
+    { role: "assistant", content: call },
+  ];
+  const out = slimHistory(msgs);
+  assert.match(out[1].content, /\(sent earlier\)/); // acted on rounds ago: payload gone
+  assert.match(out[3].content, /\(sent earlier\)/); // already has its result too: payload gone
+  assert.ok(!out[5].content.includes("(sent earlier)")); // the newest call stays intact
+  assert.match(out[5].content, new RegExp(big));
+});
+
+test("a coding job asks once more when a reply is lost mid-flight, then fails cleanly", async () => {
+  let n = 0; const ran = []; const notes = [];
+  const r = await runWork({
+    message: "write x.js",
+    deps: {
+      codingAgent: true, simcode: async (a) => (ran.push(a.file), { ok: true }),
+      ai: { text: async (o) => { notes.push(String(o.messages.at(-1)?.content || "")); n++; if (n === 1) throw new Error("The AI reply was cut off (max tokens)."); return { text: n === 2 ? '{"tool":"simcode","args":{"action":"write","file":"x.js","code":"a=1"}}' : "Saved." }; } },
+    },
+  });
+  assert.match(r.reply, /Saved/);
+  assert.deepEqual(ran, ["x.js"]);
+  assert.match(notes[1], /did not arrive complete/); // the retry note went to the model, not the person
+  await assert.rejects(runWork({ message: "write x.js", deps: { codingAgent: true, ai: { text: async () => { throw new Error("engine down"); } } } }), /engine down/); // one retry only, then the task fails
 });
 
 test("shell-style lines the agent really sends are understood", async () => {

@@ -338,6 +338,7 @@ export function md(src) {
     list = null;
   };
   let code = null; // lines inside a ``` block (maths working, code): kept exactly as written
+  let codeLang = ""; // the fence's language, for styling (e.g. the coder theme's bar)
   let table = null;
   const flushTable = () => {
     if (table) {
@@ -349,9 +350,9 @@ export function md(src) {
   for (const raw of lines) {
     const line = raw.trimEnd();
     let m;
-    if (/^\s*```/.test(line)) {
-      if (code) { out.push(`<pre><code>${code.join("\n")}</code></pre>`); code = null; }
-      else { flushPara(); flushList(); flushTable(); code = []; }
+    if ((m = /^\s*```([\w+#-]*)/.exec(line))) {
+      if (code) { out.push(`<pre><code${codeLang ? ` class="language-${codeLang}"` : ""}>${code.join("\n")}</code></pre>`); code = null; codeLang = ""; }
+      else { flushPara(); flushList(); flushTable(); code = []; codeLang = m[1] || ""; }
       continue;
     }
     if (code) { code.push(raw); continue; }
@@ -366,7 +367,7 @@ export function md(src) {
     flushList();
     para.push(line.trim());
   }
-  if (code) out.push(`<pre><code>${code.join("\n")}</code></pre>`);
+  if (code) out.push(`<pre><code${codeLang ? ` class="language-${codeLang}"` : ""}>${code.join("\n")}</code></pre>`);
   flushTable();
   flushPara();
   flushList();

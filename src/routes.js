@@ -2450,6 +2450,7 @@ import { registerResearch } from "./routes/research.js";
 import { registerSimgrab } from "./routes/simgrab.js";
 import { registerWork } from "./routes/work.js";
 import { registerPocket } from "./routes/pocket.js";
+import { registerPortfolio } from "./routes/portfolio.js";
 import { registerLessonReport } from "./routes/lessonReport.js";
 import { readKnowMe } from "./engine/knowbrief.js";
 import { focusSessions, moodToday } from "./wellbeing.js";
@@ -2488,6 +2489,7 @@ registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { 
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
 registerNext(router, { requireUser, requireAdmin, adminLog }); // v2.64 Simrah Next: built in, live only when an administrator switches it on
 registerPocket(router, { requireUser, requireAdmin, adminLog }); // v2.62 Pocket Simrah: a small language model that runs on the phone
+registerPortfolio(router, { requireUser, requireAdmin, adminLog }); // v3.12.2 learner portfolios and portfolio items
 registerOAuth(router, { requireUser }); registerSignin(router, { requireUser, requireAdmin, adminLog }); registerUpcoming(router, { requireUser }); // v2.37 Sign in with Google or Microsoft // Simrah Health Desk: doctor, nurse and pharmacist lenses
 registerPasses(router, { requireUser, requireAdmin, adminLog }); // v2.97
 registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // coding tutor and metered Muse Image studio

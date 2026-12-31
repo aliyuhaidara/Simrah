@@ -126,6 +126,8 @@ const routes = [
   // v3.0 the old dashboard is no longer a home page. "/" is Simrah AI or Home; a student's plan for the day is at /study.
   ["/", () => import("./views/homeHub.js").then((m) => m.homeHub), { tab: "home" }],
   ["/study", () => import("./views/today.js").then((m) => m.studyPlan), { tab: "home" }],
+  ["/dashboard", () => import("./views/dashboard.js?v=3.12.2").then((m) => m.dashboard), { tab: "home" }], // v3.12.2 learner dashboard
+  ["/portfolio", () => import("./views/portfolio.js?v=3.12.2").then((m) => m.portfolio), { tab: "home" }], // v3.12.2 learner portfolios
   // v2.36 Simrah Chat (the all-in-one chat), the Apps launcher and the one-screen Start.
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
@@ -133,6 +135,7 @@ const routes = [
   ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
+  ["/admin/coding", () => import("./views/adminCoding.js").then((m) => m.adminCoding), { tab: "me", noCompanion: true }], // coding agent management
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails
   ["/admin/alerts", () => import("./views/adminAlerts.js").then((m) => m.adminAlerts), { tab: "me", noCompanion: true }], // v3.4

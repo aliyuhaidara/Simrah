@@ -233,14 +233,18 @@ async function interpret(text, { env, files, last }) {
 /* ---------- the screen ---------- */
 export async function chat({ main, setTitle, params, onCleanup, envOverride = "" }) {
   css(); setTitle(envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah");
+  let split = false, ready = false; // desktop split: chat + code preview side by side; ready once the screen is built
   main.className = `main ch-main ch-main-${envOverride || ctxEnv().env || "main"}`; document.body.classList.add("ch-on");
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
   const base = envOverride ? `/${envOverride}/chat` : "/chat";
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
   let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
+  let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
+  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); if (coding && !document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.0" })); return coding !== was; };
+  applyCodingTheme();
   const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
-  api.get("/api/chat/prefs").then((p) => { server = p; keepWork(p); prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); drawNet(); drawModes?.(); }).catch(() => {});
+  api.get("/api/chat/prefs").then((p) => { server = p; keepWork(p); prefs = { ...prefs, style: p.style || prefs.style || "" }; writePrefs(prefs); drawStyle?.(); if (p.ui) setUiMode(p.ui, { sync: false }); const flipped = applyCodingTheme(); drawNet(); drawModes?.(); if (flipped && ready) draw(); }).catch(() => {});
   const fresh = () => ({ id: newId(), title: "New chat", created: Date.now(), updated: Date.now(), messages: [], ...(envOverride ? { env: envOverride } : {}) });
   const mine = (c) => (c.env || "") === envOverride; // each environment keeps its own chats
   // v2.41 carry on where you left off: the chat in the address, else the one open last time (still in memory if
@@ -279,7 +283,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         h("button", { type: "button", class: "ch-q-btn", "aria-label": "Remove this message", onclick: () => { desk.queue = desk.queue.filter((x) => x !== q); drawQueue(); } }, icon("close"))))] : []));
   };
 
-  const list = h("div", { class: "ch-list", role: "log", "aria-live": "polite" });
+  const list = h("div", { class: "ch-list cc-list", role: "log", "aria-live": "polite" });
   const input = h("textarea", { class: "ch-input", rows: 1, dir: "auto", placeholder: "Message Simrah", "aria-label": "Message Simrah", maxlength: 6000, enterkeyhint: "send" });
   // v2.69 how Simrah answers sits in the message tray: one tap on the chip next to +, not deep in settings
   const STYLES = [["", "Natural", "sparkle", "Like a smart friend"], ["concise", "Short", "bolt", "Straight to the point"], ["detailed", "Detailed", "layers", "Thorough, with structure"], ["formal", "Formal", "briefcase", "Professional tone"]];
@@ -322,7 +326,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const unrOn = () => !!(prefs.unrestricted && server.unrestricted);
   const canPocket = () => !!server.pocket && pocketPossible();
   const canPick = () => true; // v2.65 the data modes are always there to choose
-  const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); drawModes(); };
+  const setPref = (k, v) => { prefs = { ...prefs, [k]: v }; writePrefs(prefs); const flipped = applyCodingTheme(); drawModes(); if (flipped && ready) draw(); };
   const openModes = () => sheet("How Simrah works", (close) => {
     const row = (ic, title, desc, on, fn) => h("button", { class: "ch-moderow" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), onclick: () => { fn(); close(); } },
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
@@ -456,9 +460,53 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const vis = takeVisuals(String(text).replace(/<(tool|tool_call|function_call)>[\s\S]*?<\/\1>/gi, "").replace(/^\s*ACTION\s*\{.*\}\s*$/gm, "")); // v2.82 pictures and diagrams
     const el = mdEl(vis.text);
     el.setAttribute?.("dir", "auto");
-    for (const pre of el.querySelectorAll("pre")) pre.append(h("button", { class: "ch-copycode", type: "button", "aria-label": "Copy code", onclick: async (e) => { await navigator.clipboard.writeText(pre.querySelector("code")?.textContent || pre.textContent); e.currentTarget.replaceChildren(icon("check")); toast("Copied."); } }, icon("copy")));
+    if (!coding) {
+      for (const pre of el.querySelectorAll("pre")) pre.append(h("button", { class: "ch-copycode", type: "button", "aria-label": "Copy code", onclick: async (e) => { await navigator.clipboard.writeText(pre.querySelector("code")?.textContent || pre.textContent); e.currentTarget.replaceChildren(icon("check")); toast("Copied."); } }, icon("copy")));
+    }
     placeVisuals(el, vis.figs, api);
+    if (coding) ccCodeWrap(el);
     return el;
+  };
+
+  /** Wrap code blocks in the coder theme: header bar, line numbers, copy and run buttons. */
+  const ccCodeWrap = (el) => {
+    for (const pre of el.querySelectorAll("pre:not([data-cc])")) {
+      const code = pre.querySelector("code") || pre;
+      const text = code.textContent || "";
+      const mLang = code.className.match(/language-(\w+)/);
+      const lang = mLang ? mLang[1] : "code";
+      pre.setAttribute("data-cc", "1");
+      const wrap = document.createElement("div");
+      wrap.className = "cc-code-wrap";
+      const bar = document.createElement("div");
+      bar.className = "cc-code-bar";
+      const langSpan = document.createElement("span");
+      langSpan.className = "cc-code-lang";
+      langSpan.textContent = lang;
+      const dots = document.createElement("div");
+      dots.className = "cc-code-dots";
+      ["dot-red", "dot-yellow", "dot-green"].forEach((cls) => { const d = document.createElement("span"); d.className = cls; dots.appendChild(d); });
+      const actions = document.createElement("div");
+      actions.className = "cc-code-actions";
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "cc-code-btn copy";
+      copyBtn.title = "Copy code";
+      copyBtn.textContent = "copy";
+      copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Copied."); } catch { /* clipboard blocked */ } };
+      const runBtn = document.createElement("button");
+      runBtn.className = "cc-code-btn run";
+      runBtn.title = "Run in terminal";
+      runBtn.textContent = "run";
+      runBtn.onclick = () => send(`Run this code:\n\`\`\`${lang}\n${text}\n\`\`\``);
+      actions.appendChild(copyBtn);
+      actions.appendChild(runBtn);
+      bar.appendChild(langSpan);
+      bar.appendChild(dots);
+      bar.appendChild(actions);
+      wrap.appendChild(bar);
+      pre.parentNode.replaceChild(wrap, pre);
+      wrap.appendChild(pre);
+    }
   };
   const lastIndex = () => convo.messages.length - 1;
   const bubble = (m, idx) => {
@@ -1348,21 +1396,30 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   });
   const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
   const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio", "data-link": "", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
+  const splitBtn = h("button", { class: "cc-split-toggle", type: "button", "aria-label": "Toggle split view", title: "Split view" }, icon("layout"), h("span", null, "Split"));
   codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
   const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride));
-  const root = h("div", { class: "ch" },
-    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, newBtn, moreBtn),
+  const root = h("div", { class: "ch cc" + (split ? " split" : "") },
+    h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, splitBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
-    h("div", { class: "ch-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")));
+    h("div", { class: "cc-preview" },
+      h("div", { class: "cc-preview-head" }, h("span", null, "Preview"), h("span", { class: "cc-term-k" }, "idle")),
+      h("div", { class: "cc-preview-body" },
+        h("div", { class: "cc-preview-empty" }, icon("panel"), h("div", null, "No code preview yet"), h("small", null, "Run a code block to see output here"))
+      )
+    ),
+    h("div", { class: "ch-compose cc-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")),
+    h("div", { class: "cc-term" }, h("span", { class: "cc-dot" }, null), h("span", { class: "cc-term-k" }, "ready")));
   main.replaceChildren(root); drawStyle();
+  splitBtn.onclick = () => { split = !split; root.classList.toggle("split", split); splitBtn.classList.toggle("on", split); };
   { const who = main.querySelector(".ch-who"); if (who) { who.addEventListener("click", () => { if (canPick()) openModes(); }); who.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && canPick()) { e.preventDefault(); openModes(); } }); } }
   // The chat fills exactly the visible screen: when the keyboard opens, the box sits right on top of it (no gap).
   const vv = window.visualViewport;
   const place = () => { if (!document.body.contains(root)) { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); return; } const H = vv ? vv.height : innerHeight, T = vv ? vv.offsetTop : 0; root.style.setProperty("--vvh", `${Math.round(H)}px`); root.style.setProperty("--vvt", `${Math.round(T)}px`); root.classList.toggle("kb", innerHeight - H > 120); if (atBottom && root.classList.contains("kb")) list.lastElementChild?.scrollIntoView({ block: "end" }); };
   vv?.addEventListener("resize", place); vv?.addEventListener("scroll", place); place();
   { const d = readDraft(envOverride, convo.messages.length ? convo.id : ""); if (d) input.value = d; }
-  drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
+  ready = true; drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
   if (new URLSearchParams(location.search).get("memory") === "1") { history.replaceState(history.state, "", location.pathname); setTimeout(memorySheet, 200); } // v2.42 from Profile
   const want = new URLSearchParams(location.search).get("q"); if (want) { input.value = want; fit(); history.replaceState(history.state, "", location.pathname); send(); }
   if (anew || !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
