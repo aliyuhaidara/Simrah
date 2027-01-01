@@ -21,6 +21,7 @@ export function saveWorkPolicy(input = {}) {
   if (input.maxTasks !== undefined) p.maxTasks = int(input.maxTasks, 1, 20, p.maxTasks);
   if (input.maxParallel !== undefined) p.maxParallel = int(input.maxParallel, 1, 8, p.maxParallel);
   if (input.agentRounds !== undefined) p.agentRounds = int(input.agentRounds, 0, 6, p.agentRounds);
+  if (input.taskRetries !== undefined) p.taskRetries = int(input.taskRetries, 0, 3, p.taskRetries);
   if (input.dailyAiCalls !== undefined) p.dailyAiCalls = int(input.dailyAiCalls, 0, 5000, p.dailyAiCalls); // 0 = no cap
   for (const k of ["batchAi", "freeFirst", "plugins", "githubInstall"]) if (typeof input[k] === "boolean") p[k] = input[k];
   if (typeof input.codingModel === "string") {

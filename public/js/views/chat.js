@@ -166,7 +166,17 @@ async function askAi(c, pending) {
     if (r.title && (!c.title || c.title === "New chat" || c.autoTitle)) { c.title = r.title; c.autoTitle = false; }
   } catch (e) {
     const offline = navigator.onLine === false || /network|failed to fetch|offline|load failed/i.test(e.message || "");
-    if (e.stopped) Object.assign(pending, { status: "done", ai: true, live: false, say: "", stopped: true, content: pending.content ? `${pending.content}\n\n*Stopped.*` : "*Stopped.*" });
+    if (e.stopped) {
+      const w = pending.work;
+      if (w?.tasks?.length) {
+        const doneState = (t) => t.state || (t.status === "done" ? "completed" : t.status === "error" ? "failed" : "");
+        const tasks = w.tasks.map((t) => ["completed", "failed", "cancelled"].includes(doneState(t)) ? t : { ...t, state: "cancelled", status: "error", cancelled: true, error: "Cancelled.", summary: "" });
+        const cancelled = tasks.filter((t) => doneState(t) === "cancelled").length;
+        const stats = w.stats || { tasks: tasks.length, tool: 0, plugin: 0, free: 0, ai: 0, aiCalls: 0, agentTools: 0, failed: 0, cancelled, retries: 0, saved: 0, files: 0, ms: Math.max(0, Date.now() - (pending.ts || Date.now())) };
+        pending.work = { ...w, tasks, stats };
+      }
+      Object.assign(pending, { status: "done", ai: true, live: false, say: "", stopped: true, content: pending.content ? `${pending.content}\n\n*Stopped.*` : "*Stopped.*" });
+    }
     // What had already arrived is kept, with a way to carry on, instead of being replaced by an error.
     else if (e.message === DROPPED && String(pending.content || "").trim().length > 60) Object.assign(pending, { status: "done", ai: true, live: false, say: "", stopped: true, cut: true, content: `${pending.content.trim()}\n\n*The connection dropped here.*` });
     else Object.assign(pending, offline ? { status: "pending", content: "", live: false, say: "" } : { status: "error", content: e.message || "Simrah couldn't answer. Try again.", live: false, say: "", upgrade: !!e.upgrade, pass: e.pass || "" });
@@ -203,7 +213,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
         let ev; try { ev = JSON.parse(line); } catch { continue; }
         if (ev.t === "d") { msg.content += ev.v; msg.say = ""; }
         else if (ev.t === "s") msg.say = ev.v;
-        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting" })), steps: msg.work?.steps, stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
+        else if (ev.t === "plan") { msg.work = { tasks: (ev.tasks || []).map((t) => ({ ...t, status: "waiting", state: t.state || "waiting", retries: t.retries || 0 })), steps: msg.work?.steps, stats: null, unrestricted: !!body.unrestricted }; msg.say = ev.tasks?.length > 1 ? `Working on ${ev.tasks.length} tasks…` : "Working on it…"; }
         else if (ev.t === "step" && ev.text) { const w = (msg.work ||= { tasks: [], stats: null }); (w.steps ||= []).push(String(ev.text)); if (w.steps.length > 30) w.steps.shift(); msg.say = ev.text; }
         else if (ev.t === "task" && ev.task) { const w = (msg.work ||= { tasks: [], stats: null }), i = w.tasks.findIndex((x) => x.id === ev.task.id); if (i >= 0) Object.assign(w.tasks[i], ev.task); else w.tasks.push(ev.task); }
         else if (ev.t === "end") end = ev;

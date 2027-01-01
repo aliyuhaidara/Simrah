@@ -252,6 +252,39 @@ export function cleanArtifact(kind, d) {
   return slides.length >= 2 ? { kind: "deck", title: t || slides[0].title || "Presentation", slides } : null;
 }
 export const kindLabel = { sheet: "Excel workbook", doc: "Word document", deck: "PowerPoint presentation" };
+/** Structural validation of a generated artifact before a task may report completion. → [] when valid, else issue strings. */
+export function validateArtifact(a) {
+  const issues = [];
+  if (!a || typeof a !== "object") return ["No file was produced."];
+  if (typeof a.title !== "string" || !a.title.trim()) issues.push("The file has no title.");
+  if (a.kind === "doc") {
+    const md = typeof a.markdown === "string" ? a.markdown.trim() : "";
+    if (md.length < 20) issues.push("The document is empty or too short.");
+    if (typeof a.markdown === "string" && a.markdown.length > 70_000) issues.push("The document is too long for one file.");
+  } else if (a.kind === "deck") {
+    const s = Array.isArray(a.slides) ? a.slides : [];
+    if (s.length < 2) issues.push("A presentation needs at least two slides.");
+    if (s.length > 40) issues.push("The presentation has too many slides.");
+    s.slice(0, 50).forEach((x, i) => {
+      if (!x || typeof x !== "object") { issues.push(`Slide ${i + 1} is invalid.`); return; }
+      if (!String(x.title || "").trim() && !(Array.isArray(x.points) && x.points.length)) issues.push(`Slide ${i + 1} has no title or points.`);
+      if (x.points != null && (!Array.isArray(x.points) || x.points.some((p) => typeof p !== "string"))) issues.push(`Slide ${i + 1} points must be text.`);
+    });
+  } else if (a.kind === "sheet") {
+    const sh = Array.isArray(a.sheets) ? a.sheets : [];
+    if (!sh.length) issues.push("The workbook has no sheets.");
+    if (sh.length > 10) issues.push("The workbook has too many sheets.");
+    let cells = 0;
+    sh.forEach((s, i) => {
+      if (!s || typeof s !== "object" || !s.cells || typeof s.cells !== "object" || Array.isArray(s.cells)) { issues.push(`Sheet ${i + 1} has no cells.`); return; }
+      const keys = Object.keys(s.cells); cells += keys.length;
+      if (!keys.length) issues.push(`Sheet ${i + 1} is empty.`);
+      for (const v of Object.values(s.cells)) if (v != null && !["string", "number", "boolean"].includes(typeof v)) { issues.push(`Sheet ${i + 1} has an invalid cell value.`); break; }
+    });
+    if (!cells) issues.push("The workbook is empty.");
+  } else issues.push(`The file type "${String(a.kind || "")}" isn't supported.`);
+  return issues;
+}
 /** What is in a file, in a few lines for the chat: a sheet's columns, a deck's slide titles, a document's headings. */
 export function previewOf(a) {
   if (a.kind === "sheet") {

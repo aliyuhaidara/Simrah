@@ -146,10 +146,28 @@ Tests run:
 
 Limitations: SIMCODE linked-project loading/editing/sync and focus reload are implemented and helper/static-wiring tested, but not browser E2E verified. Conflict resolution keeps local edits and asks for reload (no automatic merge). Runtime debugging (SQL/API/auth/redirect/build execution) remains unexecuted by design.
 
-## Phases 6–10 (not started)
+## Phase 6 — Work task orchestration (completed; detached server background jobs not implemented)
 
-Work task orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/work/lifecycle.js` (new): explicit task states `pending → planning → running → waiting → validating → completed | failed | cancelled` with guarded transitions (`setTaskState`), legacy `status` compatibility, `taskStateOf`, `isTerminalTask`, `retryableWorkError` (transient provider/network only), bounded backoff (`nextRetryPause`).
+- `src/work/files.js`: `validateArtifact` structural validation for doc/deck/sheet artifacts (title, minimum content, slides/points, sheet cells and cell value types, unsupported kinds).
+- `src/work/engine.js`: tasks start `pending`, route through `planning`/`waiting`, expose `state`, `retries`, `cancelled`, `after`, `waitingFor` on task events and final tasks; dependencies stay waiting and downstream tasks fail/cancel when the predecessor fails/cancels; bounded per-task retries (policy `taskRetries`, default 1, max 3) for non-agent AI tasks with step narration and no retry for allowance/499/agent-mode (prevents duplicate tool execution); cancellation (pre-abort or mid-AI-call) marks tasks `cancelled` (never completed) and returns status 499; artifact tasks pass through `validating`, are validated before `completed`, and fail if verification fails; batch fallback resets waiting/running state properly; final stats include `retries`, `failed`, `cancelled` and states.
+- `src/work/policy.js`: `taskRetries` clamped 0–3 in policy save.
+- `public/js/work/cards.js`: shows explicit states/labels (pending, planning, running, waiting, validating, completed, failed, cancelled), retries/cancelled summary counts, preserves legacy status handling/classes.
+- `public/js/views/chat.js`: stream `plan` carries `state`; stop/cancel marks unfinished client Work tasks cancelled with stats so the live view settles instead of spinning.
+
+Tests run:
+
+- `tests/v3150-orchestration.test.mjs` (9 tests): state machine transitions, retry policy, artifact validation, builtin tasks states/events, artifact `validating → completed` and dependency chain, transient retry recovers with retry count, bounded retries + non-retryable allowance, pre-abort and mid-flight cancellation, client cards/chat wiring.
+- All 3.15 suites + related (`v3150-orchestration`, `v3150-agent`, `v3150-project-chat`, `v3150-projects`, `v3150-php`, `v3150-fixes`, `v2590`, `v2591`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`) → 108 pass, 1 skipped; the 2 file-level failures (`v2590`, `v2591`) are the known pre-existing Windows `EPERM` temp-dir cleanup.
+
+Limitations: Work still runs inside the streamed request (client abort stops it); detached server-side background job persistence/worker polling is not implemented. Work UI changes are static/helper-tested, not browser E2E verified. Existing document generation formats (PDF/DOCX/XLSX/CSV/PPTX/ZIP/MD/TXT) are unchanged; artifact descriptors are validated before completion, actual office-file creation remains client-side.
+
+## Phases 7–10 (not started)
+
+AI Chat/model routing improvements, unified UI/mobile pass, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 6: Work task orchestration — explicit task states, progress, cancellation, bounded retries, recovery, artifact validation before reporting completion.
+Phase 7: AI Chat and model routing improvements — provider resilience (timeouts, bounded retries with jitter, circuit breaker, fallback), streaming state exposure, context efficiency, tool authorization — preserving existing provider integration and credit ledger.

@@ -11,13 +11,14 @@ import { plainStarter } from "../../public/js/code/kit.js";
 import { extractToolCalls } from "../engine/agentCalls.js";
 import { scrub } from "../engine/replyClean.js";
 import { BUILTINS, BUILTIN_BY_ID, matchBuiltin, runBuiltin } from "./builtins.js";
-import { FILE_PROMPT, blankCells, cleanArtifact, describeArtifact, fileKind, formulaErrors } from "./files.js";
+import { FILE_PROMPT, blankCells, cleanArtifact, describeArtifact, fileKind, formulaErrors, validateArtifact } from "./files.js";
 import { lanesOf, splitTasks } from "./planner.js";
+import { isTerminalTask, isTerminalState, nextRetryPause, retryableWorkError, setTaskState, taskStateOf } from "./lifecycle.js";
 import { author, fillIn } from "../../public/js/docs/author.js"; // v3.4 documents she writes herself
 import { draft } from "../../public/js/docs/writebrain.js";
 
 const clip = (v, n) => String(v ?? "").slice(0, n);
-export const WORK_DEFAULTS = { maxTasks: 10, maxParallel: 3, batchAi: true, freeFirst: true, agentRounds: 3, dailyAiCalls: 80, plugins: true };
+export const WORK_DEFAULTS = { maxTasks: 10, maxParallel: 3, batchAi: true, freeFirst: true, agentRounds: 3, dailyAiCalls: 80, plugins: true, taskRetries: 1 };
 
 const RULES = [
   "You are Simrah, doing a piece of work for the person. Do the task completely and correctly, in clear Markdown, with no preamble and no closing offer.",
@@ -105,16 +106,17 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
   // a coding job stays whole, so the agent keeps its tools for all of it
   const whole = projectMode ? String(message || "").trim() : deps.codingAgent && String(message || "").trim();
   const split = whole ? [{ id: "t1", text: clip(whole, 12_000), label: clip(whole.split("\n")[0], 60), after: "" }] : splitTasks(message, { max: P.maxTasks, isJob: (l) => !!matchBuiltin(l, { now, deny: deps.deny || null }) });
-  const tasks = split.map((t) => ({ ...t, via: "", status: "waiting", summary: "", output: "", error: "", ms: 0 }));
+  const tasks = split.map((t) => ({ ...t, via: "", status: "waiting", state: "pending", retries: 0, waitingFor: t.after || "", summary: "", output: "", error: "", ms: 0 }));
   if (!tasks.length) throw Object.assign(new Error("Tell me what to do."), { status: 400 });
   const byId = Object.fromEntries(tasks.map((t) => [t.id, t]));
-  const stats = { tasks: tasks.length, tool: 0, plugin: 0, free: 0, ai: 0, aiCalls: 0, agentTools: 0, failed: 0, saved: 0 };
+  const stats = { tasks: tasks.length, tool: 0, plugin: 0, free: 0, ai: 0, aiCalls: 0, agentTools: 0, failed: 0, cancelled: 0, retries: 0, saved: 0 };
   const freeTried = new Set();
   const aborted = () => !!signal?.aborted;
-  const show = (t) => emit({ t: "task", task: { id: t.id, label: t.label, via: t.via, status: t.status, summary: t.summary, ms: t.ms, tool: t.tool || "", error: t.error, ...(t.files?.length ? { files: t.files.map((f) => ({ kind: f.kind, title: f.title })) } : {}) } });
+  const show = (t) => emit({ t: "task", task: { id: t.id, label: t.label, via: t.via, status: t.status, state: t.state || taskStateOf(t), retries: t.retries || 0, summary: t.summary, ms: t.ms, tool: t.tool || "", error: t.error || "", after: t.after || "", waitingFor: t.waitingFor || "", ...(t.files?.length ? { files: t.files.map((f) => ({ kind: f.kind, title: f.title })) } : {}) } });
 
   /* 1. choose a route for each task */
   for (const t of tasks) {
+    setTaskState(t, "planning");
     const starter = deps.codingAgent && deps.simcode ? plainStarter(t.text) : null;
     if (starter) { t.via = "starter"; t.starter = starter; continue; }
     if (projectMode) {
@@ -142,15 +144,46 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
     else t.via = "ai";
     if (t.via === "ai") t.file = fileKind(t.text) || "";
   }
-  emit({ t: "plan", tasks: tasks.map((t) => ({ id: t.id, label: t.label, via: t.via, tool: t.tool || "", after: t.after, file: t.file || "" })) });
+  for (const t of tasks) if (t.state === "planning") setTaskState(t, "waiting");
+  emit({ t: "plan", tasks: tasks.map((t) => ({ id: t.id, label: t.label, via: t.via, state: t.state, tool: t.tool || "", after: t.after || "", waitingFor: t.waitingFor || "", file: t.file || "" })) });
 
   const aiLeft = () => (typeof deps.aiLeft === "function" ? deps.aiLeft() : Infinity);
   const useAi = () => {
     if (aiLeft() <= 0) throw Object.assign(new Error("You have used today's AI messages. Jobs that Simrah does with her own tools still work, and the AI is back tomorrow."), { status: 429, allowance: true });
     stats.aiCalls++; deps.spend?.(1);
   };
-  const finish = (t, patch) => { Object.assign(t, patch); show(t); };
-  const fail = (t, e) => { stats.failed++; finish(t, { status: "error", error: clip(e?.message || "That didn't work.", 300), ms: Date.now() - (t.t0 || Date.now()) }); };
+  const finish = (t, patch = {}) => {
+    // Artifacts are structurally validated before the task is allowed to report completion.
+    const incoming = patch.status === "done" ? (Array.isArray(patch.files) ? patch.files : Array.isArray(t.files) ? t.files : []) : [];
+    if (incoming.length) {
+      setTaskState(t, "validating", { ...patch, status: "running" }); show(t);
+      const issues = t.files.flatMap((a) => validateArtifact(a).map((x) => `${a?.title || "File"}: ${x}`));
+      if (issues.length) {
+        stats.failed++;
+        setTaskState(t, "failed", { error: `The file couldn't be verified: ${issues[0]}`, summary: "", files: [], ms: Date.now() - (t.t0 || Date.now()) });
+        show(t); return t;
+      }
+    }
+    if (patch.status === "done") setTaskState(t, "completed", patch);
+    else if (patch.status === "error") setTaskState(t, "failed", patch);
+    else { Object.assign(t, patch); if (!t.state) setTaskState(t, taskStateOf(t)); }
+    show(t); return t;
+  };
+  const fail = (t, e) => {
+    if (isTerminalState(taskStateOf(t))) {
+      if (taskStateOf(t) !== "failed") return;
+      Object.assign(t, { error: clip(e?.message || "That didn't work.", 300) }); show(t); return;
+    }
+    stats.failed++;
+    setTaskState(t, "failed", { error: clip(e?.message || "That didn't work.", 300), ms: Date.now() - (t.t0 || Date.now()) });
+    show(t);
+  };
+  const cancelTask = (t, e) => {
+    if (isTerminalTask(t)) return;
+    stats.cancelled++;
+    setTaskState(t, "cancelled", { error: clip(e?.message || "Cancelled.", 300), cancelled: true, summary: "", ms: Date.now() - (t.t0 || Date.now()) });
+    show(t);
+  };
   const attachBlock = () => ctx.files.length ? ctx.files.map((f, i) => `<attachment name="${f.name}">\n${clip(f.text, unr ? 120_000 : 12_000)}\n</attachment>`).join("\n\n") : "";
   const recent = () => (history || []).slice(-(unr ? 12 : 3)).map((m) => `${m.role === "assistant" ? "Simrah" : "Person"}: ${clip(m.content, unr ? 4000 : 500)}`).join("\n");
   const heavy = (txt) => unr || ctx.files.length > 0 || images.length > 0 || String(txt).length > 400 || /\b(essay|report|proposal|document|letter|plan|analy[sz]e|compare|detailed|step by step|code)\b/i.test(txt);
@@ -158,7 +191,7 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
 
   /* 2. local jobs: tools and plugins */
   const runLocal = async (t, prevOut) => {
-    t.t0 = Date.now(); t.status = "running"; show(t);
+    t.t0 = Date.now(); t.waitingFor = ""; setTaskState(t, "running"); show(t);
     try {
       if (t.via === "tool") {
         const c = { ...ctx, prev: prevOut || "" };
@@ -171,8 +204,8 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
       }
     } catch (e) {
       // a tool that can't do it hands the task to the AI instead of failing it
-      if (t.via === "plugin" && e?.status && ![403, 409, 499].includes(e.status)) { t.via = "ai"; t.status = "waiting"; show(t); return "ai"; }
-      fail(t, e);
+      if (t.via === "plugin" && e?.status && ![403, 409, 499].includes(e.status)) { t.via = "ai"; setTaskState(t, "waiting"); show(t); return "ai"; }
+      if (e?.status === 499 || aborted()) cancelTask(t, e); else fail(t, e);
     }
     return "done";
   };
@@ -196,70 +229,90 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
     finish(t, { via: "own", status: "done", summary: `Wrote ${art.title}`, output: body, text0: a.md || describeArtifact(art), files: [art], ms: Date.now() - t.t0 });
     return true;
   };
-  const aiOne = async (t, prevOut) => {
-    t.t0 = Date.now(); t.status = "running"; show(t);
-    try {
-      if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
-      if (!((deps.codingAgent && ai) || projectMode) && ownDoc(t, prevOut, !ai)) return;
-      if (t.file) return await fileAi(t, prevOut);
-      if (P.freeFirst && deps.free && !t.after && !unr && !projectMode && !freeTried.has(t.id)) { freeTried.add(t.id); let r = null; try { r = await deps.free(t.text); } catch { r = null; } if (r?.reply) { return finish(t, { via: "free", status: "done", summary: "Answered from a free source", output: r.reply, text0: r.reply, ms: Date.now() - t.t0 }); } }
-      if (!ai) throw new Error("This one needs Simrah's AI, which isn't switched on. Without it I can work with tables, sums and dates, and write letters, memos, minutes, invoices, budgets, plans and slides from the facts you give me.");
-      const single = tasks.length === 1;
-      const coding = !!(deps.codingAgent && deps.simcode || projectMode);
-      const agentMode = !!(deps.codingAgent || projectMode);
-      let tools = single ? availableTools(plugins, deps.deny, !!deps.simcode, !!deps.project) : [];
-      if (coding) tools = tools.filter((x) => x.key === "simcode" || x.key === "project" || x.key.startsWith("plugin:"));
-      const looked = new Map();
-      const rounds = agentMode && P.agentRounds > 0 ? Math.max(P.agentRounds, 8) : P.agentRounds; // a coding job is read, edit, run, check
-      const sys = [coding ? [deps.project ? PROJECT_RULES : CODE_RULES, deps.manner].filter(Boolean).join("\n") : SYSTEM, tools.length ? toolGuide(tools, coding, projectMode) : "", playbookBlock(t.text)].filter(Boolean).join("\n\n");
-      const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}`].filter(Boolean).join("\n\n");
-      const msgs = [ask(user)];
-      const fast = !heavy(t.text);
-      let text = "", sources = [], retried = false;
-      for (let round = 0; ; round++) {
-        useAi();
-        let r;
-        try {
-          r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: agentMode ? slimHistory(msgs) : msgs, maxTokens: unr ? 8000 : agentMode ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
-        } catch (e) {
-          // A step lost mid-job (a reply cut off at max tokens, a provider fault past its own retries) would otherwise
-          // waste every token spent so far. The Coding Agent asks once more for the whole reply, in smaller pieces.
-          if (!agentMode || retried || aborted() || e?.allowance || e?.status === 499) throw e;
-          retried = true;
-          const last = msgs.at(-1);
-          if (last?.role === "user") last.content += "\n\n(Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit.)";
-          else msgs.push({ role: "user", content: "Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit." });
-          continue;
-        }
-        sources = sources.concat(r.sources || []);
-        const reply = String(r.text || "").trim();
-        const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
-        // a request the agent could not read (usually cut off) is asked for again, never shown to the person as code
-        const broken = !calls.length && agentMode && tools.length && /\{\s*"tool"\s*:\s*"(?:simcode|project)"/.test(said || reply);
-        if (broken && round < rounds) {
-          msgs.push({ role: "assistant", content: reply }, { role: "user", content: "That tool call was not complete, valid JSON, so nothing ran. Send it again on one line. If the file is long, write a smaller part first, then add the rest with edit." });
-          continue;
-        }
-        if (!calls.length) { text = broken ? "I couldn't complete the last step, so the job is not finished. Ask me to continue, or ask for a smaller part." : scrub(said || reply); break; }
-        const results = [];
-        const tell = (text) => (deps.codingAgent || projectMode) && text && emit({ t: "step", text: clip(text, 220) });
-        tell(scrub(said || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>]/g, "").trim().split("\n")[0]);
-        for (const c of calls.slice(0, 5)) {
-          tell(c.tool === "simcode" || c.tool === "project" ? stepText(c.args) : "");
-          // looking again at something unchanged wastes a step: give it once more, then insist on moving on
-          const lookList = c.tool === "simcode" ? LOOKS : c.tool === "project" ? PROJECT_LOOKS : null;
-          const key = lookList && lookList.includes(String(c.args?.action || (c.tool === "project" ? "list" : "")).toLowerCase()) ? `${c.tool}:${JSON.stringify(c.args)}` : "", seen = key && looked.get(key);
-          let result = seen && seen.n > 1 ? "" : await callTool(c, plugins, ctx, signal, stats);
-          if (key) looked.set(key, { n: (seen?.n || 0) + 1 }); else if (c.tool === "simcode" || c.tool === "project") looked.clear();
-          if (seen) result = `${result}\nYou have already looked at this and nothing has changed. Do not look again: write or edit the files now.`;
-          if ((c.tool === "simcode" || c.tool === "project") && /"ok":false/.test(result)) tell("That step did not work. Looking for another way.");
-          results.push(`[${c.tool}] ${result}`);
-        }
-        if (calls.length > 5) results.push(`${calls.length - 5} more call(s) were not run: at most 5 in one reply.`);
-        msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (exact; use them as they are):\n${results.join("\n\n")}\n\n${agentMode && round + 1 < rounds ? "If the job is not finished and verified, call the next tool; otherwise write the final answer." : "Now write the final answer for the person."}` });
+  const aiOneAttempt = async (t, prevOut) => {
+    if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
+    if (!((deps.codingAgent && ai) || projectMode) && ownDoc(t, prevOut, !ai)) return;
+    if (t.file) return await fileAi(t, prevOut);
+    if (P.freeFirst && deps.free && !t.after && !unr && !projectMode && !freeTried.has(t.id)) { freeTried.add(t.id); let r = null; try { r = await deps.free(t.text); } catch { r = null; } if (r?.reply) { return finish(t, { via: "free", status: "done", summary: "Answered from a free source", output: r.reply, text0: r.reply, ms: Date.now() - t.t0 }); } }
+    if (!ai) throw new Error("This one needs Simrah's AI, which isn't switched on. Without it I can work with tables, sums and dates, and write letters, memos, minutes, invoices, budgets, plans and slides from the facts you give me.");
+    const single = tasks.length === 1;
+    const coding = !!(deps.codingAgent && deps.simcode || projectMode);
+    const agentMode = !!(deps.codingAgent || projectMode);
+    let tools = single ? availableTools(plugins, deps.deny, !!deps.simcode, !!deps.project) : [];
+    if (coding) tools = tools.filter((x) => x.key === "simcode" || x.key === "project" || x.key.startsWith("plugin:"));
+    const looked = new Map();
+    const rounds = agentMode && P.agentRounds > 0 ? Math.max(P.agentRounds, 8) : P.agentRounds; // a coding job is read, edit, run, check
+    const sys = [coding ? [deps.project ? PROJECT_RULES : CODE_RULES, deps.manner].filter(Boolean).join("\n") : SYSTEM, tools.length ? toolGuide(tools, coding, projectMode) : "", playbookBlock(t.text)].filter(Boolean).join("\n\n");
+    const user = [recent() ? `Earlier in this chat (background only):\n${recent()}` : "", prevOut ? `The result of the task before (use it if this task refers to it):\n${clip(prevOut, 8000)}` : "", attachBlock(), `Task: ${t.text}`].filter(Boolean).join("\n\n");
+    const msgs = [ask(user)];
+    const fast = !heavy(t.text);
+    let text = "", sources = [], retried = false;
+    for (let round = 0; ; round++) {
+      useAi();
+      let r;
+      try {
+        r = await ai.text({ system: round >= rounds ? `${sys}\n\nGive your final answer now. Do not call any more tools.` : sys, messages: agentMode ? slimHistory(msgs) : msgs, maxTokens: unr ? 8000 : agentMode ? 6000 : heavy(t.text) ? 3000 : 1200, fast, task: single ? "work" : "work-task" });
+      } catch (e) {
+        // A step lost mid-job (a reply cut off at max tokens, a provider fault past its own retries) would otherwise
+        // waste every token spent so far. The Coding Agent asks once more for the whole reply, in smaller pieces.
+        if (!agentMode || retried || aborted() || e?.allowance || e?.status === 499) throw e;
+        retried = true;
+        const last = msgs.at(-1);
+        if (last?.role === "user") last.content += "\n\n(Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit.)";
+        else msgs.push({ role: "user", content: "Your last reply did not arrive complete. Send it again; if a file is long, write a smaller part first, then add the rest with edit." });
+        continue;
       }
-      finish(t, { status: "done", summary: clip(text.replace(/[#*_`>\-]/g, "").trim().split("\n").find((l) => l.trim()) || "Done", 100), output: text, text0: text, sources, ms: Date.now() - t.t0 });
-    } catch (e) { fail(t, e); }
+      if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
+      sources = sources.concat(r.sources || []);
+      const reply = String(r.text || "").trim();
+      const { calls, text: said } = tools.length && round < rounds ? extractToolCalls(reply, new Set(tools.map((x) => x.key))) : { calls: [], text: reply };
+      // a request the agent could not read (usually cut off) is asked for again, never shown to the person as code
+      const broken = !calls.length && agentMode && tools.length && /\{\s*"tool"\s*:\s*"(?:simcode|project)"/.test(said || reply);
+      if (broken && round < rounds) {
+        msgs.push({ role: "assistant", content: reply }, { role: "user", content: "That tool call was not complete, valid JSON, so nothing ran. Send it again on one line. If the file is long, write a smaller part first, then add the rest with edit." });
+        continue;
+      }
+      if (!calls.length) { text = broken ? "I couldn't complete the last step, so the job is not finished. Ask me to continue, or ask for a smaller part." : scrub(said || reply); break; }
+      const results = [];
+      const tell = (text) => (deps.codingAgent || projectMode) && text && emit({ t: "step", text: clip(text, 220) });
+      tell(scrub(said || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>]/g, "").trim().split("\n")[0]);
+      for (const c of calls.slice(0, 5)) {
+        if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
+        tell(c.tool === "simcode" || c.tool === "project" ? stepText(c.args) : "");
+        // looking again at something unchanged wastes a step: give it once more, then insist on moving on
+        const lookList = c.tool === "simcode" ? LOOKS : c.tool === "project" ? PROJECT_LOOKS : null;
+        const key = lookList && lookList.includes(String(c.args?.action || (c.tool === "project" ? "list" : "")).toLowerCase()) ? `${c.tool}:${JSON.stringify(c.args)}` : "", seen = key && looked.get(key);
+        let result = seen && seen.n > 1 ? "" : await callTool(c, plugins, ctx, signal, stats);
+        if (key) looked.set(key, { n: (seen?.n || 0) + 1 }); else if (c.tool === "simcode" || c.tool === "project") looked.clear();
+        if (seen) result = `${result}\nYou have already looked at this and nothing has changed. Do not look again: write or edit the files now.`;
+        if ((c.tool === "simcode" || c.tool === "project") && /"ok":false/.test(result)) tell("That step did not work. Looking for another way.");
+        results.push(`[${c.tool}] ${result}`);
+      }
+      if (calls.length > 5) results.push(`${calls.length - 5} more call(s) were not run: at most 5 in one reply.`);
+      msgs.push({ role: "assistant", content: reply }, { role: "user", content: `TOOL RESULTS (exact; use them as they are):\n${results.join("\n\n")}\n\n${agentMode && round + 1 < rounds ? "If the job is not finished and verified, call the next tool; otherwise write the final answer." : "Now write the final answer for the person."}` });
+    }
+    if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
+    finish(t, { status: "done", summary: clip(text.replace(/[#*_`>\-]/g, "").trim().split("\n").find((l) => l.trim()) || "Done", 100), output: text, text0: text, sources, ms: Date.now() - t.t0 });
+  };
+  const aiOne = async (t, prevOut) => {
+    const agentMode = !!(deps.codingAgent || projectMode);
+    const maxRetries = agentMode ? 0 : Math.max(0, Math.min(3, Number(P.taskRetries ?? 1)));
+    for (let attempt = 0; ; attempt++) {
+      t.t0 = Date.now(); t.waitingFor = ""; setTaskState(t, "running"); show(t);
+      try { await aiOneAttempt(t, prevOut); return; }
+      catch (e) {
+        if (attempt < maxRetries && !aborted() && retryableWorkError(e)) {
+          t.retries = (t.retries || 0) + 1; stats.retries = (stats.retries || 0) + 1;
+          emit({ t: "step", text: `Trying that task again (${t.retries}/${maxRetries})…` });
+          setTaskState(t, "waiting", { summary: "", error: "" }); show(t);
+          const pause = nextRetryPause(attempt, deps.retryPauseMs);
+          if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+          continue;
+        }
+        if (e?.status === 499 || aborted()) cancelTask(t, e); else fail(t, e);
+        return;
+      }
+    }
   };
 
   /** A file the tools have no template for: the AI describes it as JSON, Simrah checks the formulas, and the phone builds it. */
@@ -295,14 +348,14 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
     for (const t of tasks) if (t.via === "ai" && !t.after && t.status === "waiting") { t.t0 = Date.now(); try { ownDoc(t, "", !ai); } catch { /* the other ways */ } }
     // free sources first, so the batch holds only what needs the AI
     if (P.freeFirst && deps.free && !unr) {
-      await Promise.all(tasks.filter((t) => t.via === "ai" && t.status === "waiting" && !t.file && !t.after).map(async (t) => {
+      await Promise.all(tasks.filter((t) => t.via === "ai" && taskStateOf(t) === "waiting" && !t.file && !t.after).map(async (t) => {
         freeTried.add(t.id); let r = null; try { r = await deps.free(t.text); } catch { r = null; }
-        if (r?.reply) { Object.assign(t, { via: "free", status: "done", summary: "Answered from a free source", output: r.reply, text0: r.reply, ms: 0 }); show(t); }
+        if (r?.reply) { t.t0 = Date.now(); setTaskState(t, "running"); finish(t, { via: "free", status: "done", summary: "Answered from a free source", output: r.reply, text0: r.reply, ms: Date.now() - t.t0 }); }
       }));
     }
     const group = batchable();
     if (!P.batchAi || group.length < 2 || !ai || tasks.length < 2) return;
-    for (const t of group) { batched.add(t.id); t.t0 = Date.now(); t.status = "running"; show(t); }
+    for (const t of group) { batched.add(t.id); t.t0 = Date.now(); setTaskState(t, "running"); show(t); }
     batchDone = (async () => {
       try {
         if (aborted()) throw Object.assign(new Error("Stopped."), { status: 499 });
@@ -316,8 +369,9 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
           else batched.delete(t.id); // missing from the reply: done on its own below
         }
       } catch (e) {
-        if (e?.allowance || e?.status === 499) for (const t of group) fail(t, e);
-        else for (const t of group) { batched.delete(t.id); t.status = "waiting"; } // the batch failed: each task is tried on its own
+        if (e?.status === 499 || aborted()) for (const t of group) cancelTask(t, e);
+        else if (e?.allowance) for (const t of group) fail(t, e);
+        else for (const t of group) { batched.delete(t.id); setTaskState(t, "waiting"); show(t); } // the batch failed: each task is tried on its own
       }
     })();
   };
@@ -328,35 +382,47 @@ export async function runWork({ message, files = [], history = [], deps = {}, po
   await pool(P.maxParallel, lanes.map((lane) => async () => {
     let prevOut = "";
     for (const t of lane) {
-      if (aborted()) { if (t.status !== "done") fail(t, Object.assign(new Error("Stopped."), { status: 499 })); continue; }
-      if (t.status === "done" || t.status === "error") { prevOut = t.text0 || t.output || ""; continue; }
-      if (t.after && byId[t.after]?.status === "error" && !prevOut) { fail(t, new Error("The task before it didn't finish, so I couldn't do this one.")); continue; }
+      if (isTerminalTask(t)) { prevOut = taskStateOf(t) === "completed" ? t.text0 || t.output || "" : prevOut; continue; }
+      if (aborted()) { cancelTask(t, Object.assign(new Error("Stopped."), { status: 499 })); continue; }
+      const dep = t.after ? byId[t.after] : null;
+      if (dep && isTerminalTask(dep) && taskStateOf(dep) !== "completed" && !prevOut) {
+        if (taskStateOf(dep) === "cancelled") cancelTask(t, new Error("Stopped."));
+        else fail(t, new Error("The task before it didn't finish, so I couldn't do this one."));
+        continue;
+      }
       if (t.via === "starter") {
-        t.t0 = Date.now(); t.status = "running"; show(t); emit({ t: "step", text: "Building a ready-made modern starter for you. No AI needed." });
+        t.t0 = Date.now(); t.waitingFor = ""; setTaskState(t, "running"); show(t); emit({ t: "step", text: "Building a ready-made modern starter for you. No AI needed." });
         let r; try { r = await deps.simcode({ action: "template", name: t.starter.template, title: t.starter.title, run: true }, { signal }); } catch (e) { r = { ok: false, error: e.message }; }
-        if (r?.ok) { const out = `Your new project is ready and running: ${(r.files || []).join(", ")}. It works on phones and computers. Tell me what to change, or tap </> at the top to see it.`; finish(t, { status: "done", summary: "Built from a starter", output: out, text0: out, ms: Date.now() - t.t0 }); }
+        if (aborted()) cancelTask(t, Object.assign(new Error("Stopped."), { status: 499 }));
+        else if (r?.ok) { const out = `Your new project is ready and running: ${(r.files || []).join(", ")}. It works on phones and computers. Tell me what to change, or tap </> at the top to see it.`; finish(t, { status: "done", summary: "Built from a starter", output: out, text0: out, ms: Date.now() - t.t0 }); }
         else fail(t, new Error(r?.error || "SIMCODE did not answer."));
       }
-      else if (t.via === "tool" || t.via === "plugin") { const r = await runLocal(t, prevOut); if (r === "ai") { await aiOne(t, prevOut); } }
-      else if (batched.has(t.id)) { await batchDone; if (t.status !== "done" && t.status !== "error") await aiOne(t, prevOut); }
+      else if (t.via === "tool" || t.via === "plugin") { const r = await runLocal(t, prevOut); if (r === "ai" && !isTerminalTask(t)) { await aiOne(t, prevOut); } }
+      else if (batched.has(t.id)) { await batchDone; if (!isTerminalTask(t)) await aiOne(t, prevOut); }
       else await aiOne(t, prevOut);
-      prevOut = t.status === "done" ? t.text0 || t.output : prevOut;
+      prevOut = taskStateOf(t) === "completed" ? t.text0 || t.output || "" : prevOut;
     }
   }));
   await batchDone;
 
   /* 5. the answer */
-  const done = tasks.filter((t) => t.status === "done");
+  const done = tasks.filter((t) => taskStateOf(t) === "completed");
   const parts = tasks.length === 1
-    ? [tasks[0].status === "done" ? tasks[0].output : `_${tasks[0].error || "That didn't work."}_`]
-    : tasks.map((t, i) => `### ${i + 1}. ${t.label}\n\n${t.status === "done" ? t.output : `_Couldn't do this one: ${t.error || "it didn't work"}_`}`);
+    ? [taskStateOf(tasks[0]) === "completed" ? tasks[0].output : `_${tasks[0].error || "That didn't work."}_`]
+    : tasks.map((t, i) => `### ${i + 1}. ${t.label}\n\n${taskStateOf(t) === "completed" ? t.output : `_${taskStateOf(t) === "cancelled" ? "Cancelled" : `Couldn't do this one: ${t.error || "it didn't work"}`}_`}`);
   const reply = parts.join("\n\n").trim();
   stats.tool = done.filter((t) => t.via === "tool").length; stats.plugin = done.filter((t) => t.via === "plugin").length; stats.free = done.filter((t) => t.via === "free" || t.via === "own").length; stats.ai = done.filter((t) => t.via === "ai").length;
   stats.saved = Math.max(0, tasks.length - stats.aiCalls); // AI calls avoided compared with one call per task
+  stats.retries = tasks.reduce((n, t) => n + (t.retries || 0), 0);
+  stats.failed = tasks.filter((t) => taskStateOf(t) === "failed").length;
+  stats.cancelled = tasks.filter((t) => taskStateOf(t) === "cancelled").length;
   const sources = tasks.flatMap((t) => t.sources || []).filter((s, i, a) => s?.url && a.findIndex((x) => x.url === s.url) === i).slice(0, 8);
-  if (!done.length && tasks.every((t) => t.status === "error")) { const e = new Error(tasks[0].error || "That didn't work."); e.status = /today's AI messages/.test(tasks[0].error || "") ? 429 : 502; e.tasks = tasks; throw e; }
+  if (!done.length && tasks.every((t) => taskStateOf(t) === "failed" || taskStateOf(t) === "cancelled")) {
+    const e = new Error(tasks[0].error || "That didn't work.");
+    e.status = aborted() || stats.cancelled === tasks.length ? 499 : /today's AI messages/.test(tasks[0].error || "") ? 429 : 502; e.tasks = tasks; throw e;
+  }
   const outFiles = tasks.flatMap((t) => t.files || []).slice(0, 8); stats.files = outFiles.length; stats.ms = Date.now() - startedAt;
-  return { reply, sources, stats, files: outFiles, tasks: tasks.map((t) => ({ id: t.id, label: t.label, via: t.via, tool: t.tool || "", status: t.status, summary: t.summary, error: t.error, ms: t.ms, after: t.after, file: t.file || "", ...(t.files?.length ? { files: t.files.map((f) => ({ kind: f.kind, title: f.title })) } : {}) })) };
+  return { reply, sources, stats, files: outFiles, tasks: tasks.map((t) => ({ id: t.id, label: t.label, via: t.via, tool: t.tool || "", status: t.status, state: taskStateOf(t), retries: t.retries || 0, cancelled: taskStateOf(t) === "cancelled", summary: t.summary, error: t.error, ms: t.ms, after: t.after || "", waitingFor: t.waitingFor || "", file: t.file || "", ...(t.files?.length ? { files: t.files.map((f) => ({ kind: f.kind, title: f.title })) } : {}) })) };
 }
 
 /* ---------- tools the AI may call ---------- */
