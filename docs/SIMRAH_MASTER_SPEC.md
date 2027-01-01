@@ -347,6 +347,10 @@ Complete only when:
 - New features pass meaningful end-to-end tests.
 - Application is packaged for deployment.
 
+# 22. Mandatory UI/UX specification
+
+The detailed screen-by-screen interface, responsive behaviour, design-system, accessibility, interaction and UI acceptance requirements are defined in `docs/SIMRAH_UI_UX_SPEC.md`. Read and implement that companion specification alongside this master document. UI implementation is mandatory; do not stop at backend architecture or visual mockups.
+
 **FINAL DIRECTIVE:** Build Simrah into a sister product to ChatGPT: a unified, capable, extensible AI ecosystem rather than disconnected AI features. Preserve and evolve existing infrastructure. Implement actual backend, orchestration, database changes, interfaces, integrations, security and testing. Do not stop at planning, documentation, frontend mockups or partial features.
 
 **BUILD. INTEGRATE. TEST. FIX. VERIFY.**
