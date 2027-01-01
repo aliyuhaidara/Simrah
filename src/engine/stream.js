@@ -8,8 +8,10 @@ import { overBudget } from "../cost.js";
 import { reserveUsage } from "../usageWallet.js";
 import { characterNote } from "../character.js";
 import { beginLive } from "../aiLive.js";
-import { AiError, ALIBABA_URL, aiPaused, completeFull, ledgerTask, logAiUsage, qwenExtra } from "./ai.js";
+import { AiError, ALIBABA_URL, aiBreaker, aiPaused, completeFull, ledgerTask, logAiUsage, qwenExtra } from "./ai.js";
 import { researchRouted } from "./researchAi.js";
+import { isProviderOutage, isRetryableError, isRetryableStatus, retryDelayMs } from "./resilience.js";
+import { routeModel } from "./routing.js";
 
 const STREAMABLE = new Set(["anthropic", "morph", "openai", "github", "meta", "byteplus", "alibaba", "gemini", "google"]);
 
@@ -48,34 +50,63 @@ export async function streamFull(opts) {
   try { return await streamFullInner(opts); } finally { live.end(); }
 }
 async function streamFullInner(opts) {
-  const { system: sys0 = "", messages = [], maxTokens = 2500, purpose = "chat", task = "", userId, fast = false, smart = false, web = false, reasoningEffort = "", onDelta = () => {}, signal } = opts;
+  const { system: sys0 = "", messages = [], maxTokens = 2500, purpose = "chat", task = "", userId, fast = false, smart = false, web = false, reasoningEffort = "", onDelta = () => {}, signal, onState = () => {} } = opts;
+  const notify = (phase) => { try { onState(phase); } catch { /* state hints must never break a stream */ } };
   const provider = config.ai.provider;
   const images = messages.some((m) => !textOnly(m));
   // Not streamable here: hand over to the ordinary call and deliver the answer in one piece.
   if (web || (purpose === "research" && researchRouted()) || !STREAMABLE.has(provider) || (images && !["anthropic", "openai", "meta", "gemini", "google", "byteplus", "alibaba"].includes(provider))) {
-    const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, web, reasoningEffort, maxSources: 6 });
-    onDelta(r.text);
+    notify("connecting"); notify("thinking");
+    const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, web, reasoningEffort, maxSources: 6, signal });
+    notify("generating"); onDelta(r.text); notify("validating"); notify("completed");
     return { text: r.text, sources: r.sources || [], streamed: false };
   }
-  if (!aiEnabled()) throw new AiError("The AI engine is not configured.");
-  if (overBudget()) throw new AiError("This month's AI budget has been used up.");
-  if (aiPaused()) throw new AiError(aiPaused());
+  if (!aiEnabled()) { notify("failed"); throw new AiError("The AI engine is not configured."); }
+  if (overBudget()) { notify("failed"); throw new AiError("This month's AI budget has been used up."); }
+  if (aiPaused()) { notify("failed"); throw new AiError(aiPaused()); }
   let system = sys0;
   try { system += characterNote(purpose); } catch { /* answer as usual */ }
   const ledger = ledgerTask(purpose, task);
-  const model = (fast && config.ai.fastModel) || (smart && config.ai.solveModel) || config.ai.model;
   const msgs = messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", parts: parts(m) }));
+  const contextChars = String(system || "").length + msgs.reduce((n, m) => n + m.parts.reduce((k, p) => k + (p.text != null ? String(p.text).length : 4000), 0), 0);
+  const route = routeModel({ purpose, fast, smart, web, images, contextChars, mainModel: config.ai.model, fastModel: config.ai.fastModel, solveModel: config.ai.solveModel, unavailable: (m) => aiBreaker.state(`${provider}:${m}`).open });
+  const model = route.model, breakerKey = `${provider}:${model}`;
+  if (!aiBreaker.allow(breakerKey)) {
+    notify("connecting");
+    const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, web, reasoningEffort, maxSources: 6, signal });
+    notify("generating"); onDelta(r.text); notify("validating"); notify("completed");
+    return { text: r.text, sources: r.sources || [], streamed: false };
+  }
   const walletHoldId = reserveUsage(userId, { model, provider, system, messages: msgs, maxTokens, web: false, reasoningEffort: reasoningEffort || config.ai.reasoningEffort || "low" });
   let text = "", input = 0, cachedInput = 0, output = 0, said = false, cut = false;
   const t0 = performance.now(); let firstAt = 0;
-  const emit = (t) => { if (!t) return; if (!firstAt) firstAt = performance.now() - t0; text += t; said = true; onDelta(t); };
-  const timeout = AbortSignal.timeout(config.ai.timeoutMs);
-  const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const emit = (t) => { if (!t) return; if (!said) notify("generating"); if (!firstAt) firstAt = performance.now() - t0; text += t; said = true; onDelta(t); };
   const go = async (url, body, headers) => {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream", ...headers }, body: JSON.stringify(body), signal: sig });
-    if (!res.ok || !res.body) { const t = await res.text().catch(() => ""); throw new AiError(`${provider} API error ${res.status}: ${t.replace(/\s+/g, " ").slice(0, 200)} [model ${model}] (stream)`); }
-    return res;
+    for (let attempt = 0; ; attempt++) {
+      if (signal?.aborted) throw Object.assign(new AiError("Stopped."), { status: 499, cancelled: true, retryable: false });
+      const timeout = AbortSignal.timeout(config.ai.timeoutMs);
+      const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      let res;
+      try { res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream", ...headers }, body: JSON.stringify(body), signal: sig }); }
+      catch (e) {
+        if (signal?.aborted) throw Object.assign(new AiError("Stopped."), { status: 499, cancelled: true, retryable: false });
+        if (attempt < 2 && isRetryableError(e)) { await new Promise((r) => setTimeout(r, retryDelayMs({ attempt, pauseMs: config.ai.retryPauseMs }))); continue; }
+        throw e;
+      }
+      if (!res.ok || !res.body) {
+        const t = await res.text().catch(() => "");
+        if (res.ok) throw new AiError(`${provider} returned an empty stream [model ${model}]`);
+        if (attempt < 2 && isRetryableStatus(res.status) && !signal?.aborted) {
+          await new Promise((r) => setTimeout(r, retryDelayMs({ attempt, retryAfterSec: Number(res.headers.get("retry-after")) || null, pauseMs: config.ai.retryPauseMs })));
+          continue;
+        }
+        const err = new AiError(`${provider} API error ${res.status}: ${t.replace(/\s+/g, " ").slice(0, 200)} [model ${model}] (stream)`);
+        err.status = res.status; err.retryable = isRetryableStatus(res.status); throw err;
+      }
+      return res;
+    }
   };
+  notify("connecting"); notify("thinking");
   try {
     if (provider === "anthropic" || provider === "morph") {
       const res = await go(`${config.ai.baseUrl || (provider === "morph" ? "https://api.morphllm.com" : "https://api.anthropic.com")}/v1/messages`,
@@ -135,19 +166,27 @@ async function streamFullInner(opts) {
     if (!input) input = Math.ceil((system.length + msgs.reduce((n, m) => n + m.parts.reduce((k, p) => k + (p.text?.length || 3000), 0), 0)) / 4);
     if (!output) output = Math.ceil(text.length / 4);
     if (!text.trim()) throw new AiError("The AI returned an empty answer.");
+    aiBreaker.recordSuccess(breakerKey);
     logAiUsage({ userId, model, purpose: ledger, input, cachedInput, output, ok: true, walletHoldId, ms: performance.now() - t0 });
+    notify("validating"); notify("completed");
     return { text, sources: [], streamed: true, cut, firstMs: Math.round(firstAt), ms: Math.round(performance.now() - t0) };
   } catch (error) {
     const stopped = !!signal?.aborted && text.trim().length > 0; // v2.97 an answer stopped half way still used what was read and written
     if (stopped && !input) input = Math.ceil((system.length + msgs.reduce((n, m) => n + m.parts.reduce((k, p) => k + (p.text?.length || 3000), 0), 0)) / 4);
     logAiUsage({ userId, model, purpose: ledger, input, cachedInput, output: output || Math.ceil(text.length / 4), ok: false, partial: stopped, error: error.message, walletHoldId, ms: performance.now() - t0 });
-    if (signal?.aborted) throw new AiError("Stopped.");
+    if (signal?.aborted) { aiBreaker.recordSuccess(breakerKey); notify("failed"); throw Object.assign(new AiError("Stopped."), { status: 499, cancelled: true, retryable: false }); }
     // Nothing was shown yet: answer the ordinary way, in one piece (a proxy that won't stream, a network blip).
     if (!said && !/API error (401|402|403|404)\b/.test(error.message)) {
-      const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, reasoningEffort, fresh: true });
-      onDelta(r.text);
+      if (isProviderOutage(error)) aiBreaker.recordFailure(breakerKey); else aiBreaker.recordSuccess(breakerKey);
+      const r = await completeFull({ _noLive: true, system: sys0, messages, maxTokens, purpose, task, userId, fast, smart, reasoningEffort, fresh: true, signal });
+      notify("generating"); onDelta(r.text); notify("validating"); notify("completed");
       return { text: r.text, sources: r.sources || [], streamed: false };
     }
-    throw error instanceof AiError ? error : new AiError(error.name === "TimeoutError" ? "The AI service took too long to respond." : error.message);
+    if (isProviderOutage(error)) aiBreaker.recordFailure(breakerKey); else aiBreaker.recordSuccess(breakerKey);
+    notify("failed");
+    const err = error instanceof AiError ? error : new AiError(error.name === "TimeoutError" ? "The AI service took too long to respond." : error.message);
+    if (err.status == null) { const m = /API error (\d{3})\b/.exec(String(err.message || "")); if (m) err.status = Number(m[1]); }
+    if (err.retryable == null) err.retryable = isRetryableError(err);
+    throw err;
   }
 }

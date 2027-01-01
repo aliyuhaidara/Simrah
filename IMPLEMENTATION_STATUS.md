@@ -164,10 +164,31 @@ Tests run:
 
 Limitations: Work still runs inside the streamed request (client abort stops it); detached server-side background job persistence/worker polling is not implemented. Work UI changes are static/helper-tested, not browser E2E verified. Existing document generation formats (PDF/DOCX/XLSX/CSV/PPTX/ZIP/MD/TXT) are unchanged; artifact descriptors are validated before completion, actual office-file creation remains client-side.
 
-## Phases 7–10 (not started)
+## Phase 7 — AI Chat and model routing resilience (completed)
 
-AI Chat/model routing improvements, unified UI/mobile pass, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/engine/resilience.js` (new): retryable status/error classification, provider-outage classification, bounded exponential backoff with jitter (`retryDelayMs`, retry-after respect, `AI_RETRY_PAUSE_MS=0` instant in tests), per provider/model circuit breaker (`createCircuitBreaker`: open after threshold, cooldown, half-open recovery, reset). Env tuning `AI_BREAKER_THRESHOLD` (default 5), `AI_BREAKER_COOLDOWN_MS` (default 60s).
+- `src/engine/routing.js` (new): deterministic `routeModel` — explicit model, research model, strong reasoning (`smart → solveModel`), fast/routine (`fast` or admin `fastFor` → fastModel, skipped for >120k-char contexts or image parts), main model, and availability fallback when the chosen model is missing or its circuit is open; all using existing configured models only.
+- `src/engine/context.js` (new): token estimation (`estimateTokens`, `messageTokens`) and `fitContext` pruning/trimming (keeps newest message intact, trims long older answers, drops oldest turns, bounds message count) wired into `routes/chat.js` prepare (48k normal / 120k unrestricted input budget; reports pruning metadata).
+- `src/engine/ai.js`: `post` accepts external cancellation signal (wrapped into timeout via `AbortSignal.any`), retries retryable statuses (429/500/502/503/504/529) with jittered bounded backoff, attaches `status`/`retryable`; completeOnce uses `routeModel`, circuit breaker check/record (user cancellation and provider responses do not trip it), external signal produces stopped status 499; completeFullInner fallback routing across configured models on provider outage and missing models; successful attempts logged once, failed attempts logged as ok=0 (no charge), model fallback preserves per-attempt ledger rows; `clearAiPause` resets breaker.
+- `src/engine/stream.js`: routes model through `routeModel`, checks the circuit breaker and falls back to the ordinary call when open, bounded jittered retries in `go` before any output, external cancellation stops without fallback, exposes phases via `onState` (`connecting`, `thinking`, `generating`, `validating`, `completed`, `failed`).
+- `src/routes/chat.js`: prepares fitted context; stream emits meaningful status lines (`Connecting…`, `Thinking…`/`Searching the web…`, `Generating…`, `Validating…`, `Failed.`), passes `onState`, friendly clear error messages for cooling/timeout/budget/paused; `/api/chat` plain path preserved.
+- `src/routes/work.js`: passes the request cancellation signal into Work AI calls (`completeFull`/`completeJsonFull`) so Stop cancels in-flight provider work; friendly clear AI error messages.
+
+Tests run:
+
+- `tests/v3150-ai.test.mjs` (12 tests): jittered bounded backoff, retry classification, circuit breaker lifecycle, routing precedence/context/images/fallback, context pruning/trimming, transient retry success + ledger single row, outage model fallback + failed attempt logged not billed as success, circuit open rejects quickly without provider call, in-flight cancellation no retry, streaming phase order + stream retry, stream routing fallback with main circuit open, stream cancellation before first token, route wiring.
+- AI + related suites (`ai`, `v274`, `v090`, `v3150-ai`, `v3150-orchestration`, `v3150-project-chat`, `v2590`, `v340-work`, `v390-agent`, `v410-capability`) → 112 pass; 3 file-level failures (`v090`, `v2590`, `v274`) are the known pre-existing Windows `EPERM` temp cleanup (inner tests passed).
+
+Preserved: existing provider adapters/request shapes, `AI_MODEL`/`AI_FAST_MODEL`/`AI_SOLVE_MODEL`/`AI_RESEARCH_MODEL` routing, ai cache, budgets, credit ledger/wallet holds, provider pause for bad keys/credit, tool authorization and cache privacy. No new providers or dependency added.
+
+Limitations: streaming retries only before first output (mid-stream failures fall back only when no text was shown, avoiding duplicate visible text/billing); context continuity across Chat/Work/projects relies on existing summaries/project briefs plus new fitContext; UI phase labels rely on existing `s` status rendering (no new browser E2E).
+
+## Phases 8–10 (not started)
+
+Unified UI/mobile pass, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 7: AI Chat and model routing improvements — provider resilience (timeouts, bounded retries with jitter, circuit breaker, fallback), streaming state exposure, context efficiency, tool authorization — preserving existing provider integration and credit ledger.
+Phase 8: Unified UI/mobile experience — shared project/task/artifact navigation across Chat, Work, Coding Agent; responsive checks and PWA preservation without breaking existing screens.

@@ -11,7 +11,7 @@ import { HttpError, readJson } from "../http.js";
 import { aiEnabled, config } from "../config.js";
 import { billingOn, FEATURES, featureOn, getFeatures, saveFeatures } from "../control.js";
 import { readAccess, unlimited } from "../access.js";
-import { completeFull, completeJsonFull } from "../engine/ai.js";
+import { AiError, completeFull, completeJsonFull } from "../engine/ai.js";
 import { freeAnswer } from "../chatFree.js";
 import { builtinCatalogue } from "../work/builtins.js";
 import { runWork } from "../work/engine.js";
@@ -80,12 +80,12 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const ai = aiEnabled() ? {
       text: async (o) => {
         assertBudget();
-        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, model: (codingAgent || projectMode) && pol.codingModel ? pol.codingModel : "", fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: !unr && o.fast ? "minimal" : "" });
+        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, model: (codingAgent || projectMode) && pol.codingModel ? pol.codingModel : "", fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: !unr && o.fast ? "minimal" : "", signal: stop.signal });
         return { text: String(r.text || ""), sources: r.sources || [] };
       },
       json: async (o) => {
         assertBudget();
-        const r = await completeJsonFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal", timeoutMs: o.maxTokens > 4000 ? 150_000 : 90_000 }, 1);
+        const r = await completeJsonFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal", timeoutMs: o.maxTokens > 4000 ? 150_000 : 90_000, signal: stop.signal }, 1);
         return r.data;
       },
     } : null;
@@ -121,7 +121,8 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
       line({ t: "end", reply: out.reply, work: { tasks: out.tasks, stats: out.stats, unrestricted: unr, files: out.files || [] }, sources: out.sources, title: out.tasks.length === 1 ? clip(out.tasks[0].label, 48) : `${out.tasks.length} tasks`, followups: [], ...(projectAfter ? { project: projectAfter } : {}) });
     } catch (e) {
       if (e?.stats || e?.tasks) { try { noteWorkRun(user.id, { tasks: e.tasks?.length || 0, aiCalls: spentNow }, { unrestricted: unr, tasks: e.tasks || null }); } catch { /* counts are optional */ } }
-      line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError || e?.status ? clip(e.message, 300) : "Simrah couldn't finish that just now. Try again in a moment." });
+      const friendly = e instanceof HttpError ? e.message : e instanceof AiError && /cooling down|took too long|budget has been used|out of credit|paused|isn't configured|provider is unavailable/i.test(e.message) ? e.message : "Simrah couldn't finish that just now. Try again in a moment.";
+      line({ t: "err", error: stop.signal.aborted || e?.cancelled ? "Stopped." : clip(friendly, 300) });
     }
     res.end();
   });

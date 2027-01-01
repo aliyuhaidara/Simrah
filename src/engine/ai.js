@@ -8,6 +8,8 @@ import { characterNote } from "../character.js";
 import { researchComplete, researchRouted } from "./researchAi.js";
 import { beginLive, recordLive } from "../aiLive.js";
 import { cacheKey, cached, forget, inFresh, remember, savingsSettings } from "../aiCache.js";
+import { createCircuitBreaker, isProviderOutage, isRetryableError, isRetryableStatus, retryDelayMs } from "./resilience.js";
+import { routeModel } from "./routing.js";
 
 /*
  * Provider adapters (no SDKs — plain fetch) for Anthropic, OpenAI, Google Gemini, Meta (Model API: OpenAI-style chat, and its
@@ -45,14 +47,31 @@ export function logImageUsage({ userId, model = "muse-image-1.0", provider = "",
   logUsage({ userId, provider, model, purpose: "image-studio", imageCount: images, ok, error, walletHoldId });
 }
 
-async function post(url, body, headers, timeoutMs = config.ai.timeoutMs, retryLimit = 2) {
+async function post(url, body, headers, timeoutMs = config.ai.timeoutMs, retryLimit = 2, signal = null) {
+  const stopped = () => Object.assign(new AiError("Stopped."), { status: 499, cancelled: true, retryable: false });
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    if (signal?.aborted) throw stopped();
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+        signal: sig,
+      });
+    } catch (error) {
+      if (signal?.aborted) throw stopped();
+      const retryable = isRetryableError(error);
+      if (retryable && attempt < retryLimit) {
+        await new Promise((r) => setTimeout(r, retryDelayMs({ attempt, pauseMs: config.ai.retryPauseMs })));
+        continue;
+      }
+      const err = new AiError(error.name === "TimeoutError" ? "The AI service took too long to respond." : (error.message || "The AI provider could not be reached."));
+      err.retryable = retryable; err.cause = error; if (error.name === "TimeoutError") err.status = 504;
+      throw err;
+    }
     const text = await res.text();
     let data;
     try {
@@ -61,21 +80,23 @@ async function post(url, body, headers, timeoutMs = config.ai.timeoutMs, retryLi
       data = null;
     }
     if (!res.ok) {
-      // Busy or rate-limited (common on free plans): wait briefly and try again, twice at most.
-      if ((res.status === 429 || res.status === 503) && attempt < retryLimit) {
-        const wait = Math.min(20, Number(res.headers.get("retry-after")) || 4 + attempt * 6);
-        await new Promise((r) => setTimeout(r, Math.min(wait * 1000, config.ai.retryPauseMs * 4)));
+      // Busy, rate-limited or temporarily down: bounded retries with jittered exponential backoff (retry-after respected).
+      if (isRetryableStatus(res.status) && attempt < retryLimit) {
+        await new Promise((r) => setTimeout(r, retryDelayMs({ attempt, retryAfterSec: Number(res.headers.get("retry-after")) || null, pauseMs: config.ai.retryPauseMs })));
         continue;
       }
       const msg = data?.error?.message || data?.error?.status || (typeof data?.message === "string" && data.message) || text.slice(0, 200);
       // The model's name goes on the end, so "model not found" says which one (the main, fast or Quick Solve model).
-      throw new AiError(`${config.ai.provider} API error ${res.status}: ${msg}${body?.model ? ` [model ${body.model}]` : ""}`);
+      const err = new AiError(`${config.ai.provider} API error ${res.status}: ${msg}${body?.model ? ` [model ${body.model}]` : ""}`);
+      err.status = res.status; err.retryable = isRetryableStatus(res.status);
+      throw err;
     }
     // A success reply that is not JSON (a proxy's web page, an empty body, a wrong address) used to surface as
     // "Cannot read properties of null". Say what actually came back instead.
     if (!data || typeof data !== "object") {
       const shown = text.replace(/\s+/g, " ").trim().slice(0, 160);
-      throw new AiError(`${config.ai.provider} answered with something that is not JSON (HTTP ${res.status} from ${new URL(url).host}${shown ? `: ${shown}` : ", empty reply"}). Check AI_BASE_URL (it should be empty) and AI_MODEL.`);
+      const err = new AiError(`${config.ai.provider} answered with something that is not JSON (HTTP ${res.status} from ${new URL(url).host}${shown ? `: ${shown}` : ", empty reply"}). Check AI_BASE_URL (it should be empty) and AI_MODEL.`);
+      err.retryable = false; throw err;
     }
     return data;
   }
@@ -148,7 +169,8 @@ const uniqueSources = (list, limit = 12) => {
 let aiPause = { until: 0, reason: "" };
 const PAUSE_MS = 5 * 60_000;
 export const aiPaused = () => (Date.now() < aiPause.until ? aiPause.reason : "");
-export const clearAiPause = () => { aiPause = { until: 0, reason: "" }; missingModels.clear(); };
+export const aiBreaker = createCircuitBreaker({ threshold: Number(process.env.AI_BREAKER_THRESHOLD) || 5, cooldownMs: Number(process.env.AI_BREAKER_COOLDOWN_MS) || 60_000 });
+export const clearAiPause = () => { aiPause = { until: 0, reason: "" }; missingModels.clear(); aiBreaker.reset(); };
 
 // v2.47 A model the key cannot use (404 "model not found") is set aside for six hours and the next configured model
 // (main, fast, Quick Solve) answers instead, so one wrong name no longer fails every lesson (474 of 492 had failed).
@@ -164,13 +186,27 @@ export async function completeFull(opts) {
   try { return await completeFullInner(opts); } finally { live?.end(); }
 }
 async function completeFullInner(opts) {
-  try { return await completeOnce(opts); } catch (e) {
-    if (opts?.model || opts?.test || !modelMissing(e) || !nextModel()) throw e;
-    return completeOnce(opts); // the model that failed is now skipped
+  const tried = [];
+  let current = opts;
+  for (let hop = 0; hop < 2; hop++) {
+    try { return await completeOnce(current); }
+    catch (e) {
+      const attempted = e?.attemptedModel || current?.model || "";
+      if (attempted) tried.push(attempted);
+      if (opts?.model || opts?.test || e?.cancelled || e?.status === 499) throw e;
+      const missing = modelMissing(e), outage = !missing && isProviderOutage(e);
+      if (!missing && !outage) throw e;
+      // Fallback routing: model not available, or the provider is down/overloaded and another configured model exists.
+      let next = missing ? nextModel() : "";
+      if (!next && outage) next = [config.ai.model, config.ai.fastModel, config.ai.solveModel].find((m) => m && !tried.includes(m) && usable(m) && !aiBreaker.state(`${config.ai.provider}:${m}`).open) || "";
+      if (!next || tried.includes(next)) throw e;
+      current = { ...opts, model: next };
+    }
   }
+  throw new AiError("The AI provider is unavailable right now. Try again in a moment.");
 }
 
-async function completeOnce({ system, messages, json = false, maxTokens = 4000, purpose = "general", userId, fast = false, smart = false, web = false, model: only = "", test = false, maxSources = 12, timeoutMs: requestedTimeoutMs = null, rateLimitRetries = 2, fresh = false, reasoningEffort: requestedReasoningEffort = "", task = "", onDelta = null }) {
+async function completeOnce({ system, messages, json = false, maxTokens = 4000, purpose = "general", userId, fast = false, smart = false, web = false, model: only = "", test = false, maxSources = 12, timeoutMs: requestedTimeoutMs = null, rateLimitRetries = 2, fresh = false, reasoningEffort: requestedReasoningEffort = "", task = "", onDelta = null, signal = null }) {
   // v2.41 `purpose` still decides routing (research → its own provider, fast-model choices, character notes); `task`
   // names the exact job for the AI spending ledger ("research-gaps", "business-pitch-deck", "chat-slides"...).
   const ledger = ledgerTask(purpose, task);
@@ -190,11 +226,18 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
   // v1.45 an administrator may send chosen tasks to the cheaper fast model, and ask web searches to read less.
   let savings = { fastFor: [], webDepth: "standard" };
   try { savings = savingsSettings(); } catch { /* settings unreadable: as before */ }
-  const toFast = fast || (!smart && savings.fastFor.includes(purpose));
   const light = web && savings.webDepth === "light";
-  let model = only || (purpose === "research" && config.ai.researchModel) || (smart && config.ai.solveModel) || (toFast && config.ai.fastModel) || config.ai.model;
-  if (!only && !usable(model)) model = nextModel() || model;
   const msgs = messages.map((m) => ({ role: m.role, parts: m.parts || [{ text: m.content }] }));
+  const contextChars = String(system || "").length + msgs.reduce((n, m) => n + m.parts.reduce((k, p) => k + (p.text != null ? String(p.text).length : 4000), 0), 0);
+  const hasImages = msgs.some((m) => m.parts.some((p) => p.text == null && !!p.image));
+  const route = routeModel({
+    only, purpose, fast, smart, web, images: hasImages, contextChars,
+    researchModel: config.ai.researchModel, mainModel: config.ai.model, fastModel: config.ai.fastModel, solveModel: config.ai.solveModel,
+    fastFor: savings.fastFor || [], usable,
+    unavailable: (m) => aiBreaker.state(`${provider}:${m}`).open,
+  });
+  const model = route.model;
+  const breakerKey = `${provider}:${model}`;
   // v1.44 the same request again (from anyone) is answered from the saved answers, at no cost (src/aiCache.js).
   // `fresh` asks the AI anyway (a retry after an unusable answer, "try again", a different explanation).
   let key = "";
@@ -209,6 +252,11 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
   // Declared out here so a reply that is then rejected (cut off, declined) is still logged with what it cost.
   let text, input = 0, cachedInput = 0, output = 0, searchRequests = 0, sources = [];
   const t0 = performance.now();
+  if (!test && !aiBreaker.allow(breakerKey)) {
+    const st = aiBreaker.state(breakerKey), wait = Math.max(1, Math.ceil(st.retryInMs / 1000));
+    const err = new AiError(`The AI provider (${provider}) is cooling down for about ${wait} second${wait === 1 ? "" : "s"} after repeated failures. Try again shortly.`);
+    err.status = 503; err.retryable = false; err.attemptedModel = model; throw err;
+  }
   const walletHoldId = test ? null : reserveUsage(userId, { model, provider, system, messages: msgs, maxTokens, web, reasoningEffort: requestedReasoningEffort || config.ai.reasoningEffort || (smart ? "medium" : "low") });
   try {
     if (provider === "anthropic" || provider === "morph") {
@@ -219,6 +267,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
         { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         timeout,
         rateLimitRetries,
+        signal,
       );
       text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
       for (const c of data.content || []) if (c.type === "web_search_tool_result" && Array.isArray(c.content)) sources.push(...c.content.filter((r) => r.type === "web_search_result"));
@@ -258,6 +307,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
             headers,
             timeout,
             rateLimitRetries,
+            signal,
           );
           if (droppedJson) jsonOff.set(model, "off");
           if (data.choices?.[0]?.finish_reason === "length" && limitIndex < limits.length - 1) { limitIndex++; continue; }
@@ -301,13 +351,13 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
                 tools: [{ type: "web_search", ...(light && !metaSkips.has(`${model}:context`) ? { search_context_size: "low" } : {}) }],
                 // The system prompt goes first as a "developer" message, the form Meta's own examples use.
                 input: [{ role: "developer", content: [{ type: "input_text", text: system }] }, ...msgs.map((m) => ({ role: m.role, content: toResponsesContent(m.role, m.parts) }))],
-              }, headers, timeout, rateLimitRetries)
+              }, headers, timeout, rateLimitRetries, signal)
             : await post(`${base}/chat/completions`, {
                 model, max_completion_tokens: limit,
                 ...(reasoning ? { reasoning_effort: effort } : {}),
                 ...(json && !metaSkips.has(`${model}:json`) ? { response_format: { type: "json_object" } } : {}),
                 messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: toProviderContent(provider, m.parts) }))],
-              }, headers, timeout, rateLimitRetries);
+              }, headers, timeout, rateLimitRetries, signal);
           break;
         } catch (error) {
           if (tries >= 3 || !/API error 400/.test(error.message)) throw error;
@@ -358,7 +408,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
           data = await post(url, {
             model, max_tokens: limit, ...think,
             messages: [{ role: "system", content: system }, ...msgs.map((m) => ({ role: m.role, content: toProviderContent(provider, m.parts) }))],
-          }, { authorization: `Bearer ${apiKey}` }, timeout, rateLimitRetries);
+          }, { authorization: `Bearer ${apiKey}` }, timeout, rateLimitRetries, signal);
           break;
         } catch (error) {
           if (tries >= 3 || !/API error 400/.test(error.message)) throw error;
@@ -403,6 +453,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
               { "x-goog-api-key": apiKey },
               timeout,
               rateLimitRetries,
+              signal,
             );
             break;
           } catch (error) {
@@ -421,22 +472,38 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
       if (!text && cand?.finishReason) throw new AiError(`The AI declined to answer (${cand.finishReason}).`);
       if (!text && data.promptFeedback?.blockReason) throw new AiError(`The AI declined to answer (${data.promptFeedback.blockReason}).`);
     }
+    if (!test) aiBreaker.recordSuccess(breakerKey);
     logUsage({ userId, model, purpose: ledger, input, cachedInput, output, searchRequests, ok: true, walletHoldId, ms: performance.now() - t0 });
     try { remember(key, { purpose: ledger, model, web, text, sources: uniqueSources(sources, 60), input, cachedInput, output, searchRequests }); } catch { /* saving must never break a request */ }
     return { text, sources: uniqueSources(sources, maxSources), cacheKey: key };
   } catch (error) {
     logUsage({ userId, model, purpose: ledger, input, cachedInput, output, searchRequests, ok: false, error: error.message, walletHoldId, ms: performance.now() - t0 });
-    const wasPaused = !!aiPaused();
-    if (!test && /API error 402\b/.test(error.message))
-      aiPause = { until: Date.now() + PAUSE_MS, reason: `AI paused for 5 minutes: the AI provider says the account is out of credit (${error.message.slice(0, 120)}). Add credit, or raise the API key's spending limit, on the provider's website. Lessons carry on by themselves once it answers again.` };
-    else if (!test && !only && modelMissing(error) && (missingModels.set(model, Date.now() + 6 * 3600_000), nextModel())) {
-      if (!wasPaused) alertAdmins("ai", { title: `The AI model ${model} isn't available`, lines: [`${error.message.slice(0, 200)}`, `Simrah is using ${nextModel()} instead for the next six hours. Fix AI_MODEL (or the key's access) to use ${model} again.`] });
+    if (signal?.aborted) {
+      if (!test) aiBreaker.recordSuccess(breakerKey);
+      throw Object.assign(new AiError("Stopped."), { status: 499, cancelled: true, retryable: false, attemptedModel: model });
     }
-    else if (!test && /API error (401|403|404)\b/.test(error.message))
-      aiPause = { until: Date.now() + PAUSE_MS, reason: `AI paused for 5 minutes after: ${error.message.slice(0, 160)} Check AI_MODEL and the API key, then restart the app.` };
+    const wasPaused = !!aiPaused();
+    const rawMessage = String(error?.message || "");
+    if (!test && /API error 402\b/.test(rawMessage))
+      aiPause = { until: Date.now() + PAUSE_MS, reason: `AI paused for 5 minutes: the AI provider says the account is out of credit (${rawMessage.slice(0, 120)}). Add credit, or raise the API key's spending limit, on the provider's website. Lessons carry on by themselves once it answers again.` };
+    else if (!test && !only && modelMissing(error) && (missingModels.set(model, Date.now() + 6 * 3600_000), nextModel())) {
+      if (!wasPaused) alertAdmins("ai", { title: `The AI model ${model} isn't available`, lines: [`${rawMessage.slice(0, 200)}`, `Simrah is using ${nextModel()} instead for the next six hours. Fix AI_MODEL (or the key's access) to use ${model} again.`] });
+    }
+    else if (!test && /API error (401|403|404)\b/.test(rawMessage))
+      aiPause = { until: Date.now() + PAUSE_MS, reason: `AI paused for 5 minutes after: ${rawMessage.slice(0, 160)} Check AI_MODEL and the API key, then restart the app.` };
     if (!test && !wasPaused && aiPaused())
-      alertAdmins("ai", { title: /API error 402\b/.test(error.message) ? "The AI is out of credit" : "The AI has stopped answering", lines: [aiPaused(), "Until it is fixed, lessons use the built-in engine and AI answers are off. Lessons waiting for the AI are tried again by themselves.", "Administration → AI engine → Test the AI says exactly what is wrong."], href: "/admin", key: "ai-pause", every: 6 * 3_600_000 });
-    throw error instanceof AiError || error instanceof HttpError ? error : new AiError(error.name === "TimeoutError" ? "The AI service took too long to respond." : error.message);
+      alertAdmins("ai", { title: /API error 402\b/.test(rawMessage) ? "The AI is out of credit" : "The AI has stopped answering", lines: [aiPaused(), "Until it is fixed, lessons use the built-in engine and AI answers are off. Lessons waiting for the AI are tried again by themselves.", "Administration → AI engine → Test the AI says exactly what is wrong."], href: "/admin", key: "ai-pause", every: 6 * 3_600_000 });
+    const err = error instanceof AiError || error instanceof HttpError ? error : new AiError(error?.name === "TimeoutError" ? "The AI service took too long to respond." : (error?.message || "The AI request failed."));
+    if (err.status == null) {
+      const m = /API error (\d{3})\b/.exec(String(err.message || ""));
+      if (m) err.status = Number(m[1]);
+      else if (error?.name === "TimeoutError") err.status = 504;
+      else if (error?.status) err.status = error.status;
+    }
+    if (err.retryable == null) err.retryable = isRetryableError(err);
+    err.attemptedModel = model;
+    if (!test) { if (isProviderOutage(err)) aiBreaker.recordFailure(breakerKey); else if (!err.cancelled && err.status !== 499) aiBreaker.recordSuccess(breakerKey); }
+    throw err;
   }
 }
 

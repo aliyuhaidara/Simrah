@@ -35,6 +35,8 @@ import { chatLines } from "../simrahNext.js";
 import { personaLine, personaById, PERSONA_ENV } from "../../public/js/chat/personas.js";
 import { getProject } from "../projects.js";
 import { projectBrief } from "../projectAgent.js";
+import { AiError } from "../engine/ai.js";
+import { fitContext } from "../engine/context.js";
 import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 import { CARE_RULE, careText, inDanger } from "../../public/js/care.js";
 import { tongueOf } from "../../public/js/mind/tongue.js";
@@ -294,7 +296,11 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const fast = !unr && !!config.ai.fastModel && tier.model !== "main" && tier.model !== "smart" && (quick || lite || tier.model === "fast" || pol.model === "fast" || (pol.model === "auto" && !heavy && !needsMain(last.content)));
     const smart = !unr && tier.model === "smart"; // v2.80 a tier can ask for the stronger model
     const lenCap = ag.text.includes("Give thorough, detailed") ? 1.5 : 1;
-    return { depth, think: heavy ? "" : depth === "deep" || depth === "hard" ? "low" : "minimal", pol, web, useMemory, learned, system, messages, heavy, fast, unr, lite, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, smart, effort: tier.effort, maxTokens: unr ? 8000 : lite ? Math.min(heavy ? 2000 : 900, tier.maxTokens || 2000) : tier.maxTokens || Math.round((heavy ? 4000 : { quick: 700, normal: 1500, deep: 3000, hard: 3500 }[depth] * (pol.brief ? 1 : 1.5)) * lenCap), generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
+    const p = { depth, think: heavy ? "" : depth === "deep" || depth === "hard" ? "low" : "minimal", pol, web, useMemory, learned, system, messages, heavy, fast, unr, lite, userId: user.id, first: msgs.filter((m) => m.role === "user").length === 1, smart, effort: tier.effort, maxTokens: unr ? 8000 : lite ? Math.min(heavy ? 2000 : 900, tier.maxTokens || 2000) : tier.maxTokens || Math.round((heavy ? 4000 : { quick: 700, normal: 1500, deep: 3000, hard: 3500 }[depth] * (pol.brief ? 1 : 1.5)) * lenCap), generic, key: generic ? shareKey(b, `${b.style ?? prefs.style}${b.lang ? `|${b.lang}` : ""}`) : "", q: last.content, env: b.env || "", task: b.env === "business" ? "business" : quick ? "research-quick" : b.env === "research" ? "research" : "" };
+    const fitted = fitContext({ system: p.system, messages: p.messages, maxTokens: unr ? 120_000 : 48_000 });
+    p.system = fitted.system; p.messages = fitted.messages;
+    p.context = { pruned: fitted.pruned, trimmed: fitted.trimmed, tokens: fitted.tokens, overBudget: fitted.overBudget };
+    return p;
   };
   /** After the answer: count it, keep what she should remember, and tidy the reply for the phone. */
   const finish = (user, p, text, sources = []) => {
@@ -366,8 +372,9 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     if (p.blocked) { line({ t: "end", ...p.blocked }); res.end(); return; }
     const stop = new AbortController();
     res.once("close", () => { if (!res.writableFinished) stop.abort(); });
-    line({ t: "s", v: p.web ? "Searching the web…" : "Thinking…" });
+    line({ t: "s", v: "Connecting…" });
     await withPlugins(p, stop.signal);
+    line({ t: "s", v: p.web ? "Searching the web…" : "Thinking…" });
     // Text is passed on as it arrives, except the hidden notes at the end (<<<META …), which the phone never sees.
     // v2.49 any spelling of the notes' marker, and a reasoning block at the start, stay hidden (src/engine/replyClean.js).
     let all = "", sent = 0, hidden = false;
@@ -378,11 +385,17 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       if (upto > sent) { line({ t: "d", v: all.slice(sent, upto) }); sent = upto; }
       if (h) { hidden = true; line({ t: "s", v: "Finishing…" }); }
     };
+    const onState = (phase) => {
+      if (phase === "generating") line({ t: "s", v: "Generating…" });
+      else if (phase === "validating") line({ t: "s", v: "Validating…" });
+      else if (phase === "failed") line({ t: "s", v: "Failed." });
+    };
     try {
-      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.think, onDelta, signal: stop.signal });
+      const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.think, onDelta, onState, signal: stop.signal });
       line({ t: "end", ...finish(user, p, r.text, r.sources), streamed: r.streamed });
     } catch (e) {
-      line({ t: "err", error: stop.signal.aborted ? "Stopped." : e instanceof HttpError ? e.message : "Simrah couldn't answer just now. Try again in a moment.", partial: all.slice(0, sent), ...limitOf(e) });
+      const friendly = e instanceof HttpError ? e.message : e instanceof AiError && /cooling down|took too long|budget has been used|out of credit|paused|isn't configured|provider is unavailable/i.test(e.message) ? clip(e.message, 300) : "Simrah couldn't answer just now. Try again in a moment.";
+      line({ t: "err", error: stop.signal.aborted ? "Stopped." : friendly, partial: all.slice(0, sent), ...limitOf(e) });
     }
     res.end();
   });
