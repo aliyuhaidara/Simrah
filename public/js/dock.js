@@ -306,6 +306,11 @@ export function dock(activeTab) {
  */
 export function sideNav(activeTab, { brandEl = null, footer = null } = {}) {
   const list = places();
+  // v3.16 Projects workspace in the desktop sidebar; mobile reaches it from Chat and project sheets.
+  if (state.config?.features?.projects !== false && state.user && !list.some((p) => p.id === "projects")) {
+    const i = list.findIndex((p) => p.id === "chat");
+    list.splice(i >= 0 ? i + 1 : 0, 0, { id: "projects", href: "/projects", also: ["/projects"], label: "Projects", sub: "Persistent chats, shared Library and tasks", ic: "folder" });
+  }
   const path = location.pathname;
   const owner = ownerOf(activeTab, list);
   const isHere = (x) => (x.exact ? path === x.href : under(path, x.href)) || x.also?.some((y) => under(path, y)) || x.id === activeTab;

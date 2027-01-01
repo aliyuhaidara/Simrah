@@ -90,19 +90,23 @@ function ownRow(user, id) {
 export function noteProjectFailure(user, projectId, action, error) {
   try { audit(uidOf(user), /^prj_[a-f0-9-]{36}$/i.test(String(projectId || "")) ? projectId : null, action, String(error?.message || error || "failed").slice(0, 200)); } catch { /* best effort */ }
 }
-const projectOut = (r) => ({ id: r.id, name: r.name, description: r.description || "", conversationId: r.conversation_id || null, source: r.source, version: r.version, fileCount: r.file_count, bytes: r.bytes, index: parse(r.index_json, {}) || {}, createdAt: r.created_at, updatedAt: r.updated_at });
+const projectOut = (r) => ({ id: r.id, name: r.name, description: r.description || "", instructions: r.instructions || "", defaultAgent: r.default_agent || "auto", conversationId: r.conversation_id || null, source: r.source, version: r.version, fileCount: r.file_count, bytes: r.bytes, index: parse(r.index_json, {}) || {}, archivedAt: r.archived_at || null, createdAt: r.created_at, updatedAt: r.updated_at });
 const versionOut = (r) => ({ id: r.id, version: r.version, label: r.label || "", action: r.action || "", fileCount: r.file_count, bytes: r.bytes, createdAt: r.created_at });
 
 function audit(userId, projectId, action, detail = "") {
   try { db.run("INSERT INTO project_audit (user_id, project_id, action, detail, created_at) VALUES (?,?,?,?,?)", userId, projectId || null, cleanText(action, 60), cleanText(detail, 300), now()); } catch { /* audit must never break a request */ }
 }
 
-function createRow(user, { name = "", description = "", source = "manual", conversationId = null } = {}) {
+function createRow(user, { name = "", description = "", instructions = "", defaultAgent = "auto", source = "manual", conversationId = null } = {}) {
   const uid = uidOf(user), id = newId("prj"), at = now();
   const nm = cleanText(name, 80) || "Untitled project";
   const src = /^[a-z][a-z0-9_-]{1,24}$/i.test(String(source || "")) ? String(source) : "manual";
-  db.run("INSERT INTO projects (id,user_id,name,description,conversation_id,source,version,file_count,bytes,index_json,created_at,updated_at) VALUES (?,?,?,?,?,?,0,0,0,'{}',?,?)",
-    id, uid, nm, cleanText(description, 400), conversationId ? cleanText(conversationId, 120) : null, src, at, at);
+  const legacy = cleanText(conversationId, 120);
+  const convId = legacy && /^[A-Za-z0-9_-]{3,120}$/.test(legacy) && !db.get("SELECT 1 AS x FROM project_conversations WHERE id=?", legacy) ? legacy : newId("pcn");
+  const agent = /^[a-z][a-z0-9_-]{1,40}$/i.test(String(defaultAgent || "")) ? String(defaultAgent).toLowerCase() : "auto";
+  db.run("INSERT INTO projects (id,user_id,name,description,instructions,default_agent,conversation_id,source,version,file_count,bytes,index_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,0,0,0,'{}',?,?)",
+    id, uid, nm, cleanText(description, 400), cleanText(instructions, 4000), agent, convId, src, at, at);
+  db.run("INSERT INTO project_conversations (id,project_id,user_id,title,agent_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)", convId, id, uid, "Main chat", "auto", at, at);
   audit(uid, id, "project.create", nm);
   return id;
 }
@@ -111,9 +115,31 @@ export function createProject(user, opts = {}) {
   return db.tx(() => projectOut(db.get("SELECT * FROM projects WHERE id=?", createRow(user, opts))));
 }
 export function getProject(user, id) { return projectOut(ownRow(user, id)); }
-export function listProjects(user) {
+export function listProjects(user, { includeArchived = false } = {}) {
   const uid = uidOf(user);
-  return db.all("SELECT * FROM projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 100", uid).map(projectOut);
+  const rows = includeArchived ? db.all("SELECT * FROM projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 100", uid) : db.all("SELECT * FROM projects WHERE user_id=? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 100", uid);
+  return rows.map(projectOut);
+}
+/** Updates project settings (name, description, instructions, default agent) with ownership enforced. */
+export function updateProject(user, projectId, patch = {}) {
+  const uid = uidOf(user);
+  return db.tx(() => {
+    const row = ownRow(user, projectId);
+    const name = patch.name != null ? cleanText(patch.name, 80) : row.name;
+    if (!name) throw new HttpError(400, "Give the project a name.");
+    const description = patch.description != null ? cleanText(patch.description, 400) : row.description;
+    const instructions = patch.instructions != null ? cleanText(patch.instructions, 4000) : row.instructions;
+    const defaultAgent = patch.defaultAgent != null ? (/^[a-z][a-z0-9_-]{1,40}$/i.test(String(patch.defaultAgent)) ? String(patch.defaultAgent).toLowerCase() : "auto") : row.default_agent;
+    db.run("UPDATE projects SET name=?, description=?, instructions=?, default_agent=?, updated_at=? WHERE id=? AND user_id=?", name, description || "", instructions || "", defaultAgent || "auto", now(), row.id, uid);
+    audit(uid, row.id, "project.update", name);
+    return projectOut(db.get("SELECT * FROM projects WHERE id=?", row.id));
+  });
+}
+export function archiveProject(user, projectId, archived = true) {
+  const uid = uidOf(user), row = ownRow(user, projectId);
+  db.run("UPDATE projects SET archived_at=?, updated_at=? WHERE id=? AND user_id=?", archived ? now() : null, now(), row.id, uid);
+  audit(uid, row.id, archived ? "project.archive" : "project.unarchive", row.name);
+  return projectOut(db.get("SELECT * FROM projects WHERE id=?", row.id));
 }
 export function projectUsage(user) {
   const uid = uidOf(user);
@@ -581,6 +607,13 @@ export function deleteProject(user, projectId) {
   return db.tx(() => {
     const proj = ownRow(user, projectId);
     const versions = db.get("SELECT COUNT(*) AS n FROM project_versions WHERE project_id=? AND user_id=?", proj.id, uid)?.n || 0;
+    db.run("DELETE FROM project_library_folders WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM project_library_versions WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM project_library_items WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM project_messages WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM project_conversations WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM project_tasks WHERE project_id=? AND user_id=?", proj.id, uid);
+    db.run("DELETE FROM agent_runs WHERE project_id=? AND user_id=?", proj.id, uid);
     db.run("DELETE FROM project_files WHERE project_id=? AND user_id=?", proj.id, uid);
     db.run("DELETE FROM project_versions WHERE project_id=? AND user_id=?", proj.id, uid);
     db.run("DELETE FROM projects WHERE id=? AND user_id=?", proj.id, uid);
@@ -592,5 +625,9 @@ export function deleteProject(user, projectId) {
 export function cleanupOrphans() {
   const files = Number(db.run("DELETE FROM project_files WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
   const versions = Number(db.run("DELETE FROM project_versions WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
-  return { files, versions };
+  const library = Number(db.run("DELETE FROM project_library_items WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
+  const libraryVersions = Number(db.run("DELETE FROM project_library_versions WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
+  const conversations = Number(db.run("DELETE FROM project_conversations WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
+  const messages = Number(db.run("DELETE FROM project_messages WHERE project_id NOT IN (SELECT id FROM projects)").changes || 0);
+  return { files, versions, library, libraryVersions, conversations, messages };
 }

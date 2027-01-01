@@ -110,6 +110,58 @@ CREATE TABLE IF NOT EXISTS project_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, project_id TEXT,
   action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS project_audit_project ON project_audit(project_id, id);
+-- v3.16 transformation: multiple conversations per project, persistent messages, shared Project Library, persistent tasks.
+CREATE TABLE IF NOT EXISTS project_conversations (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT 'New chat', agent_id TEXT NOT NULL DEFAULT 'auto',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS project_conversations_project ON project_conversations(project_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS project_messages (
+  id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, project_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  role TEXT NOT NULL, content TEXT NOT NULL DEFAULT '', agent_id TEXT NOT NULL DEFAULT '',
+  meta_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS project_messages_conversation ON project_messages(conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS project_library_items (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  folder TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'uploads',
+  mime TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL DEFAULT '',
+  content BLOB, is_text INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1,
+  source TEXT NOT NULL DEFAULT 'upload', conversation_id TEXT, agent_id TEXT NOT NULL DEFAULT '',
+  extraction_json TEXT NOT NULL DEFAULT '{}', summary TEXT NOT NULL DEFAULT '', searchable TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS project_library_path ON project_library_items(project_id, folder, name);
+CREATE INDEX IF NOT EXISTS project_library_project ON project_library_items(project_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS project_library_folders (
+  project_id TEXT NOT NULL, user_id TEXT NOT NULL, folder TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (project_id, folder));
+CREATE TABLE IF NOT EXISTS project_library_versions (
+  id TEXT PRIMARY KEY, item_id TEXT NOT NULL, project_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  version INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', folder TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL DEFAULT '', content BLOB, extraction_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL, UNIQUE (item_id, version));
+CREATE TABLE IF NOT EXISTS project_tasks (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, user_id TEXT NOT NULL, conversation_id TEXT, run_id TEXT,
+  label TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', agent_id TEXT NOT NULL DEFAULT '',
+  after TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
+  output TEXT NOT NULL DEFAULT '', meta_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS project_tasks_project ON project_tasks(project_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT, conversation_id TEXT,
+  agent_id TEXT NOT NULL DEFAULT '', agents_json TEXT NOT NULL DEFAULT '[]', mode TEXT NOT NULL DEFAULT 'auto',
+  status TEXT NOT NULL DEFAULT 'planning', plan_json TEXT NOT NULL DEFAULT '{}', result_json TEXT NOT NULL DEFAULT '{}',
+  error TEXT NOT NULL DEFAULT '', duration_ms INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS agent_runs_project ON agent_runs(project_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS workflow_runs (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT, conversation_id TEXT,
+  workflow_id TEXT NOT NULL, workflow_version INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'running', input TEXT NOT NULL DEFAULT '', output TEXT NOT NULL DEFAULT '',
+  graph_json TEXT NOT NULL DEFAULT '{}', steps_json TEXT NOT NULL DEFAULT '{}', error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS workflow_runs_user ON workflow_runs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS workflow_runs_project ON workflow_runs(project_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS config_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, area TEXT NOT NULL, version INTEGER NOT NULL, data_json TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '', by_admin TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS config_versions_area ON config_versions(area, version DESC);
 `;
 
 /** Additive migrations: each column is added once, so upgrades never touch existing data. */
@@ -118,6 +170,9 @@ function migrate(c) {
     const have = c.prepare(`PRAGMA table_info(${table})`).all().some((r) => r.name === column);
     if (!have) c.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
   };
+  add("projects", "instructions", "TEXT NOT NULL DEFAULT ''");
+  add("projects", "default_agent", "TEXT NOT NULL DEFAULT 'auto'");
+  add("projects", "archived_at", "TEXT");
   add("users", "profile", "TEXT");
   add("users", "avatar", "TEXT"); // base64 JPEG, ~256px
   add("users", "avatar_at", "TEXT");

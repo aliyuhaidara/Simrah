@@ -2450,6 +2450,7 @@ import { registerResearch } from "./routes/research.js";
 import { registerSimgrab } from "./routes/simgrab.js";
 import { registerWork } from "./routes/work.js";
 import { registerProjects } from "./routes/projects.js"; // v3.15 shared project and file store
+import { registerAgents } from "./routes/agents.js"; // v3.16 orchestrator, conversations, Project Library, admin architecture
 import { registerPocket } from "./routes/pocket.js";
 import { registerPortfolio } from "./routes/portfolio.js";
 import { registerLessonReport } from "./routes/lessonReport.js";
@@ -2497,6 +2498,7 @@ registerPasses(router, { requireUser, requireAdmin, adminLog }); // v2.97
 registerAiStudio(router, { requireUser, requireAdmin, adminLog, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // coding tutor and metered Muse Image studio
 registerTrainingPrograms(router, { requireUser, requireAdmin, adminLog });
 registerResearch(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.18 academic research
+registerAgents(router, { requireUser, requireAdmin, adminLog, assertBudget, noteAsk: quota.noteAsk }); // v3.16 transformation APIs
 registerSimgrab(router, { requireUser, requireAdmin }); // SIMGRAB researcher-only access gate
 registerResearchAdmin(router, { requireAdmin, adminLog });
 registerAgentAdmin(router, { requireAdmin, adminLog }); // v2.80 the agent and AI answers, in the administrator's hands

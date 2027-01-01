@@ -29,7 +29,7 @@ const disposition = (kind, name) => {
 export function registerProjects(router, { requireUser }) {
   router.get("/api/projects", (ctx) => {
     const user = requireUser(ctx);
-    return { projects: listProjects(user), usage: projectUsage(user) };
+    return { projects: listProjects(user, { includeArchived: ctx.url.searchParams.get("archived") === "1" }), usage: projectUsage(user) };
   });
 
   router.post("/api/projects", async (ctx) => {

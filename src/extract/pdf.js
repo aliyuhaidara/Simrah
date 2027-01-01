@@ -54,7 +54,8 @@ export async function extractPdf(buf, { maxPages = 800, onProgress } = {}) {
     useSystemFonts: false,
     verbosity: 0,
   }).promise;
-  const pages = Math.min(doc.numPages, maxPages);
+  const totalPages = doc.numPages;
+  const pages = Math.min(totalPages, maxPages);
   const pageLines = [];
   for (let p = 1; p <= pages; p++) {
     const page = await doc.getPage(p);
@@ -109,7 +110,7 @@ export async function extractPdf(buf, { maxPages = 800, onProgress } = {}) {
   const repeated = new Set([...freq].filter(([k, n]) => pages >= 2 && n >= Math.max(2, Math.ceil(pages * 0.4)) && k.length < 120).map(([k]) => k));
 
   const all = pageLines.flat().filter((l) => !repeated.has(key(l.text)) && !/^(page\s*)?\d{1,4}(\s*(of|\/)\s*\d+)?$/i.test(l.text));
-  if (!all.length) return { blocks: [], scanned: true, pages };
+  if (!all.length) return { blocks: [], scanned: true, pages, totalPages, complete: pages >= totalPages };
 
   // Body font size = the size carrying the most characters.
   const weight = new Map();
@@ -158,5 +159,5 @@ export async function extractPdf(buf, { maxPages = 800, onProgress } = {}) {
   }
   flush();
   const chars = blocks.reduce((n, b) => n + b.text.length, 0);
-  return { blocks, scanned: chars < pages * 40, pages };
+  return { blocks, scanned: chars < pages * 40, pages, totalPages, complete: pages >= totalPages };
 }
