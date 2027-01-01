@@ -23,7 +23,8 @@ import { aiContext, buildFromPrevious, titleFromAnswer, wantsDetail, looksLikeTa
 import { envOf } from "../simrahFeatures.js";
 import { portrait } from "../portrait.js";
 import { OFFLINE_SKILLS, loadPack, offlineAnswer, refreshPack } from "../chat/offline.js";
-import { startSimcode } from "../code/background.js";
+import { startSimcode, stopSimcodeNow } from "../code/background.js";
+import * as Dev from "../code/devChat.js";
 import { workStrip, VIA } from "../work/cards.js";
 import { pocketAsk, pocketInstalled, pocketPossible } from "../pocket/engine.js";
 import { localFact, needsFacts } from "../chat/facts.js";
@@ -180,6 +181,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
   Object.assign(msg, { live: true, content: "", say: body.web ? "Searching the web…" : "Thinking…" }); paint(msg);
   const stopped = () => Object.assign(new Error("Stopped."), { stopped: true });
   const stopSimcode = body.codingAgent ? startSimcode() : null; // SIMCODE works out of sight, here in the chat
+  const filesBefore = body.codingAgent ? Dev.snapshot() : null; if (body.codingAgent) msg.changes = null;
   try {
     let res;
     try { res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal }); }
@@ -209,7 +211,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
     }
     if (!end) throw new Error(DROPPED);
     return end;
-  } finally { clearInterval(watch); lives.delete(msg); stopSimcode?.(); }
+  } finally { clearInterval(watch); lives.delete(msg); stopSimcode?.(); if (filesBefore) msg.changes = Dev.changesSince(filesBefore); }
 }
 /** The interpreter: tool or AI? (a tiny call; its answer is kept on the phone for next time) */
 /** v2.81 "draw the diagram", "show me a picture of the heart", "image of a plant cell" */
@@ -241,7 +243,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
   let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
-  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); const css = document.getElementById("codechat-style"); if (coding && !css) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.2" })); // v4.0 the stylesheet leaves again when the mode is off (and no split pane is open): its palette used to stay on ordinary chats until the page was reloaded
+  const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); const css = document.getElementById("codechat-style"); if (coding && !css) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=3.14.0" })); // v4.0 the stylesheet leaves again when the mode is off (and no split pane is open): its palette used to stay on ordinary chats until the page was reloaded
     if (!coding && !split && css) css.remove(); return coding !== was; };
   applyCodingTheme();
   const envOk = (e) => server.envs?.[e] !== false; // v2.74 may this person use that workspace's tools here?
@@ -348,7 +350,12 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (who) { who.classList.toggle("is-pick", pick); if (pick) { who.setAttribute("role", "button"); who.tabIndex = 0; who.setAttribute("aria-label", "How Simrah works"); } else { who.removeAttribute("role"); who.removeAttribute("tabindex"); who.removeAttribute("aria-label"); } }
     drawNet?.();
     const codeMode = main.querySelector(".ch-code-mode");
-    if (codeMode) codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride);
+    if (codeMode) {
+      codeMode.hidden = !(prefs.codingAgent && server.codingAgent && !envOverride);
+      const bar = codeMode.parentElement; if (bar) bar.hidden = codeMode.hidden;
+      const info = Dev.projectInfo(), small = codeMode.querySelector("small"); if (small) small.textContent = info.files ? `${info.name} · ${info.files} file${info.files === 1 ? "" : "s"}` : "On · tap to turn off";
+      const box = main.querySelector(".ch-input"); if (box && !deskSeg) box.placeholder = codeMode.hidden ? (envOverride === "business" ? "Ask about your business" : "Message Simrah") : "Build, fix, review… or / for commands";
+    }
     const simcodeButton = main.querySelector(".ch-simcode-btn"); if (simcodeButton) simcodeButton.hidden = !codeMode || codeMode.hidden || state.config?.features?.coding === false;
     syncTheme?.();
   };
@@ -469,45 +476,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     return el;
   };
 
-  /** Wrap code blocks in the coder theme: header bar, line numbers, copy and run buttons. */
+  /** Code blocks for developers: colours, copy, save to the project, and run on the device. */
   const ccCodeWrap = (el) => {
-    for (const pre of el.querySelectorAll("pre:not([data-cc])")) {
-      const code = pre.querySelector("code") || pre;
-      const text = code.textContent || "";
-      const mLang = code.className.match(/language-(\w+)/);
-      const lang = mLang ? mLang[1] : "code";
-      pre.setAttribute("data-cc", "1");
-      const wrap = document.createElement("div");
-      wrap.className = "cc-code-wrap";
-      const bar = document.createElement("div");
-      bar.className = "cc-code-bar";
-      const langSpan = document.createElement("span");
-      langSpan.className = "cc-code-lang";
-      langSpan.textContent = lang;
-      const dots = document.createElement("div");
-      dots.className = "cc-code-dots";
-      ["dot-red", "dot-yellow", "dot-green"].forEach((cls) => { const d = document.createElement("span"); d.className = cls; dots.appendChild(d); });
-      const actions = document.createElement("div");
-      actions.className = "cc-code-actions";
-      const copyBtn = document.createElement("button");
-      copyBtn.className = "cc-code-btn copy";
-      copyBtn.title = "Copy code";
-      copyBtn.textContent = "copy";
-      copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Copied."); } catch { /* clipboard blocked */ } };
-      const runBtn = document.createElement("button");
-      runBtn.className = "cc-code-btn run";
-      runBtn.title = "Run in terminal";
-      runBtn.textContent = "run";
-      runBtn.onclick = () => send(`Run this code:\n\`\`\`${lang}\n${text}\n\`\`\``);
-      actions.appendChild(copyBtn);
-      actions.appendChild(runBtn);
-      bar.appendChild(langSpan);
-      bar.appendChild(dots);
-      bar.appendChild(actions);
-      wrap.appendChild(bar);
-      pre.parentNode.replaceChild(wrap, pre);
-      wrap.appendChild(pre);
-    }
+    for (const pre of el.querySelectorAll("pre:not([data-cc])")) Dev.codeBlock(pre, { onShow: showRun, onRunRemote: (lang, text) => send(`Run this code:\n\`\`\`${lang}\n${text}\n\`\`\``) });
   };
   const lastIndex = () => convo.messages.length - 1;
   const bubble = (m, idx) => {
@@ -519,9 +490,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const isLast = idx === lastIndex();
     const tools = h("div", { class: "ch-tools" },
       m.content ? h("button", { type: "button", "aria-label": "Copy", title: "Copy", onclick: async () => { await navigator.clipboard.writeText(visualsAsText(m.content)); toast("Copied."); } }, icon("copy")) : null,
-      m.content ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(visualsAsText(m.content).replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
+      m.content && !m.codingAgent ? h("button", { type: "button", "aria-label": "Read aloud", title: "Read aloud", onclick: () => speak(visualsAsText(m.content).replace(/[*_#`>|]/g, "")) }, icon("speaker")) : null,
       m.content ? h("button", { type: "button", "aria-label": "Share", title: "Share or send to my email", onclick: () => shareSheet(m) }, icon("share")) : null,
-      m.ai && (m.content || "").length > 20 && !m.office && m.status !== "error" ? h("button", { type: "button", class: "lbl ch-pic", "aria-label": "Make a picture card", title: "Turn this reply into a picture card to share", onclick: () => pictureCard(m, idx) }, icon("image"), "Picture") : null,
+      m.ai && !m.codingAgent && (m.content || "").length > 20 && !m.office && m.status !== "error" ? h("button", { type: "button", class: "lbl ch-pic", "aria-label": "Make a picture card", title: "Turn this reply into a picture card to share", onclick: () => pictureCard(m, idx) }, icon("image"), "Picture") : null,
       m.ai && isLast && (m.stopped || m.status === "error") && m.content ? h("button", { type: "button", class: "lbl keep", title: "Carry on from where Simrah stopped", onclick: () => send("Continue from exactly where you stopped.") }, icon("next"), "Continue") : null,
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
@@ -557,7 +528,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         m.status === "error" ? h("div", { class: "ch-acts" }, h("button", { class: "btn small ghost", type: "button", onclick: () => retry(m) }, icon("refresh"), "Try again"), m.upgrade ? h("a", { class: "btn small soft", href: { research: "/research/plans", business: "/business/plans" }[envOverride] || "/plans", "data-link": "" }, "See passes") : null) : null,
         m.card || m.pay ? N.cardEl(m, { send, draw }) : null,
         m.status === "done" && m.content && !m.live ? tools : null,
-        m.status === "done" && isLast && !m.live ? N.chipsEl(m, { send, saveAnswer, question: convo.messages[idx - 1]?.content || "" }) : null,
+        m.changes && !m.live ? Dev.changesEl(m.changes, { beforeUndo: stopSimcodeNow, onUndone: () => { m.changes.undone = true; saveSoon(); draw(); } }) : null,
+        m.status === "done" && isLast && !m.live ? (m.codingAgent ? (m.ai === false ? null : Dev.followEl({ send })) : N.chipsEl(m, { send, saveAnswer, question: convo.messages[idx - 1]?.content || "" })) : null,
         m.status === "done" && isLast && !m.live && m.followups?.length ? h("div", { class: "ch-follow" }, m.followups.map((f) => h("button", { type: "button", onclick: () => { haptic(); send(f); } }, f))) : null));
   };
   /** v2.41 a free answer wasn't what they wanted: Simrah's AI answers the same message, in place. */
@@ -616,6 +588,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const empty = () => {
     const tool = convo.persona && P.personaById(convo.persona);
     if (tool) return h("div", { class: "ch-empty" }, personaCard(tool));
+    if (coding) return Dev.emptyEl({ fill });
     return h("div", { class: "ch-empty" },
       h("div", { class: "ch-hero" }, portrait({ size: 96, env: env.env })),
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
@@ -646,7 +619,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (gone) { if (isShown()) screen.draw(); return; }
     nodes.clear();
     const els = convo.messages.length ? convo.messages.map((m, i) => { const el = bubble(m, i); nodes.set(m, el); return el; }) : [empty()];
-    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawPersona();
+    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawPersona(); if (coding) drawModes?.();
   };
   redraw = draw;
   redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); nu.classList?.add("ch-still"); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
@@ -678,7 +651,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const send = (text = input.value.trim(), opts = {}) => {
     if (reading.length) { held = [text, opts]; toast("Your file is still being read. The message goes as soon as it is ready."); return; } // v3.6
     if (!text && !attach.length) return; if (note.single()) opts = { ...opts, one: true }; note.clear();
-    const files = attach; attach = []; input.value = ""; clearTimeout(draftT); keepDraft(envOverride, convo.id, ""); keepDraft(envOverride, "", ""); fit(); drawChips();
+    const files = attach; attach = []; input.value = ""; hints.hidden = true; clearTimeout(draftT); keepDraft(envOverride, convo.id, ""); keepDraft(envOverride, "", ""); fit(); drawChips();
     if (desk.working) { desk.queue.push({ id: ++desk.seq, text, files, opts }); haptic(); drawQueue(); return; }
     run({ text, files, opts });
   };
@@ -750,6 +723,13 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (danger) {
       if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
       Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
+
+    // v3.14 developer commands (/files, /diff, /undo …) are answered from the project on this device, with no AI.
+    if (coding && !files.length && text.startsWith("/")) {
+      stopSimcodeNow(); // a hidden studio still holding the old files must not save over the command
+      const out = Dev.runCommand(text);
+      if (out !== null) { Object.assign(bot, { status: "done", tool: true, ai: false, codingAgent: true, content: out, followups: [], actions: [], say: "", live: false }); draw(); drawModes(); return done(); }
     }
 
     // Administrator-enabled Coding Agent mode routes code requests through the guarded plugin and skill runner.
@@ -1396,22 +1376,32 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     N.handleUrl({ send, input, fit, startTalk, snap: async () => { const f = await pick("image/*", false, "environment"); if (f.length) { await addFiles(f); input.value ||= "What is this? Explain it simply and tell me anything I should do."; fit(); } },
       addCard: (r) => { convo.messages.push({ role: "assistant", content: r.md, card: r, status: "done", tool: true, next: true, ts: Date.now() }); saveSoon(); draw(); } });
   });
+  const hints = h("div", { class: "cc-hints", hidden: true, role: "group", "aria-label": "Commands" });
+  const fill = (t) => { input.value = t; fit(); showHints(); input.focus(); };
+  const showHints = () => { const list = coding ? Dev.hintsEl(input.value, { fill }) : null; hints.replaceChildren(...(list || [])); hints.hidden = !list; };
+  input.addEventListener("input", showHints);
+  /** Output of a code block run on this device, in the side panel (a bottom sheet on phones). */
+  function showRun(lang, el) {
+    if (!split) { split = true; root.classList.add("split"); splitBtn.classList.add("on"); }
+    pvState.textContent = lang; pvBody.replaceChildren(el);
+  }
   const codeMode = h("button", { class: "ch-code-mode", type: "button", hidden: true, "aria-label": "Turn off Coding Agent mode", onclick: () => setPref("codingAgent", false) }, icon("code"), h("span", null, "Coding Agent"), h("small", null, "On · tap to turn off"));
   const simcodeBtn = h("a", { class: "icon-btn ch-simcode-btn", href: "/code-studio", "data-link": "", hidden: true, "aria-label": "Open SIMCODE workspace and preview", title: "Open SIMCODE workspace and preview" }, icon("code"));
   const splitBtn = h("button", { class: "cc-split-toggle", type: "button", "aria-label": "Toggle split view", title: "Split view" }, icon("layout"), h("span", null, "Split"));
   codeMode.addEventListener("click", () => main.classList.remove("ch-coding-agent"));
   const syncTheme = () => main.classList.toggle("ch-coding-agent", !!(prefs.codingAgent && server.codingAgent && !envOverride));
+  const pvState = h("span", { class: "cc-term-k" }, "idle");
   const root = h("div", { class: "ch cc" + (split ? " split" : "") },
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, splitBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
     h("div", { class: "ch-body" }, list, jump),
     h("div", { class: "cc-preview" },
-      h("div", { class: "cc-preview-head" }, h("span", null, "Preview"), h("span", { class: "cc-term-k" }, "idle")),
+      h("div", { class: "cc-preview-head" }, h("span", null, "Output"), pvState, h("button", { type: "button", class: "cc-preview-close", "aria-label": "Close panel", onclick: () => splitBtn.onclick() }, "✕")),
       h("div", { class: "cc-preview-body" },
-        h("div", { class: "cc-preview-empty" }, icon("panel"), h("div", null, "No code preview yet"), h("small", null, "Run a code block to see output here"))
+        h("div", { class: "cc-preview-empty" }, icon("panel"), h("div", null, "No code preview yet"), h("small", null, "Press run on a code block"))
       )
     ),
-    h("div", { class: "ch-compose cc-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, codeMode, h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")),
+    h("div", { class: "ch-compose cc-compose" }, nextTop, personaBar, queueBox, note.el, chips, deskSeg, hints, h("div", { class: "cc-bar", hidden: true }, codeMode, ...["/files", "/diff", "/undo"].map((c) => h("button", { type: "button", class: "cc-act", onclick: () => send(c) }, c))), h("div", { class: "ch-box" }, plus, styleChip, input, micSlot, sendBtn), h("small", { class: "ch-note" }, "Simrah can make mistakes. Tools on your phone work without AI.")),
     h("div", { class: "cc-term" }, h("span", { class: "cc-dot" }, null), h("span", { class: "cc-term-k" }, "ready")));
   main.replaceChildren(root); drawStyle();
   splitBtn.onclick = () => { split = !split; root.classList.toggle("split", split); splitBtn.classList.toggle("on", split); if (!split && !coding) document.getElementById("codechat-style")?.remove(); };
@@ -1439,7 +1429,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   // v4.0 Work's split workspace: the answer and its files beside the conversation — read, edit in place, pin notes
   const pvBody = root.querySelector(".cc-preview-body");
   async function openSplitView(m) {
-    if (!document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.2" }));
+    if (!document.getElementById("codechat-style")) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=3.14.0" }));
     if (!split) { split = true; root.classList.add("split"); splitBtn.classList.add("on"); }
     const { buildSplit } = await import("../work/splitview.js");
     const files = [...new Set(m.files || [])].map((name) => ({ name, blob: (convo.files || []).find((f) => f.name === name)?.blob })).filter((f) => f.blob);

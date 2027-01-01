@@ -17,3 +17,6 @@ export function startSimcode() {
     if (--users === 0) timer = setTimeout(() => { box?.remove(); box = null; }, 1500);
   };
 }
+
+/** Drops the hidden studio at once, so the next job reads the files as they are now. Only when nothing is using it. */
+export function stopSimcodeNow() { if (!users) { clearTimeout(timer); box?.remove(); box = null; } }

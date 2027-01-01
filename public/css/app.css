@@ -8154,7 +8154,7 @@ body.ch-on .ch { animation: page-in .2s ease-out both; }
 .admin-fab:hover, .admin-fab:focus-visible { opacity: 1; transform: scale(1.06); } .admin-fab:active { transform: scale(.94); }
 .admin-fab svg { width: 22px; height: 22px; }
 .admin-fab.in-chat { bottom: calc(190px + env(safe-area-inset-bottom)); }
-@media (min-width: 1000px) { .admin-fab { bottom: 24px; right: 24px; width: 52px; height: 52px; } .admin-fab.in-chat { bottom: 24px; right: 24px; } }
+@media (min-width: 1000px) { .admin-fab { bottom: 24px; right: 24px; width: 52px; height: 52px; } .admin-fab.in-chat { bottom: 190px; right: 24px; } }
 .afab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .afab-tile { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px; border-radius: 16px; border: 1px solid var(--line, #e2e8f0); background: var(--surface, #fff); color: inherit; font: inherit; cursor: pointer; }
 .afab-tile span { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(135deg, #e0f2fe, #ede9fe); color: #0b2a45; margin-bottom: 4px; } .afab-tile span svg { width: 19px; height: 19px; }
