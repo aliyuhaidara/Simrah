@@ -11,7 +11,7 @@ export const ADMIN_TAB_GROUPS = [
   { id: "app", title: "App", icon: "sliders", tabs: [["/admin/settings", "Settings"], ["/admin/signin", "Sign-in"], ["/admin/home", "Study plan page"], ["/admin/customize", "Customise"], ["/admin/link-card", "Link card"], ["/admin/apps", "Phone apps"]] },
   // v2.71 one place for every price: learner plans, Business subscriptions and Research plans (ADMIN_AUDIT.md)
   { id: "plans", title: "Plans & prices", icon: "star", tabs: [["/admin/passes", "AI passes"], ["/admin/plans", "Monthly: learners"], ["/admin/plans/business", "Monthly: business"], ["/admin/plans/research", "Monthly: research"], ["/admin/wallet", "Wallet"]] },
-  { id: "developer", title: "Developer", icon: "code", tabs: [["/admin/dev", "Developer"], ["/admin/storage", "Storage"], ["/admin/code", "Code & files"], ["/admin/env", "Server settings"], ["/admin/services", "Keys & services"], ["/admin/integrations", "Integrations"], ["/admin/access", "Admin access"]] },
+  { id: "developer", title: "Developer", icon: "code", tabs: [["/admin/dev", "Developer"], ["/admin/coding", "Coding Agent"], ["/admin/storage", "Storage"], ["/admin/code", "Code & files"], ["/admin/env", "Server settings"], ["/admin/services", "Keys & services"], ["/admin/integrations", "Integrations"], ["/admin/access", "Admin access"]] },
 ];
 const ALIAS = { "/admin/users": "/admin/learners" };
 const groupOf = (path) => { const p = ALIAS[path] || path; return ADMIN_TAB_GROUPS.find((g) => g.tabs.some(([x]) => x === p)) || null; };
