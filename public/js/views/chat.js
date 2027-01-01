@@ -1446,6 +1446,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     pvBody.replaceChildren(buildSplit({ h, icon, toast, rich }, {
       title: m.work ? "Work" : "Answer", md: String(m.content || ""), files, pins: Array.isArray(m.pins) ? m.pins : [],
       onDoc: (text) => { m.content = text; saveSoon(); },
+      onFile: (name, text) => { const f = (convo.files || []).find((x) => x.name === name); if (!f) return; f.blob = new Blob([text], { type: f.blob?.type || "text/plain" }); saveSoon(); },
       onPins: (list) => { m.pins = list; saveSoon(); },
     }));
   }

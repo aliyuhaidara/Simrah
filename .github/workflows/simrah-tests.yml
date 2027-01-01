@@ -1,4 +1,4 @@
-name: Simrah tests and 3.8.0 in-app update
+name: Simrah tests and in-app update
 on:
   push:
     branches: ["main", "feature/simgrab-ab-download-manager", "claude/codex-3.7.7-merge"]
@@ -25,21 +25,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.13"
-      - name: Build 3.7.7 to 3.8.0 in-app update
+      - name: Resolve the update archive name from package.json
+        run: echo "ARCHIVE=simrah-$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")-in-app-update.tar.gz" >> "$GITHUB_ENV"
+      - name: Build the in-app update
         env:
           SIMRAH_UPDATE_BASE: 8dbd146211312c624b45c159bf49c2c1d4988446
           SIMRAH_UPDATE_EXPECTED_BASE_VERSION: "3.7.7"
         run: node tools/build-in-app-update.mjs
       - name: Verify the update is a readable gzip-compressed tar archive
         run: |
-          test -s simrah-3.8.0-in-app-update.tar.gz
-          gzip -t simrah-3.8.0-in-app-update.tar.gz
-          tar -tzf simrah-3.8.0-in-app-update.tar.gz > /tmp/simrah-update-files.txt
+          test -s "$ARCHIVE"
+          gzip -t "$ARCHIVE"
+          tar -tzf "$ARCHIVE" > /tmp/simrah-update-files.txt
           test -s /tmp/simrah-update-files.txt
-          sha256sum simrah-3.8.0-in-app-update.tar.gz
+          sha256sum "$ARCHIVE"
       - uses: actions/upload-artifact@v7
         with:
-          path: simrah-3.8.0-in-app-update.tar.gz
+          path: ${{ env.ARCHIVE }}
           archive: false
           if-no-files-found: error
           retention-days: 30

@@ -17,21 +17,26 @@ const overlap = (a, b) => { if (!a.length || !b.length) return 0; const set = ne
 async function request(fetchImpl, url, maxBytes, accept) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 20_000);
   try {
-    const res = await fetchImpl(url, { signal: ctrl.signal, redirect: "follow", headers: { "user-agent": "simrah-skill-discovery", accept } });
-    const finalHost = (() => { try { return new URL(res.url || url).hostname; } catch { return ""; } })();
-    if (!HOSTS.has(finalHost)) throw new PluginError("Discovery may only read GitHub's own APIs.", 502);
-    if (!res.ok) throw new PluginError(res.status === 404 ? "That GitHub project or version was not found." : `GitHub answered ${res.status} while reading the project.`, res.status === 404 ? 404 : 502);
-    const len = Number(res.headers?.get?.("content-length") || 0);
-    if (len > maxBytes) throw new PluginError("A GitHub answer is larger than Simrah's discovery limit.");
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > maxBytes) throw new PluginError("A GitHub answer is larger than Simrah's discovery limit.");
-    return buf;
+    let u = url;
+    for (let hop = 0; hop < 4; hop++) {
+      const parsed = new URL(u);
+      if (parsed.protocol !== "https:" || !HOSTS.has(parsed.hostname)) throw new PluginError("Discovery may only read GitHub's own APIs.", 502);
+      const res = await fetchImpl(u, { signal: ctrl.signal, redirect: "manual", headers: { "user-agent": "simrah-skill-discovery", accept } });
+      if (res.status >= 300 && res.status < 400 && res.headers?.get?.("location")) { u = new URL(res.headers.get("location"), u).toString(); continue; }
+      if (!res.ok) throw new PluginError(res.status === 404 ? "That GitHub project or version was not found." : `GitHub answered ${res.status} while reading the project.`, res.status === 404 ? 404 : 502);
+      const len = Number(res.headers?.get?.("content-length") || 0);
+      if (len > maxBytes) throw new PluginError("A GitHub answer is larger than Simrah's discovery limit.");
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > maxBytes) throw new PluginError("A GitHub answer is larger than Simrah's discovery limit.");
+      return buf;
+    }
+    throw new PluginError("GitHub redirected discovery too many times.", 502);
   } catch (e) {
     if (e instanceof PluginError) throw e;
     throw new PluginError(ctrl.signal.aborted ? "GitHub took too long to answer during discovery." : "I couldn't reach GitHub just now.", 502);
   } finally { clearTimeout(timer); }
 }
-const getJson = async (fetchImpl, url) => JSON.parse((await request(fetchImpl, url, MAX_META, "application/vnd.github+json")).toString("utf8"));
+const getJson = async (fetchImpl, url, maxBytes = MAX_META) => JSON.parse((await request(fetchImpl, url, maxBytes, "application/vnd.github+json")).toString("utf8"));
 
 const SKILL_PATH = /(?:^|\/)(?:SKILL\.md|commands\/[^/]+\.md|(?:\.agents\/)?agents\/[^/]+\.md|simrah-plugin\.json)$/i;
 const CODE_PATH = /\.(?:mjs|js|cjs)$/i;
@@ -60,7 +65,7 @@ export async function evaluateSource(spec, { fetchImpl = globalThis.fetch, catal
   const commit = await getJson(fetchImpl, `https://api.github.com/repos/${g.owner}/${g.repo}/commits/${encodeURIComponent(ref)}`);
   const sha = /^[a-f\d]{40}$/i.test(String(commit.sha || "")) ? commit.sha : "";
   if (!sha) throw new PluginError("GitHub did not return a valid commit for that version.", 502);
-  const tree = await getJson(fetchImpl, `https://api.github.com/repos/${g.owner}/${g.repo}/git/trees/${sha}?recursive=1`);
+  const tree = await getJson(fetchImpl, `https://api.github.com/repos/${g.owner}/${g.repo}/git/trees/${sha}?recursive=1`, MAX_TREE);
   const paths = Array.isArray(tree.tree) ? tree.tree.filter((x) => x.type === "blob").map((x) => String(x.path)) : [];
   const truncated = !!tree.truncated;
 
@@ -69,12 +74,14 @@ export async function evaluateSource(spec, { fetchImpl = globalThis.fetch, catal
   const codePaths = paths.filter((p) => CODE_PATH.test(p) && !SKIP_PATH.test(p));
 
   // The manifest is small and decides how risky this project is: tools declared there are the only executable part.
-  let declared = null;
+  // If a manifest exists but cannot be read, fail closed: it is treated as executable and needs review.
+  let declared = null, manifestUnreadable = false;
   if (manifestPath) {
     try {
       const j = JSON.parse((await request(fetchImpl, `https://raw.githubusercontent.com/${g.owner}/${g.repo}/${sha}/${manifestPath}`, MAX_MANIFEST, "text/plain")).toString("utf8"));
-      declared = { name: String(j.name || j.id || "").slice(0, 80), version: String(j.version || "").slice(0, 30), network: j.network === true, tools: Array.isArray(j.tools) ? j.tools.length : 0, playbooks: Array.isArray(j.playbooks) ? j.playbooks.length : 0 };
-    } catch { declared = null; }
+      if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("bad manifest");
+      declared = { name: String(j.name || j.id || "").slice(0, 80), version: String(j.version || "").slice(0, 30), network: j.network === true, tools: Array.isArray(j.tools) ? j.tools.length : j.tools ? 1 : 0, playbooks: Array.isArray(j.playbooks) ? j.playbooks.length : 0 };
+    } catch { declared = null; manifestUnreadable = true; }
   }
 
   const pushedAt = String(meta.pushed_at || "");
@@ -82,7 +89,7 @@ export async function evaluateSource(spec, { fetchImpl = globalThis.fetch, catal
   const stale = Number.isFinite(ageDays) && ageDays > STALE_DAYS;
   const archived = !!meta.archived;
   const licence = String(meta.license?.spdx_id || (meta.license ? "" : "") || "NONE");
-  const risk = declared && declared.tools > 0 ? "executable" : "playbook";
+  const risk = manifestUnreadable || (declared && declared.tools > 0) ? "executable" : "playbook";
 
   const dupPool = catalogue || buildCatalogue();
   const duplicates = findDuplicates(tokens([declared?.name, ...skillPaths.map(nameOfPath)].join(" ")), dupPool);
@@ -92,6 +99,7 @@ export async function evaluateSource(spec, { fetchImpl = globalThis.fetch, catal
   if (stale) warnings.push(`Last pushed ${ageDays} days ago — older than ${STALE_DAYS} days.`);
   if (licence === "NONE") warnings.push("No licence file was found.");
   if (declared?.network) warnings.push("It declares it needs the network, which the server cannot block on Node 22.");
+  if (manifestUnreadable) warnings.push("Its simrah-plugin.json could not be read, so it is treated as executable code and needs review.");
   if (truncated) warnings.push("GitHub returned an incomplete file list; the counts may be low.");
   if (risk === "executable") warnings.push("It declares executable tools. Installation keeps them switched off until an administrator reviews and enables them.");
   if (duplicates.length) warnings.push(`Similar capabilities already exist in Simrah (${duplicates.map((d) => d.label).join(", ")}).`);

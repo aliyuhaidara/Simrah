@@ -42,7 +42,7 @@ export function buildCatalogue({ plugins = null } = {}) {
   for (const d of OWN_DOCS) out.push({ id: `document:${d}`, kind: "document", label: d, description: `Written from the facts you give, without the AI.`, offline: true, network: false, cost: "free", status: "available" });
   for (const s of STARTERS) out.push({ id: `starter:${s}`, kind: "starter", label: `${s} project`, description: "A finished modern starter, built with no AI. Needs the Coding Agent and an open project.", offline: true, network: false, cost: "free", status: "coding-agent" });
   out.push(
-    { id: "simcode", kind: "coding-agent", label: "SIMCODE coding agent", description: "Reads, edits, runs and tests the project open on this phone, with checkpoints and undo.", offline: true, network: false, cost: "free", status: "coding-agent" },
+    { id: "simcode", kind: "coding-agent", label: "SIMCODE coding agent", description: "Reads, edits, runs and tests the project open on this phone, with checkpoints and undo. The AI reasons out each change, so it needs a connection and counts as AI use.", offline: false, network: true, cost: "model", status: "coding-agent" },
     { id: "pocket", kind: "pocket", label: "Pocket Simrah", description: "A small language model running on the phone itself; chosen by device fit rules, falls back to the AI.", offline: true, network: false, cost: "free", status: "on-device" },
     { id: "ai", kind: "ai", label: "Simrah's AI", description: "The last route: reasoning and generation when no capability above can finish the task.", offline: false, network: true, cost: "model", status: "last-resort" },
   );

@@ -54,6 +54,7 @@ export function parseGithubSpec(spec) {
   return { owner, repo, ref, url: `https://codeload.github.com/${owner}/${repo}/tar.gz/${ref || "HEAD"}` };
 }
 const ALLOWED_HOSTS = new Set(["codeload.github.com"]);
+const GITHUB_HOSTS = new Set(["api.github.com", "raw.githubusercontent.com"]);
 
 async function download(url, fetchImpl) {
   let u = url;
@@ -85,13 +86,20 @@ async function fetchEccFiles(fetchImpl, ref = "main") {
   const request = async (url, maxBytes, accept) => {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45_000);
     try {
-      const res = await fetchImpl(url, { signal: ctrl.signal, redirect: "follow", headers: { "user-agent": "simrah-ecc-playbook-import", accept } });
-      if (!res.ok) throw new PluginError(res.status === 404 ? "ECC or one of its skill files was not found on GitHub." : `GitHub answered ${res.status} while reading ECC.`, res.status === 404 ? 404 : 502);
-      const len = Number(res.headers?.get?.("content-length") || 0);
-      if (len > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
-      const data = Buffer.from(await res.arrayBuffer());
-      if (data.length > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
-      return data;
+      let u = url;
+      for (let hop = 0; hop < 4; hop++) {
+        const parsed = new URL(u);
+        if (parsed.protocol !== "https:" || !GITHUB_HOSTS.has(parsed.hostname)) throw new PluginError("ECC is only read from GitHub.", 502);
+        const res = await fetchImpl(u, { signal: ctrl.signal, redirect: "manual", headers: { "user-agent": "simrah-ecc-playbook-import", accept } });
+        if (res.status >= 300 && res.status < 400 && res.headers?.get?.("location")) { u = new URL(res.headers.get("location"), u).toString(); continue; }
+        if (!res.ok) throw new PluginError(res.status === 404 ? "ECC or one of its skill files was not found on GitHub." : `GitHub answered ${res.status} while reading ECC.`, res.status === 404 ? 404 : 502);
+        const len = Number(res.headers?.get?.("content-length") || 0);
+        if (len > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
+        const data = Buffer.from(await res.arrayBuffer());
+        if (data.length > maxBytes) throw new PluginError("An ECC file is larger than Simrah's import limit.");
+        return data;
+      }
+      throw new PluginError("GitHub redirected ECC too many times.", 502);
     } catch (e) {
       if (e instanceof PluginError) throw e;
       throw new PluginError(ctrl.signal.aborted ? "GitHub took too long to answer while importing ECC." : "I couldn't read ECC from GitHub just now.", 502);
@@ -130,15 +138,31 @@ export function filesFromTarball(buf, maxUnpacked = LIMITS.unpacked) {
   let raw;
   try { raw = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf, { maxOutputLength: maxUnpacked }) : buf; }
   catch { throw new PluginError(`That download isn't a readable .tar.gz, or it unpacks to more than ${Math.round(maxUnpacked / 1048576)} MB.`); }
+  if (raw.length > maxUnpacked) throw new PluginError(`That download isn't a readable .tar.gz, or it unpacks to more than ${Math.round(maxUnpacked / 1048576)} MB.`);
   let entries; try { entries = readTarball(raw); } catch (e) { throw new PluginError(e.message || "That isn't a readable archive."); }
+  if (entries.length > 5000) throw new PluginError("That archive has too many entries for a plugin. Plugins should be small.");
   const files = new Map();
   let top = "";
   const regular = entries.filter((e) => e.type === "file");
+  for (const e of entries) if (/^type-[12]$/.test(e.type)) throw new PluginError("That archive contains links; Simrah doesn't accept links in a plugin.");
   const firsts = new Set(regular.map((e) => e.path.split("/")[0]));
   if (firsts.size === 1 && regular.every((e) => e.path.includes("/"))) top = [...firsts][0];
+  let n = 0, total = 0;
+  const maxStored = Math.min(LIMITS.stored, maxUnpacked);
   for (const e of regular) {
-    const rel = top ? e.path.slice(top.length + 1) : e.path;
-    if (rel) files.set(rel, e.data);
+    const rawPath = top ? e.path.slice(top.length + 1) : e.path;
+    if (!rawPath) continue;
+    const checked = rawPath.replace(/\\/g, "/").replace(/^\.\//, "");
+    if (checked.startsWith("/") || checked.includes("\0") || /(^|\/)\.\.(\/|$)/.test(checked)) throw new PluginError("That archive contains an unsafe file path.");
+    const rel = normPath(rawPath);
+    if (!rel) continue; // too long for the installer to keep, as before
+    if (rel.split("/").length > 20) throw new PluginError("That archive contains an unsafe file path.");
+    if (files.has(rel)) throw new PluginError("That archive contains the same file path twice.");
+    // Only files the installer would actually store count toward its limits.
+    if (TEXT_EXT.test(rel) && !/(^|\/)(?:\.git|\.github|node_modules)(\/|$)/.test(rel) && e.data.length <= LIMITS.file) {
+      if (++n > LIMITS.files || (total += e.data.length) > maxStored) throw new PluginError("That project has too many files for a plugin. Plugins should be small.");
+    }
+    files.set(rel, e.data);
   }
   return files;
 }
@@ -435,13 +459,20 @@ export async function searchGithub(query, fetchImpl = globalThis.fetch) {
   const terms = q ? `${q} ` : "";
   const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(`${terms}topic:simrah-plugin`)}&sort=stars&per_page=12`;
   const url2 = `https://api.github.com/search/repositories?q=${encodeURIComponent(`${terms}topic:claude-code-plugin`)}&sort=stars&per_page=12`;
-  const one = async (u) => {
+  const one = async (u0) => {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15_000);
     try {
-      const r = await fetchImpl(u, { signal: ctrl.signal, headers: { "user-agent": "simrah-plugin-search", accept: "application/vnd.github+json" } });
-      if (r.status === 403 || r.status === 429) throw new PluginError("GitHub's search is busy. Try again in a minute.", 429);
-      if (!r.ok) throw new PluginError(`GitHub answered ${r.status}.`, 502);
-      return (await r.json()).items || [];
+      let u = u0;
+      for (let hop = 0; hop < 4; hop++) {
+        const parsed = new URL(u);
+        if (parsed.protocol !== "https:" || parsed.hostname !== "api.github.com") throw new PluginError("Plugins are only searched on GitHub.", 502);
+        const r = await fetchImpl(u, { signal: ctrl.signal, redirect: "manual", headers: { "user-agent": "simrah-plugin-search", accept: "application/vnd.github+json" } });
+        if (r.status >= 300 && r.status < 400 && r.headers?.get?.("location")) { u = new URL(r.headers.get("location"), u).toString(); continue; }
+        if (r.status === 403 || r.status === 429) throw new PluginError("GitHub's search is busy. Try again in a minute.", 429);
+        if (!r.ok) throw new PluginError(`GitHub answered ${r.status}.`, 502);
+        return (await r.json()).items || [];
+      }
+      throw new PluginError("GitHub redirected the search too many times.", 502);
     } catch (e) { if (e instanceof PluginError) throw e; throw new PluginError("I couldn't reach GitHub just now.", 502); } finally { clearTimeout(timer); }
   };
   const [a, b] = await Promise.all([one(url), one(url2).catch(() => [])]);

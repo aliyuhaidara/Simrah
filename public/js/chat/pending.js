@@ -22,10 +22,15 @@ export async function queueJobs(jobs) {
     if (!globalThis.indexedDB) return [];
     await import("../outboxSend.js");
     const box = globalThis.SimrahOutbox; if (!box?.put) return [];
-    const old = await box.all().catch(() => []); const added = [];
+    const old = await box.all().catch(() => []);
+    const seen = new Set(old.filter((x) => x?.kind === "chat-job" && x.path === PATH && !x.failed).map((x) => x.body?.messages?.[0]?.content));
+    const added = [];
     for (const j of jobs || []) {
       const t = String(j?.text || "").trim();
-      if (!t || old.some((x) => sameJob(x, t))) continue;
+      if (!t) continue;
+      const key = t.slice(0, 8000);
+      if (seen.has(key)) continue; // also catches repeats within this same batch
+      seen.add(key);
       await box.put(itemOf(t, j.label)); added.push(t);
     }
     if (added.length) navigator.serviceWorker?.ready.then((r) => r.sync?.register?.("simrah-outbox")).catch(() => {});
