@@ -191,4 +191,12 @@ test("HTTP: project-aware Work/Chat enforce ownership and return updated project
   // a missing project gives a clear 404, not a leak
   r = await alice.call("POST", "/api/chat/work/stream", { messages: [{ role: "user", content: "Fix it" }], projectId: "prj_00000000-0000-0000-0000-000000000000" });
   assert.equal(r.status, 404);
+  // static validate route: ownership enforced, never executes PHP/tests
+  r = await alice.call("POST", `/api/projects/${p.id}/validate`, { lint: false });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.project.id, p.id); assert.equal(r.data.execution.ran, false); assert.equal(r.data.tests.run, false);
+  assert.equal(r.data.lint.ran, false); assert.match(r.data.lint.reason, /switched off/);
+  assert.equal(r.data.php.phpFiles, 1); assert.ok(r.data.php.frameworks.includes("PHP"));
+  r = await bob.call("POST", `/api/projects/${p.id}/validate`, { lint: false });
+  assert.equal(r.status, 404);
 });

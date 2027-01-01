@@ -100,10 +100,34 @@ Tests run:
 
 Not done in Phase 3: SIMCODE two-way shared-state integration (§6.5 — upload through Chat open in SIMCODE, edit in SIMCODE continue in Chat). SIMCODE remains functional and optional but separate; no conflicting sync was faked. Chat UI glue (bar/sheet/upload flow) is unit/HTTP verified, not browser E2E verified.
 
-## Phases 4–10 (not started)
+## Phase 4 — first-class PHP support (completed; static-only validation)
 
-First-class PHP support, deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/php.js` (new):
+  - `buildPhpIndex`: PHP file counts, Blade templates, PHP frameworks (Laravel, Symfony, CodeIgniter, WordPress, Slim, CakePHP, plain PHP) detected from composer requirements and paths; controllers, models, views, migrations, config; PHP route extraction (`Route::get/post/...`, `#[Route]`, `$router/$app/$routes->get` etc. with methods and paths); database access scan (PDO, mysqli, mysql_*, $wpdb, SQLite3); risky-call observations (`eval`, `exec`, `shell_exec`, `system`, `passthru`, `proc_open`, `popen`); PHPUnit/PHPStan/Psalm/PHP_CodeSniffer/PHP-CS-Fixer config detection; composer metadata (name, PHP requirement, test script); composer lock package count.
+  - `phpGuidance`: PHP working guidance for prompts (PHP 8.0–8.4 target, framework conventions, PDO prepared statements, use `validate`, tests/analysers not executed).
+  - `validatePhp`: static report — composer.json/lock JSON checks, PHP 7 compatibility warning, bounded `php -l` syntax lint in a separate child process (`-n` disables php.ini, clean env, timeout, temp copy, sequential process, no project code run) only when a PHP CLI is available, otherwise states clearly that syntax was not checked; detects tool configs and reports `tools.ran: []`; `tests.configured` vs `tests.run: false`; `execution.ran: false`; dependency vulnerability check unavailable offline; observations are flagged as review notes, not verdicts.
+  - `lintPhpSource`, `findPhpBin` (PHP_BIN or `php` on PATH, probe cached).
+- `src/projects.js`: indexing includes `index.php` metadata; `describeProject` adds PHP files/version/frameworks/controllers/models/routes/database access/migrations/tool configs.
+- `src/projectAgent.js`: `projectBrief` appends PHP guidance; `validateProject` (bounded text-file read, no execution); tool action `validate` (allowed in read-only plan mode); project tool description and engine guide updated.
+- `src/routes/projects.js`: `POST /api/projects/:id/validate` (auth + ownership; optional `lint:false`).
+- `src/work/engine.js`: project tool action list includes `validate`; PHP guidance flows into Work/Chat prompts through `projectBrief`.
+
+Security/execution boundary: uploaded PHP is **never executed** in the app process. No isolated worker (container/sandbox) exists on this shared-hosting-style setup, so PHPUnit and PHPStan/Psalm/PHP_CodeSniffer are not run; the report says so. `php -l` (parse only) is the only PHP tool invoked, and only when a PHP CLI exists.
+
+Tests run:
+
+- `tests/v3150-php.test.mjs`: 5 pass, 1 skipped (real `php -l` test is skipped because this machine has no PHP CLI). Covers representative fixtures: plain PHP, PHP/MySQL mysqli CRUD, PHP REST API, PHP auth, Composer app, Laravel, CodeIgniter; injected-linter validation; missing-CLI honesty; composer/lock errors; PHP 7 warning; risky-call observations; lint bounding; project tool validate + plan mode + PHP brief.
+- PHP + project suites (`v3150-php`, `v3150-project-chat`, `v3150-projects`, `v3150-fixes`) → 27 pass, 0 fail, 1 skipped.
+- Broader affected set (11 suites incl. `v2590`, `v263plugins`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`, `v3100`) → 90 pass, 1 skipped, 1 known Windows `EPERM` file-level failure (`v2590`).
+
+Limitations: real `php -l` child-process path was not runtime-verified here (no PHP CLI in this environment; covered only by the skipped conditional test and injected-runner tests). No PHP tests/analysers/vulnerability audit run by design.
+
+## Phases 5–10 (not started)
+
+Deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 4: first-class PHP support — PHP project detection/validation/static checks (lint/PHPUnit/PHPStan where available, honest static-vs-execution reporting), PHP-aware guidance and guardrails; keep PHP execution only in isolated workers or not at all on shared hosting.
+Phase 5: Coding Agent improvements — multi-file development plans, debugging/recovery depth, reliable save confirmation and undo flows across project/agent operations, and SIMCODE shared-state integration (§6.5).

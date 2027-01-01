@@ -9,6 +9,7 @@ import { HttpError } from "./http.js";
 import { readZip } from "./extract/zip.js";
 import { writeZip } from "./zip.js";
 import { readTarball, writeTarball } from "./tarball.js";
+import { buildPhpIndex } from "./php.js";
 
 const MB = 1048576;
 const envNum = (name, fallback) => { const n = Number(process.env[name]); return Number.isFinite(n) && n > 0 ? n : fallback; };
@@ -214,10 +215,12 @@ export function buildIndex(input) {
   const docs = paths.filter((p) => /^(?:docs?|documentation)\//i.test(p) || /(^|\/)(?:readme|license|licence|changelog|contributing|authors)[^/]*$/i.test(p) || /\.(?:md|markdown|rst)$/i.test(p)).filter((p) => !INDEX_SKIP.test(p)).slice(0, 60);
   const dirs = [...new Set(paths.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))].sort().slice(0, 60);
   const bytes = list.reduce((n, e) => n + e.data.length, 0);
+  const php = buildPhpIndex(list, { frameworks: fw });
   return {
     version: 1, fileCount: list.length, bytes,
     languages, frameworks: fw, dependencies: deps, entryPoints,
     routeFiles: routeFiles.slice(0, 30), routeCount, database, configuration, tests, docs,
+    ...(php ? { php } : {}),
     structure: { dirs, tree: paths.slice(0, 200) },
   };
 }
@@ -235,6 +238,17 @@ export function describeProject(project) {
   if (ix.docs?.length) lines.push(`Documentation: ${ix.docs.slice(0, 12).join(", ")}`);
   if (ix.configuration?.length) lines.push(`Configuration: ${ix.configuration.slice(0, 12).join(", ")}`);
   if (ix.structure?.dirs?.length) lines.push(`Top folders: ${ix.structure.dirs.join(", ")}`);
+  if (ix.php) {
+    const p = ix.php;
+    lines.push(`PHP: ${p.phpFiles} files${p.bladeFiles ? ` + ${p.bladeFiles} Blade templates` : ""}${p.version ? `, composer requires PHP ${p.version}` : ""}${p.frameworks?.length ? `, ${p.frameworks.join("/")}` : ""}`);
+    if (p.controllers?.length) lines.push(`PHP controllers: ${p.controllers.slice(0, 15).join(", ")}`);
+    if (p.models?.length) lines.push(`PHP models: ${p.models.slice(0, 15).join(", ")}`);
+    if (p.routes?.length) lines.push(`PHP routes: ${p.routes.slice(0, 25).map((r) => `${r.method} ${r.path} (${r.file})`).join("; ")}`);
+    if (p.databaseAccess?.length) lines.push(`Database access: ${p.databaseAccess.map((d) => `${d.kind} (${d.files} file${d.files === 1 ? "" : "s"})`).join(", ")}`);
+    if (p.migrations?.length) lines.push(`Migrations: ${p.migrations.slice(0, 12).join(", ")}`);
+    const tools = [...(p.analyzers?.phpunit || []), ...(p.analyzers?.phpstan || []), ...(p.analyzers?.psalm || []), ...(p.analyzers?.phpcs || [])];
+    if (tools.length) lines.push(`PHP tool configs: ${tools.slice(0, 10).join(", ")}`);
+  }
   return lines.join("\n");
 }
 

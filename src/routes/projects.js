@@ -7,6 +7,7 @@ import {
   listFiles, listProjects, listVersions, projectAudit, projectContext, projectUsage, readFile, readFileRaw,
   restoreVersion, safePath, versionChanges,
 } from "../projects.js";
+import { validateProject } from "../projectAgent.js";
 
 const MB = 1048576;
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -167,5 +168,12 @@ export function registerProjects(router, { requireUser }) {
   router.get("/api/projects/:id/audit", (ctx) => {
     const user = requireUser(ctx);
     return { audit: projectAudit(user, ctx.params.id) };
+  });
+
+  // Static validation only: PHP lint where a PHP CLI exists; tests and analysers are never executed.
+  router.post("/api/projects/:id/validate", async (ctx) => {
+    const user = requireUser(ctx), id = ctx.params.id;
+    let b = {}; try { b = await readJson(ctx.req, 8_000); } catch (e) { if (e?.status !== 415) throw e; }
+    return validateProject(user, id, b.lint === false ? { phpBin: null } : {});
   });
 }
