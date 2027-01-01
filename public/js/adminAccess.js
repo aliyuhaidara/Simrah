@@ -5,6 +5,9 @@ import { state } from "./main.js";
 function areaOf(path, pages) {
   const p = String(path).split("?")[0].replace(/\/+$/, "");
   if (p === "/admin" || p.startsWith("/admin/alerts")) return "always";
+  // The Coding Agent is part of the Developer area, even on older adminAccess payloads
+  // whose pages list predates this screen.
+  if (p === "/admin/coding" || p.startsWith("/admin/coding/")) return "developer";
   let best = null;
   for (const [id, list] of Object.entries(pages || {})) for (const x of list) if ((p === x || p.startsWith(x + "/")) && (!best || x.length > best.len)) best = { id, len: x.length };
   return best?.id || "unlisted";
