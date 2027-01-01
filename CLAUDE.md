@@ -1,40 +1,70 @@
-# Simrah — Claude Code project guidance
 
-## Working principles
-- Preserve existing behaviour, architecture, data formats, API contracts, and mobile/PWA compatibility.
-- Make the smallest complete change that solves the stated task. Do not perform opportunistic refactors or broad formatting.
-- Before editing, identify the owning module and trace only the relevant call path, tests, and configuration.
-- If the task is ambiguous, inspect the narrowest relevant code first and ask one focused question rather than scanning the repository.
 
-## Repository navigation and context budget
-- This repository is large: most tracked files are under `public/`; `src/`, `tests/`, `mobile/`, and `vendor/` are separate areas.
-- Start with `git status --short` and a targeted path search (for example, `rg -n "symbol|route|setting" src/routes tests`). Limit searches to likely directories and file types.
-- Do not recursively dump the repository, enumerate every file, or read broad directories just to gain familiarity.
-- Do not read all of `README.md`, `PLAN.md`, or `CHANGELOG.md` by default. Read only the relevant section or a bounded line range when needed.
-- Avoid opening minified bundles, source maps, WASM, trained-data files, media, generated output, databases, and large vendored files unless the task specifically concerns them.
-- Treat `vendor/` and `public/vendor/` as third-party dependencies: do not inspect or modify them for ordinary application work.
-- Prefer source files under `src/` and `public/js/`, then inspect the matching test(s) under `tests/`.
-- Never include secrets, environment files, user data, database contents, or production logs in prompts or summaries.
+## Simrah transformation mission
 
-## Change and verification workflow
-1. Confirm the working tree state; do not overwrite or discard unrelated user changes.
-2. Locate the relevant implementation, callers, and tests with targeted searches.
-3. State a brief hypothesis before making a non-trivial change.
-4. Edit only files required for the task; preserve naming and local conventions.
-5. Run the narrowest relevant test first. The project uses Node.js 22.13+ and has no npm runtime dependencies.
-6. Run `npm test` when a change is cross-cutting or the focused tests do not provide adequate coverage.
-7. Report exactly what changed, tests run, results, and any remaining uncertainty. Do not claim tests passed unless they were run.
+The authoritative product and architecture requirements are in `docs/SIMRAH_MASTER_SPEC.md`. Read that document before starting work that contributes to the transformation. Maintain `docs/IMPLEMENTATION_STATUS.md` as the concise source of verified progress.
 
-## Token and agent efficiency
-- Do not repeat file reads or searches when the relevant content is already available and has not changed.
-- Prefer concise command output: use targeted paths, line ranges, filters, and summaries rather than dumping full files or logs.
-- Do not load the changelog or product roadmap to answer a code question unless the task depends on release history or product intent.
-- Avoid spawning subagents for sequential, tightly coupled work. Use them only for genuinely independent tasks with clear file boundaries; ask for short findings, not copied source dumps.
-- Keep progress updates brief and decision-oriented. Do not restate the full task or repository instructions in every update.
-- If context is becoming crowded, summarise verified decisions, touched files, test results, and the next action before continuing in a fresh context.
+Transform Simrah into a unified, highly capable AI ecosystem with the breadth and integrated experience expected of a sister product to ChatGPT. This is an architectural transformation, not a cosmetic redesign.
 
-## Safety boundaries
-- Do not change deployment configuration, production data, credentials, billing, or external service settings unless explicitly requested.
-- Do not change AI provider/model routing as part of an ordinary feature task.
-- Do not weaken authentication, authorisation, rate limits, privacy controls, or input validation to make tests pass.
-- Preserve existing user work and avoid destructive git commands.
+### Mandatory architecture outcomes
+- One central AI orchestrator and shared agent runtime.
+- Automatic agent routing by default, with explicit manual agent selection in Projects.
+- Existing Simrah Research Agent integrated and upgraded, never duplicated.
+- Existing Work engine, Coding Agent, SIMCODE, project infrastructure and provider adapters reused and integrated.
+- Projects support multiple independent conversations with shared authorised context.
+- Every project has a persistent shared Project Library.
+- Work and Coding execution happen inside Projects, not as separate ordinary-chat modes.
+- Shared tools and skills registry with deferred discovery/loading.
+- Multi-agent collaboration and persistent multi-task execution.
+- Super Admin Architecture and Workflow Control Centre for configurable providers, models, agents, tools, skills, routing, workflows, permissions, budgets and rollout controls.
+- Shared multimodal document intelligence.
+- Security, observability, cost controls, migrations and regression testing.
+
+### Implementation rules
+- Treat the master specification as the requirements source; inspect current source because the repository may have changed since earlier reviews.
+- Preserve existing behaviour, user data, authentication, API contracts, mobile/PWA compatibility and working integrations.
+- Do not build a disconnected prototype or stop at plans, mockups or documentation.
+- Do not duplicate existing Research Agent, project storage or Work execution systems.
+- Implement real backend behaviour, persistence, permissions and usable interfaces.
+- Use backward-compatible migrations and provide rollback paths.
+- Keep Node.js 22.13+ and cPanel compatibility; avoid unnecessary dependencies.
+- Do not claim unsupported runtime capabilities. Respect actual SIMCODE and hosting limitations.
+- Keep security boundaries intact: authentication, tenant/project isolation, permissions, validation, secret protection and auditability.
+
+### Token-efficiency rules — mandatory
+- Minimise unnecessary Claude Code token use without sacrificing implementation quality, security or verification.
+- Start with `git status --short`, then use targeted `rg` searches and inspect only relevant files/call paths.
+- Do not recursively dump the repository or read broad files/directories without a concrete need.
+- Do not repeatedly read unchanged files; reuse verified findings and inspect diffs.
+- Avoid reading minified bundles, source maps, vendor files, generated output, databases, logs or media unless directly relevant.
+- Do not repeatedly restate the master specification or generate lengthy plans. Plan only the current phase, then implement.
+- Use concise command output, bounded line ranges and filtered test logs.
+- Avoid unnecessary documentation, duplicated summaries, speculative refactors and repeated AI calls for deterministic work.
+- Use the least expensive suitable model for routine inspection and edits; reserve stronger reasoning for architecture, complex debugging and security.
+- Use subagents only for genuinely independent work with clear file ownership. Never have agents edit the same files concurrently. Request concise findings with paths, not source dumps.
+- Maintain `docs/IMPLEMENTATION_STATUS.md` with brief verified facts: phase, completed work, changed paths, tests/results, decisions, blockers and next action.
+- At each session start, read the status file and inspect only the current task's relevant source.
+- Do not reduce testing, validation or security to save tokens.
+
+### Required phase workflow
+1. Identify the current phase and exact acceptance criteria.
+2. Inspect the minimum necessary source and tests.
+3. Identify existing systems to reuse.
+4. State a brief hypothesis for non-trivial changes.
+5. Implement the smallest complete coherent change.
+6. Run focused tests, fix failures and run relevant regression tests.
+7. Review `git diff` and ensure unrelated changes remain untouched.
+8. Update the implementation status.
+9. Continue to the next phase where practical.
+
+Do not ask for approval for routine, reversible implementation decisions. Ask one focused question only when a material uncertainty affects security, data integrity, irreversible changes or a major architectural choice.
+
+### Reporting
+Keep reports concise and factual:
+- Completed.
+- Files changed.
+- Tests actually run and results.
+- Remaining blockers/uncertainties.
+- Next phase.
+
+Never claim tests passed or features work unless verified.
