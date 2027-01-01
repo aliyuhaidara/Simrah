@@ -68,3 +68,12 @@ Keep reports concise and factual:
 - Next phase.
 
 Never claim tests passed or features work unless verified.
+
+
+## Mandatory UI/UX specification
+- Read and implement `docs/SIMRAH_UI_UX_SPEC.md` alongside the master specification.
+- UI/UX is a first-class implementation track, not optional polish. Cover the global shell, ordinary chat, Projects, multiple project conversations, agent selector, Project Library, task views, specialist experiences and Super Admin control centre.
+- Audit and reuse existing Simrah design tokens/components; preserve branding and working behaviour.
+- Deliver responsive, mobile-first, accessible screens with real backend-connected controls and loading/empty/error/success states.
+- Do not build decorative mockups or invent backend capabilities. Verify UI interactions against actual APIs and permissions.
+- Follow the UI specification's implementation workflow and acceptance checklist. Keep changes focused and token-efficient.
