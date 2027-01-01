@@ -33,6 +33,8 @@ import { readProfile } from "../engine/profile.js";
 import { noteUnrestricted, pluginManager, workPolicy } from "../work/policy.js";
 import { chatLines } from "../simrahNext.js";
 import { personaLine, personaById, PERSONA_ENV } from "../../public/js/chat/personas.js";
+import { getProject } from "../projects.js";
+import { projectBrief } from "../projectAgent.js";
 import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 import { CARE_RULE, careText, inDanger } from "../../public/js/care.js";
 import { tongueOf } from "../../public/js/mind/tongue.js";
@@ -222,6 +224,8 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   };
   const prepare = (user, b) => {
     envGate(user, b);
+    const projectId = typeof b.projectId === "string" ? b.projectId.trim() : "";
+    if (projectId) getProject(user, projectId); // ownership: someone else's project is a 404, never read
     const pol = chatPolicy();
     if (!aiEnabled()) throw new HttpError(409, "Simrah's AI isn't switched on yet. Tools, calculations and your files still work.");
     const unr = wantsUnrestricted(user, b); // v2.59 no everyday limits, much more context, the main model
@@ -244,7 +248,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const allow = plan.allow || {};
     const usedToday = db.get("SELECT asks, web FROM chat_daily WHERE day=? AND user_id=?", today(), user.id) || { asks: 0, web: 0 };
     if (!unr && !unl && usedToday.asks >= (allow.chatDay ?? 15)) throw new HttpError(402, `That's your ${allow.chatDay ?? 15} Simrah AI messages for today on ${plan.name}. Tools on your phone still work, and chat resets tomorrow.${billingOn() ? " A Simrah pass lets you carry on now." : ""}`, { upgrade: billingOn() });
-    if (!unr && !unl && !allow.chatFiles && (Array.isArray(b.attachments) && b.attachments.length)) throw new HttpError(402, `Simrah reading your files and photos comes with a Simrah pass. Phone tools (compress, convert, PDF) still work without one.`, { upgrade: billingOn() });
+    if (!unr && !unl && !allow.chatFiles && ((Array.isArray(b.attachments) && b.attachments.length) || projectId)) throw new HttpError(402, `Simrah reading your files and photos comes with a Simrah pass. Phone tools (compress, convert, PDF) still work without one.`, { upgrade: billingOn() });
     const web = !!b.web && pol.web && tier.web && (unr || unl || usedToday.web < (allow.chatWebDay ?? 0));
     assertBudget();
     // What she knows: facts the person told her (saved now, without the AI), then what she remembers.
@@ -261,6 +265,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     if (quick) assertToolOn(user, "quick", "Quick tasks");
     const tone = { warm: "Be warm, natural and helpful, like a smart friend.", concise: "Be crisp and efficient.", formal: "Be polite and professional.", playful: "Be friendly with a light, playful touch." }[pol.tone] || "";
     const earlier = generic ? "" : clip(b.summary, 2500).trim(), recent = generic ? [] : (Array.isArray(b.recent) ? b.recent : []).slice(0, 6).map((t) => clip(t, 70)).filter(Boolean);
+    const projectBlock = projectId ? projectBrief(user, projectId, { query: last.content, maxBytes: unr ? 80_000 : 36_000, maxFiles: unr ? 10 : 6 }).text : "";
     // v2.41 the same words first on every message (rules, tools, format), the person's details last: providers bill a
     // repeated opening at the cheaper cached-input rate (Meta: about a tenth), so this part costs little after the first.
     const system = [
@@ -273,6 +278,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
       mem.length ? `What you know about them (use it naturally, don't recite it; if they ask what you remember, tell them):\n${mem.map((m) => `- ${m}`).join("\n")}` : "",
       past.length ? `From their earlier chats with you (their own words and yours; use only what helps with this message, and say naturally that you remember it if they asked. It may be out of date):\n${past.join("\n")}` : "",
       earlier ? `Earlier in this conversation (older messages, condensed; background only. Use it only if the latest message refers back to it, and never mix its subjects, names or titles into a different request):\n${earlier}` : "",
+      projectBlock ? `${projectBlock}\n\nIf they ask to change a file, tell them Simrah can edit an uploaded project in the chat's Work/Project mode (their project is open there).` : "",
       recent.length ? `The titles of their other recent chats, only because they asked about them (do not bring them up otherwise): ${recent.join("; ")}.` : "",
       unr || lite ? "" : DEPTH[depth],
     ].filter(Boolean).join("\n\n");
@@ -283,7 +289,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     const content = [texts, last.content].filter(Boolean).join("\n\n");
     const messages = [...msgs.slice(0, -1), imgs.length ? { role: "user", parts: [...imgs, { text: content }] } : { role: "user", content }];
     // Speed: short everyday messages think briefly; files, long questions and documents to write think harder.
-    const heavy = unr || imgs.length || texts || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
+    const heavy = unr || imgs.length || texts || !!projectBlock || last.content.length > 400 || /\b(slides?|presentation|deck|document|report|essay|letter|proposal|plan|spreadsheet|table|code|analy[sz]e|compare|step by step)\b/i.test(last.content);
     // Everyday messages on the fast model when the administrator set one ("auto"), files and documents on the main model.
     const fast = !unr && !!config.ai.fastModel && tier.model !== "main" && tier.model !== "smart" && (quick || lite || tier.model === "fast" || pol.model === "fast" || (pol.model === "auto" && !heavy && !needsMain(last.content)));
     const smart = !unr && tier.model === "smart"; // v2.80 a tier can ask for the stronger model
@@ -311,7 +317,7 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
   };
   /** v2.41 free first: the encyclopedia, the dollar rate, news, hadith, then an answer already given to someone else. */
   const freeFirst = async (user, b) => {
-    if (b.fresh || b.persona || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
+    if (b.fresh || b.persona || b.projectId || wantsUnrestricted(user, b) || (Array.isArray(b.attachments) && b.attachments.length)) return null;
     const pol = chatPolicy(), msgs = Array.isArray(b.messages) ? b.messages : [], last = msgs[msgs.length - 1];
     if (!last || last.role === "assistant") return null;
     const text = clip(last.content, 600);

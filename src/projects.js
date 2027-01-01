@@ -425,6 +425,31 @@ export function projectContext(user, projectId, { query = "", maxBytes = 60_000,
   return { project: out, summary: describeProject(out), files, truncated, totalFiles: rows.length, bytesUsed: used };
 }
 
+/** Case-insensitive text search across a project's text files (bounded scan). → { matches, count, truncated }. */
+export function searchProject(user, projectId, pattern, { max = 40 } = {}) {
+  const proj = ownRow(user, projectId), uid = uidOf(user), q = cleanText(pattern, 80);
+  if (!q) throw new HttpError(400, "Give words to search for.");
+  const needle = q.toLowerCase(), limit = Math.max(1, Math.min(100, Number(max) || 40));
+  const rows = db.all("SELECT path, content, size, is_text FROM project_files WHERE project_id=? AND user_id=? ORDER BY path", proj.id, uid);
+  const matches = []; let scanned = 0;
+  for (const r of rows) {
+    if (!r.is_text || r.size > 500_000 || isSecretPath(r.path)) continue;
+    if (r.path.toLowerCase().includes(needle)) matches.push({ path: r.path, line: 0, text: r.path });
+    if (matches.length >= limit) break;
+    scanned += r.size; if (scanned > 8 * 1024 * 1024) break;
+    const text = Buffer.from(r.content).toString("utf8"), lower = text.toLowerCase();
+    let at = -1, count = 0;
+    while (count < 5 && (at = lower.indexOf(needle, at + 1)) >= 0) {
+      count++;
+      if (matches.length >= limit) break;
+      const start = text.lastIndexOf("\n", at) + 1, end = text.indexOf("\n", at);
+      matches.push({ path: r.path, line: text.slice(0, at).split("\n").length, text: text.slice(start, end < 0 ? text.length : end).trim().slice(0, 240) });
+    }
+    if (matches.length >= limit) break;
+  }
+  return { matches, count: matches.length, truncated: matches.length >= limit };
+}
+
 /* ---------- archives and export ---------- */
 const zipName = (name, suffix = "") => { const base = cleanText(name, 60).replace(/[^A-Za-z0-9._ -]+/g, "").trim().replace(/\s+/g, "-") || "project"; return `${base}${suffix}.zip`; };
 /** Builds a fresh ZIP of the latest (or chosen) version, excluding secret and ignored paths. Returns the bytes; never a stale link. */
@@ -440,6 +465,10 @@ export function buildArchive(user, projectId, { version = null } = {}) {
   const safe = entries.filter((e) => { try { const p = safePath(e.path); return p === e.path && !isSecretPath(p) && !isIgnoredPath(p); } catch { return false; } });
   const buffer = writeZip(safe);
   if (buffer.length > LIMITS.archiveBytes) throw new HttpError(413, "That project is too large to download as one archive.");
+  try {
+    const z = readZip(buffer, { maxEntryBytes: LIMITS.fileBytes, maxTotalBytes: LIMITS.projectBytes + MB, maxEntries: LIMITS.zipEntries });
+    if (z.names.length !== safe.length) throw new Error("entry count");
+  } catch { throw new HttpError(500, "The project archive couldn't be verified, so no download was made. Try again."); }
   const vNum = version != null && version !== "" ? Number(version) : proj.version;
   audit(uid, proj.id, "project.export", `${safe.length} files, version ${vNum}`);
   return { buffer, filename: zipName(proj.name, version != null && version !== "" ? `-v${vNum}` : ""), bytes: buffer.length, fileCount: safe.length, version: vNum };

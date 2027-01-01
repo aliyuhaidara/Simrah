@@ -80,10 +80,30 @@ Decisions:
 - ZIP wrapper stripping requires a project-root marker (`composer.json`, `package.json`, `index.php`, `artisan`, etc.) so re-importing a Simrah archive does not lose a real top folder.
 - Quota includes stored version snapshots to bound total storage.
 
-## Phases 3–10 (not started)
+## Phase 3 — direct Chat project upload/download (completed; SIMCODE sync not implemented)
 
-Direct Chat/ZIP upload/download wiring in the chat UI (Phase 3 uses the Phase 2 service/API), first-class PHP support, deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/projects.js`: `searchProject` (bounded case-insensitive grep); `buildArchive` now verifies the generated ZIP with the hardened reader before returning it (no unverified download).
+- `src/projectAgent.js` (new): `projectBrief` (summary + relevant files, bounded) and `makeProjectTool` — server-side project actions `list`, `read`, `grep`, `write`, `edit` (exact/`all`), `apply` (atomic multi-file), `delete`, `rename`, `diff`, `versions`, `restore`; read-only `/plan` mode; ownership checked on creation; errors returned as `{ok:false,error}`.
+- `src/work/engine.js`: project mode — whole message kept for the agent loop, `project` tool advertised and dispatched, up to 8 rounds, project rules, duplicate-read guard, step narration; builtin/plugin routes preserved when clearly not project work.
+- `src/routes/work.js`: accepts `projectId`; ownership validated before streaming (404 for other users); project mode uses Work/Coding Agent feature gate, AI coding model/fast settings, `makeProjectTool` + `projectBrief` injected, no SIMCODE bridge started; end event carries updated project metadata (`id,name,version,fileCount,bytes,updatedAt`); `chatFiles` allowance applies to project reading.
+- `src/routes/chat.js`: `/api/chat` and `/api/chat/stream` accept `projectId`; ownership validated (404), project brief injected into system prompt, free-source shortcut skipped for project messages, `chatFiles` allowance applies.
+- `public/js/chat/projectChat.js` (new, tested): `isProjectZip`, `compactProject`, `wantsProjectDownload`, `uploadProjectZip`, `fetchProjectZip` (rejects non-ZIP responses; reads server filename).
+- `public/js/views/chat.js`: ZIP attachment now uploads through `POST /api/projects/import` (conversation-scoped, source `chat`) and becomes `convo.codeProject` (offline ZIP text fallback preserved); project bar (name/files dropdown + direct ZIP download); project sheet with fresh ZIP download, per-file download, version history ZIP download, project switching, detach; project messages route to Work with `projectId`; end-event metadata updates the chip; download intent builds and returns a real file card; SIMCODE start skipped for project mode.
+
+Tests run:
+
+- `tests/v3150-project-chat.test.mjs` (4 tests): project tool full lifecycle/plan mode/ownership, Work engine tool loop writing a file + version + archive content, client helper upload/download validation/intent, HTTP ownership 404 + project metadata end event + chat stream.
+- `tests/v3150-project-chat.test.mjs` + `tests/v3150-projects.test.mjs` → 13 pass, 0 fail.
+- Broader affected set (`v3150-project-chat`, `v3150-projects`, `v3150-fixes`, `v2590`, `v263plugins`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`, `v276`, `v280agent`) → 91 pass; 3 file-level failures all pre-existing Windows `EPERM` temp-dir cleanup (`v2590`, `v276`, `v280agent`). `v3100` + `v390-agent` → 18 pass.
+
+Not done in Phase 3: SIMCODE two-way shared-state integration (§6.5 — upload through Chat open in SIMCODE, edit in SIMCODE continue in Chat). SIMCODE remains functional and optional but separate; no conflicting sync was faked. Chat UI glue (bar/sheet/upload flow) is unit/HTTP verified, not browser E2E verified.
+
+## Phases 4–10 (not started)
+
+First-class PHP support, deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 3: wire Chat attachment upload to `POST /api/projects/import` (conversation-scoped), add project selection + context injection + project-aware chat, and in-chat "Download project" using `GET /api/projects/:id/archive`; keep SIMCODE optional.
+Phase 4: first-class PHP support — PHP project detection/validation/static checks (lint/PHPUnit/PHPStan where available, honest static-vs-execution reporting), PHP-aware guidance and guardrails; keep PHP execution only in isolated workers or not at all on shared hosting.

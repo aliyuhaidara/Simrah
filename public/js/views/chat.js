@@ -36,6 +36,7 @@ import * as N from "../next/chat.js"; // v2.64 Simrah Next (shown only when an a
 import { careText, inDanger, stayText } from "../care.js"; // v3.4
 import { tongueOf } from "../mind/tongue.js";
 import { jobSheet, jobsNote, phoneJobs, severalJobs } from "../chat/jobs.js"; // v3.6 one chat
+import { compactProject, fetchProjectZip, isProjectZip, uploadProjectZip, wantsProjectDownload } from "../chat/projectChat.js"; // v3.15 projects in Chat
 
 /** v2.43 Simrah's playful thinking words, one after another while an answer is on its way (chat only). */
 let thinkAt = 0;
@@ -139,7 +140,9 @@ const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 async function askAi(c, pending) {
   const i = c.messages.indexOf(pending), userMsg = c.messages[i - 1];
   const pf = readPrefs(), quick = c.env === "research" && !!pf.quick; // v2.69 Research "Quick task": the cheaper everyday model
-  const research = c.env === "research" && !quick, codingAgent = pending.codingAgent === true && !research && !quick, work = (pending.route === "work" || codingAgent) && !research && !quick; // several jobs or the Coding Agent
+  const research = c.env === "research" && !quick;
+  const projectId = !research && !quick ? String(c.codeProject?.id || "") : "";
+  const codingAgent = pending.codingAgent === true && !research && !quick && !projectId, work = (pending.route === "work" || codingAgent || !!projectId) && !research && !quick; // several jobs, the Coding Agent or an uploaded project
   // v2.57 a new subject starts clean: "create slides on AI monetisation" must not inherit an earlier topic (a chat about
   // "Chef Simrah" leaked into the deck's title). Earlier turns and other chats are sent only when the person points back.
   const said = userMsg?.content || "", pointsBack = /\b(it|this|that|these|those|them|same|above|below|previous|earlier|before|again|continue|more|also|then|so|now|next|expand|detail|rewrite|shorter|longer|translate)\b|^(and|but|why|how|what about)\b/i.test(said);
@@ -147,7 +150,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
+  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), ...(projectId ? { projectId } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -156,6 +159,7 @@ async function askAi(c, pending) {
     const r = await streamAsk(body, pending, research ? "/api/chat/research/stream" : work ? "/api/chat/work/stream" : "/api/chat/stream");
     if (r.work) pending.work = { ...r.work, steps: pending.work?.steps }; // keep what she told while working
     if (r.research) { Object.assign(pending, { did: r.did || [], exports: r.exports || [], links: r.links || [] }); if (r.project?.id) { c.projectId = r.project.id; c.projectTitle = r.project.title; } }
+    if (!research && r.project?.id && c.codeProject?.id === r.project.id) Object.assign(c.codeProject, { name: r.project.name || c.codeProject.name, version: r.project.version, fileCount: r.project.fileCount, bytes: r.project.bytes, updatedAt: r.project.updatedAt || c.codeProject.updatedAt });
     Object.assign(pending, { status: "done", ai: !r.free, content: r.reply, actions: r.actions || [], sources: r.sources || [], remembered: r.remembered || [], followups: r.followups || [], do: r.do || null, plugins: r.plugins || [], live: false, say: "", forceAi: false });
     // v2.41 answered free by the server (saved answer, encyclopedia, dollar rate, news, hadith): the AI is one tap away
     if (r.free) Object.assign(pending, { free: r.free, askAi: r.ai !== false, ...(r.free === "own" ? { mindId: r.mind || "", how: r.how || "" } : {}) });
@@ -179,7 +183,7 @@ async function streamAsk(body, msg, url = "/api/chat/stream") {
   let heard = Date.now(), quiet = false; const watch = setInterval(() => { if (Date.now() - heard > 120_000) { quiet = true; ctrl.abort(); } }, 5000);
   Object.assign(msg, { live: true, content: "", say: body.web ? "Searching the web…" : "Thinking…" }); paint(msg);
   const stopped = () => Object.assign(new Error("Stopped."), { stopped: true });
-  const stopSimcode = body.codingAgent ? startSimcode() : null; // SIMCODE works out of sight, here in the chat
+  const stopSimcode = body.codingAgent && !body.projectId ? startSimcode() : null; // SIMCODE works out of sight, here in the chat
   try {
     let res;
     try { res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal }); }
@@ -238,7 +242,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const env = envOverride ? { env: envOverride } : ctxEnv(), first = String(state.user?.name || "").split(" ")[0];
   const base = envOverride ? `/${envOverride}/chat` : "/chat";
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
-  let drawModes = null, drawerFill = null; // v2.59 set below, once the message box exists
+  let drawModes = null, drawerFill = null, drawCodeProject = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
   let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
   const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); const css = document.getElementById("codechat-style"); if (coding && !css) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=4.0.2" })); // v4.0 the stylesheet leaves again when the mode is off (and no split pane is open): its palette used to stay on ordinary chats until the page was reloaded
@@ -395,8 +399,19 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       // a merge that never finishes). Copy it into memory now, and say so if the phone won't give it up.
       try { if (f instanceof File) f = new File([await f.arrayBuffer()], f.name, { type: f.type || (/\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : ""), lastModified: f.lastModified }); }
       catch { toast(`The phone wouldn't let Simrah read ${f.name || "that file"}. Pick it again from Files, or take the photo again.`); return; }
-      // a zip is opened here and goes on as one text file, so every tool and the AI can read it
-      if (/\.zip$/i.test(f.name || "") || /^application\/(zip|x-zip-compressed)$/.test(f.type || "")) {
+      // v3.15 a project ZIP uploaded in Chat goes into the shared project store and becomes this chat's open project.
+      // Offline (or when the server can't hold it), the on-phone text reading still works for ordinary zips.
+      if (isProjectZip(f)) {
+        if (navigator.onLine !== false) {
+          try {
+            const d = await uploadProjectZip(fetch, f, { conversationId: convo.id, name: f.name || "project.zip" });
+            convo.codeProject = compactProject(d.project);
+            await saveSoon(); drawCodeProject?.();
+            const skipped = Array.isArray(d.skipped) ? d.skipped.length : 0;
+            toast(`Project “${d.project.name}” saved: ${d.project.fileCount} file${d.project.fileCount === 1 ? "" : "s"}${skipped ? `, ${skipped} secret or junk file${skipped === 1 ? "" : "s"} left out` : ""}.`);
+          } catch (e) { toast(`${f.name}: ${e.message}`); }
+          return;
+        }
         try { const { zipToText } = await import("../docs/zipChat.js"), { openAny } = await import("../docs/reader.js"); f = new File([await zipToText(f, (x) => openAny(x, async () => {}))], `${f.name}.txt`, { type: "text/plain" }); }
         catch (e) { toast(`${f.name}: ${e.message}`); return; }
       }
@@ -646,7 +661,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (gone) { if (isShown()) screen.draw(); return; }
     nodes.clear();
     const els = convo.messages.length ? convo.messages.map((m, i) => { const el = bubble(m, i); nodes.set(m, el); return el; }) : [empty()];
-    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawPersona();
+    list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); drawCodeProject?.(); drawPersona();
   };
   redraw = draw;
   redrawMsg = (m) => { const el = nodes.get(m); if (!el || !convo.messages.includes(m)) return; const nu = bubble(m, convo.messages.indexOf(m)); nu.classList?.add("ch-still"); el.replaceWith(nu); nodes.set(m, nu); toBottom(); fit(); drawNet(); };
@@ -750,6 +765,23 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     if (danger) {
       if (navigator.onLine !== false && server.ai !== false && !aiOnTap()) { Object.assign(bot, { route: "ai", forceAi: true }); await askAi(convo, bot); if (bot.status === "done") { draw(); return done(); } }
       Object.assign(bot, { status: "done", tool: true, own: "talk", ai: false, content: stayText(speech), followups: [], actions: [], redo: "", say: "", live: false, upgrade: false }); return done();
+    }
+
+    // v3.15 an uploaded project stays open across turns: requests go to the project agent, or a download request builds the ZIP.
+    if (convo.codeProject?.id && !envOverride) {
+      if (wantsProjectDownload(text)) {
+        bot.say = "Preparing your project ZIP…"; paint(bot);
+        try {
+          const f = await downloadCodeProject(bot);
+          Object.assign(bot, { status: "done", tool: true, files: [f], content: `Here's your latest project ZIP, **${f.name}** (${f.blob.size > 1048576 ? `${(f.blob.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(f.blob.size / 1024))} KB`}). It was made just now from version ${convo.codeProject.version || "latest"} of the saved project, with secrets left out.`, followups: [] });
+        } catch (e) { fail(e); }
+        return done();
+      }
+      if (files.length) { bot.say = "Reading your files…"; paint(bot); userMsg.aiAttach = await withScans(files, await aiAttachments(files)); }
+      Object.assign(bot, { route: "work", unrestricted: unrOn(), work: { tasks: [], stats: null, unrestricted: unrOn() } });
+      await askAi(convo, bot); await buildWorkFiles(bot); draw();
+      if (bot.status === "pending") scheduleRetry();
+      return done();
     }
 
     // Administrator-enabled Coding Agent mode routes code requests through the guarded plugin and skill runner.
@@ -1375,6 +1407,51 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("div", { class: "ch-hist" }, list.length ? list.map((p) => h("div", { class: "ch-hrow" + (p.id === convo.projectId ? " on" : "") }, h("button", { type: "button", class: "grow", onclick: async () => { close(); convo.projectId = p.id; convo.projectTitle = p.title; drawProj(); await saveSoon(); toast(`Simrah will work in “${p.title}”.`); } }, h("b", null, p.title), h("small", null, `${p.stage} · ${new Date(p.updated_at).toLocaleDateString()}`)))) : [h("p", { class: "muted small" }, "No projects yet. Simrah starts one for you with your first message.")]),
       h("button", { class: "btn ghost", type: "button", onclick: async () => { const t = prompt("Name the new project", "My research"); if (!t) return; try { const r = await api.post("/api/research/projects", { title: t }); close(); convo.projectId = r.id; convo.projectTitle = r.title; drawProj(); await saveSoon(); toast("New project ready."); } catch (e) { toast(e.message); } } }, icon("plus"), "New project")), { cls: "ch-sheet" });
   });
+  // v3.15 an uploaded project in Chat: a bar shows it, opens its files/versions/download/switch sheet.
+  const codeProjBar = envOverride ? null : h("div", { class: "ch-projbar", hidden: true });
+  const codeProjBtn = envOverride ? null : h("button", { class: "ch-proj", type: "button" });
+  const codeDlBtn = envOverride ? null : h("button", { type: "button", class: "icon-btn", "aria-label": "Download the project as a ZIP", title: "Download project ZIP" }, icon("download"));
+  const fmtBytes = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
+  const setCodeProject = (project) => { if (!project?.id) delete convo.codeProject; else convo.codeProject = compactProject(project); drawCodeProject?.(); };
+  const downloadCodeProject = async (bot = null) => {
+    if (!convo.codeProject?.id) throw new Error("No project is open in this chat.");
+    const f = await fetchProjectZip(fetch, convo.codeProject.id, convo.codeProject.name);
+    const file = { name: f.name, kind: "doc", blob: f.blob };
+    if (bot) return file;
+    const url = URL.createObjectURL(f.blob), a = h("a", { href: url, download: f.name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`Downloading ${f.name}`);
+    return file;
+  };
+  const projectSheet = async () => {
+    const p = convo.codeProject; if (!p?.id) return;
+    let detail = null, list = [];
+    try { detail = await api.get(`/api/projects/${encodeURIComponent(p.id)}`); } catch (e) { toast(e.message); }
+    try { list = (await api.get("/api/projects")).projects || []; } catch { list = []; }
+    sheet(`Project: ${p.name}`, (close) => {
+      const cur = detail?.project || p, files = detail?.files || [], versions = detail?.versions || [];
+      return h("div", { class: "stack" },
+        h("p", { class: "small muted", style: { margin: 0 } }, `${cur.fileCount} files · version ${cur.version} · ${fmtBytes(cur.bytes)} · saved in your account with version history`),
+        h("div", { class: "row wrap", style: { gap: "8px" } },
+          h("button", { class: "btn small", type: "button", onclick: async () => { close(); downloadCodeProject().catch((e) => toast(e.message)); } }, icon("download"), "Download project ZIP"),
+          h("button", { class: "btn small ghost", type: "button", onclick: async () => { delete convo.codeProject; await saveSoon(); drawCodeProject?.(); close(); toast("Project detached from this chat. It is still saved in your account."); } }, icon("x"), "Detach from chat")),
+        files.length ? h("section", null, h("h4", null, `Files (${files.length})`), h("div", { class: "ch-hist" }, files.slice(0, 200).map((f) => h("div", { class: "ch-hrow" }, h("span", { class: "grow" }, h("b", null, f.path), h("small", null, fmtBytes(f.size))), h("a", { class: "btn small ghost", href: `/api/projects/${encodeURIComponent(p.id)}/file?path=${encodeURIComponent(f.path)}&download=1`, download: f.path.split("/").pop() || "file" }, icon("download"), "Save"))))) : null,
+        versions.length ? h("section", null, h("h4", null, `Versions (${versions.length})`), h("div", { class: "ch-hist" }, versions.slice(0, 20).map((v) => h("div", { class: "ch-hrow" + (v.version === cur.version ? " on" : "") }, h("span", { class: "grow" }, h("b", null, `v${v.version}`), h("small", null, `${v.label || v.action || "saved"} · ${new Date(v.createdAt).toLocaleString()}`)), h("a", { class: "btn small ghost", href: `/api/projects/${encodeURIComponent(p.id)}/archive?version=${v.version}`, download: `${p.name.replace(/\s+/g, "-")}-v${v.version}.zip` }, icon("download"), "ZIP"))))) : null,
+        list.length ? h("section", null, h("h4", null, "Switch project"), h("div", { class: "ch-hist" }, list.map((x) => h("div", { class: "ch-hrow" + (x.id === p.id ? " on" : "") }, h("button", { type: "button", class: "grow", onclick: async () => { close(); setCodeProject(x); await saveSoon(); toast(`Working in “${x.name}”.`); } }, h("b", null, x.name), h("small", null, `${x.fileCount} files · v${x.version}`)))))) : null,
+        h("p", { class: "muted small" }, "Uploading a ZIP to this chat creates a new project. Ask Simrah to read, fix or add files; each change is saved as a version and can be downloaded here."));
+    }, { cls: "ch-sheet" });
+  };
+  drawCodeProject = () => {
+    if (!codeProjBar || !codeProjBtn) return;
+    const p = convo.codeProject;
+    codeProjBar.hidden = !p?.id;
+    if (!p?.id) return;
+    codeProjBtn.replaceChildren(icon("code"), h("span", null, `${p.name} · ${p.fileCount} file${p.fileCount === 1 ? "" : "s"}`), icon("down"));
+    codeProjBtn.setAttribute("aria-label", `Project ${p.name}, version ${p.version}. Open project options`);
+    codeDlBtn.hidden = false;
+  };
+  codeProjBtn?.addEventListener("click", () => { projectSheet(); });
+  codeDlBtn?.addEventListener("click", () => { downloadCodeProject().catch((e) => toast(e.message)); });
   // v2.43 Research and Business on phones: switch between this chat and the interactive workspace.
   // v2.44 every environment on phones: Chat | Interactive at the top of the chat.
   // v2.45 tucked into one small icon in the header instead of a full-width bar.
@@ -1404,6 +1481,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const root = h("div", { class: "ch cc" + (split ? " split" : "") },
     h("header", { class: "ch-head" + (wsSwitch ? " has-switch" : "") }, histBtn, h("div", { class: "ch-who" }, portrait({ size: 34, env: env.env }), h("span", null, h("b", null, envOverride === "research" ? "Simrah Research" : envOverride === "business" ? "Simrah Business" : "Simrah"), net)), wsSwitch, simcodeBtn, splitBtn, newBtn, moreBtn),
     projBtn ? h("div", { class: "ch-projbar" }, projBtn) : null,
+    codeProjBar,
     h("div", { class: "ch-body" }, list, jump),
     h("div", { class: "cc-preview" },
       h("div", { class: "cc-preview-head" }, h("span", null, "Preview"), h("span", { class: "cc-term-k" }, "idle")),
@@ -1456,7 +1534,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const place = () => { if (!document.body.contains(root)) { vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); return; } const H = vv ? vv.height : innerHeight, T = vv ? vv.offsetTop : 0; root.style.setProperty("--vvh", `${Math.round(H)}px`); root.style.setProperty("--vvt", `${Math.round(T)}px`); root.classList.toggle("kb", innerHeight - H > 120); if (atBottom && root.classList.contains("kb")) list.lastElementChild?.scrollIntoView({ block: "end" }); };
   vv?.addEventListener("resize", place); vv?.addEventListener("scroll", place); place();
   { const d = readDraft(envOverride, convo.messages.length ? convo.id : ""); if (d) input.value = d; }
-  ready = true; drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes();
+  ready = true; drawChips(); draw(); fit(); drawQueue(); drawProj(); drawModes(); drawCodeProject?.();
   if (new URLSearchParams(location.search).get("memory") === "1") { history.replaceState(history.state, "", location.pathname); setTimeout(memorySheet, 200); } // v2.42 from Profile
   const want = new URLSearchParams(location.search).get("q"); if (want) { input.value = want; fit(); history.replaceState(history.state, "", location.pathname); send(); }
   if (anew || !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
