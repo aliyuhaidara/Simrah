@@ -26,7 +26,7 @@ export function getIdempotent(userId, key, { ttlMs = TTL_MS } = {}) {
     table();
     const row = db.get("SELECT value, created_at FROM ai_idempotency WHERE user_id=? AND key=?", String(userId || ""), key);
     if (!row) return null;
-    if (Date.parse(row.created_at) < Date.now() - ttlMs) return null;
+    if (Date.parse(row.created_at) <= Date.now() - ttlMs) return null;
     return JSON.parse(row.value);
   } catch { return null; }
 }
