@@ -3,6 +3,7 @@
 import { KIT, kitFiles } from "../code/kit.js";
 import { applyTool, setSkillPack, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
+import { changesBetween, fetchProjectVersion, loadLinkedProject, syncLinkedProject } from "../code/projectSync.js";
 import { h, icon, toast } from "../ui.js";
 import { state } from "../main.js";
 
@@ -132,7 +133,32 @@ export async function codeStudio({ main, setTitle, agent = false }) {
   data.current = data.projects.find((p) => p.id === data.current)?.id || data.projects[0].id;
   const proj = () => data.projects.find((p) => p.id === data.current);
   const file = () => proj().files.find((f) => f.name === proj().active) || proj().files[0];
+  // v3.15 /code-studio?project=prj_… links SIMCODE to a shared project in the person's account (loaded from the server).
+  const linkId = new URLSearchParams(location.search).get("project") || "";
+  if (/^prj_[a-f0-9-]+$/i.test(linkId)) {
+    try {
+      const got = await loadLinkedProject(fetch, linkId);
+      const existing = data.projects.find((p) => p.serverId === linkId);
+      if (!existing || existing.serverVersion !== got.version) {
+        if (existing && !confirm(`Load version ${got.version} of "${got.name}" from your account? Unsynced changes on this device for this project will be replaced.`)) data.current = existing.id;
+        else {
+          const files = got.files.length ? got.files : [{ name: "index.html", code: "" }];
+          const p = existing || { id: uid(), active: files[0].name, updated: Date.now() };
+          Object.assign(p, { name: got.name, files, serverId: linkId, serverVersion: got.version, serverBaseline: got.baseline, active: (files.find((f) => /^index\.html?$/i.test(f.name)) || files[0]).name, updated: Date.now() });
+          delete p.serverConflict;
+          if (!existing) data.projects.unshift(p);
+          data.current = p.id; persist(data);
+          if (got.skipped?.length) toast(`${got.skipped.length} binary file${got.skipped.length === 1 ? "" : "s"} stayed in your account; SIMCODE edits text files.`);
+        }
+      } else data.current = existing.id;
+    } catch (e) {
+      const existing = data.projects.find((p) => p.serverId === linkId);
+      if (existing) { data.current = existing.id; toast(`Showing the saved device copy: ${e.message}`); } else toast(e.message);
+    }
+    data.current = data.projects.find((p) => p.id === data.current)?.id || data.projects[0].id;
+  }
   let dirty = false, saveT = null, runT = null, paintT = null, agentTimer = null, agentActive = false, previewResolve = null, previewRunPromise = Promise.resolve(false), paintedLines = -1, logs = [], err = null, aiHistory = [];
+  let syncing = false, syncPending = false, syncT = null;
   const pythonFrame = h("iframe", { hidden: true, title: "Isolated Python runtime", src: "/api/code-studio/python-sandbox", sandbox: "allow-scripts allow-same-origin" });
   const pythonCalls = new Map(); let pythonReadyResolve = null, pythonIsReady = false, pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; });
   const resetPythonReady = () => { pythonIsReady = false; pythonReady = new Promise((resolve) => { pythonReadyResolve = resolve; }); };
@@ -151,7 +177,29 @@ export async function codeStudio({ main, setTitle, agent = false }) {
     if (!String(source || "").trim()) throw new Error("There is no SQL statement to run.");
     return api.post("/api/code-studio/sql", { sql: String(source).slice(0, 24_000) });
   }
-  const save = () => { proj().updated = Date.now(); persist(data); dirty = false; stamp.textContent = "Saved"; };
+  async function syncLinkedProjectNow(p) {
+    if (!p?.serverId) return;
+    if (syncing) { syncPending = true; return; }
+    syncing = true;
+    if (p === proj()) stamp.textContent = "Saving to your account…";
+    try {
+      const res = await syncLinkedProject(fetch, p.serverId, { expectedVersion: p.serverVersion || 0, files: p.files, baseline: p.serverBaseline || {}, label: "SIMCODE edit" });
+      if (res.conflict) { p.serverConflict = true; persist(data); if (p === proj()) { stamp.textContent = "Changed elsewhere — reload"; toast(res.error || "Project changed elsewhere. Reload before saving."); } return; }
+      p.serverVersion = res.version; p.serverBaseline = res.baseline; delete p.serverConflict; p.updated = Date.now(); persist(data);
+      if (p === proj()) stamp.textContent = res.unchanged ? "Saved" : `Saved · v${res.version}`;
+    } catch (e) {
+      if (p === proj()) stamp.textContent = "Saved on this device · sync pending";
+      toast(`Project sync failed: ${e.message}`);
+    } finally {
+      syncing = false;
+      if (syncPending) { syncPending = false; if (p.serverId) syncLinkedProjectNow(p); }
+    }
+  }
+  const save = () => {
+    const p = proj(); p.updated = Date.now(); persist(data); dirty = false;
+    if (p.serverId) { stamp.textContent = "Saving to your account…"; clearTimeout(syncT); syncT = setTimeout(() => { syncLinkedProjectNow(p); }, 50); }
+    else stamp.textContent = "Saved";
+  };
   const touch = () => { dirty = true; stamp.textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(save, 600); if (data.auto) { clearTimeout(runT); runT = setTimeout(run, 650); } };
 
   /* ----- editor ----- */
@@ -469,7 +517,7 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.targ
   const wrapBtn = h("button", { type: "button", class: "btn soft small", "aria-pressed": String(data.wrap), onclick: () => { data.wrap = !data.wrap; wrapBtn.setAttribute("aria-pressed", String(data.wrap)); paint(); persist(data); } }, "Wrap");
   const autoBtn = h("button", { type: "button", class: "btn soft small", "aria-pressed": String(data.auto), onclick: () => { data.auto = !data.auto; autoBtn.setAttribute("aria-pressed", String(data.auto)); persist(data); toast(data.auto ? "Live preview on." : "Live preview off. Press Run."); } }, "Live");
   const nameBtn = h("button", { type: "button", class: "btn soft small", onclick: () => { const n = (prompt("Project name", proj().name) || "").trim().slice(0, 60); if (n) { proj().name = n; renderTree(); persist(data); } } }, "Rename");
-  const delBtn = h("button", { type: "button", class: "btn soft small", onclick: () => { if (data.projects.length < 2) return toast("Keep at least one project."); if (!confirm(`Delete project "${proj().name}"? Export it first if you want a copy.`)) return; data.projects = data.projects.filter((p) => p.id !== data.current); data.current = data.projects[0].id; refresh(); run(); } }, "Delete");
+  const delBtn = h("button", { type: "button", class: "btn soft small", onclick: () => { const linked = !!proj().serverId; if (data.projects.length < 2) return toast(linked ? "Keep at least one local project before removing this device copy." : "Keep at least one project."); if (!confirm(linked ? `Remove the device copy of "${proj().name}"? The project stays in your account.` : `Delete project "${proj().name}"? Export it first if you want a copy.`)) return; data.projects = data.projects.filter((p) => p.id !== data.current); data.current = data.projects[0].id; refresh(); run(); } }, "Delete");
   const addBtn = h("button", { type: "button", class: "btn soft small", onclick: () => { const n = prompt("New file name (e.g. app.js, page.html, notes.md)", "new.js"); if (n) addFile(n); } }, "+ File");
 
   const panes = { code: null, preview: null, console: null, ai: null };
@@ -554,7 +602,29 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.targ
       h("p", { class: "small muted cs-note" }, "HTML and JavaScript run in the network-blocked preview. Python runs locally in a lazy-loaded isolated worker; SQL uses a temporary in-memory database."),
     picker, folder, pythonFrame);
   layout();
+  // v3.15 linked projects: pick up changes made in Chat/Work when the window regains focus, unless local edits are unsynced.
+  let reloadBusy = false;
+  async function reloadLinkedIfChanged() {
+    const p = proj(); if (!p?.serverId || reloadBusy || syncing || agentMode()) return;
+    if (changesBetween(p.files, p.serverBaseline || {}).length) return;
+    reloadBusy = true;
+    try {
+      const head = await fetchProjectVersion(fetch, p.serverId);
+      if (head.version > (p.serverVersion || 0)) {
+        const got = await loadLinkedProject(fetch, p.serverId);
+        if (got.version > (p.serverVersion || 0) && !changesBetween(p.files, p.serverBaseline || {}).length) {
+          const files = got.files.length ? got.files : p.files;
+          Object.assign(p, { name: got.name || p.name, files, serverBaseline: got.baseline, serverVersion: got.version, active: (files.find((f) => f.name === p.active) || files[0]).name, updated: Date.now() });
+          delete p.serverConflict; persist(data); refresh(); toast(`Project updated from your account (version ${got.version}).`);
+        }
+      } else if (head.version === (p.serverVersion || 0) && p.serverConflict) { delete p.serverConflict; persist(data); if (p === proj()) stamp.textContent = "Saved"; }
+    } catch { /* offline or transient */ }
+    finally { reloadBusy = false; }
+  }
+  window.addEventListener("focus", () => { reloadLinkedIfChanged(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadLinkedIfChanged(); });
   sel("code"); refresh(); run();
+  if (proj().serverId) stamp.textContent = `Synced · v${proj().serverVersion}`;
   async function handleAgentJob(job) {
     const a = job.input || {}, action = String(a.action || "inspect");
     if (action === "open") { sel("console"); return { ok: true, opened: true, project: proj().name, files: proj().files.map((f) => ({ name: f.name, bytes: f.code.length })) }; }

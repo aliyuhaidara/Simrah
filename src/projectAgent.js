@@ -2,9 +2,15 @@
 // with ownership checks, versioned saves and a read-only plan mode. No SIMCODE needed.
 import { commitChanges, getProject, listFiles, listVersions, projectContext, readFile, readFileRaw, restoreVersion, searchProject, versionChanges } from "./projects.js";
 import { phpGuidance, validatePhp } from "./php.js";
+import { diagnoseProject } from "./projectDiagnose.js";
 
 const clip = (v, n) => String(v ?? "").slice(0, n);
-export const PROJECT_READ_ONLY = new Set(["list", "read", "grep", "diff", "versions", "validate"]);
+export const PROJECT_READ_ONLY = new Set(["list", "glob", "read", "grep", "diff", "versions", "validate", "diagnose"]);
+/** glob → RegExp (supports *, **, ?), bounded input. */
+export function globToRegExp(glob) {
+  const src = String(glob || "*").slice(0, 120).split(/(\*\*\/?|\*|\?)/).map((x) => x.startsWith("**") ? ".*" : x === "*" ? "[^/]*" : x === "?" ? "[^/]" : x.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("");
+  return new RegExp(`^${src}$`, "i");
+}
 
 /** Summary + relevant files for a prompt, bounded in size. Ownership checked. */
 export function projectBrief(user, projectId, { query = "", maxBytes = 40_000, maxFiles = 8 } = {}) {
@@ -17,8 +23,7 @@ export function projectBrief(user, projectId, { query = "", maxBytes = 40_000, m
   };
 }
 
-/** Runs static PHP validation over a project's text files (no uploaded PHP is executed). */
-export function validateProject(user, projectId, opts = {}) {
+function projectTextFiles(user, projectId) {
   getProject(user, projectId);
   const meta = listFiles(user, projectId), files = []; let bytes = 0, omitted = 0;
   for (const f of meta) {
@@ -26,7 +31,17 @@ export function validateProject(user, projectId, opts = {}) {
     if (files.length >= 600 || bytes + f.size > 16 * 1024 * 1024) { omitted++; continue; }
     try { const raw = readFileRaw(user, projectId, f.path); files.push({ path: raw.path, data: raw.data }); bytes += raw.data.length; } catch { omitted++; }
   }
+  return { files, omitted };
+}
+/** Runs static PHP validation over a project's text files (no uploaded PHP is executed). */
+export function validateProject(user, projectId, opts = {}) {
+  const { files, omitted } = projectTextFiles(user, projectId);
   return { ...validatePhp(files, opts), project: { id: projectId }, filesRead: files.length, filesOmitted: omitted };
+}
+/** Runs all static project diagnostics (PHP, JSON, JS syntax, routes, references); nothing is executed. */
+export function diagnoseProjectForUser(user, projectId, opts = {}) {
+  const { files, omitted } = projectTextFiles(user, projectId);
+  return { ...diagnoseProject(files, opts), project: { id: projectId }, filesRead: files.length, filesOmitted: omitted };
 }
 
 /** Returns the async tool function the Work engine calls with { action, ... }. */
@@ -40,6 +55,12 @@ export function makeProjectTool(user, projectId, { planOnly = false, validateOpt
         const files = listFiles(user, projectId);
         return { ok: true, count: files.length, files: files.slice(0, 500).map((f) => ({ path: f.path, size: f.size, text: f.isText })) };
       }
+      if (action === "glob") {
+        const pattern = clip(args.pattern ?? args.glob ?? "", 120); if (!pattern) return { ok: false, error: "glob needs pattern (for example **/*.php)." };
+        const re = globToRegExp(pattern), all = listFiles(user, projectId).map((f) => f.path).filter((p) => re.test(p));
+        const matches = all.slice(0, 200);
+        return { ok: true, pattern, matches, count: matches.length, truncated: all.length > 200 };
+      }
       if (action === "read") {
         const file = clip(args.file ?? args.path, 300); if (!file) return { ok: false, error: "read needs file (a path in the project)." };
         const f = readFile(user, projectId, file);
@@ -52,7 +73,8 @@ export function makeProjectTool(user, projectId, { planOnly = false, validateOpt
         const pattern = clip(args.pattern ?? args.query ?? args.task, 80); if (!pattern) return { ok: false, error: "grep needs pattern." };
         return { ok: true, ...searchProject(user, projectId, pattern, { max: 50 }) };
       }
-      if (action === "validate") return { ok: true, ...validateProject(user, projectId, { ...validateOptions, ...(args.lint === false ? { phpBin: null } : {}) }) };
+      if (action === "validate") { const rep = validateProject(user, projectId, { ...validateOptions, ...(args.lint === false ? { phpBin: null } : {}) }); return { ...rep, healthy: rep.ok, ok: true }; }
+      if (action === "diagnose") { const rep = diagnoseProjectForUser(user, projectId, { ...validateOptions, ...(args.lint === false ? { phpBin: null } : {}) }); return { ...rep, healthy: rep.ok, ok: true }; }
       if (action === "write") {
         const file = clip(args.file ?? args.path, 300), content = args.content ?? args.code;
         if (!file || typeof content !== "string") return { ok: false, error: "write needs file and content (text)." };
@@ -106,7 +128,13 @@ export function makeProjectTool(user, projectId, { planOnly = false, validateOpt
         const res = restoreVersion(user, projectId, v);
         return { ok: true, version: res.version, restoredFrom: v, changed: res.changed };
       }
-      return { ok: false, error: `Unknown project action "${action}". Use: list, read, grep, write, edit, apply, delete, rename, diff, versions, restore, validate.` };
+      if (action === "undo") {
+        const proj = getProject(user, projectId);
+        if (proj.version < 2) return { ok: false, error: "No previous version to undo to yet." };
+        const res = restoreVersion(user, projectId, proj.version - 1);
+        return { ok: true, version: res.version, restoredFrom: proj.version - 1, previousVersion: proj.version, changed: res.changed };
+      }
+      return { ok: false, error: `Unknown project action "${action}". Use: list, glob, read, grep, write, edit, apply, delete, rename, diff, versions, restore, undo, validate, diagnose.` };
     } catch (e) { return { ok: false, error: clip(e?.message || "The project action failed.", 300) }; }
   };
 }

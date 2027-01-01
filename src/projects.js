@@ -316,11 +316,12 @@ export function versionChanges(user, projectId, from, to) {
  * Applies ops atomically and records one version: { type:"write", path, data } | { type:"delete", path } | { type:"rename", from, to }.
  * Returns { unchanged, project, version, changed, versionInfo? }. Nothing is reported saved until the transaction commits.
  */
-export function commitChanges(user, projectId, ops, { label = "", action = "change" } = {}) {
+export function commitChanges(user, projectId, ops, { label = "", action = "change", baseVersion } = {}) {
   const uid = uidOf(user);
   if (!Array.isArray(ops) || !ops.length || ops.length > 200) throw new HttpError(400, "That change isn't valid.");
   return db.tx(() => {
     const proj = ownRow(user, projectId);
+    if (baseVersion != null && Number(baseVersion) !== proj.version) throw new HttpError(409, `The project changed since you opened it (now version ${proj.version}). Reload before saving.`, { conflict: true, version: proj.version });
     const rows = db.all("SELECT path, content, size, sha256, is_text, language FROM project_files WHERE project_id=? AND user_id=?", proj.id, uid);
     const files = new Map(rows.map((r) => [r.path, { data: Buffer.from(r.content), size: r.size, sha256: r.sha256, isText: !!r.is_text, language: r.language }]));
     const cur = new Map([...files].map(([p, f]) => [p, { sha256: f.sha256, size: f.size }]));
@@ -437,6 +438,19 @@ export function projectContext(user, projectId, { query = "", maxBytes = 60_000,
   }
   const out = projectOut(proj);
   return { project: out, summary: describeProject(out), files, truncated, totalFiles: rows.length, bytesUsed: used };
+}
+
+/** Every text file (for clients like SIMCODE); binary files are listed as skipped. */
+export function readAllTextFiles(user, projectId, { version = null } = {}) {
+  const proj = ownRow(user, projectId), uid = uidOf(user);
+  const meta = listFiles(user, projectId, { version });
+  const files = [], skipped = [];
+  for (const f of meta) {
+    if (!f.isText) { skipped.push(f.path); continue; }
+    const raw = readFileRaw(user, projectId, f.path, { version });
+    files.push({ path: raw.path, text: raw.data.toString("utf8"), size: raw.size });
+  }
+  return { files, skipped, version: version != null && version !== "" ? Number(version) : proj.version, project: { id: proj.id, name: proj.name } };
 }
 
 /** Case-insensitive text search across a project's text files (bounded scan). → { matches, count, truncated }. */

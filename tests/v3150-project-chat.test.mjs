@@ -199,4 +199,19 @@ test("HTTP: project-aware Work/Chat enforce ownership and return updated project
   assert.equal(r.data.php.phpFiles, 1); assert.ok(r.data.php.frameworks.includes("PHP"));
   r = await bob.call("POST", `/api/projects/${p.id}/validate`, { lint: false });
   assert.equal(r.status, 404);
+  // content listing, conflict-safe changes, undo and diagnose routes
+  r = await alice.call("GET", `/api/projects/${p.id}/files?content=1`);
+  assert.equal(r.status, 200); assert.equal(r.data.version, 1);
+  assert.equal(r.data.files.find((f) => f.path === "index.php")?.text, "<?php echo 'hello';");
+  assert.equal((await bob.call("GET", `/api/projects/${p.id}/files?content=1`)).status, 404);
+  r = await alice.call("POST", `/api/projects/${p.id}/changes`, { changes: [{ path: "index.php", content: "<?php echo 'x';" }], baseVersion: 0 });
+  assert.equal(r.status, 409);
+  r = await alice.call("POST", `/api/projects/${p.id}/changes`, { changes: [{ path: "index.php", content: "<?php echo 'x';" }], baseVersion: 1, label: "Edit" });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.version, 2);
+  r = await alice.call("POST", `/api/projects/${p.id}/undo`);
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.version, 3);
+  assert.equal(service.readFile(alice, p.id, "index.php").text, "<?php echo 'hello';");
+  r = await alice.call("POST", `/api/projects/${p.id}/diagnose`, { lint: false });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.execution.ran, false);
+  assert.equal((await bob.call("POST", `/api/projects/${p.id}/diagnose`, { lint: false })).status, 404);
 });

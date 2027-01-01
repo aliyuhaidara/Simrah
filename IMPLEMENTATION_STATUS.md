@@ -124,10 +124,32 @@ Tests run:
 
 Limitations: real `php -l` child-process path was not runtime-verified here (no PHP CLI in this environment; covered only by the skipped conditional test and injected-runner tests). No PHP tests/analysers/vulnerability audit run by design.
 
-## Phases 5–10 (not started)
+## Phase 5 — Coding Agent depth, recovery, diagnostics and SIMCODE sync (completed; SIMCODE browser sync not E2E verified)
 
-Deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/projects.js`: `commitChanges` accepts optional `baseVersion` (atomic 409 conflict when the project changed elsewhere, no overwrite); `readAllTextFiles` (all text files for clients; binary listed as skipped).
+- `src/projectDiagnose.js` (new): `checkJsSyntax` (`node --check` in separate process, parse only, timeout, temp file, clean env), `diagnoseProject` — PHP/composer validation, JSON syntax, JS syntax (bounded), duplicate PHP routes, composer.lock vs require gaps, suspected missing local asset/CSS/PHP-include references (marked static observations, ignored routes/vendor), explicit `execution.ran: false` note.
+- `src/projectAgent.js`: tool actions `glob` (bounded glob→RegExp), `undo` (restore previous version as new version), `diagnose` (static diagnostics; read-only/plan-mode allowed), `validate`/`diagnose` keep tool-level `ok: true` with report `healthy` flag so findings are not mistaken for tool failures.
+- `src/routes/projects.js`: `GET /api/projects/:id/files?content=1` bulk text read; `POST /api/projects/:id/undo`; `POST /api/projects/:id/diagnose`; `baseVersion` passed through on file/changes saves.
+- `public/js/code/projectSync.js` (new): `changesBetween`, `fetchProjectVersion`, `loadLinkedProject`, `syncLinkedProject` (atomic changes with base-version conflict handling, baseline update).
+- `public/js/views/codeStudio.js`: SIMCODE loads `/code-studio?project=prj_…` linked projects from the shared store as linked local projects (`serverId`, `serverVersion`, `serverBaseline`), saves local edits then syncs via `/changes`, shows saved/version/conflict status, reloads server changes on focus/visibility when no unsynced local edits, and removing a linked project warns it only removes the device copy. Legacy offline/local SIMCODE projects are unchanged.
+- `public/js/views/chat.js`: project sheet has “Open in SIMCODE” linking to `/code-studio?project=<id>` (when coding feature is on).
+- `src/work/engine.js`: project tool guide description includes `glob`, `undo`, `diagnose` and updated `validate`.
+
+Tests run:
+
+- `tests/v3150-agent.test.mjs` (5 tests): sync helpers (load/changes/conflict/success/no-change), real `node --check` diagnostic, `diagnoseProject` findings (JSON/JS/duplicate routes/composer.lock/missing refs/no execution), project tool glob/undo chain/readAllTextFiles/diagnose/plan mode, baseVersion conflict.
+- `tests/v3150-project-chat.test.mjs` HTTP test extended: content listing, 409 conflict, undo route, diagnose route, ownership 404s.
+- All 3.15 suites (`v3150-agent`, `v3150-project-chat`, `v3150-projects`, `v3150-php`, `v3150-fixes`) → 33 pass, 0 fail, 1 skipped (real PHP CLI lint).
+- Broader affected set (11 suites incl. `v2590`, `v263plugins`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`) → 89 pass, 1 skipped, 1 known pre-existing Windows `EPERM` file-level failure (`v2590`).
+
+Limitations: SIMCODE linked-project loading/editing/sync and focus reload are implemented and helper/static-wiring tested, but not browser E2E verified. Conflict resolution keeps local edits and asks for reload (no automatic merge). Runtime debugging (SQL/API/auth/redirect/build execution) remains unexecuted by design.
+
+## Phases 6–10 (not started)
+
+Work task orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 5: Coding Agent improvements — multi-file development plans, debugging/recovery depth, reliable save confirmation and undo flows across project/agent operations, and SIMCODE shared-state integration (§6.5).
+Phase 6: Work task orchestration — explicit task states, progress, cancellation, bounded retries, recovery, artifact validation before reporting completion.

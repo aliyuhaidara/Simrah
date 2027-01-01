@@ -4,10 +4,10 @@ import { config } from "../config.js";
 import { HttpError, readBody, readJson, securityHeaders } from "../http.js";
 import {
   LIMITS, buildArchive, commitChanges, createProject, deleteProject, getProject, importArchive,
-  listFiles, listProjects, listVersions, projectAudit, projectContext, projectUsage, readFile, readFileRaw,
+  listFiles, listProjects, listVersions, projectAudit, projectContext, projectUsage, readAllTextFiles, readFile, readFileRaw,
   restoreVersion, safePath, versionChanges,
 } from "../projects.js";
-import { validateProject } from "../projectAgent.js";
+import { diagnoseProjectForUser, validateProject } from "../projectAgent.js";
 
 const MB = 1048576;
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -65,8 +65,9 @@ export function registerProjects(router, { requireUser }) {
   });
 
   router.get("/api/projects/:id/files", (ctx) => {
-    const user = requireUser(ctx);
-    return { files: listFiles(user, ctx.params.id, { version: versionOf(ctx) }) };
+    const user = requireUser(ctx), version = versionOf(ctx);
+    if (ctx.url.searchParams.get("content") === "1") return { ...readAllTextFiles(user, ctx.params.id, { version }), omitted: 0 };
+    return { files: listFiles(user, ctx.params.id, { version }) };
   });
 
   router.get("/api/projects/:id/file", (ctx) => {
@@ -87,7 +88,7 @@ export function registerProjects(router, { requireUser }) {
   router.put("/api/projects/:id/file", async (ctx) => {
     const user = requireUser(ctx), id = ctx.params.id;
     const b = await readJson(ctx.req, 20 * MB);
-    const res = commitChanges(user, id, [{ type: "write", path: b.path, data: bytesOf(b) }], { label: clip(b.label, 120), action: "save" });
+    const res = commitChanges(user, id, [{ type: "write", path: b.path, data: bytesOf(b) }], { label: clip(b.label, 120), action: "save", baseVersion: b.baseVersion });
     const path = safePath(b.path);
     return { ...res, file: readFile(user, id, path), usage: projectUsage(user) };
   });
@@ -116,7 +117,7 @@ export function registerProjects(router, { requireUser }) {
       if (c?.type === "rename" || (c?.from && c?.to)) return { type: "rename", from: c.from, to: c.to };
       return { type: "write", path: c?.path, data: bytesOf(c || {}) };
     });
-    return { ...commitChanges(user, id, ops, { label: clip(b.label, 120), action: "save" }), usage: projectUsage(user) };
+    return { ...commitChanges(user, id, ops, { label: clip(b.label, 120), action: "save", baseVersion: b.baseVersion }), usage: projectUsage(user) };
   });
 
   router.get("/api/projects/:id/versions", (ctx) => {
@@ -168,6 +169,19 @@ export function registerProjects(router, { requireUser }) {
   router.get("/api/projects/:id/audit", (ctx) => {
     const user = requireUser(ctx);
     return { audit: projectAudit(user, ctx.params.id) };
+  });
+
+  router.post("/api/projects/:id/undo", (ctx) => {
+    const user = requireUser(ctx), id = ctx.params.id, proj = getProject(user, id);
+    if (proj.version < 2) throw new HttpError(409, "There is no previous version to undo to yet.");
+    return { ...restoreVersion(user, id, proj.version - 1), usage: projectUsage(user) };
+  });
+
+  // Static diagnosis only (PHP/JSON/JS parse checks, references, routes); nothing is executed.
+  router.post("/api/projects/:id/diagnose", async (ctx) => {
+    const user = requireUser(ctx), id = ctx.params.id;
+    let b = {}; try { b = await readJson(ctx.req, 8_000); } catch (e) { if (e?.status !== 415) throw e; }
+    return diagnoseProjectForUser(user, id, b.lint === false ? { phpBin: null } : {});
   });
 
   // Static validation only: PHP lint where a PHP CLI exists; tests and analysers are never executed.
