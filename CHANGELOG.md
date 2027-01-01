@@ -1,3 +1,9 @@
+## 3.13.1 — Coding theme follows the app; Work results are cards
+
+- **Fixed:** the Coding Agent theme stayed on ordinary chats after the mode was switched off or left — its stylesheet now leaves again the moment the mode goes off.
+- **The coding theme matches Simrah:** light surfaces in the light app, ocean dark in the dark app, instead of a separate dark-first palette; code windows keep their editor-dark look on purpose.
+- **Finished Work reads as its own results:** each job answers in its own themed card — status, title and the route that did it — inside the Work panel, instead of a numbered list in ordinary chat text.
+
 ## 3.13.0 — Work gets its own room
 
 - **Work:** the capability formerly shown as "several jobs at once" is called Work everywhere a person sees it — chat, administration, access labels and the landing page. Nothing inside changed.
