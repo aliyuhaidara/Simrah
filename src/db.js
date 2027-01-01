@@ -88,6 +88,28 @@ CREATE TABLE IF NOT EXISTS portfolio_items (
   url TEXT, image TEXT, position INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS portfolio_items_portfolio ON portfolio_items(portfolio_id, position);
+-- v3.15 shared projects and files: one project store used by Chat, Work, Coding Agent and SIMCODE.
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT 'Untitled project',
+  description TEXT NOT NULL DEFAULT '', conversation_id TEXT, source TEXT NOT NULL DEFAULT 'manual',
+  version INTEGER NOT NULL DEFAULT 0, file_count INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0,
+  index_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS projects_user ON projects(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS project_files (
+  project_id TEXT NOT NULL, path TEXT NOT NULL, user_id TEXT NOT NULL, content BLOB NOT NULL,
+  size INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL DEFAULT '', is_text INTEGER NOT NULL DEFAULT 1,
+  language TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (project_id, path));
+CREATE INDEX IF NOT EXISTS project_files_user ON project_files(user_id);
+CREATE TABLE IF NOT EXISTS project_versions (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, user_id TEXT NOT NULL, version INTEGER NOT NULL,
+  label TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '', snapshot BLOB NOT NULL,
+  file_count INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+  UNIQUE (project_id, version));
+CREATE INDEX IF NOT EXISTS project_versions_project ON project_versions(project_id, version DESC);
+CREATE TABLE IF NOT EXISTS project_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, project_id TEXT,
+  action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS project_audit_project ON project_audit(project_id, id);
 `;
 
 /** Additive migrations: each column is added once, so upgrades never touch existing data. */

@@ -48,10 +48,42 @@ Changes:
 - Manifest discovery fails closed (unreadable manifest = executable/code review), matching the installer's code-never-runs-without-manifest rule.
 - File edits in the split view persist through the conversation's existing `convo.files` blob storage rather than a new store.
 
-## Phases 2–10 (not started)
+## Phase 2 — shared project and file infrastructure (completed)
 
-Shared project/file service, direct Chat ZIP upload/download, first-class PHP support, deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**; see the directive's phase table. The directive's target of uploading/editing/downloading full projects directly in Chat (Phases 2–3) remains the next priority.
+Added additive tables in `src/db.js` (SCHEMA, `CREATE TABLE IF NOT EXISTS`): `projects`, `project_files`, `project_versions`, `project_audit`. No migration of existing data; existing tables untouched.
+
+New code:
+
+- `src/projects.js`: shared service used by Chat/Work/Coding Agent/SIMCODE:
+  - ownership-checked project CRUD (`createProject`, `getProject`, `listProjects`, `deleteProject`, `projectUsage`, `projectAudit`);
+  - current files stored in SQLite BLOB (private, no filesystem path exposure), validated paths, secret/junk exclusion (`isSecretPath` skips `.env`, keys, certificates, credentials, tokens; `.env.example` kept);
+  - atomic `commitChanges` ops (`write`, `delete`, `rename`), single transaction + version snapshot (`writeTarball` gzip tar) per change, no version on identical save, version pruning to 50, rollback on any failure;
+  - `readFile`/`readFileRaw`/`listFiles`, `listVersions`, `versionChanges`, `restoreVersion`;
+  - `buildIndex`: languages, frameworks (PHP/Laravel/Symfony/CodeIgniter/WordPress/React/Next/Express/Django/Flask etc.), dependencies (composer/npm/pip), entry points, route files/counts, database files, configuration, tests, docs, structure — metadata only;
+  - `describeProject` and `projectContext` (relevant-file retrieval with byte budget, never whole-project);
+  - safe ZIP extraction `extractZip` (wrapper-folder stripping only for project-root markers; skips secrets/junk; rejects traversal, duplicates, symlinks, oversize entries/archives, too many entries) and atomic `importArchive`/`importFiles`;
+  - `buildArchive` builds fresh ZIP per request (latest or version), excludes secrets/ignored, returns bytes (never a stale link);
+  - quota enforcement: per-file 10 MB, per-project 40 MB / 2000 files, per-user bytes default 200 MB (or `PROJECT_QUOTA_MB`), counts current files + version snapshots; `cleanupOrphans`.
+- `src/zip.js`: dependency-free ZIP writer (deflate, UTF-8, CRC32).
+- `src/extract/zip.js`: hardened reader — bounds checks, duplicate-name rejection, UNIX symlink rejection, max entry count; still reads DOCX/PPTX.
+- `src/routes/projects.js`: authenticated `/api/projects` API — list/create, raw ZIP import (new or existing project), inspect, file read/download, PUT file (utf8/base64), delete file, rename, atomic multi-file changes, versions, diff, restore, ZIP archive download, context retrieval, audit. Registered in `src/routes.js` with `requireUser`.
+- `tests/v3150-projects.test.mjs`: 9 tests (ZIP roundtrip, indexing including Laravel/CodeIgniter/WordPress, version/diff/restore/ownership, path/secret/rollback validation, quota, version pruning/orphan cleanup, safe ZIP import with secret/junk skipping, unsafe archive rejections, HTTP auth/ownership/edit/restore/download/delete/audit).
+
+Tests run after Phase 2:
+
+- `node --test tests/v3150-projects.test.mjs tests/v3150-fixes.test.mjs` → 18 pass, 0 fail.
+- Broader affected set (`api`, `v3150-projects`, `v3150-fixes`, `v2590`, `v263plugins`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`, `v392-zip`, `v3100`, `v3120`) → 88 pass; 2 file-level failures in `api.test.mjs` and `v2590.test.mjs` are the pre-existing Windows `EPERM` temp-dir cleanup (all inner tests passed).
+
+Decisions:
+
+- Files kept in SQLite BLOB so storage is private and ownership-scoped without exposing filesystem paths; snapshots compressed with existing `writeTarball`.
+- ZIP wrapper stripping requires a project-root marker (`composer.json`, `package.json`, `index.php`, `artisan`, etc.) so re-importing a Simrah archive does not lose a real top folder.
+- Quota includes stored version snapshots to bound total storage.
+
+## Phases 3–10 (not started)
+
+Direct Chat/ZIP upload/download wiring in the chat UI (Phase 3 uses the Phase 2 service/API), first-class PHP support, deeper Coding Agent/Work/Chat orchestration, unified UI, consolidated billing analytics, full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Start Phase 2: design the shared project/file storage service on the existing SQLite + private data-dir conventions, then Phase 3 direct Chat ZIP upload/index/edit/download.
+Phase 3: wire Chat attachment upload to `POST /api/projects/import` (conversation-scoped), add project selection + context injection + project-aware chat, and in-chat "Download project" using `GET /api/projects/:id/archive`; keep SIMCODE optional.

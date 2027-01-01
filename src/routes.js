@@ -2449,6 +2449,7 @@ import { registerAgentAdmin } from "./agentSettings.js";
 import { registerResearch } from "./routes/research.js";
 import { registerSimgrab } from "./routes/simgrab.js";
 import { registerWork } from "./routes/work.js";
+import { registerProjects } from "./routes/projects.js"; // v3.15 shared project and file store
 import { registerPocket } from "./routes/pocket.js";
 import { registerPortfolio } from "./routes/portfolio.js";
 import { registerLessonReport } from "./routes/lessonReport.js";
@@ -2484,6 +2485,7 @@ registerDocs(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.n
 registerSuites(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v3.0 Insight Studio and Audit House
 registerChat(router, { requireUser, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); // v2.36 Simrah AI
 registerWork(router, { requireUser, requireAdmin, adminLog, assertBudget }); // v2.59 Simrah Work in the chat, plugins from GitHub, Unrestricted chat
+registerProjects(router, { requireUser }); // v3.15 shared projects: upload, edit, versions, archives, context
 registerWallet(router, { requireUser, requireAdmin, adminLog, readJson });
 registerLinkCard(router, { requireAdmin, adminLog }); registerStorage(router, { requireAdmin, adminLog }); registerMind(router, { requireUser, requireAdmin, adminLog }); registerGroupCalls(router, { requireUser }); registerSimchat(router, { requireUser, readJson, assertCanAsk, assertBudget, noteAsk: quota.noteAsk }); /* v2.94, before the general /api/messages/:id */ registerMessages(router, { requireUser, requireAdmin, adminLog, readJson }); registerCalls(router, { requireUser }); registerSimRooms(router, { requireUser }); registerNotices(router, { requireUser, readJson }); registerAdminMail(router, { requireAdmin, adminLog }); registerGreetings(router, { requireAdmin, adminLog }); registerWinback(router, { requireAdmin, adminLog }); registerContacts(router, { requireUser });
 registerProfileMigration(router, { requireUser, requireAdmin, adminLog }); // v2.87 moving between Learning, Research and Business needs an administrator // v2.86 voice and video calls // v2.81 messages between people and the Simrah team // v2.81 the Simrah wallet: top up, pay bills, send money
