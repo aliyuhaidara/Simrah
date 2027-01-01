@@ -9,7 +9,7 @@ const KIND_NAMES = { builtin: "Built-in tools — exact, on the server, no AI", 
 
 export async function adminWork({ main, setTitle }) {
   setTitle("Jobs and data in Simrah AI", "/admin");
-  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.9.1" }));
+  if (!document.getElementById("work-style")) document.head.append(h("link", { id: "work-style", rel: "stylesheet", href: "/css/work.css?v=3.9.2" }));
   if (!document.getElementById("apps-style")) document.head.append(h("link", { id: "apps-style", rel: "stylesheet", href: "/css/apps.css?v=3.2.0" }));
   main.className = "main";
   let d; try { d = await api.get("/api/admin/work"); } catch (e) { main.replaceChildren(h("p", { class: "notice" }, e.message)); return; }

@@ -83,7 +83,11 @@
 @media (prefers-reduced-motion: reduce) { .ch-jobs, .jb-row { animation: none; } }
 
 /* v4.0 Work's own room inside the chat: while Simrah works it is a themed workspace — its band, progress rail, one card per job — not another list in the conversation */
-.ch-msg.bot.is-work { max-width: none; }
+.ch-msg.bot.is-work { max-width: none; background: linear-gradient(180deg, color-mix(in srgb, var(--primary, #0879b9) 5%, var(--surface, #fff)), var(--surface, #fff)); border: 1px solid color-mix(in srgb, var(--primary, #0879b9) 22%, transparent); border-radius: 16px; padding: 10px 12px; }
+.wenv-results { display: grid; gap: 10px; margin-top: 10px; }
+.wenv-result { display: grid; gap: 6px; padding: 12px 14px; }
+.wenv-result-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wenv-result-head b { flex: 1; min-width: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
 .wenv { display: grid; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--primary, #0e7490) 32%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--primary, #0e7490) 8%, var(--surface, #fff)), var(--surface, #fff)); overflow: hidden; }
 .wenv-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid color-mix(in srgb, var(--primary, #0e7490) 16%, transparent); }
 .wenv-eyebrow { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--primary, #0e7490); background: color-mix(in srgb, var(--primary, #0e7490) 13%, transparent); padding: 4px 10px; border-radius: 999px; }

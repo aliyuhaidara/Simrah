@@ -329,7 +329,7 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 .ch-main .ch-head { border-bottom: 2px solid color-mix(in srgb, var(--ch-mode, #0e7490) 55%, transparent); }
 .ch-main .ch-who b { color: var(--ch-mode, #0e7490); }
 .ch-main .ch-box:focus-within { border-color: color-mix(in srgb, var(--ch-mode, #0e7490) 62%, var(--line, #dbe3ee)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ch-mode, #0e7490) 11%, transparent); }
-.ch-main.ch-coding-agent { --ch-mode: #2563eb; --ch-mode-soft: #eaf1ff; }
+.ch-main.ch-coding-agent { --ch-mode: var(--primary, #0879b9); --ch-mode-soft: var(--primary-soft, #e3f1f9); }
 .ch-skills-btn { flex: 0 0 auto; color: var(--ch-mode, #0e7490); }
 .ch-simcode-btn[hidden] { display: none; }
 .ch-simcode-btn { flex: 0 0 auto; color: #2563eb; }
