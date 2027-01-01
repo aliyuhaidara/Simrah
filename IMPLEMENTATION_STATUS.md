@@ -185,10 +185,28 @@ Preserved: existing provider adapters/request shapes, `AI_MODEL`/`AI_FAST_MODEL`
 
 Limitations: streaming retries only before first output (mid-stream failures fall back only when no text was shown, avoiding duplicate visible text/billing); context continuity across Chat/Work/projects relies on existing summaries/project briefs plus new fitContext; UI phase labels rely on existing `s` status rendering (no new browser E2E).
 
-## Phases 8–10 (not started)
+## Phase 8 — unified UI/mobile experience (completed; browser E2E not run)
 
-Unified UI/mobile pass, consolidated billing analytics, full regression/release preparation are **not implemented**.
+Implemented:
+
+- Fixed Phase 3 project bar wiring bug: `codeProjBar` now actually contains the project button and download icon (was an empty div, so the bar was invisible in real browsers).
+- Shared navigation: `/chat?project=prj_…` opens that shared project in Chat (fetches owned project via `api.get`, sets `convo.codeProject`, saves, clears the query param); SIMCODE project sheet links back with `/chat?project=…`.
+- Chat project sheet: added **Continue in Work** (opens the multi-job Work sheet with the project still attached), keeps **Open in SIMCODE**, download, per-file/version downloads, switch and detach.
+- Chat assistant answer tools: when a project is open and coding feature enabled, a **Coding Agent** action navigates to `/code-studio?project=<id>` (label collapses to icon on small screens via existing `lbl` rule).
+- SIMCODE coding workspace project sheet (`Project` button in the tools row): shows device file count/chars, local undo checkpoints, account sync status (in sync/pending/conflict), pending local changes list (diff vs last synced baseline), account version history with per-version ZIP downloads, Download ZIP, Open in Chat, Check for updates; note that browser preview tests run in SIMCODE and static PHP/JS/composer diagnostics are available in Chat's project tool.
+- Mobile/PWA: project bar wraps and never exceeds viewport width (`flex-wrap`, `max-width:100%`, `min-width:0`, small-screen font/padding), existing mobile tool collapse rules preserved; `manifest.webmanifest` and `sw.js` untouched and verified intact (including offline outbox replay).
+
+Tests run:
+
+- `tests/v3150-unified-ui.test.mjs` (4 tests): project bar children + URL project restore, shared Chat/SIMCODE navigation and Continue actions, SIMCODE project sheet contents (status/diff/history/download), mobile CSS and PWA manifest/service worker integrity.
+- Phase 8 + all 3.15 suites + related (`unified-ui`, `agent`, `orchestration`, `ai`, `project-chat`, `projects`, `php`, `fixes`, `v410-capability`, `v420-splitview`, `v340-work`, `v390-agent`, `v241`) → 116 pass, 1 skipped; 1 file-level failure (`v241`) is the known pre-existing Windows `EPERM` temp cleanup.
+
+Limitations: UI changes are static/source-tested and syntax-checked, **not browser E2E verified**; real DOM behaviour of sheets/links/bar layout relies on existing UI helpers (`sheet`, `data-link`, `go`). No new screens or navigation congestion added; existing split-view, Work cards, PWA and CODING theme retained.
+
+## Phases 9–10 (not started)
+
+Consolidated billing/monitoring/performance analytics and full regression/release preparation are **not implemented**.
 
 ## Exact next action
 
-Phase 8: Unified UI/mobile experience — shared project/task/artifact navigation across Chat, Work, Coding Agent; responsive checks and PWA preservation without breaking existing screens.
+Phase 9: billing/monitoring/performance — consolidated usage analytics by user/org/provider/model/feature distinguishing estimated vs confirmed cost, admin observability, measured performance checks; preserve credit ledger invariants.

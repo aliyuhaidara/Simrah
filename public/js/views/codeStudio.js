@@ -4,7 +4,8 @@ import { KIT, kitFiles } from "../code/kit.js";
 import { applyTool, setSkillPack, slashInput, formatResult, SLASH_HELP } from "../code/agentTools.js";
 import { api } from "../api.js";
 import { changesBetween, fetchProjectVersion, loadLinkedProject, syncLinkedProject } from "../code/projectSync.js";
-import { h, icon, toast } from "../ui.js";
+import { fetchProjectZip } from "../chat/projectChat.js";
+import { h, icon, sheet, toast } from "../ui.js";
 import { state } from "../main.js";
 
 /* ---------- templates ---------- */
@@ -573,7 +574,37 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest&&e.targ
     if (on) aiPane.querySelector("textarea")?.focus();
   }
   const fontRow = h("span", { class: "cs2-font" }, h("button", { type: "button", class: "btn soft small", "aria-label": "Smaller text", onclick: () => fsz(-1) }, "A−"), h("button", { type: "button", class: "btn soft small", "aria-label": "Larger text", onclick: () => fsz(1) }, "A+"), wrapBtn);
-  const tools = h("div", { class: "cs2-tools" }, tplSel, importSel, exportSel, h("span", { class: "cs2-sep" }), addBtn, nameBtn, delBtn, snip, h("span", { class: "cs2-sep" }), fontRow);
+  // v3.15 unified project workspace: status, pending changes/diff, account version history and download, without leaving SIMCODE.
+  const openProjectSheet = async () => {
+    const p = proj();
+    const pending = p.serverId ? changesBetween(p.files, p.serverBaseline || {}) : [];
+    let detail = null;
+    if (p.serverId) { try { detail = await api.get(`/api/projects/${encodeURIComponent(p.serverId)}`); } catch (e) { toast(e.message); } }
+    const fmt = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
+    const row = (label, text) => h("div", { class: "row between", style: { gap: "10px", alignItems: "baseline" } }, h("small", { class: "muted" }, label), h("b", { style: { textAlign: "right", overflowWrap: "anywhere" } }, text));
+    const cur = detail?.project;
+    sheet(`Project: ${p.name}`, (close) => h("div", { class: "stack", style: { gap: "12px" } },
+      h("p", { class: "small muted", style: { margin: 0 } },
+        p.serverId ? `Saved in your account${cur ? ` · version ${cur.version} · ${cur.fileCount} files · ${fmt(cur.bytes)}` : ""}` : "Saved on this device only. Upload a ZIP in Chat to keep a versioned copy in your account."),
+      p.serverId ? h("div", { class: "row wrap", style: { gap: "8px" } },
+        h("button", { class: "btn small", type: "button", onclick: async () => { try { const f = await fetchProjectZip(fetch, p.serverId, p.name); const a = h("a", { href: URL.createObjectURL(f.blob), download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); close(); } catch (e) { toast(e.message); } } }, icon("download"), "Download ZIP"),
+        h("a", { class: "btn small ghost", href: `/chat?project=${encodeURIComponent(p.serverId)}`, "data-link": "" }, icon("chat"), "Open in Chat"),
+        h("button", { class: "btn small ghost", type: "button", onclick: async () => { close(); await reloadLinkedIfChanged(); toast("Checked your account for changes."); } }, icon("refresh"), "Check for updates")) : null,
+      h("div", { class: "stack", style: { gap: "4px" } },
+        row("Device files", `${p.files.length} · ${p.files.reduce((n, f) => n + f.code.length, 0).toLocaleString()} characters`),
+        row("Local undo checkpoints", String(p.history?.length || 0)),
+        p.serverId ? row("Account sync", p.serverConflict ? "Changed elsewhere — reload needed" : pending.length ? `${pending.length} pending change${pending.length === 1 ? "" : "s"}` : `In sync · v${p.serverVersion || 0}`) : null),
+      pending.length ? h("section", null, h("h4", { style: { margin: "4px 0" } }, `Pending changes (${pending.length})`),
+        ...pending.slice(0, 20).map((c) => row(c.path, c.delete ? "delete" : "write"))) : null,
+      detail?.versions?.length ? h("section", null, h("h4", { style: { margin: "4px 0" } }, `Version history (${detail.versions.length})`),
+        ...detail.versions.slice(0, 20).map((v) => h("div", { class: "row between", style: { gap: "8px", alignItems: "center", padding: "6px 0", borderBottom: "1px solid var(--border, #e2e8f0)" } },
+          h("span", { class: "grow", style: { minWidth: 0 } }, h("b", { style: { display: "block" } }, `v${v.version}`), h("small", { class: "muted" }, `${v.label || v.action || "saved"} · ${new Date(v.createdAt).toLocaleString()}`)),
+          h("a", { class: "btn small ghost", href: `/api/projects/${encodeURIComponent(p.serverId)}/archive?version=${v.version}`, download: `${p.name}-v${v.version}.zip`, style: { flex: "none" } }, icon("download"), "ZIP")))) : null,
+      h("p", { class: "small muted", style: { margin: 0 } }, "Edits here save on this device and sync to your account automatically. Run browser preview checks here; static PHP/JavaScript/composer diagnostics are available from Simrah's project tool in Chat.")
+    ), {});
+  };
+  const projectBtn = h("button", { type: "button", class: "btn soft small", onclick: () => { openProjectSheet().catch((e) => toast(e.message)); } }, icon("folder"), h("span", null, "Project"));
+  const tools = h("div", { class: "cs2-tools" }, tplSel, importSel, exportSel, h("span", { class: "cs2-sep" }), projectBtn, addBtn, nameBtn, delBtn, snip, h("span", { class: "cs2-sep" }), fontRow);
   const more = h("details", { class: "cs2-more" }, h("summary", { class: "btn soft small", "aria-label": "More tools" }, icon("sliders"), h("span", null, "Tools")), tools);
   const layout = () => { more.open = wideMq.matches; if (!wideMq.matches) grid.classList.remove("ai-on"); };
   wideMq.addEventListener?.("change", layout);

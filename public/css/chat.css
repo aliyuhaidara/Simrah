@@ -125,8 +125,10 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 .ch:has(.ch-projbar), .ch:has(.ch-wsbar) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .ch:has(.ch-projbar):has(.ch-wsbar) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
 .ch-projbar, .ch-wsbar { position: relative; z-index: 2; }
-.ch-projbar { display: flex; justify-content: center; padding: 6px 10px 2px; }
-.ch-proj { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border-radius: 99px; border: 1px solid #7c3aed44; background: color-mix(in srgb, #7c3aed 8%, var(--surface, #fff)); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ch-projbar { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px 2px; max-width: 100%; }
+.ch-proj { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 6px 12px; border-radius: 99px; border: 1px solid #7c3aed44; background: color-mix(in srgb, #7c3aed 8%, var(--surface, #fff)); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ch-projbar .icon-btn { flex: none; }
+@media (max-width: 520px) { .ch-proj { font-size: 12px; padding: 5px 10px; } }
 .ch-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ch-proj svg { width: 15px; height: 15px; flex: none; color: #7c3aed; }
 .ch-did { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, #059669 7%, var(--surface, #fff)); border: 1px solid #05966933; font-size: 13.5px; }
 .ch-did summary { cursor: pointer; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 4px; } .ch-did summary svg { width: 15px; height: 15px; }

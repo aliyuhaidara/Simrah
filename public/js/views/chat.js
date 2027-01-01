@@ -551,7 +551,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       m.ai && isLast ? h("button", { type: "button", "aria-label": "Try again", title: "Try again", onclick: () => retry(m) }, icon("refresh")) : null,
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
       m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null,
-      (m.work || m.files?.length) && (m.content || m.files?.length) ? h("button", { type: "button", class: "lbl", title: "Open beside the chat: read, edit and pin notes", "aria-label": "Open in split view", onclick: () => openSplitView(m) }, icon("layout"), "Split") : null);
+      (m.work || m.files?.length) && (m.content || m.files?.length) ? h("button", { type: "button", class: "lbl", title: "Open beside the chat: read, edit and pin notes", "aria-label": "Open in split view", onclick: () => openSplitView(m) }, icon("layout"), "Split") : null,
+      m.ai && convo.codeProject?.id && !envOverride && state.config?.features?.coding !== false ? h("button", { type: "button", class: "btn small ghost lbl", title: "Continue in Coding Agent (SIMCODE)", "aria-label": "Continue in Coding Agent", onclick: () => go(`/code-studio?project=${encodeURIComponent(convo.codeProject.id)}`) }, icon("code"), "Coding Agent") : null);
     // v3.4 was Simrah's own answer right? It decides what she keeps using (Administration → Simrah → Her mind)
     if ((m.own && !/talk|gap/.test(m.own)) || m.free === "own") tools.append(...["up", "down"].map((k) => h("button", { type: "button", class: `ch-vote ${k}` + (m.vote === k ? " on" : ""), "aria-pressed": String(m.vote === k), "aria-label": k === "up" ? "Right answer" : "Wrong answer", title: k === "up" ? "Right answer" : "Wrong answer", onclick: () => { if (m.vote) return; m.vote = k; Mind.note(k, { id: m.mindId, q: k === "down" ? convo.messages[idx - 1]?.content : "" }); toast(k === "up" ? "Thank you. I'll keep using it." : server.ai === false ? "Thank you. It will be checked." : "Thank you. It will be checked. You can ask the AI instead."); saveSoon(); draw(); } }, icon("thumb"))));
     const status = m.status === "thinking" || m.live ? h("div", { class: "ch-status" }, h("span", { class: "ch-spark" }, icon(m.route === "tool" ? "zap" : "sparkle")), (!m.say || m.say === "Thinking…") && !m.content ? thinkLine() : h("span", null, m.say || (m.live ? "Writing…" : "Thinking…"))) : null;
@@ -1418,9 +1419,9 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("button", { class: "btn ghost", type: "button", onclick: async () => { const t = prompt("Name the new project", "My research"); if (!t) return; try { const r = await api.post("/api/research/projects", { title: t }); close(); convo.projectId = r.id; convo.projectTitle = r.title; drawProj(); await saveSoon(); toast("New project ready."); } catch (e) { toast(e.message); } } }, icon("plus"), "New project")), { cls: "ch-sheet" });
   });
   // v3.15 an uploaded project in Chat: a bar shows it, opens its files/versions/download/switch sheet.
-  const codeProjBar = envOverride ? null : h("div", { class: "ch-projbar", hidden: true });
   const codeProjBtn = envOverride ? null : h("button", { class: "ch-proj", type: "button" });
   const codeDlBtn = envOverride ? null : h("button", { type: "button", class: "icon-btn", "aria-label": "Download the project as a ZIP", title: "Download project ZIP" }, icon("download"));
+  const codeProjBar = envOverride || !codeProjBtn ? null : h("div", { class: "ch-projbar", hidden: true }, codeProjBtn, codeDlBtn);
   const fmtBytes = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
   const setCodeProject = (project) => { if (!project?.id) delete convo.codeProject; else convo.codeProject = compactProject(project); drawCodeProject?.(); };
   const downloadCodeProject = async (bot = null) => {
@@ -1444,6 +1445,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
         h("p", { class: "small muted", style: { margin: 0 } }, `${cur.fileCount} files · version ${cur.version} · ${fmtBytes(cur.bytes)} · saved in your account with version history`),
         h("div", { class: "row wrap", style: { gap: "8px" } },
           h("button", { class: "btn small", type: "button", onclick: async () => { close(); downloadCodeProject().catch((e) => toast(e.message)); } }, icon("download"), "Download project ZIP"),
+          h("button", { class: "btn small ghost", type: "button", onclick: () => { close(); openJobs(); } }, icon("layers"), "Continue in Work"),
           state.config?.features?.coding !== false ? h("a", { class: "btn small ghost", href: `/code-studio?project=${encodeURIComponent(p.id)}`, "data-link": "" }, icon("code"), "Open in SIMCODE") : null,
           h("button", { class: "btn small ghost", type: "button", onclick: async () => { delete convo.codeProject; await saveSoon(); drawCodeProject?.(); close(); toast("Project detached from this chat. It is still saved in your account."); } }, icon("x"), "Detach from chat")),
         files.length ? h("section", null, h("h4", null, `Files (${files.length})`), h("div", { class: "ch-hist" }, files.slice(0, 200).map((f) => h("div", { class: "ch-hrow" }, h("span", { class: "grow" }, h("b", null, f.path), h("small", null, fmtBytes(f.size))), h("a", { class: "btn small ghost", href: `/api/projects/${encodeURIComponent(p.id)}/file?path=${encodeURIComponent(f.path)}&download=1`, download: f.path.split("/").pop() || "file" }, icon("download"), "Save"))))) : null,
@@ -1463,6 +1465,15 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   };
   codeProjBtn?.addEventListener("click", () => { projectSheet(); });
   codeDlBtn?.addEventListener("click", () => { downloadCodeProject().catch((e) => toast(e.message)); });
+  // v3.15 shared navigation: /chat?project=prj_… opens that project in this chat (from SIMCODE or another tab).
+  {
+    const wantProject = !envOverride ? new URLSearchParams(location.search).get("project") || "" : "";
+    if (/^prj_[a-f0-9-]+$/i.test(wantProject) && convo.codeProject?.id !== wantProject) {
+      try { const r = await api.get(`/api/projects/${encodeURIComponent(wantProject)}`); setCodeProject(r.project); await saveSoon(); }
+      catch (e) { toast(`That project couldn't be opened: ${e.message}`); }
+      try { const u = new URL(location.href); u.searchParams.delete("project"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch { /* ignore */ }
+    }
+  }
   // v2.43 Research and Business on phones: switch between this chat and the interactive workspace.
   // v2.44 every environment on phones: Chat | Interactive at the top of the chat.
   // v2.45 tucked into one small icon in the header instead of a full-width bar.
