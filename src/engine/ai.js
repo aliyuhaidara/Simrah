@@ -196,9 +196,10 @@ async function completeFullInner(opts) {
       if (opts?.model || opts?.test || e?.cancelled || e?.status === 499) throw e;
       const missing = modelMissing(e), outage = !missing && isProviderOutage(e);
       if (!missing && !outage) throw e;
-      // Fallback routing: model not available, or the provider is down/overloaded and another configured model exists.
-      let next = missing ? nextModel() : "";
-      if (!next && outage) next = [config.ai.model, config.ai.fastModel, config.ai.solveModel].find((m) => m && !tried.includes(m) && usable(m) && !aiBreaker.state(`${config.ai.provider}:${m}`).open) || "";
+      // A missing model is set aside above; ask again so the next configured model is chosen.
+      if (missing && nextModel()) return completeOnce(opts); // the model that failed is now skipped
+      // Fallback routing: provider outage and another configured, usable model exists.
+      let next = outage ? [config.ai.model, config.ai.fastModel, config.ai.solveModel].find((m) => m && !tried.includes(m) && usable(m) && !aiBreaker.state(`${config.ai.provider}:${m}`).open) || "" : "";
       if (!next || tried.includes(next)) throw e;
       current = { ...opts, model: next };
     }

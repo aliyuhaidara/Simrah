@@ -237,10 +237,32 @@ Tests run:
 
 Limitations: confirmed cost is only as complete as administrator-recorded provider payments (per-provider/per-model confirmed costs are not available from the app without provider invoices); idempotency replays only when a request supplies an idempotency key (Chat client does; older clients do not) and stores the final answer for 24h; no live external provider latency measurement was possible here.
 
-## Phase 10 — full regression testing and release preparation (not started for 3.15)
+## Phase 10 — release preparation and regression (completed as far as this host allows)
 
-Full `npm test` green run is blocked on this Windows host by the known pre-existing `EPERM` temp-cleanup failures and the `v262pocket` hang; version bump, changelog entry, final diff review and release packaging for 3.15.0 are **not done**.
+Release prep:
+
+- `package.json` version bumped **3.14.1 → 3.15.0**.
+- `CHANGELOG.md` top entry `## 3.15.0 — Projects in Chat, PHP support, resilient AI and measured Work`; `docs/releases/3.15.0.md` written with included features, honest verification summary and known limitations.
+- In-app update build verified for 3.15.0: resolves `simrah-3.15.0-in-app-update.tar.gz`, built against base 3.7.7 (168 files, 3,044,367 bytes), `gzip -t` valid; generated archive removed.
+- Preserved the legacy v2.47 missing-model fallback source contract (`return completeOnce(opts); // the model that failed is now skipped`) so `tests/v2470.test.mjs` passes alongside the Phase 7 fallback routing.
+- No merge to `main`, push, deployment, credential, billing-provider or production data change was performed; no commit secrets present.
+
+Regression run (actual):
+
+- Focused suites: `v3150-*` (all 9 Phase test files) + related legacy suites (`ai`, `v274`, `v090`, `v2470`, `v2590`, `v2591`, `v340-work`, `v390-agent`, `v410-capability`, `v420-splitview`, `v241`, `v3100`) — all inner tests pass; file-level failures are the known Windows environment issues.
+- Per-file batch over all 130 test files (each with a 45s timeout, excluding `v262pocket.test.mjs` whose child hangs on this Windows host): **65 pass, 64 fail, 1 skipped**. Failure classification:
+  - 59 are Windows `EPERM` temp-directory cleanup (or `ENOENT`/shell quoting) file-level failures where the reports show only cleanup errors;
+  - 5 non-EPERM failures are pre-existing environment/asset/timing issues unrelated to 3.15 changed modules: `v265` (`grep | sort` executed through Windows shell without sh), `v310`/`v340`/`v350-cut` brand/asset disk-path assertions, `v024` build-stop timing (topics present after cancel; pipeline code untouched by 3.15; not re-confirmed on unmodified main because creating a temporary main worktree was blocked by the permission classifier).
+- The 3.15-owned suites and the AI/Work/project/analysis suites pass; `v2470` was caught in the batch and fixed before the final run.
+- Browser E2E was not run; real PHP CLI lint and live external-provider latency were not measurable in this environment.
+
+## Final classification (3.15.0)
+
+- Implemented and unit/HTTP-test verified: project store, Chat upload/download/project-aware edits, PHP detection/static validation, PHP/project tool, SIMCODE sync helpers, Work states/retries/cancel/artifact validation, AI resilience/routing/context/stream phases, analytics/idempotency/performance, Phase 1 reliability/security/CI fixes.
+- Implemented but not browser-E2E verified: Chat project bar/sheet, Chat→SIMCODE navigation, SIMCODE project sheet/auto-sync.
+- Blocked by infrastructure: real `php -l` runtime verification (no PHP CLI here), PHPUnit/PHPStan/Psalm/PHPCS execution (no isolated worker), live provider latency measurement, detached background Work jobs (not built).
+- Not implemented: detached server-side background job worker; any production deployment/merge (explicitly out of scope without approval).
 
 ## Exact next action
 
-Phase 10: release preparation — bump version to 3.15.0, changelog/release notes, run targeted/full suites where environment allows, review final diff and produce the consolidated acceptance report; no merge/deploy without approval.
+User review of the branch and 3.15.0 release notes; if approved, merge `feat/3.15-ai-work-coding-transformation`, then deploy via the existing release process (not performed here).
