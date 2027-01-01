@@ -1,3 +1,11 @@
+## 3.14.0 — The Coding Agent chat is built for developers
+
+- **Developer start screen** with Build, Review, Debug and Explain, and a command bar above the message box.
+- **Commands in the chat, with no AI:** /files, /read, /grep, /glob, /diff, /undo, /todos, /new, /init, /rename, /delete, /skills, /help. Typing / lists them.
+- **Changes card:** after a job, each file the agent changed with lines added and removed, the difference, Undo changes and Open in SIMCODE.
+- **Code blocks:** syntax colours, line count, copy, save into the project, and run on the device (JavaScript and HTML) with the output beside the chat.
+- **Fixed:** loose "Split", "Preview" and "ready" text on ordinary chats; the output panel could not be closed on phones; the administration button covered Send on computers; a tool call written without "args" ran as an empty call.
+
 ## 3.13.1 — Coding theme follows the app; Work results are cards
 
 - **Fixed:** the Coding Agent theme stayed on ordinary chats after the mode was switched off or left — its stylesheet now leaves again the moment the mode goes off.
