@@ -1,3 +1,19 @@
+## 3.14.1 — Admin Coding Agent page works
+
+- **Fixed:** the Administration → Coding agent page now loads correctly. The route was registered but the page file was missing from the update archive.
+
+## 3.14.1 — Coding Agent admin page access fixed
+
+- **Fixed:** the Coding Agent administration page now appears in the Developer tab and is accessible to administrators with Developer access. Previously it redirected to home because the route was not mapped to the Developer area in the admin access control.
+
+## 3.14.0 — The Coding Agent chat is built for developers
+
+- **Developer start screen** with Build, Review, Debug and Explain, and a command bar above the message box.
+- **Commands in the chat, with no AI:** /files, /read, /grep, /glob, /diff, /undo, /todos, /new, /init, /rename, /delete, /skills, /help. Typing / lists them.
+- **Changes card:** after a job, each file the agent changed with lines added and removed, the difference, Undo changes and Open in SIMCODE.
+- **Code blocks:** syntax colours, line count, copy, save into the project, and run on the device (JavaScript and HTML) with the output beside the chat.
+- **Fixed:** loose "Split", "Preview" and "ready" text on ordinary chats; the output panel could not be closed on phones; the administration button covered Send on computers; a tool call written without "args" ran as an empty call.
+
 ## 3.13.1 — Coding theme follows the app; Work results are cards
 
 - **Fixed:** the Coding Agent theme stayed on ordinary chats after the mode was switched off or left — its stylesheet now leaves again the moment the mode goes off.
@@ -14,8 +30,6 @@
 - **Skill checks:** before installing a GitHub project, administrators can see its risk class, age, licence, network claims and anything similar Simrah already does — read from metadata only; installs stay switched off until reviewed.
 - **Offline continuity:** jobs a phone could not finish now wait in the outbox — kept whole, never sent twice, delivered by themselves when the connection returns.
 - **Notifications ask:** "Not now" is remembered between visits, and a browser that blocked notifications outright is never asked again.
-
-## 3.12.1
 - Coding Agent preview: apps that save data no longer crash (browser storage now works in the preview), forms can be submitted, and confirm, alert and prompt answer instead of doing nothing.
 - Coding Agent uses fewer AI tokens: its instructions on each step are about 60% smaller, and a starter now returns its page files so no extra step is spent reading them.
 - A file change without "run" is no longer reported as a failed run.
