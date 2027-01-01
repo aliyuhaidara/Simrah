@@ -122,8 +122,8 @@ body.ch-on .app-foot, body.ch-on .companion-fab, body.ch-on #companion-root { di
 :root[data-theme="dark"] .ch-urow .ch-msg.me { background: linear-gradient(135deg, #1e3a5f, #24507e); } :root[data-theme="dark"] .ch-follow button { border-color: #22d3ee44; }
 
 /* v2.41.2 Research chat: the project Simrah works in, and what she did */
-.ch:has(.ch-projbar), .ch:has(.ch-wsbar) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.ch:has(.ch-projbar):has(.ch-wsbar) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+.ch:has(.ch-projbar:not([hidden])), .ch:has(.ch-wsbar:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.ch:has(.ch-projbar:not([hidden])):has(.ch-wsbar:not([hidden])) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
 .ch-projbar, .ch-wsbar { position: relative; z-index: 2; }
 .ch-projbar { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px 2px; max-width: 100%; }
 .ch-proj { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 6px 12px; border-radius: 99px; border: 1px solid #7c3aed44; background: color-mix(in srgb, #7c3aed 8%, var(--surface, #fff)); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }

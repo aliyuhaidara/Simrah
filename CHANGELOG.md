@@ -1,3 +1,7 @@
+## 3.15.1 — Chat message box stays at the bottom
+
+- **Fixed on phones:** the message box floated in the middle of a new chat, and stayed behind when the keyboard opened. A hidden project bar was shifting the screen layout. The box now sits at the bottom, just above the keyboard.
+
 ## 3.15.0 — Projects in Chat, PHP support, resilient AI and measured Work
 
 - **Projects in Chat:** attach a project ZIP in Simrah Chat to store it securely (secrets and junk files excluded), see its structure and languages, ask Simrah to review, debug or change it, and download the updated project ZIP — all without opening SIMCODE. Project context carries across messages, Work and Coding Agent, with automatic secret filtering, quotas, version history, diff, restore and undo.
