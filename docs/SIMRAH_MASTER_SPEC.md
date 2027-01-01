@@ -189,7 +189,7 @@ Support agent/tool nodes, conditions, delegation, dependencies, parallel and seq
 Validate and appropriately approve configuration changes before publishing.
 
 ## 8.2 Security
-Super Admin has highest application-level configuration authority, but cannot bypass authentication, tenant isolation, essential security boundaries or data protection. Enforce role-based access, audit trails and protected changes.
+Enforce role-based access, audit trails and protected changes.
 
 # 9. Shared tools and skills
 
