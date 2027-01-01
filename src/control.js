@@ -56,6 +56,7 @@ export const FEATURES = {
   gist: { label: "Simchat (messages and calls)", note: "Chat, share files, send money and call people on Simrah and the Simrah team. Choose who sees it under Who sees what, and by plan. The hard switch for messages and calls is in Administration → People → Chats." }, // v2.88
   wallet: { label: "Simrah Wallet", note: "Top up, pay bills and send money. Choose who sees it under Who sees what, and by plan. Limits and bill payments are in Administration → Wallet." }, // v2.88
   chat: { label: "Simrah AI", note: "The all-in-one chat: tools first (no AI), Simrah's AI when nothing fits; memory, files and pictures, offline queue. Rules in Administration → Simrah AI." },
+  projects: { label: "Projects workspace", note: "Persistent projects with multiple conversations, a shared Project Library, tasks, agents and activity. Work and coding for substantial jobs happen inside projects." },
   // v2.59 per-person access: Administration → Learners → a person → Access. Administrators always have all of these.
   // v3.6 Chat and Work are one chat: Simrah sees for herself when a message holds several jobs.
   work: { label: "Work", note: "In the Simrah AI chat, one message can hold several jobs. Simrah does them as Work, side by side, with her built-in tools and installed plugins first (no AI) and the AI only for what is left. AI requests count towards the person's daily messages. Off: she answers a list as one message. Settings: Administration → Jobs and data in Simrah AI." },

@@ -131,10 +131,15 @@ const routes = [
   // v2.36 Simrah Chat (the all-in-one chat), the Apps launcher and the one-screen Start.
   ["/chat", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
   ["/chat/:id", () => import("./views/chat.js").then((m) => m.chat), { tab: "chat", noCompanion: true, any: true }],
+  // v3.16 Projects workspace: multiple persistent conversations, shared Project Library, tasks, activity and agents.
+  ["/projects", () => import("./views/projects.js").then((m) => m.projects), { tab: "chat", noCompanion: true, any: true }],
+  ["/projects/:id", () => import("./views/projects.js").then((m) => m.projects), { tab: "chat", noCompanion: true, any: true }],
+  ["/projects/:id/:tab", () => import("./views/projects.js").then((m) => m.projects), { tab: "chat", noCompanion: true, any: true }],
   ["/apps", () => import("./views/apps.js").then((m) => m.apps), { tab: "apps", any: true }],
   ["/admin/agent", () => import("./views/adminAgent.js").then((m) => m.adminAgent), { tab: "me", noCompanion: true }],
   ["/admin/chat", () => import("./views/adminChat.js").then((m) => m.adminChat), { tab: "me", noCompanion: true }],
   ["/admin/work", () => import("./views/adminWork.js").then((m) => m.adminWork), { tab: "me", noCompanion: true }],
+  ["/admin/architecture", () => import("./views/adminArchitecture.js").then((m) => m.adminArchitecture), { tab: "me", noCompanion: true }], // v3.16 Super Admin architecture control centre
   ["/admin/coding", () => import("./views/adminCoding.js").then((m) => m.adminCoding), { tab: "me", noCompanion: true }], // coding agent management
   ["/admin/next", () => import("./views/adminNext.js").then((m) => m.adminNext), { tab: "me", noCompanion: true }], // v2.64
   ["/admin/winback", () => import("./views/adminWinback.js").then((m) => m.adminWinback), { tab: "me", noCompanion: true }], // v2.90.4 come-back emails

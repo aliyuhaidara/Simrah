@@ -257,6 +257,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const urlFor = (id) => (envOverride ? base : `/chat/${id}`); // Research and Business chats keep one address
   let drawModes = null, drawerFill = null, drawCodeProject = null; // v2.59 set below, once the message box exists
   let prefs = readPrefs(), server = { ai: true, memory: true, memoryAllowed: true, count: 0, ...workSaved() };
+  if (!envOverride && prefs.codingAgent) { prefs = { ...prefs, codingAgent: false }; writePrefs(prefs); } // v3.16: coding work lives in Projects, not as an ordinary chat mode.
   let coding = false; // coder theme gate: the person's switch AND the administrator's feature, and never inside a Research/Business override
   const applyCodingTheme = () => { const was = coding; coding = !!(prefs.codingAgent && server.codingAgent && !envOverride); main.classList.toggle("cc", coding); const css = document.getElementById("codechat-style"); if (coding && !css) document.head.append(h("link", { id: "codechat-style", rel: "stylesheet", href: "/css/codechat.css?v=3.14.0" })); // v4.0 the stylesheet leaves again when the mode is off (and no split pane is open): its palette used to stay on ordinary chats until the page was reloaded
     if (!coding && !split && css) css.remove(); return coding !== was; };
@@ -349,11 +350,8 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const row = (ic, title, desc, on, fn) => h("button", { class: "ch-moderow" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), onclick: () => { fn(); close(); } },
       h("span", { class: "ch-modeico" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, desc)), h("span", { class: "ch-modeck" }, on ? icon("check") : null));
     return h("div", { class: "ch-modelist" },
-      h("p", { class: "ch-modenote" }, "Ask anything, attach a file, or give several jobs in one message. Simrah uses her own tools first, and the AI only for what is left."),
-      canJobs() ? row("layers", "Work", "Write several jobs in a list and Simrah does them together.", false, () => openJobs()) : null,
-      server.codingAgent && !envOverride ? row("code", "Coding Agent", "Review and change a SIMCODE project, run it, and inspect the result.", !!prefs.codingAgent, () => {
-        setPref("codingAgent", !prefs.codingAgent);
-      }) : null,
+      h("p", { class: "ch-modenote" }, "Ask anything or attach a file. Simrah uses her own tools first, and the AI only for what is left. For substantial multi-step work, coding, research or shared files, continue in a Project."),
+      state.config?.features?.projects !== false ? row("folder", "Projects", "Persistent conversations, shared Library, tasks and agents for substantial work.", false, () => go("/projects")) : null,
       server.unrestricted || canPocket() ? h("p", { class: "ch-modesep" }, "Extras") : null,
       canPocket() ? row("phone", "Pocket Simrah", pocketInstalled() ? "On this phone: works offline, no AI request. Tap to change." : "Download a small assistant to this phone. It works offline and uses no AI.", pocketInstalled(), async () => { const { openPocketSheet } = await import("../pocket/ui.js"); openPocketSheet({ onChange: drawNet }); }) : null,
       server.unrestricted ? row("rocket", "Unrestricted", "No daily limit, longer answers, much more memory of this chat and your files, and the main model.", unrOn(), () => setPref("unrestricted", !unrOn())) : null,
@@ -446,7 +444,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
     const opt = (ic, t, d, fn) => h("button", { class: "ch-addopt", type: "button", onclick: async () => { close(); await fn(); } }, h("span", null, icon(ic)), h("b", null, t), h("small", null, d));
     return h("div", { class: "ch-addgrid" },
       opt("grid", "Use a tool", "Simrah becomes the tool you pick", async () => pickTool()),
-      ...(canJobs() ? [opt("layers", "Work", "A list of jobs, done side by side", async () => openJobs())] : []),
+      state.config?.features?.projects !== false ? opt("folder", "Projects", "Persistent workspace for substantial work", async () => go("/projects")) : null,
       opt("camera", "Camera", "Take a photo", async () => addFiles(await pick("image/*", false, "environment"))),
       ...N.plusItems({ close, opt, send, input, fit, addFiles, pick, startTalk }),
       opt("image", "Photos", "From your gallery", async () => addFiles(await pick("image/*"))),
@@ -524,6 +522,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       m.ai && (m.content || "").length > 80 && !m.office ? h("button", { type: "button", class: "lbl", title: "Download as Word or PDF", onclick: () => saveAnswer(m, "word") }, icon("download"), "Download") : null,
       m.ai && (m.content || "").length > 80 && !m.office && !m.actions?.some((a) => /^\/docs\/write/.test(a.path)) ? h("button", { type: "button", class: "lbl", title: "Edit in Writer", onclick: () => saveAnswer(m, "writer") }, icon("pencil"), "Edit") : null,
       (m.work || m.files?.length) && (m.content || m.files?.length) ? h("button", { type: "button", class: "lbl", title: "Open beside the chat: read, edit and pin notes", "aria-label": "Open in split view", onclick: () => openSplitView(m) }, icon("layout"), "Split") : null,
+      !envOverride && isLast && !convo.codeProject?.id && convo.messages.length >= 2 && state.config?.features?.projects !== false ? h("button", { type: "button", class: "lbl", title: "Continue this conversation in a Project with its files, tasks and agents", "aria-label": "Continue in a Project", onclick: () => moveToProject() }, icon("folder"), "Projects") : null,
       m.ai && convo.codeProject?.id && !envOverride && state.config?.features?.coding !== false ? h("button", { type: "button", class: "btn small ghost lbl", title: "Continue in Coding Agent (SIMCODE)", "aria-label": "Continue in Coding Agent", onclick: () => go(`/code-studio?project=${encodeURIComponent(convo.codeProject.id)}`) }, icon("code"), "Coding Agent") : null);
     // v3.4 was Simrah's own answer right? It decides what she keeps using (Administration → Simrah → Her mind)
     if ((m.own && !/talk|gap/.test(m.own)) || m.free === "own") tools.append(...["up", "down"].map((k) => h("button", { type: "button", class: `ch-vote ${k}` + (m.vote === k ? " on" : ""), "aria-pressed": String(m.vote === k), "aria-label": k === "up" ? "Right answer" : "Wrong answer", title: k === "up" ? "Right answer" : "Wrong answer", onclick: () => { if (m.vote) return; m.vote = k; Mind.note(k, { id: m.mindId, q: k === "down" ? convo.messages[idx - 1]?.content : "" }); toast(k === "up" ? "Thank you. I'll keep using it." : server.ai === false ? "Thank you. It will be checked." : "Thank you. It will be checked. You can ask the AI instead."); saveSoon(); draw(); } }, icon("thumb"))));
@@ -622,6 +621,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
       h("h1", null, `${greeting()}${first ? `, ${first}` : ""}`), h("p", null, "What can I do for you today?"),
       env.env ? null : N.todayEl({ send: (t) => { input.value = t; fit(); send(); } }), // v2.72 the Today card (Simrah Next)
       env.env === "business" ? h("nav", { class: "ch-now", "aria-label": "Your shop" }, [["store", "Open the till", "/business/till"], ["book", "Debt book", "/business/ledger"], ["chart", "Today's money", "/business/daylog"]].map(([ic, t, href]) => h("a", { href, "data-link": "" }, icon(ic), h("span", null, t)))) : null, // v2.96
+      h("div", { class: "ch-ideas", style: { marginTop: "10px" } }, h("a", { class: "btn soft small", href: "/projects", "data-link": "" }, icon("folder"), "Open Projects")),
       ideasEl(SUGGEST[env.env] || SUGGEST[""]));
   };
   // v2.90.4 the starter ideas are tucked behind one small chip (remembered), so the empty chat stays calm
@@ -1417,6 +1417,26 @@ list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); dr
     toast(`Downloading ${f.name}`);
     return file;
   };
+  function moveToProject() {
+    const defaultName = (convo.title && convo.title !== "New chat" ? convo.title : "").slice(0, 60) || "Project from chat";
+    const firstUser = (convo.messages.find((m) => m.role === "user")?.content || "").replace(/\s+/g, " ").slice(0, 200);
+    sheet("Continue in a Project", (close) => {
+      const name = h("input", { class: "input", value: defaultName, placeholder: "Project name", maxlength: 80, "aria-label": "Project name" });
+      const desc = h("input", { class: "input", value: firstUser, placeholder: "What is this project for?", maxlength: 400, "aria-label": "Project description" });
+      const err = h("div", { class: "notice", hidden: true, role: "alert" });
+      const goBtn = h("button", { class: "btn", type: "button" }, icon("folder"), "Create project and continue");
+      goBtn.addEventListener("click", async () => {
+        if (!name.value.trim()) { err.textContent = "Give the project a name."; err.hidden = false; name.focus(); return; }
+        goBtn.disabled = true; err.hidden = true;
+        try {
+          const messages = convo.messages.filter((m) => m.role && m.content && m.status !== "thinking" && m.status !== "error").slice(-60).map((m) => ({ role: m.role, content: m.content, id: m.id }));
+          const r = await api.post("/api/projects/from-chat", { name: name.value.trim(), description: desc.value.trim(), title: convo.title, chatId: convo.id, messages });
+          close(); toast(`Project created with ${r.importedMessages} message${r.importedMessages === 1 ? "" : "s"}.`); go(`/projects/${encodeURIComponent(r.project.id)}/chats?conversation=${encodeURIComponent(r.conversation.id)}`);
+        } catch (e) { goBtn.disabled = false; err.textContent = e.message || "Could not create the project."; err.hidden = false; }
+      });
+      return h("div", { class: "stack" }, h("p", { class: "muted small" }, "A Project keeps this conversation, its files and future tasks together. The recent messages are copied into the project so Simrah keeps the context; your original chat stays as it is."), err, h("label", { class: "ch-langrow" }, h("b", null, "Name"), name), h("label", { class: "ch-langrow" }, h("b", null, "Description"), desc), h("div", { class: "row wrap" }, goBtn));
+    }, { cls: "ch-sheet" });
+  }
   const projectSheet = async () => {
     const p = convo.codeProject; if (!p?.id) return;
     let detail = null, list = [];
@@ -1428,6 +1448,7 @@ list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); dr
         h("p", { class: "small muted", style: { margin: 0 } }, `${cur.fileCount} files · version ${cur.version} · ${fmtBytes(cur.bytes)} · saved in your account with version history`),
         h("div", { class: "row wrap", style: { gap: "8px" } },
           h("button", { class: "btn small", type: "button", onclick: async () => { close(); downloadCodeProject().catch((e) => toast(e.message)); } }, icon("download"), "Download project ZIP"),
+          h("a", { class: "btn small ghost", href: `/projects/${encodeURIComponent(p.id)}/chats`, "data-link": "" }, icon("folder"), "Open in Projects"),
           h("button", { class: "btn small ghost", type: "button", onclick: () => { close(); openJobs(); } }, icon("layers"), "Continue in Work"),
           state.config?.features?.coding !== false ? h("a", { class: "btn small ghost", href: `/code-studio?project=${encodeURIComponent(p.id)}`, "data-link": "" }, icon("code"), "Open in SIMCODE") : null,
           h("button", { class: "btn small ghost", type: "button", onclick: async () => { delete convo.codeProject; await saveSoon(); drawCodeProject?.(); close(); toast("Project detached from this chat. It is still saved in your account."); } }, icon("x"), "Detach from chat")),

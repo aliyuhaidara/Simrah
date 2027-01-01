@@ -90,6 +90,21 @@ const sources = [{ uri: "https://icanig.org/students/pathfinder", title: "icanig
 
 /** Decides what the "model" says from the words of the request. */
 export function reply(text) {
+  // v3.16 central orchestrator routing and project-aware work requests
+  if (/You route requests inside Simrah/.test(text)) {
+    if (/INVALID_ROUTE_TEST/.test(text)) return { json: { agents: ["does-not-exist"], reason: "bad" } };
+    if (/RUN_WORKFLOW_AUTO/.test(text)) return { json: { agents: [], workflow: "http_flow", reason: "Saved workflow fits." } };
+    if (/Compare research and write/i.test(text)) return { json: { agents: ["research", "document"], reason: "Research then a document." } };
+    if (/\bFix\b|\bedit index\.php\b|\bbug\b/i.test(text)) return { json: { agents: ["coding"], reason: "Code change." } };
+    if (/\bspreadsheet\b|\bcsv\b/i.test(text)) return { json: { agents: ["data"], reason: "Data analysis." } };
+    if (/\bresearch\b|\bpapers?\b/i.test(text)) return { json: { agents: ["research"], reason: "Research task." } };
+    return { json: { agents: ["general"], reason: "General request." } };
+  }
+  if (/Simrah, working directly on the person's uploaded project/.test(text)) {
+    if (/TOOL RESULTS/.test(text)) return { text: "Updated index.php in the project." };
+    if (/\b(fix|edit|change|update|modify|debug)\b[^\n]*index\.php/i.test(text)) return { text: '{"tool":"project","args":{"action":"edit","file":"index.php","old":"hello","new":"hello again"}}' };
+    return { text: "Checked the project." };
+  }
   if (/Choose the 3 best ANCHOR papers/.test(text)) return /ANCHOR-JUNK/.test(text) ? { text: "I could not decide." } : { json: { picks: [{ n: 2, role: "Closest to your question", why: "It studies the same intervention in a comparable setting." }, { n: 1, role: "Methodological model", why: "A rigorous quasi-experimental design you can follow." }, { n: 3, role: "Latest evidence", why: "The newest findings in the field." }, { n: 2, role: "dup", why: "duplicate pick that must be ignored" }] } }; // v2.85
   if (/STICKER-TEST thank you/i.test(text) && /\[\[sticker: id\]\]/.test(text)) return { text: "You're very welcome! You worked hard on that.\n\n[[sticker: welldone]]" }; // v2.84
   if (/WRITER-CITE-TEST/.test(text) && /Write exactly these sections/.test(text)) return { text: "## 1.1 Background to the study\n\nAs shown [S1] and [S7], learning improves [S1, S9]." }; // v2.77 a reply with citations that are not in the library

@@ -93,6 +93,12 @@ export function analyticsReport({ from, to } = {}) {
   const projectsRow = safe(() => db.get("SELECT COUNT(*) AS projects, COUNT(DISTINCT user_id) AS owners, COALESCE(SUM(file_count),0) AS files, COALESCE(SUM(bytes),0) AS bytes FROM projects"), { projects: 0, owners: 0, files: 0, bytes: 0 });
   const versionsRow = safe(() => db.get("SELECT COUNT(*) AS versions, COALESCE(SUM(LENGTH(snapshot)),0) AS historyBytes FROM project_versions"), { versions: 0, historyBytes: 0 });
   const phpProjects = safe(() => db.get("SELECT COUNT(DISTINCT project_id) AS n FROM project_files WHERE lower(path) LIKE '%.php' OR lower(path) LIKE '%.phtml'").n, 0);
+  const libraryRow = safe(() => db.get("SELECT COUNT(*) AS files, COALESCE(SUM(size),0) AS bytes, COALESCE(SUM(CASE WHEN extraction_json LIKE '%\"status\":\"extracted\"%' THEN 1 ELSE 0 END),0) AS extracted, COALESCE(SUM(CASE WHEN extraction_json LIKE '%\"status\":\"failed\"%' THEN 1 ELSE 0 END),0) AS extractionFailed, COALESCE(SUM(CASE WHEN extraction_json LIKE '%\"status\":\"needs_ai\"%' THEN 1 ELSE 0 END),0) AS needsAi, COALESCE(SUM(CASE WHEN extraction_json LIKE '%\"status\":\"pending\"%' THEN 1 ELSE 0 END),0) AS pending FROM project_library_items"), { files: 0, bytes: 0, extracted: 0, extractionFailed: 0, needsAi: 0, pending: 0 });
+  const libraryVersions = safe(() => db.get("SELECT COUNT(*) AS n, COALESCE(SUM(size),0) AS bytes FROM project_library_versions"), { n: 0, bytes: 0 });
+  const workflowStatuses = safe(() => db.all("SELECT status, COUNT(*) AS n FROM workflow_runs GROUP BY status"), []);
+  const workflowTotal = workflowStatuses.reduce((n, r) => n + Number(r.n || 0), 0);
+  const agentRunRows = safe(() => db.all("SELECT agent_id, status, COUNT(*) AS n FROM agent_runs GROUP BY agent_id, status"), []);
+  const taskStateRows = safe(() => db.all("SELECT state, COUNT(*) AS n FROM project_tasks GROUP BY state"), []);
   const audit = safe(() => db.all("SELECT action, COUNT(*) AS n FROM project_audit WHERE created_at>=? AND created_at<? GROUP BY action", range.sinceIso, range.untilIso), []);
   const auditCounts = Object.fromEntries(audit.map((a) => [a.action, a.n]));
   const sumAudit = (pred) => Object.entries(auditCounts).filter(([k]) => pred(k)).reduce((n, [, v]) => n + v, 0);
@@ -123,9 +129,10 @@ export function analyticsReport({ from, to } = {}) {
     projects: {
       total: projectsRow.projects, owners: projectsRow.owners, files: projectsRow.files, bytes: projectsRow.bytes,
       versions: versionsRow.versions, historyBytes: versionsRow.historyBytes,
-      uploads: sumAudit((k) => k === "project.import" || k === "project.create"),
-      downloads: sumAudit((k) => k === "project.export"),
-      uploadFailures: sumAudit((k) => /import\.failed/.test(k)),
+      library: { files: libraryRow.files, bytes: libraryRow.bytes, versions: libraryVersions.n, versionBytes: libraryVersions.bytes, extracted: libraryRow.extracted, extractionFailed: libraryRow.extractionFailed, needsAi: libraryRow.needsAi, pending: libraryRow.pending },
+      uploads: sumAudit((k) => k === "project.import" || k === "project.create" || k === "library.upload" || k === "library.import"),
+      downloads: sumAudit((k) => k === "project.export" || k === "library.export"),
+      uploadFailures: sumAudit((k) => /import\.failed/.test(k) || /\.failed$/.test(k) && k.startsWith("library.")),
       downloadFailures: sumAudit((k) => /export\.failed/.test(k)),
       auditActions: auditCounts,
     },
@@ -139,6 +146,18 @@ export function analyticsReport({ from, to } = {}) {
         failedProjectOperations: sumAudit((k) => /failed/.test(k)),
         blockedChatMessages: blocked,
         adminActions: adminLog,
+      },
+      workflows: {
+        total: workflowTotal,
+        byStatus: Object.fromEntries(workflowStatuses.map((r) => [r.status || "unknown", Number(r.n) || 0])),
+        failed: workflowStatuses.filter((r) => r.status === "failed").reduce((n, r) => n + Number(r.n || 0), 0),
+        waitingApproval: workflowStatuses.filter((r) => r.status === "waiting_approval").reduce((n, r) => n + Number(r.n || 0), 0),
+      },
+      agentRuns: {
+        total: agentRunRows.reduce((n, r) => n + Number(r.n || 0), 0),
+        byStatus: Object.fromEntries(Object.entries(agentRunRows.reduce((acc, r) => { acc[r.status || "unknown"] = (acc[r.status || "unknown"] || 0) + Number(r.n || 0); return acc; }, {}))),
+        byAgent: Object.values(agentRunRows.reduce((acc, r) => { const k = r.agent_id || "unknown"; const b = (acc[k] ||= { agent: k, total: 0, failed: 0 }); b.total += Number(r.n || 0); if (r.status === "failed") b.failed += Number(r.n || 0); return acc; }, {})).sort((a, b) => b.total - a.total),
+        tasksByState: Object.fromEntries(taskStateRows.map((r) => [r.state || "unknown", Number(r.n) || 0])),
       },
     },
   };
