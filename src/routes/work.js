@@ -12,6 +12,7 @@ import { aiEnabled, config } from "../config.js";
 import { billingOn, FEATURES, featureOn, getFeatures, saveFeatures } from "../control.js";
 import { readAccess, unlimited } from "../access.js";
 import { AiError, completeFull, completeJsonFull } from "../engine/ai.js";
+import { getIdempotent, idempotencyKey, putIdempotent } from "../engine/idempotency.js";
 import { freeAnswer } from "../chatFree.js";
 import { builtinCatalogue } from "../work/builtins.js";
 import { runWork } from "../work/engine.js";
@@ -59,6 +60,21 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const planOnly = projectMode ? /^\s*\/plan\b/i.test(last.content) : codingAgent && /^\s*\/plan\b/i.test(last.content); // read only until the person approves
     const rules = chatPolicy(), lower = last.content.toLowerCase();
     if (!unr && (rules.blocked || []).some((w) => w && lower.includes(w))) throw new HttpError(400, "I can't help with that here. Is there something else I can do for you?");
+    // Idempotency: a retried/offline-resent chargeable request with the same key replays its finished result.
+    const ikey = idempotencyKey(b.idempotencyKey, "work");
+    if (ikey) {
+      const hit = getIdempotent(user.id, ikey);
+      if (hit?.end) {
+        const res = ctx.res;
+        res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff" });
+        const line = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + "\n"); };
+        line({ t: "s", v: "Continuing…" });
+        const reply = String(hit.end.reply || "");
+        for (let i = 0; i < reply.length; i += 500) line({ t: "d", v: reply.slice(i, i + 500) });
+        line({ t: "end", ...hit.end, replayed: true });
+        res.end(); return;
+      }
+    }
     const plan = planOf(user), unl = unr || unlimited(user) || user.role === "admin" || !!(plan.unlimited || plan.organizationWallet), allow = plan.allow || {};
     if (!unl && !allow.chatFiles && aiEnabled() && ((Array.isArray(b.attachments) && b.attachments.length) || projectMode)) throw new HttpError(402, "Simrah reading your files and photos comes with a Simrah pass. Phone tools (compress, convert, PDF) still work without one.", { upgrade: billingOn() });
     const files = (Array.isArray(b.attachments) ? b.attachments : []).filter((a) => a && a.text).slice(0, unr ? 10 : 4).map((a) => ({ name: clip(a.name, 120), text: String(a.text).slice(0, unr ? 300_000 : 60_000) }));
@@ -80,12 +96,12 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
     const ai = aiEnabled() ? {
       text: async (o) => {
         assertBudget();
-        const r = await completeFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, model: (codingAgent || projectMode) && pol.codingModel ? pol.codingModel : "", fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: !unr && o.fast ? "minimal" : "", signal: stop.signal });
+        const r = await completeFull({ purpose: "chat", task: (codingAgent || projectMode) ? `coding-agent-${o.task || "work"}` : o.task, userId: user.id, maxTokens: o.maxTokens, model: (codingAgent || projectMode) && pol.codingModel ? pol.codingModel : "", fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: !unr && o.fast ? "minimal" : "", signal: stop.signal });
         return { text: String(r.text || ""), sources: r.sources || [] };
       },
       json: async (o) => {
         assertBudget();
-        const r = await completeJsonFull({ purpose: "chat", task: o.task, userId: user.id, maxTokens: o.maxTokens, fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal", timeoutMs: o.maxTokens > 4000 ? 150_000 : 90_000, signal: stop.signal }, 1);
+        const r = await completeJsonFull({ purpose: "chat", task: (codingAgent || projectMode) ? `coding-agent-${o.task || "work"}` : o.task, userId: user.id, maxTokens: o.maxTokens, fast: !(codingAgent || projectMode) && !unr && o.fast && !!config.ai.fastModel, system: o.system, messages: o.messages, reasoningEffort: unr || !o.fast ? "" : "minimal", timeoutMs: o.maxTokens > 4000 ? 150_000 : 90_000, signal: stop.signal }, 1);
         return r.data;
       },
     } : null;
@@ -118,7 +134,9 @@ export function registerWork(router, { requireUser, requireAdmin, adminLog, asse
       let projectAfter = null;
       if (projectMode) { try { const q = getProject(user, projectId); projectAfter = { id: q.id, name: q.name, version: q.version, fileCount: q.fileCount, bytes: q.bytes, updatedAt: q.updatedAt }; } catch { /* project removed mid-run */ } }
       for (let i = 0; i < out.reply.length; i += 500) line({ t: "d", v: out.reply.slice(i, i + 500) });
-      line({ t: "end", reply: out.reply, work: { tasks: out.tasks, stats: out.stats, unrestricted: unr, files: out.files || [] }, sources: out.sources, title: out.tasks.length === 1 ? clip(out.tasks[0].label, 48) : `${out.tasks.length} tasks`, followups: [], ...(projectAfter ? { project: projectAfter } : {}) });
+      const end = { reply: out.reply, work: { tasks: out.tasks, stats: out.stats, unrestricted: unr, files: out.files || [] }, sources: out.sources, title: out.tasks.length === 1 ? clip(out.tasks[0].label, 48) : `${out.tasks.length} tasks`, followups: [], ...(projectAfter ? { project: projectAfter } : {}) };
+      if (ikey) putIdempotent(user.id, ikey, { end });
+      line({ t: "end", ...end });
     } catch (e) {
       if (e?.stats || e?.tasks) { try { noteWorkRun(user.id, { tasks: e.tasks?.length || 0, aiCalls: spentNow }, { unrestricted: unr, tasks: e.tasks || null }); } catch { /* counts are optional */ } }
       const friendly = e instanceof HttpError ? e.message : e instanceof AiError && /cooling down|took too long|budget has been used|out of credit|paused|isn't configured|provider is unavailable/i.test(e.message) ? e.message : "Simrah couldn't finish that just now. Try again in a moment.";

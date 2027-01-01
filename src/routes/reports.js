@@ -3,6 +3,8 @@ import { HttpError, readJson, securityHeaders } from "../http.js";
 import { usageCsv, usageReport, userUsage } from "../usageReport.js";
 import { accessList, setAccess } from "../adminAccess.js";
 import { taskName } from "../../public/js/aiTasks.js";
+import { analyticsReport } from "../analytics.js";
+import { performanceReport } from "../performance.js";
 
 /*
  * v2.65 Administration → Reports and Admin access.
@@ -16,6 +18,12 @@ const opts = (url) => ({ from: url.searchParams.get("from"), to: url.searchParam
 
 export function registerReports(router, { requireAdmin, adminLog }) {
   router.get("/api/admin/reports/usage", (ctx) => { requireAdmin(ctx); return usageReport(opts(ctx.url)); });
+
+  // v3.15 consolidated analytics (by provider/model/feature/organization; estimated vs confirmed cost; operations).
+  router.get("/api/admin/reports/analytics", (ctx) => { requireAdmin(ctx); return analyticsReport(opts(ctx.url)); });
+
+  // v3.15 measured performance from the usage ledger (chat first-token and provider call durations).
+  router.get("/api/admin/reports/performance", (ctx) => { requireAdmin(ctx); return performanceReport({ days: ctx.url.searchParams.get("days") || 30 }); });
 
   router.get("/api/admin/reports/usage.csv", (ctx) => {
     const admin = requireAdmin(ctx);

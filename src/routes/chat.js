@@ -37,6 +37,7 @@ import { getProject } from "../projects.js";
 import { projectBrief } from "../projectAgent.js";
 import { AiError } from "../engine/ai.js";
 import { fitContext } from "../engine/context.js";
+import { getIdempotent, idempotencyKey, putIdempotent } from "../engine/idempotency.js";
 import { canUseEnv, envAccessOf, lockedMessage } from "../envAccess.js";
 import { CARE_RULE, careText, inDanger } from "../../public/js/care.js";
 import { tongueOf } from "../../public/js/mind/tongue.js";
@@ -349,18 +350,35 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
 
   router.post("/api/chat", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
+    const ikey = idempotencyKey(b.idempotencyKey, "chat");
+    if (ikey) { const hit = getIdempotent(user.id, ikey); if (hit?.final) return hit.final; }
     const free = await freeFirst(user, b); if (free) return free;
     const p = prepare(user, b); if (p.blocked) return p.blocked;
     await withPlugins(p);
     let r;
     try { r = await completeFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, maxSources: 6, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.think }); }
     catch { throw new HttpError(502, "Simrah couldn't answer just now. Try again in a moment."); }
-    return finish(user, p, r.text, r.sources);
+    const out = finish(user, p, r.text, r.sources);
+    if (ikey) putIdempotent(user.id, ikey, { final: out });
+    return out;
   });
 
   /** v2.41 the same answer, streamed: one JSON object per line — {t:"d",v:text} pieces, then {t:"end",…} or {t:"err",…}. */
   router.post("/api/chat/stream", async (ctx) => {
     const user = gate(ctx), b = await readJson(ctx.req, 9_000_000);
+    const ikey = idempotencyKey(b.idempotencyKey, "chat");
+    if (ikey) {
+      const hit = getIdempotent(user.id, ikey);
+      if (hit?.final) {
+        const res = ctx.res;
+        res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff" });
+        const line = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + "\n"); };
+        const reply = String(hit.final.reply || "");
+        for (let i = 0; i < reply.length; i += 500) line({ t: "d", v: reply.slice(i, i + 500) });
+        line({ t: "end", ...hit.final, replayed: true });
+        res.end(); return;
+      }
+    }
     const free = await freeFirst(user, b);
     const p = free ? null : prepare(user, b);
     const res = ctx.res;
@@ -392,7 +410,9 @@ export function registerChat(router, { requireUser, assertCanAsk, assertBudget, 
     };
     try {
       const r = await streamFull({ purpose: "chat", task: p.task, userId: user.id, maxTokens: p.maxTokens, fast: p.fast, web: p.web, system: p.system, messages: p.messages, smart: p.smart, reasoningEffort: p.effort && p.effort !== "auto" ? p.effort : p.think, onDelta, onState, signal: stop.signal });
-      line({ t: "end", ...finish(user, p, r.text, r.sources), streamed: r.streamed });
+      const out = finish(user, p, r.text, r.sources);
+      if (ikey) putIdempotent(user.id, ikey, { final: out });
+      line({ t: "end", ...out, streamed: r.streamed });
     } catch (e) {
       const friendly = e instanceof HttpError ? e.message : e instanceof AiError && /cooling down|took too long|budget has been used|out of credit|paused|isn't configured|provider is unavailable/i.test(e.message) ? clip(e.message, 300) : "Simrah couldn't answer just now. Try again in a moment.";
       line({ t: "err", error: stop.signal.aborted ? "Stopped." : friendly, partial: all.slice(0, sent), ...limitOf(e) });

@@ -139,6 +139,7 @@ const paint = (m) => (redrawMsg ? redrawMsg(m) : redraw?.());
 
 async function askAi(c, pending) {
   const i = c.messages.indexOf(pending), userMsg = c.messages[i - 1];
+  const idem = userMsg?.reqId || (userMsg?.ts ? `${c.id}:${userMsg.ts}` : "");
   const pf = readPrefs(), quick = c.env === "research" && !!pf.quick; // v2.69 Research "Quick task": the cheaper everyday model
   const research = c.env === "research" && !quick;
   const projectId = !research && !quick ? String(c.codeProject?.id || "") : "";
@@ -150,7 +151,7 @@ async function askAi(c, pending) {
   const { messages, summary } = aiContext(c.messages.slice(newTopic ? i - 1 : 0, i), { keep: research ? 12 : 8 }); // v2.41 fewer turns sent; older ones condensed
   const otherChats = /\b(earlier|before|previous|last time|yesterday|we (talked|discussed|spoke|did)|our (other |last |previous |earlier )?(chat|conversation)|other chat|remember when|continue (our|the|that))\b/i.test(said);
   const recent = !otherChats ? [] : (await C.list().catch(() => [])).filter((x) => x.id !== c.id && (x.env || "") === (c.env || "") && x.title && x.title !== "New chat").slice(0, 6).map((x) => x.title);
-  const body = { messages, summary, recent, chatId: c.id, attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), ...(projectId ? { projectId } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
+  const body = { messages, summary, recent, chatId: c.id, ...(idem ? { idempotencyKey: idem } : {}), attachments: userMsg?.aiAttach || [], web: wantsWeb(userMsg?.content || ""), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pending.forceAi ? { fresh: true } : {}), ...(c.env ? { env: c.env } : ctxEnv()), ...(pending.unrestricted ? { unrestricted: true } : {}), ...(codingAgent ? { codingAgent: true } : {}), ...(projectId ? { projectId } : {}), style: pf.style || "", ...(pf.lang ? { lang: pf.lang } : {}), ...(quick ? { quick: true } : {}), ...(c.persona ? { persona: c.persona } : {}), ...(liteAi() && !pending.unrestricted && !research ? { lite: true } : {}) };
   // v2.59 Work: the same messages and files, answered as tasks (tools and plugins first, the AI for what is left)
   if (work) Object.assign(body, { attachments: (userMsg?.aiAttach || []).filter((a) => a.text || a.image) /* v2.61 Work looks at pictures too */, messages: summary ? [{ role: "user", content: `(Earlier in this chat: ${summary})` }, { role: "assistant", content: "Noted." }, ...messages] : messages });
   // v2.41.2 Research: the research agent with every research tool, not the general chat (and none of its limits)
@@ -590,6 +591,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const askAiInstead = async (m) => {
     if (streaming()) return toast("Simrah is still answering. Tap stop first.");
     const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
+    u.reqId = `${convo.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
     Object.assign(m, { status: "thinking", content: "", tool: false, free: "", offline: "", pocket: false, facts: false, enc: false, own: "", how: "", mindId: "", vote: "", card: null, pay: null, next: false, plugins: [], askAi: false, actions: [], sources: [], followups: [], office: null, files: [], note: "", forceAi: true, route: "ai" }); draw();
     await busyWith(async () => { await askAi(convo, m); draw(); if (m.status === "done" && m.ai && !u.files?.length) rememberAnswer(uid(), u.content, m.content, [convo.persona || "", readPrefs().lang || "", readPrefs().style || "", convo.env || ""].join("|")); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); });
   };
@@ -759,7 +761,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const sendOne = async (text, opts = {}, sent = []) => {
     stopSpeaking(); haptic();
     let files = sent;
-    const userMsg = { role: "user", content: text, files: files.map((f) => f.name), ts: Date.now() };
+    const userMsg = { role: "user", content: text, files: files.map((f) => f.name), ts: Date.now(), reqId: `${convo.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}` };
     convo.messages.push(userMsg);
     if (convo.title === "New chat" && text) { convo.title = text.slice(0, 48); convo.autoTitle = true; }
     pin();
@@ -1307,6 +1309,7 @@ export async function chat({ main, setTitle, params, onCleanup, envOverride = ""
   const retry = async (m) => { const i = convo.messages.indexOf(m), u = convo.messages[i - 1]; if (!u) return;
     if (desk.working || streaming()) return toast("Simrah is still answering. Tap stop first.");
     if (m.redo != null) { convo.messages.splice(i - 1, 2); return send(m.redo); } /* a tool that failed runs again */
+    u.reqId = `${convo.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
     Object.assign(m, { status: "thinking", content: "", actions: [], sources: [], followups: [], do: null, office: null, offices: null, note: "", remembered: [], stopped: false, work: null, card: null, pay: null, next: false, cut: false, upgrade: false, pass: "" }); await busyWith(async () => { draw(); u.aiAttach = []; await askAi(convo, m); if (m.route === "work") await buildWorkFiles(m); draw(); await afterAnswer(m, u.content, makeRequest(u.content)); await saveSoon(); draw(); }); };
 
   /* v2.42 header: the drawer (your chats and the app's places), Simrah, a new chat, and settings */

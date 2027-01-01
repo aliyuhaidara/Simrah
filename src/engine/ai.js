@@ -27,12 +27,12 @@ export function ledgerTask(purpose = "general", task = "") {
   return t.startsWith(`${p}-`) ? t : `${p}-${t}`;
 }
 
-function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, partial = false, walletHoldId = null, ms = null }) {
+function logUsage({ userId, provider = "", model, purpose, input = 0, cachedInput = 0, output = 0, searchRequests = 0, imageCount = 0, ok, error, partial = false, walletHoldId = null, ms = null, firstMs = null }) {
   try {
     const [fToken, fGround, fImage] = costToFreeze({ model, input, cachedInput, output, searchRequests, imageCount });
     db.run(
-      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms, cost_token_usd, cost_ground_usd, cost_image_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms), fToken, fGround, fImage,
+      "INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, cached_input_tokens, output_tokens, search_requests, image_count, ok, error, created_at, duration_ms, first_ms, cost_token_usd, cost_ground_usd, cost_image_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      userId || null, provider || config.ai.provider, model, purpose, input, cachedInput, output, searchRequests, imageCount, ok ? 1 : 0, error ? String(error).slice(0, 300) : null, now(), ms == null ? null : Math.round(ms), firstMs == null ? null : Math.round(firstMs), fToken, fGround, fImage,
     );
   } catch { /* usage logging must never break a request */ }
   recordLive({ userId, model, task: purpose, input, cachedInput, output, searchRequests, imageCount, ok, error, ms });

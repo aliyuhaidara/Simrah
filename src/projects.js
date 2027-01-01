@@ -80,8 +80,15 @@ function ownRow(user, id) {
   const uid = uidOf(user), pid = String(id || "").trim();
   if (!/^prj_[a-f0-9-]{36}$/i.test(pid)) throw new HttpError(404, "Project not found.");
   const row = db.get("SELECT * FROM projects WHERE id=? AND user_id=?", pid, uid);
-  if (!row) throw new HttpError(404, "Project not found.");
+  if (!row) {
+    if (db.get("SELECT 1 AS x FROM projects WHERE id=?", pid)) audit(uid, pid, "project.denied", "");
+    throw new HttpError(404, "Project not found.");
+  }
   return row;
+}
+/** Records a failed project operation for admin observability (never any file content). */
+export function noteProjectFailure(user, projectId, action, error) {
+  try { audit(uidOf(user), /^prj_[a-f0-9-]{36}$/i.test(String(projectId || "")) ? projectId : null, action, String(error?.message || error || "failed").slice(0, 200)); } catch { /* best effort */ }
 }
 const projectOut = (r) => ({ id: r.id, name: r.name, description: r.description || "", conversationId: r.conversation_id || null, source: r.source, version: r.version, fileCount: r.file_count, bytes: r.bytes, index: parse(r.index_json, {}) || {}, createdAt: r.created_at, updatedAt: r.updated_at });
 const versionOut = (r) => ({ id: r.id, version: r.version, label: r.label || "", action: r.action || "", fileCount: r.file_count, bytes: r.bytes, createdAt: r.created_at });

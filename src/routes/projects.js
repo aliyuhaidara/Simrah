@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { HttpError, readBody, readJson, securityHeaders } from "../http.js";
 import {
   LIMITS, buildArchive, commitChanges, createProject, deleteProject, getProject, importArchive,
-  listFiles, listProjects, listVersions, projectAudit, projectContext, projectUsage, readAllTextFiles, readFile, readFileRaw,
+  listFiles, listProjects, listVersions, noteProjectFailure, projectAudit, projectContext, projectUsage, readAllTextFiles, readFile, readFileRaw,
   restoreVersion, safePath, versionChanges,
 } from "../projects.js";
 import { diagnoseProjectForUser, validateProject } from "../projectAgent.js";
@@ -44,11 +44,14 @@ export function registerProjects(router, { requireUser }) {
     const sp = ctx.url.searchParams;
     const buf = await readBody(ctx.req, Math.min(LIMITS.archiveBytes, Math.max(1, config.maxUploadMb || 60) * MB));
     const source = ["zip", "chat", "upload"].includes(sp.get("source")) ? sp.get("source") : "zip";
-    const res = importArchive(user, {
-      zip: buf, name: clip(sp.get("name") || ctx.req.headers["x-project-name"], 80),
-      conversationId: clip(sp.get("conversation") || sp.get("conversationId") || ctx.req.headers["x-conversation-id"], 120) || null,
-      source, label: clip(sp.get("label"), 120),
-    });
+    let res;
+    try {
+      res = importArchive(user, {
+        zip: buf, name: clip(sp.get("name") || ctx.req.headers["x-project-name"], 80),
+        conversationId: clip(sp.get("conversation") || sp.get("conversationId") || ctx.req.headers["x-conversation-id"], 120) || null,
+        source, label: clip(sp.get("label"), 120),
+      });
+    } catch (e) { noteProjectFailure(user, null, "project.import.failed", e); throw e; }
     return { ...res, usage: projectUsage(user) };
   });
 
@@ -73,7 +76,8 @@ export function registerProjects(router, { requireUser }) {
   router.get("/api/projects/:id/file", (ctx) => {
     const user = requireUser(ctx), id = ctx.params.id, path = ctx.url.searchParams.get("path") || "", version = versionOf(ctx);
     if (ctx.url.searchParams.get("download") === "1") {
-      const f = readFileRaw(user, id, path, { version });
+      let f;
+      try { f = readFileRaw(user, id, path, { version }); } catch (e) { if (e?.status !== 404) noteProjectFailure(user, id, "project.file.failed", e); throw e; }
       const name = f.path.split("/").pop() || "file";
       ctx.res.writeHead(200, {
         ...securityHeaders(ctx.req), "Content-Type": "application/octet-stream", "Content-Length": f.data.length,
@@ -142,7 +146,8 @@ export function registerProjects(router, { requireUser }) {
 
   router.get("/api/projects/:id/archive", (ctx) => {
     const user = requireUser(ctx), id = ctx.params.id, version = versionOf(ctx);
-    const a = buildArchive(user, id, { version });
+    let a;
+    try { a = buildArchive(user, id, { version }); } catch (e) { if (e?.status !== 404) noteProjectFailure(user, id, "project.export.failed", e); throw e; }
     ctx.res.writeHead(200, {
       ...securityHeaders(ctx.req), "Content-Type": "application/zip", "Content-Length": a.buffer.length,
       "Content-Disposition": disposition("attachment", a.filename), "Cache-Control": "no-store",
@@ -153,7 +158,9 @@ export function registerProjects(router, { requireUser }) {
   router.post("/api/projects/:id/import", async (ctx) => {
     const user = requireUser(ctx), sp = ctx.url.searchParams;
     const buf = await readBody(ctx.req, Math.min(LIMITS.archiveBytes, Math.max(1, config.maxUploadMb || 60) * MB));
-    const res = importArchive(user, { zip: buf, projectId: ctx.params.id, label: clip(sp.get("label"), 120) });
+    let res;
+    try { res = importArchive(user, { zip: buf, projectId: ctx.params.id, label: clip(sp.get("label"), 120) }); }
+    catch (e) { noteProjectFailure(user, ctx.params.id, "project.import.failed", e); throw e; }
     return { ...res, usage: projectUsage(user) };
   });
 

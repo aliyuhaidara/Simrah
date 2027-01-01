@@ -203,10 +203,44 @@ Tests run:
 
 Limitations: UI changes are static/source-tested and syntax-checked, **not browser E2E verified**; real DOM behaviour of sheets/links/bar layout relies on existing UI helpers (`sheet`, `data-link`, `go`). No new screens or navigation congestion added; existing split-view, Work cards, PWA and CODING theme retained.
 
-## Phases 9–10 (not started)
+## Phase 9 — billing, monitoring, performance and chargeable idempotency (completed)
 
-Consolidated billing/monitoring/performance analytics and full regression/release preparation are **not implemented**.
+Implemented:
+
+- `src/analytics.js` (new) + routes in `src/routes/reports.js`:
+  - `GET /api/admin/reports/analytics?from=&to=` (admin "reports" area permission): consolidated AI usage by provider, model, coarse feature (Chat / Work / Coding Agent / Research / Business / Docs & files / Learning / other areas), organization (training-programme enrolments) and top users; tokens, calls, failures, estimated cost; **estimated** cost (from token ledger + price table, frozen per-call costs respected) and **confirmed** cost (administrator-recorded provider payments in range with paid/estimated/variance and recent payments) reported separately and clearly labelled.
+  - Operations snapshot: active projects/owners/files/bytes, version count/history bytes, PHP projects and coding AI calls, upload/download/import/export failure counts (new audit events), project denials, blocked chat messages, admin actions, work/coding daily totals and route outcomes from `work_route_log`, queue counts from `jobs`, credit wallet balances/holds, provider error counts by model.
+  - Privacy: aggregates only — no prompts, file contents, project paths or errors bodies; verified by test.
+- `src/performance.js` (new) + `GET /api/admin/reports/performance?days=30`: nearest-rank percentile helper; chat first-token p50/p95/avg/max from new additive `ai_usage.first_ms` (recorded by streaming success/failure), targets 2s/5s with pass flags, sample counts; provider/call duration percentiles from `duration_ms` reported separately with clear notes; bounded 1–365 days, max 5000 samples.
+- `src/engine/idempotency.js` (new) + route-level idempotency for chargeable operations: hashed scoped key per user (24h TTL, pruned); Chat plain/stream and Work stream store the finished result and replay it (text + end payload, `replayed: true`) without another provider call, usage row, credit deduction or task re-execution; Chat client now sends a stable per-message `reqId` (kept across offline resend) and refreshes it only on explicit retry / Ask-AI-instead.
+- Work route tags coding/project AI calls as `coding-agent-*` ledger tasks so analytics distinguishes Coding Agent from Work; existing task names for ordinary Work unchanged.
+- `src/projects.js` / `src/routes/projects.js`: records `project.denied` audit events for cross-user project IDs and `project.import.failed` / `project.export.failed` / `project.file.failed` events (metadata only) for observability; successful behavior unchanged.
+- `public/js/views/adminReports.js`: Reports page now fetches the analytics endpoint and shows an "Operations snapshot" card (projects, work tasks, PHP projects, credit balance/holds, confirmed-vs-estimated payment note, failures/denials/provider errors) alongside existing per-person reports.
+- `src/engine/ai.js` / `src/engine/stream.js`: streaming records `first_ms` in `ai_usage` (additive column `add("ai_usage","first_ms","INTEGER")` in `src/db.js`); existing `duration_ms`, frozen costs and wallet ledger untouched.
+
+Performance measurements (actual, run via `node tools/perf-v3150.mjs`, Node v26.15.1 on win32, in-memory SQLite, no external provider):
+
+| Check | Samples | Result | Target | Status |
+|---|---:|---|---|---:|
+| Project metadata retrieval (`getProject` + `listFiles`, 50-file PHP project) | 50 | p50 0.5 ms, p95 1.3 ms, max 3.5 ms | < 1 s | pass |
+| Confirmed save + immediate read-back | 20 | p50 12.6 ms, p95 15.3 ms, lost saves 0 | 0 lost | pass |
+| Unauthorized project access attempts (`getProject`/`readFile`/`buildArchive` by another user) | 60 | allowed 0 | 0 | pass |
+| Task status event merge (5 tasks/event batch, client model) | 200 | p95 ~0 ms (max 3 ms) | < 500 ms | pass |
+| Duplicate task execution on idempotent replay | route tests | 0 re-executions / no new usage rows | 0 | pass |
+
+Chat first-token and provider latency: no live external AI provider is available in this test environment, so real external-provider latency was **not measured**; the ledger endpoint (`/api/admin/reports/performance`) computes p50/p95 from recorded `first_ms`/`duration_ms` samples when production traffic exists, and reports provider latency separately from app first-token latency (app tests use local mock providers only).
+
+Tests run:
+
+- `tests/v3150-analytics.test.mjs` (4 tests): analytics grouping + org/provider/model/feature + estimated vs confirmed + privacy, performance percentiles/report/targets/clamping, idempotency store scoping/TTL/clear, HTTP idempotency replays for `/api/chat`, `/api/chat/stream`, `/api/chat/work/stream` (no new usage rows; per-user scoping; client key wiring).
+- Phase 9 + all 3.15 suites + related (`v3150-analytics`, `v3150-ai`, `v3150-orchestration`, `v3150-project-chat`, `v3150-projects`, `v3150-php`, `v3150-agent`, `v3150-unified-ui`, `v3150-fixes`, `ai`, `v340-work`, `v410-capability`) → 97 pass, 0 fail, 1 skipped (real PHP CLI lint).
+
+Limitations: confirmed cost is only as complete as administrator-recorded provider payments (per-provider/per-model confirmed costs are not available from the app without provider invoices); idempotency replays only when a request supplies an idempotency key (Chat client does; older clients do not) and stores the final answer for 24h; no live external provider latency measurement was possible here.
+
+## Phase 10 — full regression testing and release preparation (not started for 3.15)
+
+Full `npm test` green run is blocked on this Windows host by the known pre-existing `EPERM` temp-cleanup failures and the `v262pocket` hang; version bump, changelog entry, final diff review and release packaging for 3.15.0 are **not done**.
 
 ## Exact next action
 
-Phase 9: billing/monitoring/performance — consolidated usage analytics by user/org/provider/model/feature distinguishing estimated vs confirmed cost, admin observability, measured performance checks; preserve credit ledger invariants.
+Phase 10: release preparation — bump version to 3.15.0, changelog/release notes, run targeted/full suites where environment allows, review final diff and produce the consolidated acceptance report; no merge/deploy without approval.

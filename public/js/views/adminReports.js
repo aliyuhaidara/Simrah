@@ -28,7 +28,7 @@ export async function adminReports({ main, setTitle }) {
   if (!document.getElementById("adm-reports-style")) document.head.append(h("link", { id: "adm-reports-style", rel: "stylesheet", href: "/css/admin-reports.css?v=2.66.0" }));
   main.className = "main wide admin-page";
   const P = presets();
-  let preset = "30", from = P[2][2], to = P[2][3], kind = "", q = "", everyone = false, data = null, gen = 0, timer = 0;
+  let preset = "30", from = P[2][2], to = P[2][3], kind = "", q = "", everyone = false, data = null, ops = null, gen = 0, timer = 0;
 
   const fromIn = h("input", { class: "input", type: "date", value: from, "aria-label": "From" });
   const toIn = h("input", { class: "input", type: "date", value: to, "aria-label": "To" });
@@ -54,7 +54,14 @@ export async function adminReports({ main, setTitle }) {
     const my = ++gen;
     csv.href = `/api/admin/reports/usage.csv?${params()}`;
     body.classList.add("loading");
-    try { const d = await api.get(`/api/admin/reports/usage?${params()}`); if (my !== gen) return; data = d; draw(); }
+    try {
+      const qs = params();
+      const [d, o] = await Promise.all([
+        api.get(`/api/admin/reports/usage?${qs}`),
+        api.get(`/api/admin/reports/analytics?${new URLSearchParams({ from, to })}`).catch(() => null),
+      ]);
+      if (my !== gen) return; data = d; ops = o; draw();
+    }
     catch (e) { if (my === gen) body.replaceChildren(h("p", { class: "notice" }, e.message)); }
     finally { if (my === gen) body.classList.remove("loading"); }
   }
@@ -78,10 +85,17 @@ export async function adminReports({ main, setTitle }) {
         h("div", { class: "rp-bar-top" }, h("span", null, task(b.task), h("small", null, ` · ${areaOf(b.task) || ""}`)), h("b", null, naira(b.ngn))),
         h("div", { class: "rp-bar" }, h("i", { style: { width: `${Math.max(2, Math.round((b.ngn / max) * 100))}%` } })),
         h("small", { class: "muted" }, `${num(b.calls)} tasks · ${num(b.people)} ${b.people === 1 ? "person" : "people"}`))))) : null;
+    const opsBlock = ops ? h("section", { class: "card" }, h("h3", null, "Operations snapshot"),
+      h("div", { class: "rp-tiles" },
+        tile("Active projects", num(ops.projects.total), `${num(ops.projects.files)} files · ${num(Math.round((ops.projects.bytes || 0) / 1024))} KB`),
+        tile("Work tasks", num(ops.work.tasks), ops.work.routes?.failed ? `${num(ops.work.routes.failed)} failed route results` : `${num(ops.work.routes?.total || 0)} route results`),
+        tile("PHP projects", num(ops.php.projectsWithPhp), `${num(ops.php.aiCalls)} coding AI calls`),
+        tile("Credit balance", naira(ops.observability.credits.balanceNgn), `${num(ops.observability.credits.activeHolds)} holds · ${naira(ops.observability.credits.heldNgn)} held`)),
+      h("p", { class: "small muted" }, `Confirmed provider payments recorded in range: ${naira(ops.costs.confirmed.paidNgn)} across ${num(ops.costs.confirmed.payments)} payment(s) (estimated for those periods ${naira(ops.costs.confirmed.estimatedNgn)}). Upload failures: ${num(ops.projects.uploadFailures)} · download failures: ${num(ops.projects.downloadFailures)} · denied project access: ${num(ops.observability.security.deniedProjectAccess)} · provider errors: ${num(ops.ai.failed)}.`)) : null;
     const people = data.users.length
       ? h("ul", { class: "rp-people" }, data.users.map(personCard))
       : h("p", { class: "muted center" }, q || kind ? "Nobody matches these filters." : "Nobody used the AI on these dates.");
-    body.replaceChildren(h("p", { class: "small muted rp-range" }, `${day(data.range.from)} – ${day(data.range.to)}`), tiles, unpriced, tasks,
+    body.replaceChildren(h("p", { class: "small muted rp-range" }, `${day(data.range.from)} – ${day(data.range.to)}`), tiles, unpriced, tasks, ...(opsBlock ? [opsBlock] : []),
       h("div", { class: "rp-list-head" }, h("h3", null, `People (${num(data.users.length)})`), h("small", { class: "muted" }, "Highest cost first")), people);
   }
   const tile = (label, value, sub) => h("div", { class: "rp-tile" }, h("small", null, label), h("b", null, value), sub ? h("span", null, sub) : null);
