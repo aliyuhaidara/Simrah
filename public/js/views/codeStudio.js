@@ -7,6 +7,8 @@ import { changesBetween, fetchProjectVersion, loadLinkedProject, syncLinkedProje
 import { fetchProjectZip } from "../chat/projectChat.js";
 import { h, icon, sheet, toast } from "../ui.js";
 import { state } from "../main.js";
+import { extOf, LANG, tokenize, esc } from "../code/highlight.js";
+import { load, persist, uid } from "../code/store.js";
 
 /* ---------- templates ---------- */
 const KIT_PICKS = Object.fromEntries(Object.entries(KIT).map(([k, v]) => [k, { name: v.name, note: v.note, files: kitFiles(k) }]));
@@ -30,42 +32,12 @@ const T = {
 };
 
 /* ---------- storage ---------- */
-const KEY = () => `simrah.codestudio.v2.${state?.user?.id || "guest"}`;
-const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY()) || "null"); if (v?.projects?.length) return v; } catch { /* fresh start */ } return null; };
-const persist = (d) => { try { localStorage.setItem(KEY(), JSON.stringify(d)); } catch { toast("Browser storage is full. Export your project to keep it."); } };
-const uid = () => Math.random().toString(36).slice(2, 9);
 const skillsKey = () => `simrah.codestudio.skills.${state?.user?.id || "guest"}`;
 const loadSkills = () => { try { const v = JSON.parse(localStorage.getItem(skillsKey()) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const saveSkills = (v) => { try { localStorage.setItem(skillsKey(), JSON.stringify(v)); } catch { toast("Browser storage is full. The skill was not kept."); } };
 const mkProject = (tpl, name) => ({ id: uid(), name: name || T[tpl].name, files: Object.entries(T[tpl].files).map(([n, c]) => ({ name: n, code: c })), active: Object.keys(T[tpl].files)[0], updated: Date.now() });
 
 /* ---------- language + highlighting ---------- */
-const extOf = (n) => (n.split(".").pop() || "").toLowerCase();
-const LANG = { js: "js", mjs: "js", ts: "js", jsx: "js", tsx: "js", json: "js", html: "html", htm: "html", css: "css", py: "py", sql: "sql", md: "md", txt: "txt", svg: "html", xml: "html" };
-const KW = {
-  js: "const let var function return if else for while do switch case break continue new class extends import export from default async await try catch finally throw typeof instanceof in of this super null undefined true false void yield delete interface type enum",
-  py: "def return if elif else for while in not and or is None True False class import from as try except finally raise with lambda pass break continue yield global nonlocal async await",
-  sql: "select from where insert into values update set delete create table drop alter join left right inner outer on group by order having limit as and or not null primary key foreign references distinct union count sum avg min max like in between case when then else end",
-};
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-function tokenize(src, lang) {
-  if (lang === "html") {
-    return esc(src).replace(/(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z][\w-]*)([^&]*?)(\/?&gt;)/g, (m, c, o, tag, attrs, e) => c ? `<i class="tk-c">${c}</i>` :
-      `<i class="tk-p">${o}</i><i class="tk-k">${tag}</i>${attrs.replace(/([\w:-]+)(=)(&quot;[^&]*?&quot;|"[^"]*"|'[^']*')/g, '<i class="tk-a">$1</i>$2<i class="tk-s">$3</i>')}<i class="tk-p">${e}</i>`);
-  }
-  if (lang === "css") {
-    return esc(src).replace(/(\/\*[\s\S]*?\*\/)|("[^"\n]*"|'[^'\n]*')|(#[0-9a-fA-F]{3,8}\b)|(-?\d+\.?\d*(?:px|em|rem|%|vh|vw|s|ms|deg)?\b)|([\w-]+)(?=\s*:)|(@[\w-]+)/g, (m, c, s, hex, n, p, at) =>
-      c ? `<i class="tk-c">${m}</i>` : s ? `<i class="tk-s">${m}</i>` : hex || n ? `<i class="tk-n">${m}</i>` : p ? `<i class="tk-a">${m}</i>` : `<i class="tk-k">${m}</i>`);
-  }
-  if (lang === "js" || lang === "py" || lang === "sql") {
-    const kw = new RegExp(`\\b(?:${KW[lang].split(" ").join("|")})\\b`, lang === "sql" ? "gi" : "g");
-    const cm = lang === "py" ? "#[^\\n]*" : lang === "sql" ? "--[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
-    const rx = new RegExp(`(${cm})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d+\\.?\\d*\\b)|([A-Za-z_$][\\w$]*)(?=\\()|([A-Za-z_$][\\w$]*)`, "g");
-    return esc(src).replace(rx, (m, c, s, n, fn, w) => c ? `<i class="tk-c">${m}</i>` : s ? `<i class="tk-s">${m}</i>` : n ? `<i class="tk-n">${m}</i>` : fn ? (kw.test(fn) ? (kw.lastIndex = 0, `<i class="tk-k">${m}</i>`) : `<i class="tk-f">${m}</i>`) : (kw.test(w) ? (kw.lastIndex = 0, `<i class="tk-k">${m}</i>`) : m));
-  }
-  return esc(src);
-}
-
 /* ---------- zip (store on write, inflate on read) ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (b) => { let c = ~0; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };

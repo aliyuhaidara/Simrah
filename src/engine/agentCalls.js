@@ -45,7 +45,9 @@ export function extractToolCalls(reply, known) {
     re.lastIndex = m.index + json.length;
     if (!obj || typeof obj.tool !== "string") continue;
     cut.push([m.index, m.index + json.length]);
-    if (has(obj.tool)) calls.push({ tool: obj.tool, args: obj.args && typeof obj.args === "object" ? obj.args : {} });
+    // some models put the fields beside "tool" instead of inside "args"; they are the arguments, not something to drop
+    const { tool, args, ...flat } = obj;
+    if (has(tool)) calls.push({ tool, args: args && typeof args === "object" ? args : flat });
   }
   let text = src;
   for (const [a, b] of cut.reverse()) text = text.slice(0, a) + text.slice(b);

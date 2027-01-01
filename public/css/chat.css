@@ -351,3 +351,7 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 .ch-q-head b { white-space: nowrap; }
 .ch-q-head small { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-q-clear { flex: none; margin-left: auto; }
+
+/* v3.14 the Coding Agent's panel, status strip and split button only exist with its stylesheet (codechat.css); without
+   this they showed as loose text on ordinary chats. */
+.cc-preview, .cc-term, .cc-split-toggle { display: none; }
