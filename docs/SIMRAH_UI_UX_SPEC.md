@@ -306,3 +306,239 @@ The UI is accepted only when:
 - No visible control is merely decorative or non-functional.
 
 **Final principle:** deliver a cohesive Simrah experience, not a collection of visually disconnected feature pages. Design and implementation must follow the actual capabilities, permissions and state of the backend.
+
+
+---
+
+# 16. Premium mobile experience — 3.16.1 execution extension
+
+This section strengthens the mobile experience requirements above. It is additive to the existing product and architecture requirements. It does not authorise removal, replacement or simplification of existing Simrah features.
+
+## 16.1 Mobile-first design direction
+
+Treat the phone experience as the reference experience. Desktop and tablet layouts must adapt intelligently from the same design system; do not design a desktop interface first and merely compress it.
+
+The target is a premium, contemporary, calm and confident interface:
+- Strong content hierarchy with generous but efficient spacing.
+- Clear typography, readable line lengths and consistent text scale.
+- Refined surfaces, restrained depth, subtle borders and deliberate elevation.
+- Consistent icon family, stroke weight, optical alignment and icon sizing.
+- High-quality states for loading, empty, error, success, offline and disabled content.
+- Purposeful use of colour; avoid excessive gradients, glow, blur, glass effects or decorative effects that reduce readability.
+- Support the established Simrah brand and existing user familiarity. Do not introduce an unrelated visual identity.
+
+The result should feel polished and lightweight on everyday Android phones, not merely attractive on a high-end desktop.
+
+## 16.2 Navigation system
+
+Audit the actual route tree, active navigation, feature flags, role permissions and existing environment boundaries before changing navigation.
+
+### Mobile primary navigation
+- Use a compact, safe-area-aware bottom navigation pattern for the most important destinations in each environment where the current information architecture supports it.
+- Keep the primary destination count deliberately small. Put less-frequent destinations in a clearly labelled More/Explore sheet or contextual drawer rather than squeezing every module into the bottom bar.
+- A floating or elevated bottom dock may be used only when it remains stable, legible and unobtrusive while scrolling, opening the keyboard, viewing sheets and using the device in landscape.
+- Make the active destination unmistakable without relying on colour alone.
+- Ensure navigation never covers the final content, composer, primary action or system gesture area. Apply environment-appropriate safe-area insets.
+- Preserve direct links, deep links, browser history and the ability to return to the correct previous screen.
+- Do not hide important destinations exclusively behind gestures.
+
+### Environment-specific identity
+School/Learner, Business, Academic Research, Organization Admin and other existing environments may have different primary destinations and workflows. Preserve those differences. They should share the same design language and interaction quality, not be forced into one identical menu.
+
+- Learner/School: retain all existing learning, examination, study, progress, library and learner-support destinations.
+- Business: retain its existing business capabilities and Adire identity while aligning its layout, typography, component quality and navigation polish with the wider Simrah experience.
+- Academic Research: retain research-specific tools, sources, saved work and project context.
+- Organization Admin and Super Admin: retain role-specific controls, permissions and workflows; do not expose administrative features in learner navigation.
+- Profile, notifications and account actions should be reachable consistently without displacing high-priority task navigation.
+
+Do not change route names, route guards, feature flags, permission logic or persisted navigation preferences as part of a visual-only change unless a separately tested migration is essential.
+
+## 16.3 Navigation interactions
+
+Use interactions that improve discoverability and speed:
+- Bottom sheets for contextual secondary navigation, filters and lightweight actions.
+- Drawers for deeper navigation where a sheet is not appropriate.
+- Swipe between adjacent content only when the relationship is obvious and a visible alternative control remains available.
+- Pull-to-refresh only on views where refresh has a real supported action.
+- Long-press only for discoverable, reversible shortcuts; never make it the sole path to an action.
+- Back behaviour must respect the current sheet, nested page, conversation and browser history.
+- Use clear pressed, selected, loading and disabled feedback.
+- Provide keyboard and assistive-technology equivalents for all gesture interactions.
+
+Do not introduce gestures that conflict with Android system navigation, browser edge gestures, horizontal carousels, text selection, document reading or scrolling.
+
+## 16.4 Shared motion and animation system
+
+Create or consolidate a small motion system rather than adding unrelated transitions page by page.
+
+Define reusable durations, easing curves and motion patterns for:
+- Navigation and page transitions.
+- Bottom dock active-state changes.
+- Bottom sheets, drawers, dialogs and menus.
+- Tabs, segmented controls and expandable sections.
+- Card press/selection feedback.
+- Toasts and status changes.
+- Loading placeholders and progress indicators.
+- Success and error feedback.
+
+Motion must communicate cause and effect, preserve spatial continuity and remain quick. Prefer opacity and transform animations over layout-triggering animation. Avoid animating large areas, expensive blur, constant shimmer or decorative movement.
+
+Requirements:
+- Honour `prefers-reduced-motion` and provide an app-level reduced-motion preference if the existing settings architecture supports it.
+- Keep essential state changes understandable with motion disabled.
+- Do not block interaction until an animation completes.
+- Do not fake progress or simulate agent activity. Execution indicators must reflect actual backend events.
+- Ensure rapid repeated taps do not create duplicate actions or broken transition states.
+- Test on low- and mid-range Android devices or realistic throttled browser profiles where physical devices are unavailable.
+
+## 16.5 Touch, layout and mobile ergonomics
+
+- Use comfortably sized touch targets, aiming for approximately 44–48 CSS pixels for primary controls where layout permits.
+- Keep frequently used actions near natural thumb-reach areas without hiding content.
+- Avoid dense toolbars; group secondary actions in contextual menus or sheets.
+- Prevent sticky headers, bottom docks, banners and composers from stacking over the same content.
+- Keep form labels, validation messages and field focus visible when the virtual keyboard opens.
+- Support portrait and landscape layouts where the feature makes sense.
+- Ensure text resizing and browser zoom do not break core workflows.
+- Avoid hover-only interactions.
+- Keep reader controls, media controls, file actions and save/share tools accessible on touch screens.
+
+## 16.6 Feature and experience preservation — non-negotiable
+
+This UI/UX work is a strict additive expansion. Do not remove, disable, replace, rename, hide permanently, merge destructively or reduce the capability of an existing feature to simplify the interface.
+
+Before changing a screen, record its current visible controls, routes, permissions, actions, data dependencies and feature-flag conditions. After the change, map every existing capability to its new location and verify that it still works.
+
+Specific preservation rules:
+- Keep all existing learner modules, course/subject paths, lessons, tests, examinations, study records, mastery/progress, timetables, practical labs, Deen Academy and library resources available according to their current permissions and rollout state.
+- Keep all existing chat, Simrah AI, Work, Coding/SIMCODE, Research, document, file, data, creative and project capabilities intact.
+- Keep PDF/Word/image reading, preview, save, download, sharing and other currently supported reader actions available in the context where they are useful.
+- Keep Business tools, business dashboard, profile, assistant/chat and existing business workflows. Retain Adire identity.
+- Keep every existing Organization Admin and Super Admin workflow, permission boundary and audit trail.
+- Preserve offline/PWA behaviour, installability, update flow, authentication, session handling and notification preferences.
+- Preserve existing deep links, saved records, user data and API contracts.
+- A redesigned navigation menu must provide an accessible destination for every previously available feature. A feature may be reorganised, but not silently discarded.
+- If a feature is broken before the UI change, record it as a pre-existing issue; do not claim the redesign fixed it unless it is actually repaired and tested.
+
+Any proposed feature removal, route retirement, data migration or backend contract change is outside this UI-only scope and requires a separately documented reason, compatibility plan and explicit approval.
+
+## 16.7 Screen and component quality
+
+Create reusable patterns for:
+- Environment-aware app headers and contextual page titles.
+- Bottom navigation and More/Explore sheets.
+- Cards, list rows, grouped lists and section headers.
+- Bottom sheets, dialogs, drawers and action menus.
+- Buttons, icon buttons, form controls and switches.
+- Search, filters, sorting and segmented controls.
+- Tabs and expandable/collapsible sections.
+- Toasts, banners, alerts and inline validation.
+- Skeletons, empty states, offline states and retry states.
+- Media/document preview surfaces and action toolbars.
+
+A shared component must support the actual roles, themes, states and responsive needs of its consumers. Avoid a one-size-fits-all component that removes environment-specific information or actions.
+
+## 16.8 Mobile screen audit and responsive verification
+
+At minimum, verify these viewport sizes:
+- 320 × 640
+- 360 × 800
+- 393 × 873
+- 430 × 932
+- 768 × 1024
+- 1440 × 900
+
+For each major environment and critical workflow, inspect:
+- No horizontal page overflow or clipped controls.
+- No overlap with status/navigation bars, notches, safe areas or the virtual keyboard.
+- Bottom navigation and sticky composers do not obscure content.
+- Sheets and dialogs fit, scroll and dismiss predictably.
+- Forms remain usable with the keyboard open.
+- Readers, tables, code blocks and long filenames remain usable.
+- Touch targets, spacing and typography remain legible.
+- Dark and light themes maintain contrast when supported.
+- Loading, empty, error, offline, permission and success states are coherent.
+- Landscape mode remains usable where supported.
+- Screen readers and keyboard navigation can reach all important actions.
+
+Use browser-level tests and screenshots where the repository's tooling supports them. Where automated device/browser testing is unavailable, state the limitation and provide a reproducible manual verification record. Do not claim real-device testing without performing it.
+
+## 16.9 Performance and resilience
+
+- Keep the design system dependency-light and compatible with the repository's supported Node.js/runtime and cPanel deployment model.
+- Do not add a UI framework or animation package when existing CSS and JavaScript can deliver the required behaviour safely.
+- Avoid loading large icon sets or animation libraries for a small number of interactions.
+- Avoid excessive DOM nesting, forced reflows, large shadows, heavy blur and long-running animations.
+- Keep scrolling smooth and input response immediate.
+- Lazy-load non-critical previews and content using existing loading patterns.
+- Preserve offline fallbacks and recoverable states.
+- Avoid redundant API requests introduced by navigation remounts or animation state.
+- No design change may weaken authentication, permissions, tenant isolation, validation, data protection or auditability.
+
+## 16.10 Implementation sequence and gates
+
+Implement in small, reviewable stages. Do not redesign every module in one uncontrolled pass.
+
+**Stage A — Audit and baseline**
+1. Inspect current branch, working tree and project instructions.
+2. Read `CLAUDE.md`, `docs/SIMRAH_MASTER_SPEC.md`, this document and `docs/IMPLEMENTATION_STATUS.md`.
+3. Map current routes, environments, navigation, design tokens, reusable components and feature flags.
+4. Capture baseline screenshots or a written screen inventory for key mobile flows.
+5. Run the existing focused test suite and record the baseline.
+6. Create a feature-preservation matrix before moving or hiding navigation items.
+
+**Gate A:** No implementation begins until the current navigation and feature inventory is understood. Do not spend tokens dumping the whole repository; inspect relevant files and call paths only.
+
+**Stage B — Design foundation**
+1. Consolidate existing design tokens; do not create a competing design system.
+2. Standardise typography, spacing, icon sizes, surfaces, borders, radius, elevation and focus states.
+3. Build or refine shared buttons, icon buttons, cards, list rows, sheets, dialogs, toasts, skeletons and empty states.
+4. Define motion tokens and reduced-motion behaviour.
+5. Verify light/dark themes and narrow-screen behaviour if both themes are supported.
+
+**Gate B:** Shared components must be usable in at least two different environments without breaking their distinct workflows.
+
+**Stage C — Mobile application shell**
+1. Implement the mobile header and environment-aware primary navigation.
+2. Implement More/Explore navigation, contextual sheets and safe-area behaviour.
+3. Verify back handling, active states, deep links and history.
+4. Verify keyboard, scroll and landscape behaviour.
+5. Confirm every prior navigation destination is still reachable.
+
+**Gate C:** Navigation is accepted only when the feature-preservation matrix has no unexplained missing destinations.
+
+**Stage D — Core daily workflows**
+Refine the most-used screens in focused slices: Home/dashboard, chat and composer, Projects, project conversations, task views and account/profile navigation. Connect every control to existing APIs and permissions. Do not add speculative controls.
+
+**Stage E — Specialist and environment workflows**
+Refine School/Learner, Deen Academy, Library/readers, Business (preserving Adire), Academic Research, Organization Admin and Super Admin. Retain existing environment-specific navigation and capabilities. Work one environment at a time and run its focused regression tests.
+
+**Stage F — Motion, accessibility and performance**
+Apply the shared motion system, reduced-motion behaviour, keyboard and screen-reader support, touch ergonomics and performance checks. Remove unnecessary effects that harm responsiveness.
+
+**Stage G — Regression and release readiness**
+1. Run unit, integration and API tests relevant to the changed paths.
+2. Run browser/E2E tests where configured.
+3. Test all required viewport sizes and critical workflows.
+4. Compare before/after feature-preservation matrices.
+5. Review `git diff` for accidental route, API, permission, feature-flag or data changes.
+6. Record screenshots and exact test results where available.
+7. Update `docs/IMPLEMENTATION_STATUS.md` with verified work, changed files, tests actually run, known gaps and next steps.
+
+Do not advance past a gate with unexplained failures. Fix regressions before expanding scope.
+
+## 16.11 Definition of done
+
+The premium mobile UI/UX track is complete only when:
+- The phone is the reference experience and desktop adapts cleanly.
+- Primary and secondary navigation are clear, compact, safe-area-aware and environment-specific.
+- Every pre-existing feature remains available and functional under its existing permissions and rollout state.
+- Business retains Adire identity while sharing consistent design quality.
+- Interactions are responsive, discoverable, accessible and not gesture-dependent.
+- Motion is consistent, purposeful, performant and reduced-motion aware.
+- Critical mobile workflows work at the defined viewport sizes.
+- Existing PWA/offline, auth, routes, data, APIs and permissions are not regressed.
+- Tests and browser/device verification are reported truthfully.
+- No visible control is decorative or disconnected from real application behaviour.
+
+**Execution principle:** improve the experience around Simrah's existing capability. Do not reduce Simrah's capability to fit the design.
