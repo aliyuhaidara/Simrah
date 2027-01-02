@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { go, state } from "../main.js";
 import { confirmDialog, fmtBytes, h, icon, mdEl, sheet, skeleton, toast } from "../ui.js";
 
-const css = () => { if (!document.getElementById("projects-style")) document.head.append(h("link", { id: "projects-style", rel: "stylesheet", href: "/css/projects.css?v=3.16.0" })); };
+const css = () => { if (!document.getElementById("projects-style")) document.head.append(h("link", { id: "projects-style", rel: "stylesheet", href: "/css/projects.css?v=3.16.1" })); };
 const toastErr = (e) => toast(e?.message || "That didn't work.");
 const when = (iso) => { if (!iso) return ""; const d = new Date(iso); const diff = (Date.now() - d.getTime()) / 1000; if (diff < 60) return "just now"; if (diff < 3600) return `${Math.round(diff / 60)} min ago`; if (diff < 86400) return `${Math.round(diff / 3600)} h ago`; return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined }); };
 const fullTime = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");

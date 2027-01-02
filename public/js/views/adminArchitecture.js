@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { confirmDialog, h, icon, sheet, skeleton, toast } from "../ui.js";
 
-const css = () => { if (!document.getElementById("projects-style")) document.head.append(h("link", { id: "projects-style", rel: "stylesheet", href: "/css/projects.css?v=3.16.0" })); };
+const css = () => { if (!document.getElementById("projects-style")) document.head.append(h("link", { id: "projects-style", rel: "stylesheet", href: "/css/projects.css?v=3.16.1" })); };
 const SHEET_OPTS = { cls: "ch-sheet" };
 const TOOL_GROUPS = [["builtin", "Built-in exact tools"], ["plugins", "Installed plugin tools"], ["project", "Project files tool"], ["simcode", "SIMCODE control"], ["research", "Research Agent tools"]];
 const MODELS = [["auto", "Auto (routing decides)"], ["fast", "Fast model"], ["main", "Main model"], ["smart", "Strong reasoning model"]];

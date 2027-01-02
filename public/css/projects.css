@@ -125,3 +125,30 @@
 .prj-table th { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; }
 .prj-tablewrap { overflow-x: auto; }
 .prj-skel { display: grid; gap: 10px; }
+
+/* v3.16.1 premium mobile polish (additive; keeps every existing selector and behaviour) */
+.prj-main { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.prj-card { border-radius: 20px; border-color: color-mix(in srgb, var(--border) 82%, transparent); }
+.prj-head h1 { letter-spacing: -.03em; }
+.prj-head .prj-sub { line-height: 1.5; }
+.prj-back { min-height: 40px; }
+.prj-btn, .prj-input, .prj-select { min-height: 44px; border-radius: 14px; }
+.prj-btn.small { min-height: 40px; border-radius: 12px; }
+.prj-iconbtn { min-width: 44px; min-height: 44px; border-radius: 13px; }
+.prj-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.prj-tabs a { min-height: 44px; display: inline-flex; align-items: center; scroll-snap-align: start; }
+.prj-folder { min-height: 44px; border-radius: 13px; }
+.prj-file { border-radius: 16px; padding: 10px 12px; }
+.prj-file input[type="checkbox"] { width: 22px; height: 22px; }
+.prj-msg .prj-bubble { border-radius: 18px; }
+.prj-msg.user .prj-bubble { border-bottom-right-radius: 5px; } .prj-msg.assistant .prj-bubble { border-bottom-left-radius: 5px; }
+.prj-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.prj-composer textarea { border-radius: 16px; min-height: 46px; }
+.prj-tablewrap, .prj-folders, .prj-attach, .prj-msg .prj-bubble pre, .prj-msg .prj-bubble table { -webkit-overflow-scrolling: touch; }
+.prj-table th { position: sticky; top: 0; background: var(--surface); }
+.prj-card, .prj-item, .prj-bubble, .prj-muted, .prj-fname { overflow-wrap: anywhere; }
+.prj-chip { padding: 3px 9px; }
+.prj-pre { border-radius: 14px; line-height: 1.55; }
+.prj-empty { border-radius: 20px; padding: 36px 18px; }
+@media (max-width: 520px) { .prj-card { padding: 14px; } .prj-head { gap: 8px; } .prj-head h1 { font-size: clamp(1.3rem, 6vw, 1.55rem); } .prj-btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .prj-btn, .prj-tabs a, .prj-folder { transition: none !important; } }

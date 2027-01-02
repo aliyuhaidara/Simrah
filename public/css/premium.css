@@ -1,0 +1,300 @@
+/* =====================================================================================================================
+   Simrah 3.16.1 — Premium Mobile Experience (additive final layer)
+   Loaded last in index.html. Builds on the existing palette and --mo-* tokens (app.css + makeover.css); it does not
+   introduce a second design system, change brand colours or remove any existing rule's capability. Sections:
+   1 tokens · 2 base/typography · 3 shell and topbar · 4 bottom dock and More sheet · 5 dialogs and sheets ·
+   6 shared components · 7 core screens · 8 environment-safe polish · 9 motion, reduced motion and accessibility
+   ===================================================================================================================== */
+
+/* 1 ---------- design tokens (spacing, type, shape, motion, safe areas) ---------- */
+:root {
+  --pr-space-1: 4px; --pr-space-2: 8px; --pr-space-3: 12px; --pr-space-4: 16px; --pr-space-5: 20px; --pr-space-6: 24px; --pr-space-7: 32px; --pr-space-8: 40px;
+  --pr-text-xs: 11.5px; --pr-text-sm: 13px; --pr-text-base: 15px; --pr-text-md: 16px; --pr-text-lg: 18px; --pr-text-xl: 21px; --pr-text-2xl: 26px; --pr-text-3xl: 30px;
+  --pr-leading-tight: 1.2; --pr-leading-normal: 1.5; --pr-leading-relaxed: 1.6;
+  --pr-radius-xs: 8px; --pr-radius-sm: 12px; --pr-radius-md: 16px; --pr-radius-lg: 22px; --pr-radius-xl: 28px; --pr-radius-pill: 999px;
+  --pr-tap: 44px; --pr-tap-sm: 40px;
+  --pr-safe-t: env(safe-area-inset-top, 0px); --pr-safe-b: env(safe-area-inset-bottom, 0px);
+  --pr-safe-l: env(safe-area-inset-left, 0px); --pr-safe-r: env(safe-area-inset-right, 0px);
+  --pr-dur-1: 120ms; --pr-dur-2: 200ms; --pr-dur-3: 320ms;
+  --pr-ease: cubic-bezier(.2, .8, .2, 1); --pr-ease-in: cubic-bezier(.4, 0, 1, 1); --pr-spring: cubic-bezier(.2, .9, .3, 1.08);
+  --pr-surface-raise: color-mix(in srgb, var(--surface) 94%, var(--surface-2));
+  --pr-hairline: color-mix(in srgb, var(--border) 82%, transparent);
+  --pr-shadow-1: var(--mo-elev-1, 0 1px 2px rgb(9 30 50 / .05));
+  --pr-shadow-2: var(--mo-elev-2, 0 1px 2px rgb(9 30 50 / .05), 0 10px 28px -12px rgb(9 30 50 / .16));
+  --pr-shadow-3: var(--mo-elev-3, 0 2px 6px rgb(9 30 50 / .06), 0 24px 56px -12px rgb(9 30 50 / .28));
+  --pr-focus: 0 0 0 3px color-mix(in srgb, var(--primary) 38%, transparent);
+  --pr-success: var(--good); --pr-success-soft: var(--good-soft);
+  --pr-warning: #9a5b10; --pr-warning-soft: var(--accent-soft);
+  --pr-danger: var(--bad); --pr-danger-soft: var(--bad-soft);
+  --pr-info: var(--primary); --pr-info-soft: var(--primary-soft);
+  --pr-dock-h: 64px; --pr-dock-gap: 10px;
+  --pr-z-dock: 56; --pr-z-scrim: 55; --pr-z-tray: 57; --pr-z-sheet: 120;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] { --pr-warning: #fbbf24; --pr-surface-raise: color-mix(in srgb, var(--surface) 88%, var(--surface-2)); }
+}
+:root[data-theme="dark"] { --pr-warning: #fbbf24; --pr-surface-raise: color-mix(in srgb, var(--surface) 88%, var(--surface-2)); }
+
+/* 2 ---------- base and typography ---------- */
+html { -webkit-tap-highlight-color: transparent; }
+body { font-size: var(--pr-text-base); line-height: var(--pr-leading-normal); overflow-wrap: break-word; }
+button, a, summary, [role="button"], label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+h1, h2, h3, h4 { color: var(--text); letter-spacing: -.02em; line-height: var(--pr-leading-tight); }
+p, li { text-wrap: pretty; }
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 0; box-shadow: var(--pr-focus); border-radius: var(--pr-radius-xs); }
+img, video, canvas, svg { max-width: 100%; }
+td, th, code, pre, a, p, li, h1, h2, h3, h4 { overflow-wrap: anywhere; }
+pre { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { max-width: 100%; }
+.main :where(h1:not(.page-title)) { font-size: clamp(22px, 5.2vw, 28px); }
+.page-title { font-size: clamp(24px, 6vw, 30px); margin: 4px 0 4px; letter-spacing: -.03em; }
+.lead { font-size: 15px; line-height: 1.55; margin-bottom: 16px; }
+.muted, .small, small { line-height: 1.45; }
+.section-title { font-size: var(--pr-text-lg); letter-spacing: -.015em; margin: 24px 0 10px; }
+
+/* 3 ---------- shell and topbar ---------- */
+.shell:not(.shell-hosted) > .main { padding-left: max(14px, var(--pr-safe-l)); padding-right: max(14px, var(--pr-safe-r)); padding-bottom: var(--pr-space-7); }
+@media (max-width: 899px) {
+  .shell:not(.shell-hosted) { padding-bottom: calc(var(--pr-dock-h) + var(--pr-dock-gap) * 2 + var(--pr-safe-b)); }
+  html:root body .shell .topbar {
+    min-height: 58px;
+    padding: calc(6px + var(--pr-safe-t)) max(12px, var(--pr-safe-r)) 6px max(12px, var(--pr-safe-l));
+    background: color-mix(in srgb, var(--surface) 94%, transparent) !important;
+    backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    border-bottom: 1px solid var(--pr-hairline) !important;
+    box-shadow: 0 8px 24px -20px rgb(15 23 42 / .42) !important;
+  }
+  html:root body .shell .topbar h1 { font-size: 17.5px; font-weight: 780; letter-spacing: -.02em; line-height: 1.2; }
+  html:root body .shell .topbar .brand { min-width: 0; gap: 9px; }
+  html:root body .shell .topbar .brand-mark { width: 38px; height: 38px; }
+  html:root body .shell .topbar .brand-name b { font-size: 17px; letter-spacing: -.015em; }
+  html:root body .shell .topbar .brand-name small { font-size: 9px; letter-spacing: .17em; }
+  html:root body .shell .topbar .top-actions { gap: 6px; }
+  html:root body .shell .topbar .top-actions .icon-btn,
+  html:root body .shell .topbar > .icon-btn[aria-label="Back"],
+  html:root body .shell .topbar .top-actions .top-avatar,
+  html:root body .shell .topbar .plan-pill { width: 42px; height: 42px; min-width: 42px; min-height: 42px; border-radius: 14px; }
+  html:root body .shell .topbar .top-actions .top-avatar { border-radius: 50%; }
+  html:root body .shell .topbar .top-actions .icon-btn:active,
+  html:root body .shell .topbar > .icon-btn[aria-label="Back"]:active,
+  html:root body .shell .topbar .plan-pill:active { transform: scale(.94); }
+  html:root body .shell .main { padding-top: 14px; }
+  .section-tabs { scroll-snap-type: x proximity; }
+  .section-tabs .section-list > a { min-height: 40px; scroll-snap-align: start; }
+}
+@media (min-width: 900px) {
+  .shell:not(.shell-hosted) > .main { padding-top: 26px; padding-bottom: 48px; }
+  .topbar { padding-left: max(24px, var(--pr-safe-l)); padding-right: max(24px, var(--pr-safe-r)); }
+}
+
+/* 4 ---------- mobile bottom dock and the More tray ---------- */
+@media (max-width: 899px) {
+  .dock {
+    left: 10px; right: 10px; bottom: calc(var(--pr-dock-gap) + var(--pr-safe-b)); height: var(--pr-dock-h);
+    padding: 0 4px; border-radius: 22px; border: 1px solid var(--pr-hairline);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 12px 32px -18px rgb(6 42 74 / .38), 0 2px 6px rgb(6 42 74 / .06);
+  }
+  :root[data-theme="dark"] .dock {
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 14px 34px -16px rgb(0 0 0 / .65);
+  }
+  .dock-btn { min-height: 48px; padding: 4px 0 7px; gap: 2px; font-size: 10.5px; font-weight: 650; letter-spacing: .005em; color: color-mix(in srgb, var(--muted) 88%, var(--text)); }
+  .dock-ico { width: 46px; height: 28px; border-radius: 10px; transition: background var(--pr-dur-2) var(--pr-ease), color var(--pr-dur-2) var(--pr-ease), width var(--pr-dur-2) var(--pr-ease), transform var(--pr-dur-1) var(--pr-ease); }
+  .dock-ico svg { width: 21px; height: 21px; stroke-width: 1.9; }
+  .dock-btn:active .dock-ico { transform: scale(.93); }
+  .dock-btn.active, .dock-btn[aria-expanded="true"] { color: var(--primary); }
+  .dock-btn.active .dock-ico, .dock-btn[aria-expanded="true"] .dock-ico { width: 50px; background: var(--primary-soft); }
+  .dock-btn.active .dock-label { font-weight: 780; }
+  /* Active destination gets shape + weight + a small indicator, not colour alone. */
+  .dock-btn.active::after, .dock-btn[aria-expanded="true"]::after {
+    content: ""; position: absolute; bottom: 3px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: var(--pr-radius-pill);
+    background: var(--primary); transform-origin: center; animation: pr-dock-on var(--pr-dur-2) var(--pr-spring);
+  }
+  .dock-btn.raised .dock-ico { width: 48px; height: 48px; margin-top: -22px; border-radius: 16px; box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--primary) 50%, transparent), 0 0 0 4px var(--surface); }
+  .dock-btn.raised .dock-ico svg { width: 23px; height: 23px; }
+  .dock-btn.raised.active .dock-ico { width: 48px; transform: translateY(-2px); }
+  .dock-btn[aria-expanded="true"] .dock-caret { transform: rotate(45deg); }
+  .dock-scrim { background: rgb(4 18 32 / .36); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .dock-tray {
+    left: 10px; right: 10px; bottom: calc(var(--pr-dock-h) + var(--pr-dock-gap) * 2 + var(--pr-safe-b));
+    max-height: min(70dvh, 580px); padding: 12px 12px calc(12px + var(--pr-safe-b) * .35); border-radius: 24px;
+    background: var(--surface); border: 1px solid var(--pr-hairline); box-shadow: var(--pr-shadow-3);
+    transform: translateY(18px) scale(.98); transition: opacity var(--pr-dur-2) var(--pr-ease), transform var(--pr-dur-3) var(--pr-spring);
+  }
+  .dock-root.open .dock-tray { transform: translateY(var(--pr-swipe, 0px)) scale(1); }
+  .dock-root.swiping .dock-tray { transition: none; }
+  .dock-tray-handle { display: block; width: 38px; height: 4px; margin: 0 auto 10px; border-radius: var(--pr-radius-pill); background: color-mix(in srgb, var(--muted) 36%, transparent); }
+  .dock-tray-title { font-size: 11px; letter-spacing: .09em; font-weight: 800; color: var(--muted); }
+  .dock-grid { gap: 8px; }
+  .dock-item { min-height: 62px; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--surface-2) 86%, var(--surface)); border: 1px solid transparent; transition: opacity var(--pr-dur-2), transform var(--pr-dur-3) var(--pr-spring), background var(--pr-dur-1); }
+  .dock-item.here { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 22%, transparent); }
+  .dock-item:active { transform: scale(.965); }
+  .dock-item-ico { width: 42px; height: 42px; border-radius: 13px; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--primary) 35%, transparent); }
+  .dock-item-ico svg { width: 20px; height: 20px; }
+  .dock-item-text b { font-size: 14px; font-weight: 700; letter-spacing: -.005em; }
+  .dock-item-text small { font-size: 11.5px; color: var(--muted); }
+  /* Keyboard open: never let the dock sit over the composer or the keyboard. */
+  html.kb-open .dock-root { opacity: 0; pointer-events: none; }
+  html.kb-open .dock, html.kb-open .dock-tray, html.kb-open .dock-scrim { pointer-events: none; }
+  html.kb-open .dock { translate: 0 calc(100% + 28px); opacity: 0; }
+  .shell:not(.shell-hosted) .composer, .shell:not(.shell-hosted) .player-foot { bottom: calc(var(--pr-dock-h) + var(--pr-dock-gap) * 2 + var(--pr-safe-b)); }
+  #toast { bottom: calc(var(--pr-dock-h) + var(--pr-dock-gap) * 2 + 14px + var(--pr-safe-b)); max-width: min(92vw, 440px); border-radius: 14px; }
+}
+@media (max-width: 360px) {
+  html:root body .shell .topbar { gap: 6px; padding-left: max(10px, var(--pr-safe-l)); padding-right: max(10px, var(--pr-safe-r)); }
+  html:root body .shell .topbar .top-actions { gap: 4px; }
+  html:root body .shell .topbar .top-actions .icon-btn,
+  html:root body .shell .topbar > .icon-btn[aria-label="Back"],
+  html:root body .shell .topbar .top-actions .top-avatar,
+  html:root body .shell .topbar .plan-pill { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+  html:root body .shell .topbar .brand-mark { width: 34px; height: 34px; }
+  html:root body .shell .topbar .brand-name b { font-size: 16px; }
+  .dock { left: 6px; right: 6px; padding: 0 2px; }
+  .dock-btn { font-size: 9.5px; letter-spacing: 0; }
+  .dock-ico { width: 40px; height: 27px; }
+  .dock-ico svg { width: 20px; height: 20px; }
+  .dock-btn.active .dock-ico, .dock-btn[aria-expanded="true"] .dock-ico { width: 44px; }
+  .dock-btn.raised .dock-ico { width: 44px; height: 44px; margin-top: -18px; }
+  .dock-btn.raised.active .dock-ico { width: 44px; }
+  .dock-tray { left: 6px; right: 6px; }
+  .dock-grid { grid-template-columns: 1fr; }
+}
+
+/* 5 ---------- dialogs and bottom sheets ---------- */
+.modal-back { background: rgb(4 18 32 / .42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.modal { border-radius: 26px; border: 1px solid var(--pr-hairline); box-shadow: var(--pr-shadow-3); }
+.modal .modal-head { border-bottom: 1px solid var(--pr-hairline); }
+.modal .modal-head h3 { font-size: 18px; font-weight: 780; letter-spacing: -.02em; }
+.modal .modal-head .icon-btn { width: var(--pr-tap); height: var(--pr-tap); border-radius: 14px; }
+@media (max-width: 699px) {
+  .modal { border-radius: 26px 26px 0 0; max-height: min(92dvh, calc(var(--vvh, 100dvh) - 8px)); padding-bottom: calc(16px + var(--pr-safe-b)); overscroll-behavior: contain; }
+  .modal-grip { display: block; position: absolute; top: 8px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: var(--pr-radius-pill); background: color-mix(in srgb, var(--muted) 38%, transparent); z-index: 3; }
+  .modal .modal-head { position: sticky; top: 0; margin: 0 0 12px; padding: 8px 0 10px; background: color-mix(in srgb, var(--surface) 96%, transparent); border-radius: 26px 26px 0 0; }
+  .modal-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .modal .modal-actions { position: sticky; bottom: 0; background: color-mix(in srgb, var(--surface) 96%, transparent); padding-top: 10px; }
+}
+
+/* 6 ---------- shared components (buttons, inputs, cards, rows, chips, toast, skeletons, empty) ---------- */
+.btn { border-radius: 14px; min-height: var(--pr-tap); font-weight: 700; letter-spacing: -.005em; box-shadow: 0 1px 2px rgb(9 30 50 / .06); }
+.btn.small { min-height: var(--pr-tap-sm); border-radius: 12px; }
+.btn.ghost { box-shadow: none; }
+.btn.danger { box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--bad) 60%, transparent); }
+.icon-btn { border-radius: 13px; }
+.icon-btn:active, .btn:active { transform: scale(.975); }
+.input, .select, textarea, select { border-radius: 14px; }
+.input, select.input { min-height: 46px; }
+.field { gap: 6px; }
+.field > span, label.field > span { font-size: var(--pr-text-sm); font-weight: 650; color: var(--text); }
+.field small, .muted.small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.card { border-radius: var(--pr-radius-lg); border-color: var(--pr-hairline); box-shadow: var(--pr-shadow-2); }
+.card.flat { box-shadow: none; }
+.row-link, .me-page .row-link { min-height: 56px; border-radius: 16px; }
+.chip { border-radius: var(--pr-radius-pill); }
+details > summary { min-height: var(--pr-tap-sm); cursor: pointer; }
+#toast { border-radius: 14px; box-shadow: var(--pr-shadow-3); border: 1px solid var(--pr-hairline); font-weight: 600; }
+.empty { padding-block: 40px; gap: 6px; }
+.empty > svg, .empty .scene { margin-inline: auto; }
+.empty h3 { font-size: 18px; letter-spacing: -.015em; }
+.empty p { max-width: 44ch; margin-inline: auto; line-height: 1.55; }
+.skeleton { background: var(--surface-2); animation: pr-breathe 1.8s ease-in-out infinite; border-radius: var(--pr-radius-sm); }
+@keyframes pr-breathe { 50% { opacity: .55; } }
+.banner, .notice, .netbar { border-radius: 14px; }
+hr { border-color: var(--pr-hairline); }
+code, kbd { font-size: .92em; }
+.md table, .prose table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.md pre, .prose pre { border-radius: 14px; }
+
+/* 7 ---------- core screens ---------- */
+@media (max-width: 520px) {
+  .grid.stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 16px; }
+}
+/* Home hero: the ask bar and its actions must fit a 320px phone without clipping. */
+.hh-hero { padding: clamp(18px, 5vw, 48px); }
+.hh-ask { min-width: 0; }
+.hh-ask input { min-width: 0; }
+.hh-next > div:first-child { min-width: 0; }
+@media (max-width: 380px) {
+  .hh-ask { gap: 4px; padding: 4px; }
+  .hh-ask .hh-btn { padding: 10px 14px; min-height: 46px; font-size: 15.5px; }
+  .hh-ask input { padding: 0 8px; }
+  .hh-orbit-a { right: -6%; }
+}
+/* Chat: calmer status, stable composer, readable messages (chat.css keeps loading after this layer for layout). */
+.ch-compose { padding-top: 8px; }
+.ch-box { border-radius: 24px; }
+.ch-status { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--muted, #64748b) !important; -webkit-text-fill-color: currentColor !important; animation: none !important; }
+.ch-status .ch-spark svg { animation-duration: 3.2s; }
+.ch-sugg button, .ch-qbtn, .ch-follow button { border-radius: 16px; }
+.ch-msg.bot pre { border-radius: 14px; }
+@media (max-width: 899px) {
+  .ch-compose { padding-bottom: calc(8px + var(--pr-safe-b)); }
+  .ch-input { min-height: 44px; }
+  .ch-plus, .ch-mic, .ch-send { width: 42px; height: 42px; }
+  .ch-head { padding-top: calc(6px + var(--pr-safe-t)); }
+}
+/* Projects / control centre surfaces (projects.css keeps loading for project views; shared rules also apply to admin cards). */
+.prj-main { padding-left: max(14px, var(--pr-safe-l)); padding-right: max(14px, var(--pr-safe-r)); padding-bottom: calc(96px + var(--pr-safe-b)); }
+.prj-card { border-radius: 20px; border-color: var(--pr-hairline); box-shadow: var(--pr-shadow-2); }
+.prj-head h1 { letter-spacing: -.03em; }
+.prj-head .prj-sub { line-height: 1.5; }
+.prj-btn, .prj-input, .prj-select { min-height: var(--pr-tap); border-radius: 14px; }
+.prj-btn.small { min-height: var(--pr-tap-sm); border-radius: 12px; }
+.prj-iconbtn { min-width: var(--pr-tap); min-height: var(--pr-tap); border-radius: 13px; }
+.prj-tab, .prj-tabs a { min-height: var(--pr-tap); display: inline-flex; align-items: center; }
+.prj-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.prj-tabs a { scroll-snap-align: start; }
+.prj-folder { min-height: var(--pr-tap); border-radius: 13px; }
+.prj-file { border-radius: 16px; padding: 10px 12px; }
+.prj-file input[type="checkbox"] { width: 22px; height: 22px; }
+.prj-msg .prj-bubble { border-radius: 18px; }
+.prj-composer { padding-bottom: calc(10px + var(--pr-safe-b)); }
+.prj-composer textarea { border-radius: 16px; min-height: 46px; }
+.prj-chip { padding: 3px 9px; }
+.prj-tablewrap, .prj-tabs, .prj-folders, .prj-attach { -webkit-overflow-scrolling: touch; }
+.prj-pre { border-radius: 14px; line-height: 1.55; }
+.prj-empty { border-radius: 20px; padding: 36px 18px; }
+.prj-card, .prj-item, .prj-bubble, .prj-muted { overflow-wrap: anywhere; }
+
+/* 8 ---------- environment-safe polish (identity untouched) ---------- */
+/* Business retains its Adire colours and own nav; only safe-area and touch hygiene are shared. */
+@media (max-width: 999px) {
+  .bw .bw-nav { bottom: calc(var(--pr-dock-gap) + var(--pr-safe-b)); }
+  .bw .bw-nav a { min-height: 52px; }
+  .bw-content { padding-left: max(16px, var(--pr-safe-l)); padding-right: max(16px, var(--pr-safe-r)); padding-bottom: calc(112px + var(--pr-safe-b)); }
+}
+/* Research keeps its dark workspace tray/branding; only safe-area spacing is reinforced. */
+@media (max-width: 999px) {
+  .bw.rw nav.bw-nav.rw-tray, .bw.rw nav.bw-nav.rw-projnav { padding-bottom: calc(8px + var(--pr-safe-b)); }
+  .bw.rw .rw-page { padding-bottom: calc(96px + var(--pr-safe-b)); }
+}
+/* Organization programme bar/short nav: touch targets and safe-area bottom. */
+@media (max-width: 899px) {
+  .organization-tabbar a, .organization-tabbar button { min-height: 48px; }
+}
+/* Super Admin control centre and admin tabs: horizontal tab strips stay swipeable without overflowing the page. */
+.adm-tabs-row { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.adm-tab { min-height: var(--pr-tap); scroll-snap-align: start; }
+/* Deen keeps its gold/green identity; shared shell spacing avoids touching Deen-specific colours. */
+html[data-env="deen"] .shell .topbar { border-bottom-color: color-mix(in srgb, var(--dn-gold, #e9bd63) 26%, var(--border)) !important; }
+html[data-env="admin"] .shell .topbar h1 { letter-spacing: -.025em; }
+
+/* 9 ---------- motion, reduced motion and accessibility ---------- */
+@keyframes pr-dock-on { from { transform: scaleX(.2); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .dock-item, .btn, .icon-btn, .card, .prj-card { transition-duration: var(--pr-dur-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-btn.active::after, .dock-btn[aria-expanded="true"]::after { animation: none; }
+  .skeleton { animation: none; opacity: .8; }
+  .dock-tray, .dock-item, .dock-scrim, .dock-btn, .dock-ico, .modal { transition: none !important; animation: none !important; }
+}
+/* Make it yours → Smooth mode (data-lite) behaves like reduced motion at app level. */
+:root[data-lite] *, :root[data-lite] *::before, :root[data-lite] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+:root[data-lite] .dock, :root[data-lite] .dock-tray { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--surface) !important; }
+@media (forced-colors: active) {
+  .dock, .dock-tray, .dock-item, .dock-btn.active, .btn, .card, .prj-card { border: 1px solid CanvasText; }
+  .dock-btn.active::after { background: Highlight; }
+}

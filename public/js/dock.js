@@ -239,7 +239,8 @@ export function dock(activeTab) {
     if (!openId) return;
     const was = buttons.get(openId);
     openId = null;
-    root.classList.remove("open");
+    root.classList.remove("open", "swiping");
+    tray.style.removeProperty("--pr-swipe");
     document.documentElement.classList.remove("dock-open");
     for (const b of buttons.values()) if (b.tagName === "BUTTON") b.setAttribute("aria-expanded", "false");
     setTimeout(() => { if (!openId) tray.hidden = true; }, 220);
@@ -248,8 +249,17 @@ export function dock(activeTab) {
   };
   const onKey = (e) => {
     if (e.key === "Escape") return close({ focus: true });
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
     const items = [...tray.querySelectorAll(".dock-item")];
+    // v3.16.1 focus stays inside the More sheet while it is open (Tab/Shift+Tab cycle through trigger and destinations).
+    if (e.key === "Tab") {
+      const ring = [buttons.get(openId), ...items].filter(Boolean);
+      if (!ring.length) return;
+      const at = ring.indexOf(document.activeElement);
+      e.preventDefault();
+      ring[(at < 0 ? 0 : at + (e.shiftKey ? -1 : 1) + ring.length) % ring.length].focus();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
     const i = items.indexOf(document.activeElement);
     if (i < 0) return;
     e.preventDefault();
@@ -260,6 +270,7 @@ export function dock(activeTab) {
     if (openId === p.id) return close({ focus: true });
     openTray?.();
     openId = p.id;
+    tray.setAttribute("aria-label", p.label);
     // v1.29 a fresher tray: a grab handle and a heading, the first place as a wide card, then tiles that each carry
     // their own colour, with an arrow and a mark on the place you are in now.
     tray.replaceChildren(
@@ -284,6 +295,12 @@ export function dock(activeTab) {
   };
   openTray = () => close();
   scrim.addEventListener("click", () => close());
+  // v3.16.1 swipe down on the More sheet to dismiss (supplementary: scrim, Escape, arrow keys and Tab still work).
+  let swipeY = null, swipeTop = 0;
+  tray.addEventListener("pointerdown", (e) => { if (!openId || e.pointerType === "mouse" || tray.scrollTop > 0) return; swipeY = e.clientY; swipeTop = tray.scrollTop; root.classList.add("swiping"); });
+  tray.addEventListener("pointermove", (e) => { if (!openId || swipeY == null || swipeTop > 0) return; const dy = e.clientY - swipeY; if (dy > 0) tray.style.setProperty("--pr-swipe", `${Math.min(140, dy)}px`); }, { passive: true });
+  tray.addEventListener("pointerup", (e) => { if (swipeY == null) { root.classList.remove("swiping"); return; } const dy = e.clientY - swipeY, dismiss = swipeTop <= 0 && tray.scrollTop <= 0 && dy > 64; swipeY = null; root.classList.remove("swiping"); tray.style.removeProperty("--pr-swipe"); if (dismiss) close({ focus: true }); });
+  tray.addEventListener("pointercancel", () => { swipeY = null; root.classList.remove("swiping"); tray.style.removeProperty("--pr-swipe"); });
 
   for (const p of list) {
     const inner = [h("span", { class: "dock-ico" }, icon(p.ic), p.badge ? h("b", { class: "badge-dot" }, p.badge > 99 ? "99+" : p.badge) : null),

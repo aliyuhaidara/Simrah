@@ -12,6 +12,7 @@ import { installMailOffer } from "./mailOffer.js";
 import { setNaturalVoice } from "./voice.js";
 import { setHearing } from "./listen.js";
 import { closeDock, dock, PATH_NAME, sideNav } from "./dock.js";
+import { environmentOf } from "./shellEnv.js";
 import { DESK_NAME, superAdmin } from "./navroles.js";
 import { sectionTabs } from "./sections.js";
 import { applyViewAs, devBanner } from "./devbar.js";
@@ -547,6 +548,11 @@ export function go(path, { replace = false } = {}) {
   render();
 }
 
+/** v3.16.1 presentational environment tag for the shared premium UI layer (never used for permissions/routing). */
+function markEnvironment(pathname, found) {
+  document.documentElement.dataset.env = environmentOf(pathname, found?.opts || {});
+}
+
 async function render() {
   if (window.simrahSuite?.take?.(new URL(location.href))) return; // v3.0 moving inside Audit House or Insight Studio keeps its page
   const token = ++navToken;
@@ -638,6 +644,7 @@ async function render() {
     else view = async ({ main }) => main.replaceChildren(h("div", { class: "empty" }, scene("offline"), h("h3", null, "You're offline"), h("p", { class: "muted" }, "This screen isn't on your phone yet. Connect once and choose Get everything ready, and it opens with no internet."), h("div", { class: "row wrap", style: { justifyContent: "center", gap: "8px" } }, h("a", { class: "btn", href: "/data", "data-link": "" }, "See what works offline"), h("a", { class: "btn soft", href: selfEmployed || businessPath ? "/business" : "/library", "data-link": "" }, selfEmployed || businessPath ? "Business home" : "Open my courses"))));
   }
   if (token !== navToken) return;
+  markEnvironment(url.pathname, found);
   const app = document.getElementById("app");
   const main = h("main", { class: "main", id: "main" });
   // v2.97 a page can have several clean-ups, and one that comes after the page was left runs at once
