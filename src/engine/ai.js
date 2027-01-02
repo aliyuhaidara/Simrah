@@ -243,7 +243,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
   // `fresh` asks the AI anyway (a retry after an unusable answer, "try again", a different explanation).
   let key = "";
   try { key = cacheKey({ system, messages: msgs, json, web, maxTokens, model, purpose, test }); } catch { key = ""; }
-  if (key && !fresh && !inFresh()) { try { const hit = cached(key, { userId, purpose: ledger }); if (hit) return { ...hit, sources: uniqueSources(hit.sources, maxSources), cacheKey: key }; } catch { /* the store is unreadable: ask the AI */ } }
+  if (key && !fresh && !inFresh()) { try { const hit = cached(key, { userId, purpose: ledger }); if (hit) return { ...hit, sources: uniqueSources(hit.sources, maxSources), cacheKey: key, cacheHit: true, model: hit.model || model }; } catch { /* the store is unreadable: ask the AI */ } }
   // v2.47 research gets up to three times the usual time, and thinks hard unless told otherwise.
   const defaultTimeout = (web ? config.ai.timeoutMs * 2 : config.ai.timeoutMs) * (purpose === "research" ? 3 : 1);
   if (purpose === "research" && !requestedReasoningEffort) requestedReasoningEffort = fast ? "medium" : "high";
@@ -476,7 +476,7 @@ async function completeOnce({ system, messages, json = false, maxTokens = 4000, 
     if (!test) aiBreaker.recordSuccess(breakerKey);
     logUsage({ userId, model, purpose: ledger, input, cachedInput, output, searchRequests, ok: true, walletHoldId, ms: performance.now() - t0 });
     try { remember(key, { purpose: ledger, model, web, text, sources: uniqueSources(sources, 60), input, cachedInput, output, searchRequests }); } catch { /* saving must never break a request */ }
-    return { text, sources: uniqueSources(sources, maxSources), cacheKey: key };
+    return { text, sources: uniqueSources(sources, maxSources), cacheKey: key, model, provider, usage: { inputTokens: input, cachedInputTokens: cachedInput, outputTokens: output } };
   } catch (error) {
     logUsage({ userId, model, purpose: ledger, input, cachedInput, output, searchRequests, ok: false, error: error.message, walletHoldId, ms: performance.now() - t0 });
     if (signal?.aborted) {

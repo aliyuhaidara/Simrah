@@ -7,7 +7,8 @@ import { createServer as createHttp } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { execSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const dataDir = mkdtempSync(join(tmpdir(), "studyloop-v265-"));
 process.env.DATA_DIR = dataDir;
@@ -65,7 +66,17 @@ test("every admin API section and admin screen belongs to an area", () => {
   assert.equal(areaOfPage("/admin"), "always");
   assert.equal(areaOfPage("/admin/code?file=x"), "developer");
   // Every admin section in the code is in an area (a new one must be added to src/adminAccess.js).
-  const src = execSync("grep -rhoE '\"/api/admin/[a-z0-9-]+' src --include=*.js --include=*.mjs | sort -u", { cwd: new URL("..", import.meta.url) }).toString().trim().split("\n").map((x) => x.slice(1));
+  const srcRoot = fileURLToPath(new URL("../src", import.meta.url));
+  const found = new Set();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (/\.(js|mjs)$/.test(entry.name)) for (const m of readFileSync(p, "utf8").matchAll(/"(\/api\/admin\/[a-z0-9-]+)/g)) found.add(m[1]);
+    }
+  };
+  walk(srcRoot);
+  const src = [...found].sort();
   assert.ok(src.length > 50);
   assert.deepEqual(src.filter((p) => areaOfApi(p) === "unlisted"), []);
   const all = AREAS.flatMap((a) => a.api);

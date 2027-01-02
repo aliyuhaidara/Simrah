@@ -6,9 +6,16 @@ import { getProject } from "../projects.js";
 import { projectBrief, makeProjectTool } from "../projectAgent.js";
 import { libraryContext, libraryContext as libCtx, storeGenerated, putFile } from "../projectLibrary.js";
 import { availableAgents, agentAvailable, getAgent } from "./registry.js";
-import { executeTool } from "./tools.js";
+import { executeTool, manifestOf, validateToolArguments } from "./tools.js";
 import { createRun, saveProjectTasks } from "./runtime.js";
-import { makeAiAdapter } from "./providers.js";
+import { makeAiAdapter, wrapAiWithBudget } from "./providers.js";
+import { createBudget, estimateTokens } from "./budget.js";
+import { assembleContext, budgetHistory, PRIORITY } from "./context.js";
+import { applyOutputGuardrails, validateCitations, wrapUntrusted } from "./guardrails.js";
+import { argsHash } from "./schema.js";
+import { cachePlan, toolCacheKey, cacheGet, cachePut } from "./toolCache.js";
+import { startSpan, classifyError } from "./traces.js";
+import { getAgentControls, assertWorkAllowed, enterRun, globalBudgetLimits } from "./control.js";
 import { runWork, WORK_DEFAULTS } from "../work/engine.js";
 import { workPolicy, pluginManager } from "../work/policy.js";
 import { workDeny } from "../envAccess.js";
@@ -45,20 +52,24 @@ export function fallbackPlan(message, agents) {
 
 /** AI model-directed routing among the enabled/available agents. Falls back honestly when the model is unavailable. */
 export async function planRequest({ user, message, project = null, manualAgent = "auto", ai = null, aiEnabled = true } = {}) {
-  const agents = availableAgents(user, { project: !!project });
+  const controls = getAgentControls();
+  const disabledAgents = new Set(controls.disabledAgents), disabledWorkflows = new Set(controls.disabledWorkflows);
+  const agents = availableAgents(user, { project: !!project }).filter((a) => !disabledAgents.has(a.id));
   if (manualAgent && manualAgent !== "auto") {
     const id = validateAgentChoice(user, manualAgent, { project: true });
     if (id.startsWith("workflow:")) {
       const wf = getWorkflow(id.slice(9));
       if (!wf || wf.enabled === false) throw new HttpError(400, "That workflow isn't registered or is not available for this account.");
+      if (disabledWorkflows.has(wf.id)) throw new HttpError(403, "That workflow is disabled by the administrator.");
       return { mode: "manual", agents: [id], workflowId: wf.id, reason: "Workflow selected by the user.", collaborative: false, source: "manual" };
     }
+    if (disabledAgents.has(id)) throw new HttpError(403, "That agent is disabled by the administrator.");
     if (!agents.some((a) => a.id === id)) throw new HttpError(400, "That agent isn't available for this account.");
     return { mode: "manual", agents: [id], reason: "Selected by the user.", collaborative: false, source: "manual" };
   }
   const candidates = agents.filter((a) => aiEnabled || a.mode !== "research");
   if (!candidates.length) throw new HttpError(403, "No agents are available for this account.");
-  const workflows = availableWorkflows(user);
+  const workflows = availableWorkflows(user).filter((w) => !disabledWorkflows.has(w.id));
   if (!ai || !aiEnabled || (candidates.length === 1 && !workflows.length)) {
     const p = fallbackPlan(message, candidates);
     if (candidates.length === 1 && p.agents.some((id) => !candidates.some((a) => a.id === id))) p.agents = [candidates[0].id];
@@ -96,14 +107,15 @@ function workDenyForAgent(agent, user) {
   return { env: base?.env || "", tools, templates };
 }
 
-function buildContext(user, project, message, { maxBytes = 42000 } = {}) {
-  const parts = [];
+function buildContext(user, project, message, { maxTokens = 11000 } = {}) {
+  const sections = [];
   if (project) {
-    if (project.instructions) parts.push(`Project instructions (follow within policy):\n${clip(project.instructions, 4000)}`);
-    try { const brief = projectBrief(user, project.id, { query: message, maxBytes: Math.max(2000, maxBytes - 14000), maxFiles: 8 }); if (brief?.text) parts.push(brief.text); } catch { /* project may be large; library context still works */ }
-    try { const lib = libraryContext(user, project.id, message, { maxBytes: 10000, maxItems: 4 }); if (lib?.text) parts.push(lib.text); } catch { /* library optional */ }
+    if (project.instructions) sections.push({ source: "project.instructions", text: `Project instructions (follow within policy):\n${clip(project.instructions, 4000)}`, priority: PRIORITY.projectInstructions, preserve: true });
+    try { const brief = projectBrief(user, project.id, { query: message, maxBytes: 18000, maxFiles: 8 }); if (brief?.text) sections.push({ source: "project.brief", text: wrapUntrusted(brief.text, "project_brief"), priority: PRIORITY.projectBrief }); } catch { /* project may be large; library context still works */ }
+    try { const lib = libraryContext(user, project.id, message, { maxBytes: 10000, maxItems: 4 }); if (lib?.text) sections.push({ source: "project.library", text: wrapUntrusted(lib.text, "library_excerpts"), priority: PRIORITY.library }); } catch { /* library optional */ }
   }
-  return clip(parts.filter(Boolean).join("\n\n"), 70000);
+  const assembled = assembleContext({ sections, maxTokens });
+  return { text: assembled.text, tokens: assembled.tokens, maxTokens: assembled.maxTokens, sections: assembled.sections };
 }
 
 async function executeResearch({ user, projectId, conversationId, project, agent, plan, message, history, files, web, context, deps, emit, run, signal }) {
@@ -116,10 +128,23 @@ async function executeResearch({ user, projectId, conversationId, project, agent
     web: web === true, onAction: (v) => emit({ t: "step", text: clip(v, 200) }),
     extra: [agent.instructions, context].filter(Boolean).join("\n\n"),
   });
-  const text = String(out?.text || "");
+  const sources = (out?.sources || []).slice(0, 20);
+  // Output guardrails: redact secrets, verify inline citations against collected sources; never claim verification
+  // when only URLs were collected.
+  const guard = applyOutputGuardrails({ text: String(out?.text || ""), sources });
+  const text = guard.text;
+  const citation = guard.citation || validateCitations(text, sources);
+  const evidence = sources.map((s, i) => ({
+    id: `S${i + 1}`, sourceClaim: clip(s.title || s.uri || "Source", 300), url: s.uri || "", fileReference: s.title || "",
+    publicationDate: s.publishedAt || s.year || null, retrievedAt: now(), supportingExcerpt: clip(s.snippet || s.text || "", 500),
+    confidence: "unassessed", verificationStatus: s.uri ? "url-collected" : "reference-only", contradictoryEvidence: [],
+  }));
+  if (deps.budget) {
+    const c = deps.budget.check("model", { inputTokens: estimateTokens(message + context), outputTokens: 0 });
+    if (c.ok) deps.budget.record("model", { inputTokens: estimateTokens(`${message}\n${context}`), outputTokens: estimateTokens(text), ms: 0, usageSource: "estimated" });
+  } else if (deps.parentBudget) { /* budget supplied as deps.budget by orchestrator */ }
   const artifacts = [];
   if (projectId && text.trim()) {
-    const sources = (out.sources || []).slice(0, 20);
     const md = [`# ${clip(message.replace(/\s+/g, " "), 80) || "Research note"}`, "", text, "", ...(sources.length ? ["## Sources", ...sources.map((s, i) => `${i + 1}. ${s.title || s.uri || "Source"}${s.uri ? ` — ${s.uri}` : ""}`)] : [])].join("\n");
     try {
       const name = `Research note ${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.md`;
@@ -129,7 +154,11 @@ async function executeResearch({ user, projectId, conversationId, project, agent
   }
   return {
     reply: text || "Done.", sources: out?.sources || [], agents: [agent.id], artifacts,
-    meta: { agent: agent.id, sources: (out?.sources || []).slice(0, 12), actions: (out?.actions || []).map((a) => a.summary).slice(0, 20), exports: out?.exports || [], links: (out?.links || []).slice(0, 6) },
+    meta: {
+      agent: agent.id, sources: (out?.sources || []).slice(0, 12), actions: (out?.actions || []).map((a) => a.summary).slice(0, 20), exports: out?.exports || [], links: (out?.links || []).slice(0, 6),
+      evidence: evidence.slice(0, 20), citationVerification: { ok: citation.ok, cited: citation.cited, invalid: citation.invalid, status: citation.ok ? (sources.length ? "cited-sources-collected" : "no-sources") : "citation-mismatch", verified: false, note: "Sources are collected references only; credibility is not independently verified." },
+      guardrails: guard.violations,
+    },
   };
 }
 
@@ -140,7 +169,8 @@ async function executeWork({ user, projectId, conversationId, project, agent, pl
   const projectTool = projectId && groups.includes("project") ? makeProjectTool(user, projectId) : null;
   const codingMode = !!(projectId && (agent.mode === "coding" || groups.includes("project")));
   const plugins = pol.plugins && groups.includes("plugins") && deps.plugins !== null ? (deps.plugins ?? pluginManager()) : null;
-  const ai = deps.ai || (deps.aiEnabled === false ? null : makeAiAdapter({ user, coding: codingMode, signal, assertBudget: deps.assertBudget, fastPref: true }));
+  const budget = deps.budget || null;
+  const ai = deps.ai ? (budget ? wrapAiWithBudget(deps.ai, budget) : deps.ai) : (deps.aiEnabled === false ? null : makeAiAdapter({ user, coding: codingMode, signal, assertBudget: deps.assertBudget, fastPref: true, budget }));
   const manner = [agent.instructions, extraManner, context].filter(Boolean).join("\n\n");
   const deny = workDenyForAgent(agent, user);
   const workDeps = {
@@ -170,19 +200,38 @@ async function executeWork({ user, projectId, conversationId, project, agent, pl
   };
 }
 
-/** Executes one built-in tool node for a workflow through the shared tool registry (exact, no AI), saving artifacts. */
+/** Executes one built-in tool node for a workflow through the shared tool registry (exact, no AI), saving artifacts.
+ * Uses the durable safe tool-result cache for manifests that declare a reusable policy. */
 export async function runToolStep({ user, toolId, task, projectId = null, conversationId = null, deps = {}, signal } = {}) {
   const projectTool = projectId ? makeProjectTool(user, projectId) : null;
   const plugins = deps.plugins !== null ? (deps.plugins ?? pluginManager()) : null;
-  const r = await executeTool(toolId, { task: String(task || "") }, { project: projectTool, plugins, deny: deps.deny || null, toolCtx: { now: new Date(), files: [] }, signal });
+  const manifest = manifestOf(toolId, { project: !!projectId });
+  if (!manifest) return { status: "failed", error: "No such tool.", reply: "", artifacts: [], sources: [] };
+  const args = { task: String(task || "") };
+  const validation = validateToolArguments(manifest, args, { strict: manifest.schema?.additionalProperties === false });
+  if (!validation.ok) return { status: "failed", error: `Invalid arguments: ${validation.errors.join("; ")}`, reply: "", artifacts: [], sources: [] };
+  const plan = cachePlan(manifest);
+  const ckey = plan.reusable ? toolCacheKey({ toolId: manifest.id, toolVersion: manifest.version, argsHash: argsHash(args), userId: user?.id, projectId, fileVersion: deps.fileVersion ?? null, configVersion: deps.configVersion ?? null }) : "";
+  const span = startSpan({ runId: deps.runId || "", workflowId: deps.workflowId || null, nodeId: deps.nodeId || null, toolId, userId: user?.id, kind: "tool", name: manifest.name || toolId });
+  let r = null, cacheStatus = "";
+  if (plan.reusable) {
+    const hit = cacheGet({ key: ckey });
+    if (hit.hit) { r = { ...hit.entry.result, cached: true }; cacheStatus = "hit"; }
+  }
+  if (!r) {
+    if (plan.reusable) cacheStatus = "miss";
+    r = await executeTool(toolId, args, { project: projectTool, plugins, deny: deps.deny || null, toolCtx: { now: new Date(), files: [], user, projectId, runId: deps.runId || "", configVersion: deps.configVersion ?? null }, signal });
+    if (r.ok && plan.reusable) cachePut({ key: ckey, manifest, argsHash: argsHash(args), userId: user?.id, projectId, fileVersion: deps.fileVersion ?? null, configVersion: deps.configVersion ?? null, result: r, plan });
+  }
+  span.end({ status: r.ok ? "completed" : "failed", cacheStatus, errorClass: r.ok ? "" : classifyError(new Error(r.error || "")), summary: { chars: String(r.text || "").length, cached: !!r.cached } });
   if (!r.ok) return { status: "failed", error: r.error || "Tool failed.", reply: "", artifacts: [], sources: [] };
   const artifacts = [];
   const files = Array.isArray(r.data?.files) ? r.data.files : [];
-  if (projectId && files.length) {
+  if (projectId && files.length && !r.cached) {
     try { for (const a of storeGenerated(user, projectId, files, { conversationId, agentId: `tool:${toolId}` })) artifacts.push({ id: a.id, path: a.path, name: a.name, kind: a.artifact?.kind || "file" }); }
     catch { /* artifact storage best effort */ }
   }
-  return { status: "completed", reply: String(r.text || ""), artifacts, sources: [], data: r.data || {} };
+  return { status: "completed", reply: String(r.text || ""), artifacts, sources: [], data: r.data || {}, cached: !!r.cached };
 }
 
 /** Executes one fixed agent step for a workflow node through the existing agent engines (no message persistence). */
@@ -203,7 +252,15 @@ export async function runAgentStep({ user, agentId, message, projectId = null, c
  * Runs one user request through the central orchestrator.
  * deps (optional injection for tests/routes): ai, aiEnabled, assertBudget, researchChat, runWork, plugins, policy, aiLeft, spend, unrestricted.
  */
-export async function orchestrate({ user, projectId = null, conversationId = null, message, history = null, files = [], manualAgent = "auto", web = false, signal, emit = () => {}, deps = {}, persist = true } = {}) {
+export async function orchestrate(opts = {}) {
+  const { user } = opts;
+  if (!user?.id) throw new HttpError(401, "Please sign in.");
+  assertWorkAllowed();
+  const release = enterRun();
+  try { return await orchestrateInner(opts); } finally { release(); }
+}
+
+async function orchestrateInner({ user, projectId = null, conversationId = null, message, history = null, files = [], manualAgent = "auto", web = false, signal, emit = () => {}, deps = {}, persist = true } = {}) {
   if (!user?.id) throw new HttpError(401, "Please sign in.");
   const text = String(message ?? "").trim();
   if (!text) throw new HttpError(400, "Type a message.");
@@ -217,8 +274,13 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
     }
   }
   const aiEnabled = deps.aiEnabled !== false;
+  // One shared budget for the complete run (planning, research, work, workflow children). Generous defaults keep
+  // existing Work workloads unclamped while global controls or caller limits can tighten any dimension.
+  const runBudget = deps.budget || createBudget({ limits: { maxInputTokens: null, maxOutputTokens: null, maxTotalTokens: 500000, maxModelCalls: 100, maxToolCalls: 100, maxDiscoveryCalls: 20, maxElapsedMs: 30 * 60_000, maxCostUsd: null, ...globalBudgetLimits(), ...(deps.budgetLimits || {}) } });
+  const runDeps = { ...deps, budget: runBudget };
   let plan;
-  const planningAi = deps.planAi || deps.ai || (aiEnabled ? makeAiAdapter({ user, coding: !!project, signal, assertBudget: deps.assertBudget, fastPref: true }) : null);
+  const rawPlanAi = deps.planAi || deps.ai;
+  const planningAi = rawPlanAi ? wrapAiWithBudget(rawPlanAi, runBudget) : (aiEnabled ? makeAiAdapter({ user, coding: !!project, signal, assertBudget: deps.assertBudget, fastPref: true, budget: runBudget }) : null);
   const explicit = manualAgent && manualAgent !== "auto" ? manualAgent : (conv?.agentId && conv.agentId !== "auto" ? conv.agentId : (project?.defaultAgent && project.defaultAgent !== "auto" ? project.defaultAgent : "auto"));
   plan = await planRequest({ user, message: text, project, manualAgent: explicit, ai: planningAi, aiEnabled });
   const run = createRun({ user, projectId: project?.id || null, conversationId: conv?.id || null, agentId: plan.agents[0], mode: plan.mode, plan });
@@ -228,21 +290,25 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
     userMessage = appendMessage(user, project.id, conv.id, { role: "user", content: text, meta: { manualAgent: manualAgent || "auto", web: !!web, files: files.map((f) => clip(f?.name || "", 120)).filter(Boolean) }, title: isFirst ? clip(text.replace(/\s+/g, " "), 60) : "" });
     if (isFirst) conv.title = conv.title === "New chat" ? clip(text.replace(/\s+/g, " "), 60) : conv.title;
   }
-  const context = buildContext(user, project, text);
+  const ctx = buildContext(user, project, text);
+  const context = ctx.text;
+  const contextAccounting = ctx.sections;
   emit({ t: "agent", phase: "planning", agents: plan.agents, mode: plan.mode, reason: plan.reason, source: plan.source });
   if (plan.workflowId) {
     try {
       const wf = getWorkflow(plan.workflowId);
       if (!wf || wf.enabled === false) throw new HttpError(404, "That workflow isn't available.");
+      if (getAgentControls().disabledWorkflows.includes(wf.id)) throw new HttpError(403, "That workflow is disabled by the administrator.");
+      if (getAgentControls().emergencyStop) throw new HttpError(503, "Simrah's agents are paused by the administrator (emergency stop). New work can't start until it is lifted.");
       emit({ t: "agent", phase: "executing", agents: plan.agents, mode: plan.mode, reason: plan.reason });
-      const wfDeps = { ...deps, runAgentStep: (args) => runAgentStep({ ...args, deps }), runToolStep: (args) => runToolStep({ ...args, deps }) };
+      const wfDeps = { ...runDeps, runAgentStep: (args) => runAgentStep({ ...args, deps: wfDeps }), runToolStep: (args) => runToolStep({ ...args, deps: wfDeps }) };
       const res = await runWorkflow({ user, workflow: wf, input: text, context, projectId: project?.id || null, conversationId: conv?.id || null, deps: wfDeps, signal, emit });
-      const status = res.status === "waiting_approval" ? "waiting_approval" : res.status === "cancelled" ? "cancelled" : res.status === "failed" ? "failed" : "completed";
+      const status = res.status === "waiting_approval" ? "waiting_approval" : res.status === "cancelled" ? "cancelled" : res.status === "failed" || res.status === "interrupted" ? "failed" : "completed";
       const reply = String(res.reply || (status === "failed" ? res.error || "Workflow failed." : "Done."));
       if (status === "failed") run.fail(new Error(res.error || "Workflow failed"));
       else run.finish({ status, result: { summary: clip(reply.replace(/\s+/g, " "), 300), workflowId: wf.id, workflowRunId: res.runId, steps: res.tasks?.length || 0 } });
       const wfInfo = { id: wf.id, name: wf.name, runId: res.runId, status: res.status, pending: res.pending || [], steps: res.tasks || [] };
-      const meta = { agent: `workflow:${wf.id}`, agents: plan.agents, mode: plan.mode, plan: { agents: plan.agents, reason: plan.reason, source: plan.source }, runId: run.id, status, workflow: wfInfo, tasks: res.tasks || [], taskList: res.tasks || [], artifacts: (res.artifacts || []).map((a) => ({ id: a.id, name: a.name, kind: a.kind })), sources: (res.sources || []).slice(0, 12) };
+      const meta = { agent: `workflow:${wf.id}`, agents: plan.agents, mode: plan.mode, plan: { agents: plan.agents, reason: plan.reason, source: plan.source }, runId: run.id, status, workflow: wfInfo, tasks: res.tasks || [], taskList: res.tasks || [], artifacts: (res.artifacts || []).map((a) => ({ id: a.id, name: a.name, kind: a.kind })), sources: (res.sources || []).slice(0, 12), usage: runBudget.snapshot(), context: contextAccounting };
       let assistantMessage = null;
       if (persist && project && conv) assistantMessage = appendMessage(user, project.id, conv.id, { role: "assistant", content: reply, agentId: plan.agents[0], meta });
       emit({ t: "agent", phase: status === "failed" ? "failed" : "done", agents: plan.agents, mode: plan.mode });
@@ -262,7 +328,7 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
     const researchAgent = agents.find((a) => a.mode === "research");
     const workAgents = agents.filter((a) => a.mode !== "research");
     if (researchAgent) {
-      researchResult = await executeResearch({ user, projectId: project?.id || null, conversationId: conv?.id || null, project, agent: researchAgent, plan, message: text, history: historyMsgs, files, web, context, deps, emit, run, signal });
+      researchResult = await executeResearch({ user, projectId: project?.id || null, conversationId: conv?.id || null, project, agent: researchAgent, plan, message: text, history: historyMsgs, files, web, context, deps: runDeps, emit, run, signal });
       if (signal?.aborted) throw Object.assign(new Error("Stopped."), { cancelled: true });
     }
     if (workAgents.length) {
@@ -275,7 +341,7 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
         tools: [...new Set(workAgents.flatMap((a) => a.tools || []))],
         limits: { maxRounds: Math.max(...workAgents.map((a) => a.limits?.maxRounds || 3)), maxTokens: Math.max(...workAgents.map((a) => a.limits?.maxTokens || 6000)), timeoutMs: Math.max(...workAgents.map((a) => a.limits?.timeoutMs || 180000)) },
       } : primary;
-      const workOut = await executeWork({ user, projectId: project?.id || null, conversationId: conv?.id || null, project, agent: combined, plan: { ...plan, agents: agents.map((a) => a.id) }, message: text, history: historyMsgs, files, context, deps, emit, run, signal, extraManner });
+      const workOut = await executeWork({ user, projectId: project?.id || null, conversationId: conv?.id || null, project, agent: combined, plan: { ...plan, agents: agents.map((a) => a.id) }, message: text, history: historyMsgs, files, context, deps: runDeps, emit, run, signal, extraManner });
       if (workAgents.length > 1) workOut.agents = workAgents.map((a) => a.id);
       const artifacts = [...(researchResult?.artifacts || []), ...(workOut?.artifacts || [])];
       const researchMeta = researchResult?.meta ? { research: researchResult.meta } : {};
@@ -290,6 +356,7 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
     }
     if (!result) throw new Error("No execution path available.");
     if (!result.reply.trim()) result.reply = "Done.";
+    result.meta = { ...(result.meta || {}), usage: runBudget.snapshot(), context: contextAccounting };
     const status = result.status || "completed";
     const finished = status === "failed" ? run.fail(new Error("Agent execution failed")) : run.finish({ status, result: { summary: clip(result.reply.replace(/\s+/g, " "), 300), agents: result.agents, tasks: (result.tasks || []).map((t) => ({ label: t.label, state: t.state })), artifacts: (result.meta?.artifacts || []).length } });
     let assistantMessage = null;
@@ -309,16 +376,25 @@ export async function orchestrate({ user, projectId = null, conversationId = nul
 }
 
 /** Approves waiting workflow nodes for the owner and resumes execution; persists the final assistant message. */
-export async function approveWorkflowRun({ user, runId, approveNodes = null, deps = {}, signal, emit = () => {} } = {}) {
+export async function approveWorkflowRun({ user, runId, approveNodes = null, decisions = null, comment = "", deps = {}, signal, emit = () => {} } = {}) {
   if (!user?.id) throw new HttpError(401, "Please sign in.");
   const run = getWorkflowRun(user, runId);
   if (run.status !== "waiting_approval") throw new HttpError(409, run.status === "completed" ? "That workflow run is already completed." : "That workflow run isn't waiting for approval.");
   const waiting = run.steps.filter((x) => x.status === "waiting_approval").map((x) => x.id);
-  const approved = Array.isArray(approveNodes) && approveNodes.length ? approveNodes.filter((id) => waiting.includes(id)) : waiting;
-  if (!approved.length) throw new HttpError(400, "No waiting workflow step was approved.");
-  const wfDeps = { ...deps, runAgentStep: (args) => runAgentStep({ ...args, deps }), runToolStep: (args) => runToolStep({ ...args, deps }) };
-  const res = await runWorkflow({ user, workflow: run.workflow, runId: run.id, approveNodes: approved, deps: wfDeps, signal, emit });
-  const status = res.status === "waiting_approval" ? "waiting_approval" : res.status === "cancelled" ? "cancelled" : res.status === "failed" ? "failed" : "completed";
+  // Explicit per-node decisions keep unapproved gates waiting; only explicitly approved nodes resume.
+  let approved = null, passedDecisions = null;
+  if (Array.isArray(decisions) && decisions.length) {
+    passedDecisions = decisions.map((d) => ({ nodeId: String(d?.nodeId ?? d?.id ?? "").toLowerCase(), decision: d?.decision === "rejected" || d?.rejected === true ? "rejected" : "approved", comment: clip(d?.comment ?? comment ?? "", 500) }));
+    if (!passedDecisions.some((d) => waiting.includes(d.nodeId))) throw new HttpError(400, "No waiting workflow step was approved or rejected.");
+  } else {
+    approved = Array.isArray(approveNodes) && approveNodes.length ? approveNodes.filter((id) => waiting.includes(id)) : waiting;
+    if (!approved.length) throw new HttpError(400, "No waiting workflow step was approved.");
+  }
+  const runBudget = deps.budget || createBudget({ limits: globalBudgetLimits() });
+  const runDeps = { ...deps, budget: runBudget };
+  const wfDeps = { ...runDeps, runAgentStep: (args) => runAgentStep({ ...args, deps: wfDeps }), runToolStep: (args) => runToolStep({ ...args, deps: wfDeps }) };
+  const res = await runWorkflow({ user, workflow: run.workflow, runId: run.id, approveNodes: approved, decisions: passedDecisions, comment: clip(comment || "", 500), deps: wfDeps, signal, emit });
+  const status = res.status === "waiting_approval" ? "waiting_approval" : res.status === "cancelled" ? "cancelled" : res.status === "failed" || res.status === "interrupted" ? "failed" : "completed";
   const reply = String(res.reply || (status === "failed" ? res.error || "Workflow failed." : "Done."));
   let assistantMessage = null;
   if (run.projectId && run.conversationId) {

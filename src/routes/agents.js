@@ -23,6 +23,11 @@ import { agentsForTool, compactTool, listSkills, listTools } from "../agents/too
 import { describeProviders, makeAiAdapter } from "../agents/providers.js";
 import { availableWorkflows, cancelWorkflowRun, discardWorkflowDraft, dryRunWorkflow, ensureWorkflowsPublished, getWorkflow, getWorkflowDraft, getWorkflowRun, listWorkflowRuns, listWorkflows, publishWorkflowDraft, rollbackWorkflowConfig, runWorkflow, saveWorkflowDraft, workflowHistory } from "../workflows.js";
 import { approveWorkflowRun, orchestrate, runAgentStep, runToolStep } from "../agents/orchestrator.js";
+import { getAgentControls, saveAgentControls, activeRunCount } from "../agents/control.js";
+import { spanStats, recentSpans, listRunSpans } from "../agents/traces.js";
+import { cacheStats as toolCacheStats } from "../agents/toolCache.js";
+import { analyticsReport } from "../analytics.js";
+import { listSkillManifests, reviewSkill, registerSkillManifest, setSkillInstallation, rollbackSkill } from "../skills/governance.js";
 
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim().slice(0, n);
 const MB = 1048576;
@@ -312,18 +317,19 @@ export function registerAgents(router, { requireUser, requireAdmin, adminLog, as
     const baseAi = aiEnabled() ? makeAiAdapter({ user, assertBudget, fastPref: true }) : null;
     let spent = 0;
     const ai = baseAi ? { text: async (o) => { spent++; return baseAi.text(o); }, json: async (o) => { spent++; return baseAi.json(o); } } : null;
-    const out = await approveWorkflowRun({ user, runId: ctx.params.id, approveNodes: Array.isArray(b.approveNodes) ? b.approveNodes : null, deps: { ai, aiEnabled: aiEnabled(), assertBudget, researchChat }, emit: () => {} });
+    const out = await approveWorkflowRun({ user, runId: ctx.params.id, approveNodes: Array.isArray(b.approveNodes) ? b.approveNodes : null, decisions: Array.isArray(b.decisions) ? b.decisions : null, comment: typeof b.comment === "string" ? b.comment : "", deps: { ai, aiEnabled: aiEnabled(), assertBudget, researchChat }, emit: () => {} });
     if (out.tasks?.length) { try { noteWorkRun(user.id, { tasks: out.tasks.length, aiCalls: spent, ai: spent }, { tasks: out.tasks }); } catch { /* counts optional */ } }
     return out;
   });
   router.post("/api/workflows/runs/:id/resume", async (ctx) => {
     const user = requireUser(ctx);
+    let b = {}; try { b = await readJson(ctx.req, 4_000); } catch { b = {}; }
     const run = getWorkflowRun(user, ctx.params.id);
     if (!["interrupted", "paused", "running"].includes(run.status)) throw new HttpError(409, run.status === "waiting_approval" ? "That workflow run is waiting for approval." : "That workflow run can't be resumed.");
     const baseAi = aiEnabled() ? makeAiAdapter({ user, assertBudget, fastPref: true }) : null;
     let spent = 0;
     const ai = baseAi ? { text: async (o) => { spent++; return baseAi.text(o); }, json: async (o) => { spent++; return baseAi.json(o); } } : null;
-    const wfDeps = { ai, aiEnabled: aiEnabled(), assertBudget, researchChat };
+    const wfDeps = { ai, aiEnabled: aiEnabled(), assertBudget, researchChat, ...(b.retryUnknown === true ? { safeRecovery: { retryUnknown: true } } : {}) };
     wfDeps.runAgentStep = (args) => runAgentStep({ ...args, deps: wfDeps });
     wfDeps.runToolStep = (args) => runToolStep({ ...args, deps: wfDeps });
     const res = await runWorkflow({ user, workflow: run.workflow, runId: run.id, approveNodes: [], deps: wfDeps });
@@ -343,12 +349,66 @@ export function registerAgents(router, { requireUser, requireAdmin, adminLog, as
   router.get("/api/admin/architecture", (ctx) => {
     adminGate(ctx);
     const agents = listAgents({ includeDisabled: true });
-    const tools = listTools({ project: true, simcode: true }).map((t) => compactTool(t, agents));
+    const tools = listTools({ project: true, simcode: true, research: true }).map((t) => compactTool(t, agents));
     return {
       providers: describeProviders(), agents, draft: getDraft(), history: configHistory(30),
-      tools, skills: listSkills(), features: { projects: featureOn("projects", null), chat: featureOn("chat", null), work: featureOn("work", null), codingAgent: featureOn("codingAgent", null), research: featureOn("research", null) },
+      tools, skills: listSkills(), skillManifests: listSkillManifests(), controls: getAgentControls(), activeRuns: activeRunCount(),
+      features: { projects: featureOn("projects", null), chat: featureOn("chat", null), work: featureOn("work", null), codingAgent: featureOn("codingAgent", null), research: featureOn("research", null) },
       workflow: { nodes: agents.map((a) => ({ id: a.id, kind: "agent", name: a.name, enabled: a.enabled, priority: a.priority, mode: a.mode, tools: a.tools })), routing: "automatic model-directed with deterministic fallback; manual selection respected" },
     };
+  });
+  /* ---------- global controls, execution traces and operations observability (no prompts, files or secrets) ---------- */
+  router.get("/api/admin/architecture/controls", (ctx) => {
+    adminGate(ctx);
+    return { controls: getAgentControls(), activeRuns: activeRunCount() };
+  });
+  router.put("/api/admin/architecture/controls", async (ctx) => {
+    const admin = adminGate(ctx), b = await readJson(ctx.req, 20_000);
+    const controls = saveAgentControls(b && typeof b === "object" ? b : {}, admin.email || admin.id);
+    adminLog(admin, "architecture-controls", controls.emergencyStop ? "emergency-stop:on" : "controls", `updated: ${Object.keys(b || {}).slice(0, 8).join(",")}`);
+    return { controls, activeRuns: activeRunCount() };
+  });
+  router.get("/api/admin/architecture/observability", (ctx) => {
+    adminGate(ctx);
+    let report = null;
+    try { report = analyticsReport(); } catch { report = null; }
+    return {
+      spans: spanStats(), recentSpans: recentSpans({ limit: 50 }), toolCache: toolCacheStats(), activeRuns: activeRunCount(),
+      controls: getAgentControls(), providers: describeProviders(),
+      observability: report?.observability || null, projects: report?.projects ? { library: report.projects.library } : null,
+    };
+  });
+  router.get("/api/admin/architecture/runs/:id/trace", (ctx) => {
+    adminGate(ctx);
+    return { runId: String(ctx.params.id || "").slice(0, 80), spans: listRunSpans(ctx.params.id) };
+  });
+  router.get("/api/admin/architecture/skills", (ctx) => {
+    adminGate(ctx);
+    return { skills: listSkillManifests() };
+  });
+  router.post("/api/admin/architecture/skills", async (ctx) => {
+    const admin = adminGate(ctx), b = await readJson(ctx.req, 20_000);
+    const skill = registerSkillManifest(b && typeof b === "object" ? b : {}, admin.email || admin.id);
+    adminLog(admin, "architecture-skill-register", skill.skillId, `v${skill.version} pending review`);
+    return { skill, skills: listSkillManifests() };
+  });
+  router.post("/api/admin/architecture/skills/:id/review", async (ctx) => {
+    const admin = adminGate(ctx), b = await readJson(ctx.req, 4_000);
+    const skill = reviewSkill(ctx.params.id, { decision: String(b.decision || ""), byAdmin: admin.email || admin.id, note: b.note || "" });
+    adminLog(admin, "architecture-skill-review", skill.skillId, `${skill.approvalStatus}`);
+    return { skill, skills: listSkillManifests() };
+  });
+  router.post("/api/admin/architecture/skills/:id/install", async (ctx) => {
+    const admin = adminGate(ctx), b = await readJson(ctx.req, 4_000);
+    const skill = setSkillInstallation(ctx.params.id, b.installed !== false, admin.email || admin.id);
+    adminLog(admin, "architecture-skill-install", skill.skillId, skill.installationStatus);
+    return { skill, skills: listSkillManifests() };
+  });
+  router.post("/api/admin/architecture/skills/:id/rollback", async (ctx) => {
+    const admin = adminGate(ctx), b = await readJson(ctx.req, 4_000);
+    const skill = rollbackSkill(ctx.params.id, Number(b.version), admin.email || admin.id);
+    adminLog(admin, "architecture-skill-rollback", skill.skillId, `rolled back to v${b.version}`);
+    return { skill, skills: listSkillManifests() };
   });
   router.put("/api/admin/architecture/agents", async (ctx) => {
     const admin = adminGate(ctx), b = await readJson(ctx.req, 100_000);

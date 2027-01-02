@@ -10,11 +10,12 @@ const MODELS = [["auto", "Auto (routing decides)"], ["fast", "Fast model"], ["ma
 
 export async function adminArchitecture({ main, setTitle }) {
   css(); setTitle("Architecture & workflows", "/admin"); main.className = "main prj-main";
-  let data, wfData = null;
+  let data, wfData = null, obs = null;
   try { data = await api.get("/api/admin/architecture", { noOffline: true }); }
   catch (e) { main.replaceChildren(h("div", { class: "prj-empty" }, h("span", { class: "prj-ic" }, icon("shield")), h("h3", null, e.status === 403 ? "Administrators only" : "Control centre couldn't load"), h("p", null, e.message || "Try again in a moment."), h("a", { class: "prj-btn", href: "/admin", "data-link": "" }, "Back to Administration"))); return; }
   try { wfData = await api.get("/api/admin/workflows", { noOffline: true }); } catch { wfData = { workflows: [], draft: { dirty: false, workflows: [] }, history: [], runs: [], agents: [] }; }
-  const reload = async () => { try { data = await api.get("/api/admin/architecture", { noOffline: true }); try { wfData = await api.get("/api/admin/workflows", { noOffline: true }); } catch { /* keep previous */ } draw(); } catch (e) { toast(e.message || "Could not refresh."); } };
+  try { obs = await api.get("/api/admin/architecture/observability", { noOffline: true }); } catch { obs = null; }
+  const reload = async () => { try { data = await api.get("/api/admin/architecture", { noOffline: true }); try { wfData = await api.get("/api/admin/workflows", { noOffline: true }); } catch { /* keep previous */ } try { obs = await api.get("/api/admin/architecture/observability", { noOffline: true }); } catch { /* keep previous */ } draw(); } catch (e) { toast(e.message || "Could not refresh."); } };
 
   const head = h("div", { class: "prj-head" },
     h("div", null, h("a", { class: "prj-back", href: "/admin", "data-link": "" }, icon("back"), "Administration"), h("h1", null, "Architecture & workflow control centre"), h("p", { class: "prj-sub" }, "Providers, agents, tools, routing and configuration versions. Draft changes are validated, audited and only take effect when published; any version can be rolled back.")),
@@ -378,6 +379,73 @@ export async function adminArchitecture({ main, setTitle }) {
         h("a", { class: "prj-btn small ghost", href: "/admin/access", "data-link": "" }, icon("shield"), "Admin permissions")));
   }
 
-  function draw() { body.replaceChildren(providerCard(), agentsCard(), workflowsCard(), routingCard(), toolsCard(), historyCard(), policyCard()); }
+  // ---------- v3.16.1 global controls, skill approval and operations observability ----------
+  function controlsCard() {
+    const c = data.controls || {};
+    const stop = h("button", { class: `prj-btn small ${c.emergencyStop ? "" : "ghost"}`, type: "button" }, c.emergencyStop ? "Lift emergency stop" : "Emergency stop");
+    stop.addEventListener("click", async () => {
+      stop.disabled = true;
+      try { await api.put("/api/admin/architecture/controls", { emergencyStop: !c.emergencyStop }); toast(c.emergencyStop ? "Emergency stop lifted." : "Emergency stop active: no new agent work will start."); await reload(); }
+      catch (e) { stop.disabled = false; toast(e.message || "Could not update controls."); }
+    });
+    const concurrency = h("input", { class: "prj-input", type: "number", min: 1, max: 100, value: c.maxConcurrency ?? 6, "aria-label": "Maximum concurrency", style: { width: "90px" } });
+    const b = c.budget || {};
+    const num = (v, ph, label) => h("input", { class: "prj-input", type: "number", min: 0, placeholder: ph, value: v ?? "", "aria-label": label, style: { width: "120px" } });
+    const mCalls = num(b.maxModelCalls, "model calls", "Max model calls per run"), tCalls = num(b.maxToolCalls, "tool calls", "Max tool calls per run"), tokens = num(b.maxTotalTokens, "total tokens", "Max total tokens per run"), cost = num(b.maxCostUsd, "USD cost", "Max estimated cost per run");
+    const save = h("button", { class: "prj-btn small soft", type: "button" }, icon("save"), "Save limits");
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      const n = (x) => (x.value === "" ? null : Number(x.value));
+      try {
+        await api.put("/api/admin/architecture/controls", { maxConcurrency: Number(concurrency.value) || 6, budget: { maxModelCalls: n(mCalls), maxToolCalls: n(tCalls), maxTotalTokens: n(tokens), maxCostUsd: n(cost) } });
+        toast("Global controls saved."); await reload();
+      } catch (e) { save.disabled = false; toast(e.message || "Could not save limits."); }
+    });
+    return h("section", { class: "prj-card prj-stack" },
+      h("h2", null, "Global controls and emergency stop"),
+      h("p", { class: "prj-muted" }, "The emergency stop blocks new agent runs and workflows from starting; work already in progress finishes safely so irreversible steps are never silently cut off. Budget limits below are applied to every new agent run and workflow."),
+      h("div", { class: "prj-row" }, h("span", { class: `prj-chip ${c.emergencyStop ? "bad" : "ok"}` }, c.emergencyStop ? "Emergency stop ACTIVE" : "Agents running normally"), h("span", { class: "prj-chip" }, `Active runs now: ${data.activeRuns ?? 0}`), stop),
+      h("div", { class: "prj-row" }, h("label", { class: "prj-muted" }, "Max concurrent runs"), concurrency, mCalls, tCalls, tokens, cost, save));
+  }
+
+  async function skillAction(url, body, okMsg) {
+    try { await api.post(url, body); toast(okMsg); await reload(); } catch (e) { toast(e.message || "Could not update skill."); }
+  }
+  function skillsCard() {
+    const list = data.skillManifests || [];
+    return h("section", { class: "prj-card prj-stack" },
+      h("h2", null, "Skill governance"),
+      h("p", { class: "prj-muted" }, "Skills are versioned manifests. A skill is executable only after explicit administrative approval and installation; external skill content is treated as untrusted instructions and downloaded scripts are never executed automatically."),
+      list.length ? h("div", { class: "prj-tablewrap" }, h("table", { class: "prj-table" },
+        h("thead", null, h("tr", null, ["Skill", "Source / trust", "Approval", "Installation", ""].map((x) => h("th", null, x)))),
+        h("tbody", null, list.slice(0, 40).map((s) => {
+          const id = encodeURIComponent(s.skillId);
+          const actions = h("div", { class: "prj-row" },
+            s.approvalStatus !== "approved" ? h("button", { class: "prj-btn small soft", type: "button", onclick: () => skillAction(`/api/admin/architecture/skills/${id}/review`, { decision: "approved" }, "Skill approved.") }, "Approve") : null,
+            s.approvalStatus !== "rejected" ? h("button", { class: "prj-btn small ghost", type: "button", onclick: () => skillAction(`/api/admin/architecture/skills/${id}/review`, { decision: "rejected" }, "Skill rejected.") }, "Reject") : null,
+            s.approvalStatus === "approved" ? h("button", { class: "prj-btn small ghost", type: "button", onclick: () => skillAction(`/api/admin/architecture/skills/${id}/install`, { installed: s.installationStatus !== "installed" }, s.installationStatus === "installed" ? "Skill disabled." : "Skill installed.") }, s.installationStatus === "installed" ? "Disable" : "Install") : null);
+          return h("tr", null, h("td", null, h("b", null, s.name || s.skillId), h("div", { class: "prj-muted" }, `${s.skillId} v${s.version}`)), h("td", null, `${s.source} · ${s.trustLevel}`), h("td", null, h("span", { class: `prj-chip ${s.approvalStatus === "approved" ? "ok" : s.approvalStatus === "rejected" ? "bad" : "warn"}` }, s.approvalStatus)), h("td", null, s.installationStatus), h("td", null, actions));
+        })))) : h("p", { class: "prj-muted" }, "No skills found."));
+  }
+
+  function observabilityCard() {
+    const o = obs || {};
+    const spans = o.spans || {};
+    const cache = o.toolCache || {};
+    const byTool = spans.byTool || [];
+    const flow = o.observability?.workflows || {};
+    return h("section", { class: "prj-card prj-stack" },
+      h("div", { class: "prj-row between" }, h("h2", null, "Execution trace and operations"), h("button", { class: "prj-btn small ghost", type: "button", onclick: reload }, icon("refresh"), "Refresh")),
+      h("p", { class: "prj-muted" }, "Aggregate spans only: counts, latency, tokens, estimated cost and cache status. Prompts, file contents and credentials are never stored in traces."),
+      h("div", { class: "prj-row" }, h("span", { class: "prj-chip" }, `Spans: ${spans.total ?? 0}`), h("span", { class: "prj-chip ok" }, `Completed: ${spans.completed ?? 0}`), h("span", { class: "prj-chip" + (spans.failed ? " bad" : "") }, `Failed: ${spans.failed ?? 0}`), h("span", { class: "prj-chip" }, `Cancelled: ${spans.cancelled ?? 0}`), h("span", { class: "prj-chip" }, `Avg latency: ${spans.avgMs ?? 0} ms`), h("span", { class: "prj-chip" }, `Tokens: ${(spans.inputTokens ?? 0) + (spans.outputTokens ?? 0)}`), h("span", { class: "prj-chip" }, `Tool cache: ${cache.entries ?? 0} entries · ${cache.hits ?? 0} hits`), h("span", { class: "prj-chip" }, `Workflows: ${flow.total ?? 0} · waiting approval: ${flow.waitingApproval ?? 0}`)),
+      byTool.length ? h("div", { class: "prj-tablewrap" }, h("table", { class: "prj-table" },
+        h("thead", null, h("tr", null, ["Tool / node", "Runs", "Failed", "Timeouts", "Permission denials", "Cache hits/misses", "Tokens", "Avg ms"].map((x) => h("th", null, x)))),
+        h("tbody", null, byTool.slice(0, 12).map((r) => h("tr", null, h("td", null, h("b", null, r.id)), h("td", null, r.count), h("td", null, r.failed), h("td", null, r.timeouts), h("td", null, r.permissionDenials), h("td", null, `${r.cacheHits} / ${r.cacheMisses}`), h("td", null, (r.inputTokens || 0) + (r.outputTokens || 0)), h("td", null, r.avgMs)))))) : h("p", { class: "prj-muted" }, "No execution spans recorded yet."),
+      (o.recentSpans || []).length ? h("details", null, h("summary", { class: "prj-muted" }, `Recent spans (${o.recentSpans.length})`), h("div", { class: "prj-tablewrap" }, h("table", { class: "prj-table" },
+        h("thead", null, h("tr", null, ["Kind", "Name", "Status", "Duration", "Error", "Cache"].map((x) => h("th", null, x)))),
+        h("tbody", null, o.recentSpans.slice(0, 25).map((s) => h("tr", null, h("td", null, s.kind), h("td", null, s.name || s.toolId || s.agentId || "—"), h("td", null, s.status), h("td", null, `${s.durationMs} ms`), h("td", null, s.errorClass || "—"), h("td", null, s.cacheStatus || "—"))))))) : null);
+  }
+
+  function draw() { body.replaceChildren(providerCard(), agentsCard(), workflowsCard(), routingCard(), toolsCard(), skillsCard(), controlsCard(), observabilityCard(), historyCard(), policyCard()); }
   draw();
 }

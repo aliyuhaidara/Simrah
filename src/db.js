@@ -162,6 +162,32 @@ CREATE TABLE IF NOT EXISTS config_versions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, area TEXT NOT NULL, version INTEGER NOT NULL, data_json TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '', by_admin TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS config_versions_area ON config_versions(area, version DESC);
+CREATE TABLE IF NOT EXISTS execution_spans (
+  id TEXT PRIMARY KEY, run_id TEXT NOT NULL DEFAULT '', parent_run_id TEXT, workflow_id TEXT, node_id TEXT, tool_id TEXT, agent_id TEXT,
+  user_id TEXT, kind TEXT NOT NULL DEFAULT 'agent', name TEXT NOT NULL DEFAULT '', started_at TEXT NOT NULL, ended_at TEXT NOT NULL DEFAULT '',
+  duration_ms INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'running', retry INTEGER NOT NULL DEFAULT 0,
+  input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cost_usd REAL, cost_available INTEGER NOT NULL DEFAULT 1,
+  cache_status TEXT NOT NULL DEFAULT '', error_class TEXT NOT NULL DEFAULT '', summary_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS execution_spans_run ON execution_spans(run_id, started_at);
+CREATE INDEX IF NOT EXISTS execution_spans_created ON execution_spans(created_at DESC);
+CREATE TABLE IF NOT EXISTS tool_cache (
+  key TEXT PRIMARY KEY, tool_id TEXT NOT NULL, tool_version TEXT NOT NULL DEFAULT '1', args_hash TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL DEFAULT '', project_id TEXT, file_version TEXT, config_version TEXT, result_json TEXT NOT NULL DEFAULT '{}',
+  ok INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, expires_at TEXT NOT NULL DEFAULT '', hits INTEGER NOT NULL DEFAULT 0, last_hit_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS tool_cache_project ON tool_cache(project_id);
+CREATE TABLE IF NOT EXISTS workflow_approvals (
+  id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, workflow_id TEXT NOT NULL DEFAULT '', workflow_version INTEGER NOT NULL DEFAULT 1,
+  decision TEXT NOT NULL, approver_id TEXT NOT NULL, comment TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS workflow_approvals_run ON workflow_approvals(run_id, created_at);
+CREATE TABLE IF NOT EXISTS workflow_node_runs (
+  id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 1, idempotency_key TEXT NOT NULL DEFAULT '',
+  intent TEXT NOT NULL DEFAULT '', started_at TEXT NOT NULL DEFAULT '', completed_at TEXT NOT NULL DEFAULT '', input_hash TEXT NOT NULL DEFAULT '',
+  output_ref TEXT NOT NULL DEFAULT '', side_effect_status TEXT NOT NULL DEFAULT 'unknown', status TEXT NOT NULL DEFAULT 'pending',
+  error TEXT NOT NULL DEFAULT '', retry_eligible INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS workflow_node_runs_run ON workflow_node_runs(run_id, node_id, attempt);
+CREATE TABLE IF NOT EXISTS tool_approvals (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT, run_id TEXT NOT NULL DEFAULT '', tool_id TEXT NOT NULL, args_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT NOT NULL DEFAULT '');
 `;
 
 /** Additive migrations: each column is added once, so upgrades never touch existing data. */

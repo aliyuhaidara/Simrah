@@ -3,6 +3,7 @@ import { extractDocx, extractPptx } from "./office.js";
 import { extractPdf } from "./pdf.js";
 import { decodeXml, readZip } from "./zip.js";
 import { extractCsv, extractJson, extractXlsx } from "./xlsx.js";
+import { convertCalendar, convertEmail, convertEpub, converterForKind } from "./registry.js";
 
 const AUDIO = new Set([".mp3", ".m4a", ".wav", ".ogg", ".oga", ".webm", ".aac", ".flac", ".mp4", ".mpeg", ".mpga", ".mov"]);
 const IMAGE = new Set([".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif"]);
@@ -19,9 +20,12 @@ export function detectKind(filename, head) {
     if (ext === ".pptx") return { kind: "pptx", mime: MIME_BY_KIND.pptx };
     if (ext === ".docx") return { kind: "docx", mime: MIME_BY_KIND.docx };
     if (ext === ".xlsx") return { kind: "xlsx", mime: MIME_BY_KIND.xlsx };
+    if (ext === ".epub") return { kind: "epub", mime: "application/epub+zip" };
     if (ext === ".zip") return { kind: "zip", mime: "application/zip" };
     return null;
   }
+  if (ext === ".ics" && !head.includes(0)) return { kind: "ics", mime: "text/calendar" };
+  if (ext === ".eml" && !head.includes(0)) return { kind: "email", mime: "message/rfc822" };
   if (head[0] === 0x1f && head[1] === 0x8b && (ext === ".tgz" || ext === ".tar.gz")) return { kind: "targz", mime: "application/gzip" };
   if (head[0] === 0xff && head[1] === 0xd8) return { kind: "image", mime: "image/jpeg" };
   if (sig("\x89PNG")) return { kind: "image", mime: "image/png" };
@@ -111,6 +115,12 @@ export async function extractDocument(kind, buf, opts = {}) {
       return htmlToBlocks(buf.toString("utf8"));
     case "zip":
       return zipListing(buf);
+    case "ics":
+      return convertCalendar(buf);
+    case "email":
+      return convertEmail(buf);
+    case "epub":
+      return convertEpub(buf);
     case "text":
     case "markdown":
       return textToBlocks(buf.toString("utf8"));
@@ -168,6 +178,7 @@ export async function extractStructured(filename, buf, opts = {}) {
     return {
       kind: detected.kind, mime: detected.mime, status: "extracted", text: truncated ? text.slice(0, maxChars) : text,
       blocks: doc.blocks || [], sheets: doc.sheets || undefined, pages: doc.pages, scanned: doc.scanned,
+      converter: converterForKind(detected.kind)?.id || detected.kind,
       completeness: { ...(doc.completeness || { complete: true }), complete: (doc.completeness?.complete ?? true) && !truncated && !doc.scanned, truncated, chars: Math.min(text.length, maxChars), totalChars: text.length },
     };
   } catch (e) {
