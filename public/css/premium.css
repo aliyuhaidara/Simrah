@@ -145,10 +145,6 @@ table { max-width: 100%; }
 @media (max-width: 360px) {
   html:root body .shell .topbar { gap: 6px; padding-left: max(10px, var(--pr-safe-l)); padding-right: max(10px, var(--pr-safe-r)); }
   html:root body .shell .topbar .top-actions { gap: 4px; }
-  html:root body .shell .topbar .top-actions .icon-btn,
-  html:root body .shell .topbar > .icon-btn[aria-label="Back"],
-  html:root body .shell .topbar .top-actions .top-avatar,
-  html:root body .shell .topbar .plan-pill { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
   html:root body .shell .topbar .brand-mark { width: 34px; height: 34px; }
   html:root body .shell .topbar .brand-name b { font-size: 16px; }
   .dock { left: 6px; right: 6px; padding: 0 2px; }

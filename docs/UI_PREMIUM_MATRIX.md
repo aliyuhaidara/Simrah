@@ -64,3 +64,7 @@ was removed, renamed or hidden**. The client route table in `public/js/main.js` 
 - `public/css/projects.css`, `public/css/chat.css`: targeted touch-target, wrap, radius and composer polish; no
   functional selectors removed.
 - Navigation destinations were not moved, renamed or hidden; every previous destination remains reachable.
+- Mobile pass follow-up: Chat side panel ("Your chats and menu" → Go to) now includes **Projects** when the feature
+  is on; composer controls and side-panel destinations raised to 44px touch targets; topbar actions restored to
+  42px at ≤360px after verifying they still fit 320px. Verified live at 320×640, 360×800, 393×873, 430×932,
+  768×1024 and landscape 640×360 with zero horizontal overflow.

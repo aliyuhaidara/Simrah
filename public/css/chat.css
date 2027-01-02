@@ -363,14 +363,16 @@ figure.ch-vis figcaption { margin-top: 6px; font-size: 12px; text-align: right; 
 .ch-sugg button, .ch-qbtn, .ch-follow button { border-radius: 16px; }
 .ch-msg.bot pre { border-radius: 14px; }
 .ch-msg.me { border-radius: 20px 20px 6px 20px; }
+.ch-dplaces.v245 button, .ch-dset { min-height: 44px; }
+.ch-dnew { min-height: 48px; }
 @media (max-width: 899px) {
   .ch-compose { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
   .ch-input { min-height: 44px; }
-  .ch-plus, .ch-mic, .ch-send { width: 42px; height: 42px; }
+  .ch-plus, .ch-mic, .ch-send { width: 44px; height: 44px; }
   .ch-tools button, .ch-utools button { min-width: 38px; min-height: 38px; }
 }
 @media (max-width: 360px) {
-  .ch-plus, .ch-mic, .ch-send { width: 40px; height: 40px; }
+  .ch-plus, .ch-mic, .ch-send { width: 44px; height: 44px; }
   .ch-list { padding-left: 10px; padding-right: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {

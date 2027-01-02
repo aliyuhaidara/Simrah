@@ -69,6 +69,12 @@ test("shared sheet components include grip and retain dialog semantics; CSS give
   assert.match(css, /\.modal-body \{ overflow-y: auto; overscroll-behavior: contain/);
 });
 
+test("Chat side panel navigation includes Projects when the feature is on", () => {
+  const chat = rd("public/js/views/chat.js");
+  assert.match(chat, /state\.config\?\.features\?\.projects !== false \? \[\["folder", "Projects", "\/projects"\]\] : \[\]/, "Projects is a first-class destination in the chat side panel");
+  assert.match(chat, /h\("nav", \{ class: "ch-dplaces v245", "aria-label": "Go to" \}, PLACES\.map/);
+});
+
 test("core screens keep touch targets and wrap long content without changing routes or APIs", () => {
   const projects = rd("public/css/projects.css");
   assert.match(projects, /\.prj-btn, \.prj-input, \.prj-select \{ min-height: 44px/);
@@ -77,7 +83,7 @@ test("core screens keep touch targets and wrap long content without changing rou
   assert.match(projects, /-webkit-overflow-scrolling: touch/);
   const chat = rd("public/css/chat.css");
   assert.match(chat, /\.ch-box \{ border-radius: 24px/);
-  assert.match(chat, /\.ch-plus, \.ch-mic, \.ch-send \{ width: 42px; height: 42px; \}/);
+  assert.match(chat, /\.ch-plus, \.ch-mic, \.ch-send \{ width: 44px; height: 44px; \}/);
   assert.match(chat, /\.ch-status \{ background: none !important/);
   const projectsJs = rd("public/js/views/projects.js");
   assert.match(projectsJs, /projects\.css\?v=3\.16\.1/);

@@ -1300,7 +1300,7 @@ list.replaceChildren(...els); toBottom(true); fit(); drawNet(); drawProj?.(); dr
   const PLACES = {
     research: [["home", "Research home", "/research"], ["layers", "Projects", "/research/projects"], ["menuGrid", "Tools", "/research/more"], ["scan", "Docs", "/docs"], ["user", "Profile", "/research/me"]],
     business: [["home", "Business home", "/business"], ["file", "Invoices", "/business/sales"], ["user", "Customers", "/business/customers"], ["menuGrid", "Apps", "/business/more"], ["sliders", "Profile", "/business/profile"]],
-  }[envOverride] || [["home", "Home", "/home"], ["scan", "Docs", "/docs"], ["menuGrid", "Apps", "/apps"], ["bell", "Notifications", "/inbox"], ["user", "Profile", "/me"]];
+  }[envOverride] || [["home", "Home", "/home"], ...(state.config?.features?.projects !== false ? [["folder", "Projects", "/projects"]] : []), ["scan", "Docs", "/docs"], ["menuGrid", "Apps", "/apps"], ["bell", "Notifications", "/inbox"], ["user", "Profile", "/me"]];
   const dayGroup = (t) => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const age = (d0 - new Date(t).setHours(0, 0, 0, 0)) / 86400000; return age <= 0 ? "Today" : age === 1 ? "Yesterday" : age < 7 ? "This week" : age < 31 ? "This month" : "Older"; };
   const openDrawer = async () => {
     haptic(); let all = (await C.list().catch(() => [])).filter(mine);
